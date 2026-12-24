@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "ProgressFile.h"
+#include "components/UITheme.h"
 
 namespace EpubReaderUtils {
 
@@ -43,19 +44,18 @@ inline bool saveProgress(const Epub& epub, int spineIndex, int pageNumber, int p
 
 inline const PageLink* linkAtPoint(const std::vector<PageLink>& links, const int x, const int y, const int marginLeft,
                                    const int marginTop) {
-  // Finger slop, plus a floor on the target width: a note marker is often a single superscript
-  // digit only a few pixels wide. The box is never grown vertically beyond its own line, so
-  // taps on the lines above and below still reach the page-turn zones.
+  // The number of a note is only a few pixels wide, so its touch area is as large as that of any other control. The
+  // areas of links close together overlap: the nearest link gets the tap.
   constexpr int TOUCH_SLOP = 6;
-  constexpr int MIN_TOUCH_WIDTH = 28;
+  const int minSize = UITheme::getMetrics().minTouchHeight;
   const int pageX = x - marginLeft;
   const int pageY = y - marginTop;
+  const PageLink* nearest = nullptr;
   for (const auto& link : links) {
-    if (link.contains(pageX, pageY, TOUCH_SLOP, MIN_TOUCH_WIDTH)) {
-      return &link;
-    }
+    if (!link.contains(pageX, pageY, TOUCH_SLOP, minSize)) continue;
+    if (!nearest || link.distanceSquared(pageX, pageY) < nearest->distanceSquared(pageX, pageY)) nearest = &link;
   }
-  return nullptr;
+  return nearest;
 }
 
 }  // namespace EpubReaderUtils

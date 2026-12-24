@@ -3,13 +3,21 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "EpdFontFamily.h"
+
 // Scaled-glyph rules shared by text drawing and measurement. No dependency on
 // GfxRenderer, so the host tests exercise them directly.
 namespace scaledGlyph {
 
-// SUP/SUB glyphs draw at half size.
-constexpr int SUP_SUB_SCALE_NUM = 1;
-constexpr int SUP_SUB_SCALE_DEN = 2;
+struct Scale {
+  int num;
+  int den;
+};
+
+// SUP/SUB glyphs draw at half size, the number of a note at three quarters.
+constexpr Scale supSubScale(const EpdFontFamily::Style style) {
+  return (style & EpdFontFamily::NOTE_MARK) == EpdFontFamily::NOTE_MARK ? Scale{3, 4} : Scale{1, 2};
+}
 
 // Synthesized small caps draw the full-size capitals at this scale.
 constexpr int SMALL_CAPS_SCALE_NUM = 3;
@@ -21,12 +29,15 @@ constexpr int scaledExtent(const int n, const int scaleNum, const int scaleDen) 
   return (n * scaleNum + scaleDen - 1) / scaleDen;
 }
 
-// 12.4 fixed-point advance of one glyph: halved for SUP/SUB, scaled for a small cap
+// 12.4 fixed-point advance of one glyph: scaled for SUP/SUB and for a small cap
 // synthesized from the full-size capital. A small cap from the smaller companion font
 // already has its own size, so its advance is kept.
-constexpr int32_t advanceFP(const int32_t advance, const bool supSub, const bool smallCap,
+constexpr int32_t advanceFP(const int32_t advance, const EpdFontFamily::Style style, const bool smallCap,
                             const bool fromCompanionFont) {
-  if (supSub) return (advance * SUP_SUB_SCALE_NUM + SUP_SUB_SCALE_DEN / 2) / SUP_SUB_SCALE_DEN;
+  if ((style & (EpdFontFamily::SUP | EpdFontFamily::SUB)) != 0) {
+    const Scale scale = supSubScale(style);
+    return (advance * scale.num + scale.den / 2) / scale.den;
+  }
   if (smallCap && !fromCompanionFont) {
     return (advance * SMALL_CAPS_SCALE_NUM + SMALL_CAPS_SCALE_DEN / 2) / SMALL_CAPS_SCALE_DEN;
   }

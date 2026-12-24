@@ -94,7 +94,8 @@ namespace {
 // CrossPoint v79: keep closing punctuation attached after explicit hyphens and em dashes.
 // CrossPoint v80: small caps measure with a smaller font size when one exists.
 // v81: the two reading layouts merged.
-constexpr uint8_t SECTION_FILE_VERSION = 81;
+// v82: note numbers are larger.
+constexpr uint8_t SECTION_FILE_VERSION = 82;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects
