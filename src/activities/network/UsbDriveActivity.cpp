@@ -65,7 +65,7 @@ void UsbDriveActivity::loop() {
     } else if (millis() - hostSuspendStartedAt >= HOST_SUSPEND_TIMEOUT_MS) {
       LOG_INF("USB", "USB Drive host suspend timed out; ending session");
       // endUsbDrive() soft-disconnects before teardown and reboot.
-      restartToHome();
+      leave();
       return;
     }
   } else {
@@ -80,7 +80,7 @@ void UsbDriveActivity::loop() {
       cableOutStartedAt = millis();
     } else if (millis() - cableOutStartedAt >= CABLE_OUT_TIMEOUT_MS) {
       LOG_INF("USB", "USB Drive cable removed; ending session");
-      restartToHome();
+      leave();
       return;
     }
   } else {
@@ -89,13 +89,13 @@ void UsbDriveActivity::loop() {
 
   if (state == State::WaitingForHost && millis() - hostWaitStartedAt >= HOST_WAIT_TIMEOUT_MS) {
     LOG_INF("USB", "USB Drive host wait timed out");
-    restartToHome();
+    leave();
     return;
   }
 
   if (startFailed && millis() - startFailureStartedAt >= START_FAILURE_TIMEOUT_MS) {
     LOG_INF("USB", "USB Drive startup failure timed out");
-    restartToHome();
+    leave();
     return;
   }
 
@@ -109,7 +109,7 @@ void UsbDriveActivity::loop() {
       }
     } else if (millis() - forcedDisconnectRequestedAt >= FORCED_DISCONNECT_TIMEOUT_MS) {
       LOG_ERR("USB", "USB Drive host disconnect timed out; forcing restart");
-      restartToHome();
+      leave();
     }
     return;
   }
@@ -118,7 +118,7 @@ void UsbDriveActivity::loop() {
   if (canExitWithInput && (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
                            mappedInput.wasPressed(MappedInputManager::Button::Power) || mappedInput.wasHomeGesture())) {
     if (mappedInput.wasPressed(MappedInputManager::Button::Power)) mappedInput.consumePowerGesture();
-    restartToHome();
+    leave();
     return;
   }
 
@@ -128,13 +128,13 @@ void UsbDriveActivity::loop() {
   navstrip::Place place;
   if (canExitWithInput && mappedInput.wasScreenTapped(x, y) && StripTapTarget::hit(x, y, place)) {
     haptic_feedback::touchAction();
-    setSilentRestartPlace(place);
-    restartToHome();
+    returnTo_ = place;
+    leave();
     return;
   }
 
   if (state == State::Ejected || state == State::Disconnected || state == State::Unsupported) {
-    restartToHome();
+    leave();
   }
 }
 
@@ -254,9 +254,10 @@ void UsbDriveActivity::buildDriveScreen(UiScreen& screen) const {
   }
 }
 
-void UsbDriveActivity::restartToHome() {
+void UsbDriveActivity::leave() {
   if (restartRequested) return;
   restartRequested = true;
+  setSilentRestartPlace(returnTo_);
   Storage.endUsbDrive();
   delay(20);
   // The restart note draws from this task, so a refresh in progress finishes first. One that never

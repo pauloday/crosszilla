@@ -96,8 +96,9 @@ class ActivityManager {
   void replaceActivity(std::unique_ptr<Activity>&& newActivity);
 
   // goTo... functions are convenient wrapper for replaceActivity()
-  void goToFileTransfer();
-  void goToUsbDrive();
+  // `from`: the place that they lead back to.
+  void goToFileTransfer(navstrip::Place from = navstrip::Place::Files);
+  void goToUsbDrive(navstrip::Place from = navstrip::Place::Files);
   // openSection jumps straight into one group (End = the section list).
   void goToSettings(SettingsSection openSection = SettingsSection::End);
   void goToMaps();

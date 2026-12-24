@@ -282,7 +282,7 @@ void LibraryListActivity::selectBook(const std::string& path) {
 void LibraryListActivity::choose(const int option) {
   if (option == Theme::BOOK_ADD) {
     app.clearTapFlash();
-    activityManager.goToFileTransfer();
+    activityManager.goToFileTransfer(navstrip::Place::Books);
     return;
   }
   if (option == Theme::BOOK_BY_TITLE || option == Theme::BOOK_BY_AUTHOR) {
