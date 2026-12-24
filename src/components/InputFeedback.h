@@ -8,13 +8,11 @@ class GfxRenderer;
 class MappedInputManager;
 struct Rect;
 
-// The gray shown on a control: an outline while the finger is on it, all of it from the lift until what the tap started
-// is finished. FeedbackState.h
+// The right angles in the corners of a control, from the touch until what the tap started is finished. FeedbackState.h
 // has the rules, docs/ui-feedback.md the ways to use it.
 namespace inputfeedback {
-// Loop task. Paints the press at once; the same rect again keeps its token. The control is outlined while the finger is
-// down and all gray afterwards, or before that when its action starts under the finger (`acting`, a long press).
-Token show(const GfxRenderer& renderer, const Rect& rect, bool acting = false);
+// Loop task. Paints the press at once; the same rect again keeps its token.
+Token show(const GfxRenderer& renderer, const Rect& rect);
 // Keeps the current press until complete(), for work that goes on after this loop pass.
 Token hold();
 void complete(Token token);  // any task
@@ -40,9 +38,9 @@ class Pass {
 bool working();
 // Render task, holding the render lock.
 bool framesWait();
-// Takes the pressed gray off the framebuffer before a frame is drawn.
+// Takes the press off the framebuffer before a frame is drawn.
 void restorePage(const GfxRenderer& renderer);
-// A frame has drawn the control at `rect`: puts the gray back on it while its press lasts.
+// A frame has drawn the control at `rect`: puts the press back on it while its press lasts.
 void redrawn(const GfxRenderer& renderer, const Rect& rect);
 
 // Controls that are drawn without FreeInkUI and route their own taps. Each frame that draws one says where it is, after

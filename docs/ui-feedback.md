@@ -1,7 +1,7 @@
 # UI feedback: how it works and what is left
 
-The only target is the Metalio E-Ink 4 Plus (ESP32-S31), environment `metalio_eink4_plus`. The gray and its
-colors were changed after a device test and have to be looked at again.
+The only target is the Metalio E-Ink 4 Plus (ESP32-S31), environment `metalio_eink4_plus`. The press
+was changed after a device test and has to be looked at again.
 
 ## What is implemented
 
@@ -14,16 +14,13 @@ colors were changed after a device test and have to be looked at again.
 
 ### Interaction feedback
 
-- While the finger is on a control, it has a gray outline, 3 design px wide, along the inside of its exact touch area. When
-  the finger lifts and the action starts, the whole area turns gray and stays gray until the action is finished: that
-  means "the input was received and is being worked on". Each of the two is one quick frame. A white
-  control turns light gray (level 5) with its text and icon in black, a black one dark gray (level 10) with them in white.
-  `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it.
-  Both have the same gray: the frame that fills the control drives the outline again as well (`redrivePressGray()` in
-  `EpdiyDriver.cpp`), because a gray that is left alone darkens while the panel is scanned.
+- From the touch until its action is finished a control has a right angle in each corner, 3 design px thick, just inside
+  its touch area. That means "the input was received and is being worked on". They are black, or white on a black
+  control, and take one quick frame. `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it. There is no
+  gray in it: large gray areas come out uneven on the panel.
 - The panel redraws as little as it can (`EpdiyDriver.cpp`). A press changes only the pixels of its control
   (`GfxRenderer::displayPress()`) and does not hold up the action; where the panel cannot draw it alone, there is no
-  gray, never a whole frame for it. Grays that replace ink are pushed straight to their level, which takes 16 phases
+  mark, never a whole frame for it. Grays that replace ink are pushed straight to their level, which takes 16 phases
   instead of 27; images with larger gray areas keep the exact table. Every frame scans all rows of the panel: with a
   scan of only the changed ones, page turns did not show.
   A menu that opens, changes or closes over a page (`GfxRenderer::displayMenu()`) pushes every gray straight to its
@@ -79,8 +76,8 @@ colors were changed after a device test and have to be looked at again.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line
   along their edge sets them apart.
-- A quick frame could draw only black and white, so a gray press on white paper did not show on the panel.
-  `EpdiyDriver.cpp` now draws the press gray in it as well. The calibration table reaches that gray through black, which
+- A quick frame could draw only black and white, so gray on white paper did not show on the panel.
+  `EpdiyDriver.cpp` now draws two grays in it as well, which the map's drag marks use (`Shade::INTERACTION_PRESS`). The calibration table reaches that gray through black, which
   showed as a black flash, so the quick frame has its own way: one to three pushes from whatever is on the glass straight
   toward the gray. Their number (`kQuickGrayLightPushes`, `kQuickGrayDarkPushes`) is an estimate that only the device can confirm.
   Every quick frame ends with a phase that drives nothing (`kQuickPhases`): a frame that ends on a push leaves the pixels
@@ -109,21 +106,21 @@ colors were changed after a device test and have to be looked at again.
 - One press at a time. A newer press replaces an older one, and an old token cannot end a newer press.
 - Frames wait while the finger is down. A frame that waited is always drawn afterwards.
 - A press ends at the end of the loop pass in which the finger is gone. The action of a tap runs in that pass, however
-  long it takes. A swipe, a long press, a second finger or a cancelled action cannot leave gray behind.
-- A frame drawn while the action still runs (its progress, `requestUpdateAndWait()`) puts the gray back on the control if
+  long it takes. A swipe, a long press, a second finger or a cancelled action cannot leave the mark behind.
+- A frame drawn while the action still runs (its progress, `requestUpdateAndWait()`) puts the mark back on the control if
   the screen still shows it (`redrawn()`). The render task gives a tap up to 300 ms to finish first, so that a short
   action takes one frame.
-- When the action opens another screen, the gray stays until that screen is drawn.
+- When the action opens another screen, the mark stays until that screen is drawn.
 - The render lock cannot be taken twice by one task: the device then stops for good. The simulator does not show it.
 - Work that goes on after the pass calls `hold()`, and `complete(token)` when it is finished: the Wi-Fi tile until the
   network is connected or cannot be (at most 20 s), and the podcast and audiobook search.
-- Before a frame is drawn, the pixels under the gray are put back, for screens that redraw only a part.
+- Before a frame is drawn, the pixels under the mark are put back, for screens that redraw only a part.
 
 ## Remaining work
 
-1. **Device test**, with the checklist below. Hardware is the only place where the gray and its speed show.
+1. **Device test**, with the checklist below. Hardware is the only place where the mark and its speed show.
 2. **Design review on the device**: the grids, list spacing, gray contrast, both orientations.
-3. **Map buttons**: the + and − of the zoom slider and the name bar act on touch but have no press gray. Painting over the map needs
+3. **Map buttons**: the + and − of the zoom slider and the name bar act on touch but have no press mark. Painting over the map needs
    `mapInFrame_` in `OfflineMapActivity` to be cleared, or the next drag starts from a wrong picture.
 4. **Code review and the owner's acceptance.** The four independent reviews of the earlier handoff were not done.
 5. **Vendored modules**: convert them to submodules when the project wants that; see [Vendored module pins](submodules.md).
@@ -143,8 +140,8 @@ standalone firmware the project root" (`test/input_feedback`, `test/freeink_sdk`
 ## Device acceptance checklist
 
 - Touch-down gives visible feedback in the exact action area before slow work finishes.
-- The grey area remains for pending work and clears after success, failure, cancellation, and navigation.
-- No sequence leaves stuck grey or permanently blocks rendering, including long press, multi-touch, direct control-to-control movement, and late async completion.
+- The right angles remain for pending work and clear after success, failure, cancellation, and navigation.
+- No sequence leaves a stuck mark or permanently blocks rendering, including long press, multi-touch, direct control-to-control movement, and late async completion.
 - Targets are large enough, rounded controls look intentional, and both orientations work.
 - Map dragging and scrubbing remain continuous, and the dotted drag circles and arrow are easy to see over the map, and leave no ghost after the map moves (also in night mode).
 - Real network, library, and download actions clear their feedback only when the work actually finishes.
