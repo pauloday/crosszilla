@@ -611,8 +611,8 @@ void OfflineMapActivity::loop() {
     if (!mark.following() && (std::abs(x - dragStartX_) >= DRAG_MIN || std::abs(y - dragStartY_) >= DRAG_MIN)) {
       haptic_feedback::touchAction();
       mark.begin(dragStartX_, dragStartY_);
+      requestUpdate(true);
     }
-    if (mark.extend(x, y)) requestUpdate(true);
   } else if (dragging_) {
     // The finger is up. When something else took its release, there is no drag either.
     if (!mappedInput.wasScreenTouchReleased() || !engine_->drag.release(renderer, dragX_, dragY_)) {

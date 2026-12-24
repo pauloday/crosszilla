@@ -53,7 +53,11 @@ colors were changed after a device test and have to be looked at again.
   `EpdiyDriver.cpp` now draws the press gray in it as well. The calibration table reaches that gray through black, which
   showed as a black flash, so the quick frame has its own way: one to three pushes from whatever is on the glass straight
   toward the gray. Their number (`kQuickGrayLightPushes`, `kQuickGrayDarkPushes`) is an estimate that only the device can confirm.
-- A map drag draws a circle where the finger landed and a line from its edge along the finger's path. On release the line becomes a straight arrow from the circle to the finger, with the circle around its end too, which stays until the moved map is drawn. On the moved map the circle stays around the end for a moment, over the place that was grabbed. Letting go inside the circle leaves the map where it was. This is `MapDragMark`, separate from the global feedback token.
+- A map drag draws a circle where the finger landed. On release a straight arrow goes from it to the finger, with a
+  circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
+  moment, over the place that was grabbed. All of it is dotted and dark gray (level 10), which a quick frame can draw.
+  Nothing follows the finger. Letting go inside the circle leaves the map where it was. This is `MapDragMark`, separate
+  from the global feedback token.
 
 ### The rules of a press
 
@@ -99,5 +103,5 @@ standalone firmware the project root" (`test/input_feedback`, `test/freeink_sdk`
 - The grey area remains for pending work and clears after success, failure, cancellation, and navigation.
 - No sequence leaves stuck grey or permanently blocks rendering, including long press, multi-touch, direct control-to-control movement, and late async completion.
 - Targets are large enough, rounded controls look intentional, and both orientations work.
-- Map dragging and scrubbing remain continuous, and the drag circle, line and arrow keep up with the finger, are easy to see over the map, and leave no ghost after the map moves (also in night mode).
+- Map dragging and scrubbing remain continuous, and the dotted drag circles and arrow are easy to see over the map, and leave no ghost after the map moves (also in night mode).
 - Real network, library, and download actions clear their feedback only when the work actually finishes.

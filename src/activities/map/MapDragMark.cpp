@@ -4,109 +4,104 @@
 #include <GfxRenderer.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <cstdlib>
 
 #include "activities/ActivityManager.h"
 #include "components/MaskIcon.h"
+#include "components/theme/Shade.h"
 
 namespace {
 // Design px (see designToLogical).
 constexpr int CIRCLE_RADIUS = 22;  // a finger covers about this much
-constexpr int LINE = 4;
-constexpr int EDGE = 2;  // white on both sides, against dark parts of the map
-constexpr int ARROW_LENGTH = 16;
-constexpr int ARROW_HALF_WIDTH = 9;
+constexpr int DOT = 5;
+constexpr int DOT_STEP = 10;  // from the middle of a dot to the next
+constexpr int EDGE = 2;       // white around each dot, against dark parts of the map
+constexpr int ARROW_LENGTH = 18;
+constexpr int ARROW_HALF_WIDTH = 6;
 
-// Most of a second on the glass: the frame that shows the moved map takes the rest.
-constexpr uint32_t LANDED_MS = 1400;
+// The darker of the two grays that a quick frame can draw (see Shade.h).
+constexpr int GRAY = Shade::INK - Shade::INTERACTION_PRESS;
 
-constexpr int STEP = 3;  // logical px between the points of the path
+// About half a second on the glass: the frame that shows the moved map takes the rest.
+constexpr uint32_t LANDED_MS = 1100;
 
-// Draws in panel pixels, which keeps the line even at every angle.
+// Draws in panel pixels, which keeps the dots even at every angle. The white of the whole mark comes before its gray,
+// so that no dot cuts into the one beside it.
 class Pen {
  public:
-  Pen(const GfxRenderer& renderer, const int startX, const int startY)
+  explicit Pen(const GfxRenderer& renderer)
       : renderer_(renderer),
         scale_(renderer.uiScale()),
         design_(designToLogical(renderer, 100) * scale_ / 100),
         radius_(CIRCLE_RADIUS * design_),
-        line_(LINE * design_),
-        edge_(EDGE * design_),
-        startX_(px(startX)),
-        startY_(px(startY)),
         physical_(renderer) {}
 
-  void circle(const int x0, const int y0) const {
-    const float inner = radius_ - line_;
-    const int reach = static_cast<int>(std::ceil(radius_ + edge_));
-    const int cx = std::lround(px(x0));
-    const int cy = std::lround(px(y0));
-    for (int y = -reach; y <= reach; ++y) {
-      for (int x = -reach; x <= reach; ++x) {
-        const float d = std::sqrt(static_cast<float>(x * x + y * y));
-        if (d < inner - edge_ || d > radius_ + edge_) continue;
-        renderer_.drawPixel(cx + x, cy + y, d >= inner && d <= radius_);
-      }
+  void circle(const int x, const int y, const bool ink) const {
+    constexpr float TURN = 6.2831853f;
+    const float middle = radius_ - DOT * design_ / 2;
+    const int dots = round(TURN * middle / (DOT_STEP * design_));
+    for (int i = 0; i < dots; ++i) {
+      const float angle = TURN * i / dots;
+      dot(px(x) + middle * std::cos(angle), px(y) + middle * std::sin(angle), ink);
     }
   }
 
-  // A stretch of the path, without the part in the circle.
-  void segment(const int x1, const int y1, const int x2, const int y2, const bool ink) const {
-    stroke(px(x1), px(y1), px(x2), px(y2), ink);
-  }
-
-  void arrow(const int endX, const int endY) const {
+  // The dots run from circle to circle, and the head is in the one around the end.
+  void arrow(const int startX, const int startY, const int endX, const int endY, const bool ink) const {
     const float x = px(endX);
     const float y = px(endY);
-    const float dx = x - startX_;
-    const float dy = y - startY_;
+    const float dx = x - px(startX);
+    const float dy = y - px(startY);
     const float length = std::hypot(dx, dy);
     if (length <= radius_) return;
     const float ux = dx / length;
     const float uy = dy / length;
     // A short arrow has a smaller head, so that it stays out of the circle.
     const float head = std::min(ARROW_LENGTH * design_, length - radius_);
-    const float half = head * ARROW_HALF_WIDTH / ARROW_LENGTH;
-    const float baseX = x - ux * head;
-    const float baseY = y - uy * head;
-    for (const bool ink : {false, true}) {
-      const float grow = ink ? 0.0f : edge_;
-      stroke(startX_, startY_, baseX, baseY, ink);
-      const float tipX = x + ux * grow * 1.5f;
-      const float tipY = y + uy * grow * 1.5f;
-      const float backX = baseX - ux * grow;
-      const float backY = baseY - uy * grow;
-      const float side = half + grow * 1.5f;
-      const int xs[] = {round(tipX), round(backX - uy * side), round(backX + uy * side)};
-      const int ys[] = {round(tipY), round(backY + ux * side), round(backY - ux * side)};
-      renderer_.fillPolygon(xs, ys, 3, ink);
+    const float step = DOT_STEP * design_;
+    for (float back = radius_ + step / 2; back <= length - radius_ - step / 2; back += step) {
+      dot(x - ux * back, y - uy * back, ink);
     }
+    const float grow = ink ? 0.0f : EDGE * design_;
+    const float side = head * ARROW_HALF_WIDTH / ARROW_LENGTH + grow * 1.5f;
+    const float backX = x - ux * (head + grow);
+    const float backY = y - uy * (head + grow);
+    triangle({x + ux * grow * 1.5f, backX - uy * side, backX + uy * side},
+             {y + uy * grow * 1.5f, backY + ux * side, backY - ux * side}, ink);
   }
 
  private:
   static int round(const float v) { return static_cast<int>(std::lround(v)); }
   float px(const int logical) const { return logical * scale_; }
 
-  // Round dots close together. Their middles stay out of the circle, so the line starts at its edge.
-  void stroke(const float x1, const float y1, const float x2, const float y2, const bool ink) const {
-    const float r = line_ / 2 + (ink ? 0.0f : edge_);
-    const int reach = static_cast<int>(std::ceil(r));
-    const float length = std::hypot(x2 - x1, y2 - y1);
-    const int dots = std::max(1, static_cast<int>(std::ceil(length / 2)));
-    for (int i = 0; i <= dots; ++i) {
-      const float x = x1 + (x2 - x1) * i / dots;
-      const float y = y1 + (y2 - y1) * i / dots;
-      const float fromStart = std::hypot(x - startX_, y - startY_);
-      if (fromStart < radius_ + (ink ? 0.0f : r)) continue;
-      const int cx = round(x);
-      const int cy = round(y);
-      for (int row = -reach; row <= reach; ++row) {
-        const float left = r * r - row * row;
-        if (left < 0) continue;
-        const int half = static_cast<int>(std::sqrt(left));
-        renderer_.fillRect(cx - half, cy + row, 2 * half + 1, 1, ink);
+  void row(const int x, const int y, const int width, const bool ink) const {
+    renderer_.fillRect(x, y, width, 1, ink);
+    if (ink) renderer_.tintGray(x, y, width, 1, GRAY);
+  }
+
+  void dot(const float x, const float y, const bool ink) const {
+    const float r = (DOT / 2.0f + (ink ? 0 : EDGE)) * design_;
+    const int reach = static_cast<int>(r);
+    for (int dy = -reach; dy <= reach; ++dy) {
+      const int half = static_cast<int>(std::sqrt(r * r - dy * dy));
+      row(round(x) - half, round(y) + dy, 2 * half + 1, ink);
+    }
+  }
+
+  void triangle(const std::array<float, 3>& xs, const std::array<float, 3>& ys, const bool ink) const {
+    const auto [top, bottom] = std::minmax_element(ys.begin(), ys.end());
+    for (int y = static_cast<int>(std::ceil(*top)); y <= *bottom; ++y) {
+      float left = INFINITY;
+      float right = -INFINITY;
+      for (int i = 0; i < 3; ++i) {
+        const int j = (i + 1) % 3;
+        if (ys[i] == ys[j] || (y < ys[i]) == (y < ys[j])) continue;
+        const float x = xs[i] + (y - ys[i]) * (xs[j] - xs[i]) / (ys[j] - ys[i]);
+        left = std::min(left, x);
+        right = std::max(right, x);
       }
+      if (left <= right) row(round(left), y, round(right) - round(left) + 1, ink);
     }
   }
 
@@ -115,10 +110,6 @@ class Pen {
   const float scale_;
   const float design_;  // panel pixels in a design px
   const float radius_;
-  const float line_;
-  const float edge_;
-  const float startX_;
-  const float startY_;
   const GfxRenderer::PhysicalScope physical_;
 };
 }  // namespace
@@ -127,25 +118,15 @@ void MapDragMark::begin(const int startX, const int startY) {
   const std::lock_guard<std::mutex> lock(mutex_);
   phase_ = Phase::Following;
   if (++drag_ == 0) ++drag_;
-  end_ = path_[0] = {static_cast<int16_t>(startX), static_cast<int16_t>(startY)};
-  count_ = 1;
-}
-
-bool MapDragMark::extend(const int x, const int y) {
-  const std::lock_guard<std::mutex> lock(mutex_);
-  if (phase_ != Phase::Following || count_ >= MAX_POINTS) return false;
-  const Point& last = path_[count_ - 1];
-  if (std::abs(x - last.x) < STEP && std::abs(y - last.y) < STEP) return false;
-  path_[count_++] = {static_cast<int16_t>(x), static_cast<int16_t>(y)};
-  return true;
+  end_ = start_ = {static_cast<int16_t>(startX), static_cast<int16_t>(startY)};
 }
 
 bool MapDragMark::release(const GfxRenderer& renderer, const int x, const int y) {
   const std::lock_guard<std::mutex> lock(mutex_);
   if (phase_ != Phase::Following) return false;
   const int radius = designToLogical(renderer, CIRCLE_RADIUS);
-  const int dx = x - path_[0].x;
-  const int dy = y - path_[0].y;
+  const int dx = x - start_.x;
+  const int dy = y - start_.y;
   if (dx * dx + dy * dy <= radius * radius) return false;
   phase_ = Phase::Released;
   end_ = {static_cast<int16_t>(x), static_cast<int16_t>(y)};
@@ -190,35 +171,20 @@ bool MapDragMark::expired() const {
 bool MapDragMark::draw(GfxRenderer& renderer) {
   const std::lock_guard<std::mutex> lock(mutex_);
   if (phase_ == Phase::None) return false;
-  const bool sameMark = drawn_ && drawnDrag_ == drag_ && drawnPhase_ == phase_;
-  if (sameMark && (phase_ != Phase::Following || drawnCount_ == count_)) return false;
-  if (!sameMark) {
-    // The arrow replaces the line, and a new drag what is left of the last one.
-    const bool clean = erase(renderer, true);
-    kept_ = clean && renderer.storeBwBuffer();
-    keptVisit_ = activityManager.visit();
-    drawn_ = true;
-    drawnDrag_ = drag_;
-    drawnPhase_ = phase_;
-    drawnCount_ = 0;
-  }
+  if (drawn_ && drawnDrag_ == drag_ && drawnPhase_ == phase_) return false;
+  const bool clean = erase(renderer, true);
+  kept_ = clean && renderer.storeBwBuffer();
+  keptVisit_ = activityManager.visit();
+  drawn_ = true;
+  drawnDrag_ = drag_;
+  drawnPhase_ = phase_;
 
-  const Pen pen(renderer, path_[0].x, path_[0].y);
-  if (phase_ != Phase::Following) pen.circle(end_.x, end_.y);
-  if (phase_ == Phase::Landed) return true;
-  if (drawnCount_ == 0) pen.circle(path_[0].x, path_[0].y);
-  if (phase_ == Phase::Released) {
-    pen.arrow(end_.x, end_.y);
-    return true;
-  }
-  const int first = std::max(1, drawnCount_);
+  const Pen pen(renderer);
   for (const bool ink : {false, true}) {
-    // The white of a new stretch covers the end of the one before it, so that is inked again.
-    for (int i = ink ? std::max(1, first - 3) : first; i < count_; ++i) {
-      pen.segment(path_[i - 1].x, path_[i - 1].y, path_[i].x, path_[i].y, ink);
-    }
+    if (phase_ != Phase::Landed) pen.circle(start_.x, start_.y, ink);
+    if (phase_ == Phase::Released) pen.arrow(start_.x, start_.y, end_.x, end_.y, ink);
+    if (phase_ != Phase::Following) pen.circle(end_.x, end_.y, ink);
   }
-  drawnCount_ = count_;
   return true;
 }
 
