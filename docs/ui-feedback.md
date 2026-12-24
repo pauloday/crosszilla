@@ -45,11 +45,13 @@ colors were changed after a device test and have to be looked at again.
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
   (light, font size, margins, volume) are like a radio dial: a line 3 design px thick, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
+- The settings icon is a gear around the battery percentage (`drawBatteryGear()`). The used up part of the charge is
+  missing from the gear, clockwise from the top; a bolt under the number shows that it charges.
 - On a portrait screen the icon strip and the light sliders share their columns (`themeColumns()`): 7, one for every
   icon, minus, plus and toggle. On a landscape screen the strip is the same 7 cells and the two sliders stand side by
   side in 12 columns.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the light sliders, the page, its
-  tiles, a line with the battery and progress, and the title below that. A title that is too long for one line goes on
+  tiles, a line with the progress, and the title below that. A title that is too long for one line goes on
   below it. The book and the wiki article always have a progress bar at the very bottom, in the same style: the thickness
   set in the reader's status bar settings is for both. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets, which need the page
   above them, have no strip.

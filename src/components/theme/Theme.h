@@ -535,11 +535,10 @@ StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage =
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
 int footLineHeight();  // one line of text at the foot of the screen
-// The battery above `title`, which may be empty, where the book's menu has its status bar. A long title takes more
-// lines.
+// `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
 int menuFootHeight(const GfxRenderer& r, const std::string& title);
 void menuFoot(const GfxRenderer& r, int top, const std::string& title);
-// The title of a text, `right` at the other end, over a progress bar. In a menu the battery, `percent` and `right` have
+// The title of a text, `right` at the other end, over a progress bar. In a menu `percent` and `right` have
 // a line of their own above the title, and `sub` is below it. A long title takes more lines.
 struct TitleFoot {
   std::string title;

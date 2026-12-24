@@ -13,8 +13,6 @@ bool available(const Place place) {
 
 const MaskArt& icon(const Place place) {
   switch (place) {
-    case Place::Settings:
-      return icon_k_wrench;
     case Place::Files:
       return icon_k_folderOpen;
     case Place::Recorder:

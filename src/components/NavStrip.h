@@ -15,7 +15,7 @@ constexpr Place NOWHERE = static_cast<Place>(COUNT);  // no icon is marked
 
 // False for a part this build leaves out.
 bool available(Place place);
-const MaskArt& icon(Place place);
+const MaskArt& icon(Place place);  // not for Settings, which is the battery gear (BatteryGear.h)
 
 // The part of the reader on screen, whose icon is marked. ActivityManager sets it before every render.
 void setHere(Place place);

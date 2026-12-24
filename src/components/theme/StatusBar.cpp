@@ -4,8 +4,6 @@
 #include <FreeInkUICore.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
-#include <HalGPIO.h>
-#include <HalPowerManager.h>
 
 #include <algorithm>
 #include <cmath>
@@ -14,13 +12,13 @@
 #include <string>
 
 #include "CrossPointSettings.h"
+#include "components/BatteryGear.h"
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
 #include "components/StripTapTarget.h"
 #include "components/UITheme.h"
 #include "components/icons/controlCenterIcons.h"
-#include "components/icons/statusBarIcons.h"
 #include "components/icons/uiIcons.h"
 #include "components/theme/Theme.h"
 #include "fontIds.h"
@@ -29,9 +27,7 @@ namespace {
 constexpr int PAD = 11;         // 8 Figma px, around the bar
 constexpr int ROW = 24;         // 18
 constexpr int ROW_BAR_GAP = 8;  // 6, text row to progress bar
-constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
-constexpr int BOLT_GAP = 3;     // 2, bolt to the percentage
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
 // Under a text (themeTitleFoot) and in the foot of a menu.
 constexpr int FOOT_LINE_GAP = 5;  // 4
@@ -81,42 +77,6 @@ void progressTrack(const GfxRenderer& r, const int x, const int y, const int w, 
   }
 }
 
-// Ink bounds of a status icon, in mask pixels: the union of all layers.
-struct InkBox {
-  int left, right, top, bottom;
-};
-
-InkBox inkBox(const MaskArt& art) {
-  InkBox box{STATUS_ICON_SRC, -1, STATUS_ICON_SRC, -1};
-  for (int y = 0; y < STATUS_ICON_SRC; ++y) {
-    for (int x = 0; x < STATUS_ICON_SRC; ++x) {
-      const int i = y * STATUS_ICON_SRC + x;
-      const int bit = 0x80 >> (i & 7);
-      const auto has = [&](const uint8_t* layer) { return layer && !(layer[i >> 3] & bit); };
-      const bool inked = has(art.ink) || has(art.gray) || has(art.dark);
-      if (!inked) continue;
-      box.left = std::min(box.left, x);
-      box.right = std::max(box.right, x);
-      box.top = std::min(box.top, y);
-      box.bottom = std::max(box.bottom, y);
-    }
-  }
-  if (box.right < 0) box = {0, STATUS_ICON_SRC - 1, 0, STATUS_ICON_SRC - 1};
-  return box;
-}
-
-// Draws an icon at its design size with its glyph's left edge on `x`, centred on the text row. Returns the glyph's
-// width.
-int drawIcon(const GfxRenderer& renderer, const MaskArt& art, const int x, const int rowY) {
-  const InkBox box = inkBox(art);
-  const auto scaled = [](const int v) { return (v * ICON_BOX + STATUS_ICON_SRC / 2) / STATUS_ICON_SRC; };
-  const int glyphW = scaled(box.right + 1) - scaled(box.left);
-  const int iconX = x - scaled(box.left);
-  const int iconY = rowY + ROW / 2 - (scaled(box.top) + scaled(box.bottom + 1)) / 2;
-  drawMaskArt(renderer, art, STATUS_ICON_SRC, iconX, iconY, ICON_BOX, true);
-  return glyphW;
-}
-
 // Top of a text line that puts the digits' ink on `centerY`.
 int textTop(const GfxRenderer& renderer, const int centerY) {
   const auto font = renderer.getFontMap().find(FONT);
@@ -137,43 +97,6 @@ int textWidth(const GfxRenderer& renderer, const char* text) { return renderer.g
 int drawText(const GfxRenderer& renderer, const int x, const int top, const char* text) {
   renderer.drawText(FONT, x, top, text, true, BOLD);
   return textWidth(renderer, text);
-}
-
-// Width of an icon's glyph at its design size (drawIcon's measure, without drawing).
-int iconWidth(const MaskArt& art) {
-  const InkBox box = inkBox(art);
-  const auto scaled = [](const int v) { return (v * ICON_BOX + STATUS_ICON_SRC / 2) / STATUS_ICON_SRC; };
-  return scaled(box.right + 1) - scaled(box.left);
-}
-
-// How full the battery is, from `x` and centred on `centerY`: a small battery filled that far, or a bolt while it
-// charges, and the percentage. Tells it from the book's percentage in the same row. Returns the width; without `draw`
-// it only measures.
-int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const bool draw) {
-  const int percent = std::min<int>(powerManager.getBatteryPercentage(), 100);
-  char text[8];
-  snprintf(text, sizeof(text), "%d%%", percent);
-  int width;
-  if (gpio.isUsbConnected() && percent < 100) {
-    if (draw) drawIcon(r, icon_bolt, x, centerY - ROW / 2);
-    width = iconWidth(icon_bolt) + BOLT_GAP;
-  } else {
-    const auto D = [&r](const int px) { return designToLogical(r, px); };
-    const int w = D(20);
-    const int h = D(11);
-    const int cap = D(2);
-    if (draw) {
-      const int line = std::max(1, D(3) / 2);
-      const int y = centerY - h / 2;
-      r.fillRoundedRect(x, y, w, h, D(3), Color::Black);
-      r.fillRoundedRect(x + line, y + line, w - 2 * line, h - 2 * line, D(2), Color::White);
-      r.fillRect(x + w, centerY - D(2), cap, D(4), true);
-      r.fillRect(x + 2 * line, y + 2 * line, (w - 4 * line) * percent / 100, h - 4 * line, true);
-    }
-    width = w + cap + D(4);
-  }
-  if (draw) drawText(r, x + width, textTop(r, centerY), text);
-  return width + textWidth(r, text);
 }
 
 // The content of a foot, between the side edges.
@@ -247,13 +170,12 @@ int Theme::statusBarReserve(const bool textLane, const int barPx) const {
 int footLineHeight() { return PAD + ROW + PAD; }
 
 int menuFootHeight(const GfxRenderer& r, const std::string& title) {
-  return footLineHeight() + menuTitle(r, 0, title, /*draw=*/false);
+  const int height = titleBlock(r, footSpan(r), 0, 0, title, BOLD, /*draw=*/false);
+  return height > 0 ? PAD + height + PAD : 0;
 }
 
 void menuFoot(const GfxRenderer& r, const int footTop, const std::string& title) {
-  const int y = footTop + PAD;
-  batteryLabel(r, footSpan(r).left, y + ROW / 2, /*draw=*/true);
-  menuTitle(r, y + ROW, title, /*draw=*/true);
+  titleBlock(r, footSpan(r), footTop + PAD, 0, title, BOLD, /*draw=*/true);
 }
 
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot) {
@@ -273,7 +195,6 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
     const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
     const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
     const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
-    batteryLabel(r, span.left, y + ROW / 2, /*draw=*/true);
     int right = span.right;
     if (!foot.right.empty()) right = positionLabel(r, right, y, foot.right) - INFO_ITEM_GAP;
     if (foot.percent >= 0) {
@@ -373,15 +294,14 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
   const int height = statusBarReserve(/*textLane=*/true, sb.progressBarHeightPx) + titleHeight;
   if (!draw) return height;
 
-  // The info line: the battery and clock at the left, the clock, book percentage and page count at the right, laid out
+  // The info line: the clock at the left, or the clock, book percentage and page count at the right, laid out
   // right to left. Items that are off leave no gap.
   const int rowY = barY - ROW_BAR_GAP - titleHeight - ROW;
   const int top = textTop(renderer, rowY + ROW / 2);
   const auto text = [&](const int x, const char* s) { drawText(renderer, x, top, s); };
   char clock[9];
   const bool showClock = clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h);
-  const int left = x0 + batteryLabel(renderer, x0, rowY + ROW / 2, /*draw=*/true) + INFO_ITEM_GAP;
-  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) text(left, clock);
+  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) text(x0, clock);
 
   int right = x1;
   if (sb.showChapterPageCount) {
@@ -472,8 +392,12 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
     const int x = columnX(column++);
     const Rect cell(x, 0, columnX(column) - x, height);
     themeCell(r, cell);
-    drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, cell.x + (cell.width - icon) / 2, centerY - icon / 2, icon,
-                true);
+    if (place == Place::Settings) {
+      drawBatteryGear(r, cell.x + cell.width / 2, centerY);
+    } else {
+      drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, cell.x + (cell.width - icon) / 2, centerY - icon / 2, icon,
+                  true);
+    }
     if (place == here) themeUnderline(r, cell, icon);
     row.place[i] = cell;
     inputfeedback::target(r, cell);
