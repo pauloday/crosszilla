@@ -94,7 +94,7 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
   const int line = D(r, SLIDER_LINE);
   const int centerX = track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
   const int centerY = track.y + track.height - knob / 2;
-  const int top = track.y + D(r, 4);
+  const int top = track.y + D(r, 8);
   const int x = centerX - needle / 2;
   r.fillRect(track.x, centerY - line / 2, track.width, line, true);
   r.fillRoundedRect(centerX - knob / 2, centerY - knob / 2, knob, knob, knob / 2, Color::Black);
