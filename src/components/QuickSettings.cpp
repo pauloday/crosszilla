@@ -168,7 +168,11 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   if (contains(layout.link, x, y)) {
     inputfeedback::show(renderer_, layout.link);
     haptic_feedback::touchAction();
-    Frontlight.setLinked(!Frontlight.isLinked());
+    if (Frontlight.isLinked()) {
+      Frontlight.setOn(false);  // both
+    } else {
+      Frontlight.link();
+    }
     autowarmth::pause();
     tonesChanged_ = lightChanged_ = true;
     return Result::Redraw;

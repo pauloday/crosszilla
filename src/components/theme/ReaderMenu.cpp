@@ -31,11 +31,9 @@ constexpr int ROW_H = 56;
 constexpr int SUB_ROW = 40;  // sub-header first line; the header is this + 8 padding + 1 border
 constexpr int PLATE_RADIUS = 8;
 constexpr int DISABLED_LEVEL = Shade::TERTIARY;    // text/tertiary
-constexpr int SLIDER_PAD_X = 16;  // Figma 255:41841 / 261:54866: 16 left and right, 12 above and below
-constexpr int SLIDER_PAD_Y = 12;
+constexpr int SLIDER_PAD_Y = 12;  // above and below
 constexpr int SLIDER_H = 65;      // 12 + 40 + 12, then the 1 px divider
 constexpr int SLIDER_BUTTON = 40;
-constexpr int SLIDER_GAP = 2;
 
 // Text drawn in ink, then lightened to `level` in gray frames (the gray is in
 // the tint, the same way the subtitles are drawn).
@@ -172,7 +170,7 @@ int readerSubHeaderHeight(const GfxRenderer& r) {
 
 Rect readerBackRect(const GfxRenderer& r, const Rect& header) {
   const int size = readerPx(r, 40);
-  return Rect(header.x + readerPx(r, 8), header.y, size, size);
+  return Rect(header.x, header.y, size, size);  // its narrow arrow starts at the padding
 }
 
 void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, const char* value) {
@@ -185,7 +183,7 @@ void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, co
   centredY(r, TITLE_FONT, text, textX, title, 0, BOLD);
   if (value && *value) {
     const int w = r.getTextWidth(HEADER_VALUE_FONT, value, REGULAR);
-    centredY(r, HEADER_VALUE_FONT, text, rc.x + rc.width - readerPx(r, 12) - w, value, 0, REGULAR);
+    centredY(r, HEADER_VALUE_FONT, text, rc.x + rc.width - readerPx(r, PAD) - w, value, 0, REGULAR);
   }
   themeDottedHLine(r, rc.x, rc.y + rc.height - divider, rc.width, divider);
 }
@@ -193,15 +191,8 @@ void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, co
 int readerSliderHeight(const GfxRenderer& r) { return readerPx(r, SLIDER_H); }
 
 void readerSliderRects(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus) {
-  const int padX = readerPx(r, SLIDER_PAD_X);
-  const int btn = readerPx(r, SLIDER_BUTTON);
-  const int gap = readerPx(r, SLIDER_GAP);
-  const int top = rc.y + readerPx(r, SLIDER_PAD_Y);
-  const int left = rc.x + padX;
-  const int right = rc.x + rc.width - padX;
-  minus = Rect(left, top, btn, btn);
-  plus = Rect(right - btn, top, btn, btn);
-  track = Rect(left + btn + gap, top, (right - btn - gap) - (left + btn + gap), btn);
+  const Rect cells(rc.x, rc.y + readerPx(r, SLIDER_PAD_Y), rc.width, readerPx(r, SLIDER_BUTTON));
+  themeSliderCells(r, cells, minus, track, plus);
 }
 
 // Minus and plus beside the track, which has the static min label at its left
@@ -385,18 +376,18 @@ Rect readerPagerNextRect(const GfxRenderer& r, const Rect& pager, const bool com
   return Rect(pager.x + pager.width - w, pager.y, w, pager.height);
 }
 
-// The title row's own spacing: 8 px to the edge, as left of the back button, and
-// 4 px between a button and its text, as between the back button and the title.
+// Up to the edge, as the back button is, with 4 px between a button and its text.
 Rect readerCompactPagerRect(const GfxRenderer& r, const Rect& header, const char* text) {
   const int h = readerBackRect(r, header).height;
   const int w = 2 * (pagerTargetWidth(r, true) + readerPx(r, 4)) + r.getTextWidth(LABEL_FONT, text, BOLD);
-  return Rect(header.x + header.width - readerPx(r, 8) - w, header.y, w, h);
+  return Rect(header.x + header.width - w, header.y, w, h);
 }
 
 void readerPager(const GfxRenderer& r, const Rect& rc, const char* text, const bool prevEnabled, const bool nextEnabled,
                  const bool compact) {
-  const Rect prev = readerPagerPrevRect(r, rc, compact);
-  const Rect next = readerPagerNextRect(r, rc, compact);
+  // Drawn as the back arrow is, also where the targets are wider.
+  const Rect prev = readerPagerPrevRect(r, rc, /*compact=*/true);
+  const Rect next = readerPagerNextRect(r, rc, /*compact=*/true);
   // Enabled chevron in ink; the end of the run is light gray.
   icon(r, icon_k_back, prev, prevEnabled ? 0 : DISABLED_LEVEL);
   icon(r, icon_k_forward, next, nextEnabled ? 0 : DISABLED_LEVEL);

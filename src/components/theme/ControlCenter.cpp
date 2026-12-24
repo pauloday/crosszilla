@@ -31,7 +31,9 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
 }
 
 constexpr int SWITCH_WIDTH = 40;
-constexpr int SWITCH_GAP = 6;  // to its label
+constexpr int SWITCH_GAP = 6;   // to its icon
+constexpr int EDGE = 16;        // from the side of the screen to a control
+constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
 constexpr int SLIDER_LINE = 3;
 constexpr int SLIDER_DOT_STEP = 7;  // from one dot of the line to the next
 constexpr int SLIDER_KNOB = 12;
@@ -42,21 +44,17 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
 }
 
-int switchWidth(const GfxRenderer& r, const char* label) {
-  return r.getTextWidth(FONT, label, BOLD) + D(r, SWITCH_GAP) + D(r, SWITCH_WIDTH);
-}
+int switchWidth(const GfxRenderer& r) { return D(r, 24 + SWITCH_GAP + SWITCH_WIDTH); }
 
-// The label and the switch, centred in the cell.
-void switchCell(const GfxRenderer& r, const Rect& rc, const char* label, const bool on) {
+// The icon and the switch, in the middle of the cell or, for the last one, against the edge padding.
+void switchCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool on, const bool last) {
   themeCell(r, rc);
-  const int width = D(r, SWITCH_WIDTH);
+  const int width = switchWidth(r);
+  const int x = last ? rc.x + rc.width - D(r, EDGE) - width : rc.x + (rc.width - width) / 2;
+  icon(r, art, Rect(x, rc.y, D(r, 24), rc.height));
   const int height = D(r, 24);
-  const int gap = D(r, SWITCH_GAP);
-  const std::string text = r.truncatedText(FONT, label, rc.width - width - gap, BOLD);
-  const int textWidth = r.getTextWidth(FONT, text.c_str(), BOLD);
-  const int x = rc.x + (rc.width - textWidth - gap - width) / 2;
-  r.drawText(FONT, x, rc.y + (rc.height - r.getLineHeight(FONT)) / 2, text.c_str(), true, BOLD);
-  readerToggle(r, Rect(x + textWidth + gap, rc.y + (rc.height - height) / 2, width, height), on);
+  readerToggle(r, Rect(x + width - D(r, SWITCH_WIDTH), rc.y + (rc.height - height) / 2, D(r, SWITCH_WIDTH), height),
+               on);
 }
 }  // namespace
 
@@ -96,6 +94,13 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, const int contentWidth
   const int line = std::max(1, D(r, 2));
   const int width = std::min(rc.width, contentWidth + D(r, 8));
   r.fillRect(rc.x + (rc.width - width) / 2, rc.y + rc.height - line - D(r, 2), width, line, true);
+}
+
+void themeSliderCells(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus) {
+  const int cell = D(r, 2 * (EDGE + SIGN_WIDTH / 2));
+  minus = Rect(rc.x, rc.y, cell, rc.height);
+  track = Rect(rc.x + cell, rc.y, rc.width - 2 * cell, rc.height);
+  plus = Rect(rc.x + rc.width - cell, rc.y, cell, rc.height);
 }
 
 Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell) {
@@ -152,33 +157,25 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    // Each part gets the width it needs, and the same share of what is left.
-    Rect* const cells[4] = {&layout.battery, &layout.toggle[0], &layout.toggle[1], &layout.link};
-    const int need[4] = {themeBatteryWidth(renderer), switchWidth(renderer, tr(STR_COOL)),
-                         switchWidth(renderer, tr(STR_WARM)), switchWidth(renderer, tr(STR_LINK))};
-    const int spare = width - (need[0] + need[1] + need[2] + need[3]);
+    // The battery and the switches from edge to edge, with the same space between them.
+    Rect* const cells[4] = {&layout.battery, &layout.link, &layout.toggle[0], &layout.toggle[1]};
+    const int edge = D(renderer, EDGE);
+    const int need[4] = {themeBatteryWidth(renderer), switchWidth(renderer), switchWidth(renderer),
+                         switchWidth(renderer)};
+    const int gap = (width - 2 * edge - need[0] - need[1] - need[2] - need[3]) / 3;
     for (int i = 0, x = 0; i < 4; ++i) {
-      const int right = i == 3 ? width : x + need[i] + spare / 4;
+      const int right = i == 3 ? width : x + need[i] + gap + (i == 0 ? edge - gap / 2 : 0);
       *cells[i] = Rect(x, y, right - x, h);
       x = right;
     }
     y += h;
   }
-  // The buttons take a column each, the track the rest. Upright they stand under the icons of the strip.
-  const bool landscape = renderer.getScreenWidth() > renderer.getScreenHeight();
-  const bool paired = landscape && spec.slider[0] && spec.slider[1];  // side by side
-  const int columns = landscape ? 12 : themeColumns();
+  const bool paired = renderer.getScreenWidth() > renderer.getScreenHeight() && spec.slider[0] && spec.slider[1];
   for (int i = 0; i < 2; ++i) {
     if (!spec.slider[i]) continue;
-    const auto cell = [&](const int from, const int to) {
-      const int x = width * from / columns;
-      return Rect(x, y, width * to / columns - x, h);
-    };
-    const int first = paired && i == 1 ? columns / 2 : 0;
-    const int end = paired && i == 0 ? columns / 2 : columns;
-    layout.minus[i] = cell(first, first + 1);
-    layout.track[i] = cell(first + 1, end - 1);
-    layout.plus[i] = cell(end - 1, end);
+    const int left = paired && i == 1 ? width / 2 : 0;  // side by side
+    const int right = paired && i == 0 ? width / 2 : width;
+    themeSliderCells(renderer, Rect(left, y, right - left, h), layout.minus[i], layout.track[i], layout.plus[i]);
     if (!paired || i == 1) y += h;
   }
   if (spec.tileCount > 0) {
@@ -198,9 +195,11 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
     themeCell(renderer, layout.battery);
-    themeBattery(renderer, layout.battery);
-    for (int i = 0; i < 2; ++i) switchCell(renderer, layout.toggle[i], lights[i], state.on[i]);
-    switchCell(renderer, layout.link, tr(STR_LINK), state.linked);
+    const Rect& battery = layout.battery;
+    themeBattery(renderer, Rect(battery.x + D(renderer, EDGE), battery.y, battery.width, battery.height));
+    switchCell(renderer, layout.link, icon_cc_link, state.linked, false);
+    switchCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0], false);
+    switchCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1], true);
   }
   for (int i = 0; i < 2; ++i) {
     if (!spec.slider[i]) continue;

@@ -101,19 +101,19 @@ void drawChevron(const GfxRenderer& r, const Band& band, const int x) {
 }  // namespace
 
 namespace {
-// Figma "Back Button": a 40 px box at x=8 with the 24 px chevron-left; the
-// title text starts 4 px after the box. Returns where the text starts, and
+// A 40 px box at the edge with the 24 px chevron-left, whose narrow arrow starts at the 16 px padding; the
+// title text starts 12 px after the box. Returns where the text starts, and
 // records the tap rect. Without touch there is no box and the text keeps band.x0.
 int drawBackBox(const GfxRenderer& renderer, const Band& band, const bool backButton) {
   if (backButton && gpio.hasTouch()) {
     const int box = D(renderer, CONTENT);
-    const int boxX = band.x0 - D(renderer, 16) + D(renderer, 8);
+    const int boxX = band.x0 - D(renderer, 16);
     const int icon = D(renderer, 24);
     drawMaskArt(renderer, icon_k_back, UI_ICON_SRC, boxX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon,
                 true);
     HeaderBackTapTarget::set(boxX, band.top, box, box);
     inputfeedback::target(renderer, Rect(boxX, band.top, box, box));
-    return boxX + box + D(renderer, 4);
+    return boxX + box + D(renderer, 12);
   }
   HeaderBackTapTarget::clear();
   return band.x0;
@@ -128,9 +128,9 @@ void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* tit
   int textRight = band.x1 - reserveRight;
   if (subtitle && subtitle[0]) {
     const int w = renderer.getTextWidth(SMALL_FONT_ID, subtitle);
-    renderer.drawText(SMALL_FONT_ID, band.x1 - w, band.top + (band.height - renderer.getLineHeight(SMALL_FONT_ID)) / 2,
+    renderer.drawText(SMALL_FONT_ID, band.x1 - D(renderer, 8) - w, band.top + (band.height - renderer.getLineHeight(SMALL_FONT_ID)) / 2,
                       subtitle);
-    textRight -= w + D(renderer, 12);
+    textRight -= D(renderer, 8) + w + D(renderer, 12);
   }
 
   // A status line message goes to the right of the title, or in its place where it needs the room.
@@ -307,7 +307,7 @@ constexpr int CRUMB_SHOWN = 5;  // root, first folder, more, parent, current
 int Theme::breadcrumbBarHeight(const GfxRenderer& r) const { return D(r, CRUMB_BAR); }
 
 void Theme::drawBreadcrumbBar(const GfxRenderer& r, Rect rect, const char* root, const char* path,
-                              BreadcrumbLayout& layout) const {
+                              BreadcrumbLayout& layout, const bool battery) const {
   layout.count = 0;
   themeDottedHLine(r, rect.x, rect.y, rect.width, D(r, 1));
 
@@ -341,7 +341,9 @@ void Theme::drawBreadcrumbBar(const GfxRenderer& r, Rect rect, const char* root,
   int left, top, right, bottom;
   r.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   const int x0 = rect.x + left + D(r, CRUMB_PAD);
-  const int avail = rect.x + rect.width - right - D(r, CRUMB_PAD) - x0;
+  const int end = rect.x + rect.width - right - D(r, CRUMB_PAD);
+  if (battery) themeBattery(r, Rect(x0, rect.y, end - x0, rect.height), /*atRight=*/true);
+  const int avail = end - x0 - (battery ? themeBatteryWidth(r) + D(r, CRUMB_PAD) : 0);
   const int chevron = D(r, CHEVRON);
   const int joint = D(r, CRUMB_GAP) + chevron + D(r, CRUMB_GAP);
   const int more = D(r, CHEVRON);

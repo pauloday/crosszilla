@@ -166,11 +166,13 @@ int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const boo
     if (draw) {
       const int line = std::max(1, D(3) / 2);
       const int y = centerY - (h + cap) / 2 + cap;
-      const int fill = (h - 4 * line) * percent / 100;
+      const int empty = (h - 2 * line) * (100 - percent) / 100;
       r.fillRect(x + (w - D(6)) / 2, y - cap, D(6), cap, true);
       r.fillRoundedRect(x, y, w, h, D(3), Color::Black);
-      r.fillRoundedRect(x + line, y + line, w - 2 * line, h - 2 * line, D(2), Color::White);
-      r.fillRect(x + 2 * line, y + h - 2 * line - fill, w - 4 * line, fill, true);
+      if (empty > 0) {
+        const int radius = std::min(D(2), empty / 2);
+        r.fillRoundedRect(x + line, y + line, w - 2 * line, empty, radius, true, true, false, false, Color::White);
+      }
     }
     width = w + D(BATTERY_GAP);
   }
@@ -250,9 +252,9 @@ int themeBatteryWidth(const GfxRenderer& r) {
   return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, BATTERY_GAP) + textWidth(r, "100%");
 }
 
-void themeBattery(const GfxRenderer& r, const Rect& rc) {
-  const int width = batteryLabel(r, 0, 0, /*draw=*/false);
-  batteryLabel(r, rc.x + (rc.width - width) / 2, rc.y + rc.height / 2, /*draw=*/true);
+void themeBattery(const GfxRenderer& r, const Rect& rc, const bool atRight) {
+  const int x = atRight ? rc.x + rc.width - batteryLabel(r, 0, 0, /*draw=*/false) : rc.x;
+  batteryLabel(r, x, rc.y + rc.height / 2, /*draw=*/true);
 }
 
 int footLineHeight() { return PAD + ROW + PAD; }
@@ -283,6 +285,7 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
     const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
     const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
     const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
+    if (foot.battery) themeBattery(r, Rect(span.left, y, span.right - span.left, ROW));
     int right = span.right;
     if (!foot.right.empty()) right = positionLabel(r, right, y, foot.right) - INFO_ITEM_GAP;
     if (foot.percentText && foot.percent >= 0) {
@@ -464,8 +467,6 @@ int stripPlaces() {
 }
 }  // namespace
 
-int themeColumns() { return stripPlaces(); }
-
 StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool withMessage) {
   using navstrip::Place;
   const auto D = [&r](const int px) { return designToLogical(r, px); };
@@ -473,17 +474,26 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   const int height = stripHeaderHeight(r);
   const int centerY = stripRowTop(r) + D(20);
   const int icon = D(24);
-  const auto columnX = [&](const int column) { return r.getScreenWidth() * column / themeColumns(); };
+  // Upright each place has the same width. On a wide screen the first and the last icon keep the same distance to the
+  // edge, and the others spread between them.
+  const int places = stripPlaces();
+  const int width = r.getScreenWidth();
+  const int first = D(57) / 2;
+  const auto iconX = [&](const int column) { return first + (width - 2 * first) * column / std::max(1, places - 1); };
+  const auto columnX = [&](const int column) {
+    return column <= 0 ? 0 : column >= places ? width : (iconX(column - 1) + iconX(column)) / 2;
+  };
   int column = 0;
   for (int i = 0; i < navstrip::COUNT; ++i) {
     const auto place = static_cast<Place>(i);
     if (!navstrip::available(place)) continue;
-    const int x = columnX(column++);
+    const int x = columnX(column);
+    const int middle = iconX(column++);
     const Rect cell(x, 0, columnX(column) - x, height);
     themeCell(r, cell);
-    drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, cell.x + (cell.width - icon) / 2, centerY - icon / 2, icon,
+    drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - icon / 2, centerY - icon / 2, icon,
                 true);
-    if (place == here) themeUnderline(r, cell, icon);
+    if (place == here) themeUnderline(r, Rect(middle - first, 0, 2 * first, height), icon);
     row.place[i] = cell;
     inputfeedback::target(r, cell);
   }

@@ -338,7 +338,7 @@ class Theme {
   };
   int breadcrumbBarHeight(const GfxRenderer& renderer) const;
   void drawBreadcrumbBar(const GfxRenderer& renderer, Rect rect, const char* root, const char* path,
-                         BreadcrumbLayout& layout) const;
+                         BreadcrumbLayout& layout, bool battery = false) const;
   // A segmented control, in a header under the title row (Book details) or in a band at the foot of the screen. The
   // hooks fill `layout` with the rects they drew; the activity hit-tests and acts.
   static constexpr int SEGMENTED_HEADER_MAX = 4;
@@ -522,6 +522,8 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
 // knob, like a radio dial. `left` and `right` are in ink at the track's ends, white where the needle covers them.
 void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
 // The track in the cell of a grid: lower than the cell, so that tracks in cells above each other stay apart.
+// Minus, track and plus of a slider that fills `rc`, which goes to the sides of the screen or, for two, its middle.
+void themeSliderCells(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus);
 Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell);
 // Where the line of a track is, and the line without gaps from one place of the knob to another (DragLine.h).
 Rect themeSliderLine(const GfxRenderer& r, const Rect& track);
@@ -532,15 +534,14 @@ struct StripRow {
   Rect place[navstrip::COUNT];  // by navstrip::Place; empty for a part this build leaves out
 };
 // The columns of the icon strip, one for each place. On a portrait screen the light sliders share them.
-int themeColumns();
 int stripRowTop(const GfxRenderer& r);
 int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 // `withMessage`: draws the status line message, which takes the place of what it covers while it lasts.
 StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage = true);
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
-// The battery icon and percentage, centred in `rc`.
-void themeBattery(const GfxRenderer& r, const Rect& rc);
+// The battery icon and percentage, at the left or right end of `rc`.
+void themeBattery(const GfxRenderer& r, const Rect& rc, bool atRight = false);
 int themeBatteryWidth(const GfxRenderer& r);  // of a full one
 int footLineHeight();  // one line of text at the foot of the screen
 // `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
@@ -557,6 +558,7 @@ struct TitleFoot {
   // In a menu:
   bool percentText = true;  // `percent` in the info line too, not only as the bar
   bool bar = true;          // false: the bar's place stays empty
+  bool battery = false;     // at the left of the info line
 };
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot);
 void themeTitleFoot(const GfxRenderer& r, int top, const TitleFoot& foot);

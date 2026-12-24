@@ -66,10 +66,10 @@ void HalFrontlight::setPercent(const Tone tone, const int percent) {
   apply();
 }
 
-void HalFrontlight::setLinked(const bool linked) {
-  if (linked) lit = true;
+void HalFrontlight::link() {
+  lit = true;
   Tones tones = selected;
-  tones.linked = linked;
+  tones.linked = true;
   setTones(tones);
 }
 

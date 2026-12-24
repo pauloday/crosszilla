@@ -38,7 +38,7 @@ The wiki opens the last-read article. Its menu provides sections, bookmarks, and
 
 ## Tools and power
 
-Tools includes system, display, controls, library, and network settings. Quick settings show the battery and provide a switch and a brightness slider for the cool and the warm light, a link that gives both the same brightness, Wi-Fi, inversion, and Bluetooth. Auto warmth uses the clock after it has been set.
+Tools includes system, display, controls, library, and network settings. Quick settings show the battery and provide a switch and a brightness slider for the cool and the warm light, a link that turns both on or off at the same brightness, Wi-Fi, inversion, and Bluetooth. Auto warmth uses the clock after it has been set.
 
 The power button sleeps the device while preserving the displayed page and interface state. Hold it to wake the Metalio. Network jobs, active recordings, and incomplete internet results are not resumed after sleep.
 

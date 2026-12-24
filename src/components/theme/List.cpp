@@ -430,7 +430,9 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
   // Trailing icon at the right edge, the value (if any) to its left.
   if (const MaskArt* trailing = iconArt(spec.trailingIcon)) {
     const int size = D(r, ICON);
-    const int x = textRight - size;
+    // The arrow is narrow: its tip, not its box, ends at the padding.
+    const bool arrow = spec.trailingIcon == UIIcon::Next || spec.trailingIcon == UIIcon::NextTertiary;
+    const int x = textRight - size + (arrow ? D(r, 7) : 0);
     drawRowIcon(r, spec.trailingIcon, *trailing, x, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
     textRight = x - D(r, ICON_GAP);
   }

@@ -26,8 +26,8 @@ class HalFrontlight {
 
   void setTones(const Tones& tones);
   void setPercent(Tone tone, int percent);
-  // Turns both on, at the brightness of the brighter one that shines. Unlinked, both stay as they are.
-  void setLinked(bool linked);
+  // Turns both on, at the brightness of the brighter one that shines.
+  void link();
   // Turning one on turns the light on; turning the last one off turns it off. Turning one off ends a link.
   void setToneOn(Tone tone, bool on);
   // On brings back what was on before.

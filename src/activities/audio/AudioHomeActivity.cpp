@@ -287,6 +287,7 @@ TitleFoot AudioHomeActivity::foot(const audio::NowPlaying& np) const {
   if (recording_ == State::Idle && np.state != audio::PlayState::Stopped) return audioui::nowFoot(np);
   foot.inMenu = true;
   foot.bar = false;
+  foot.battery = true;
   switch (recording_) {
     case State::Starting:
       foot.title = tr(STR_NOTES_STARTING);

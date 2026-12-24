@@ -963,7 +963,7 @@ void FileBrowserActivity::drawChrome() {
   crumbs.count = 0;
   if (!hasStrip()) {
     GUI.drawBreadcrumbBar(renderer, Rect{0, footTop(), pageWidth, GUI.breadcrumbBarHeight(renderer)}, tr(STR_SD_CARD),
-                          basepath.c_str(), crumbs);
+                          basepath.c_str(), crumbs, /*battery=*/mode == Mode::Books);
   }
   if (files.empty()) {
     const int top = metrics.topPadding + headerHeight();
@@ -978,7 +978,12 @@ void FileBrowserActivity::drawFooter() {
   const int width = renderer.getScreenWidth();
   const int line = designToLogical(renderer, 1);
   const int top = bottomTop();
-  if (hasStrip()) menuFoot(renderer, footTop(), tr(STR_SD_CARD));
+  if (hasStrip()) {
+    menuFoot(renderer, footTop(), tr(STR_SD_CARD));
+    const int edge = designToLogical(renderer, 16);
+    themeBattery(renderer, Rect(edge, footTop(), width - 2 * edge, renderer.getScreenHeight() - footTop()),
+                 /*atRight=*/true);
+  }
   themeDottedHLine(renderer, 0, top, width, line);
   const struct {
     const MaskArt* icon;
