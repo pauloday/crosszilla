@@ -9,8 +9,8 @@
 namespace navstrip {
 
 // In the order shown, left to right.
-enum class Place : uint8_t { Settings, Files, Recorder, Map, Wiki, Audio, Books };
-constexpr int COUNT = 7;
+enum class Place : uint8_t { Settings, Files, Map, Wiki, Audio, Books };
+constexpr int COUNT = 6;
 constexpr Place NOWHERE = static_cast<Place>(COUNT);  // no icon is marked
 
 // False for a part this build leaves out.

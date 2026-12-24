@@ -6,7 +6,7 @@
 #include "audio/MusicLibrary.h"
 
 // A list opened from the audio home or the player: an artist's albums, an album's songs, a book's chapters, a show's
-// episodes. Header with a back arrow, rows, the now-playing bar.
+// episodes. Header with a back arrow, rows, and what plays at the foot.
 class AudioListActivity final : public AudioRowsActivity {
  public:
   enum class Kind : uint8_t {

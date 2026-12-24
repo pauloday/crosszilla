@@ -47,7 +47,6 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["showBootScreen"] = showBootScreen;
   doc["lastContent"] = static_cast<uint8_t>(lastContent);
   doc["lastRead"] = static_cast<uint8_t>(lastRead);
-  doc["audioTab"] = audioTab;
 }
 
 void CrossPointState::viewing(const Content content) {
@@ -77,6 +76,5 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   };
   lastContent = content("lastContent", openEpubPath.empty() ? Content::None : Content::Book);
   lastRead = content("lastRead", lastContent);
-  audioTab = doc["audioTab"] | static_cast<uint8_t>(0);
   return true;
 }

@@ -547,6 +547,9 @@ struct TitleFoot {
   std::string sub;
   int percent = -1;     // -1: not known, the bar stays empty
   bool inMenu = false;
+  // In a menu:
+  bool percentText = true;  // `percent` in the info line too, not only as the bar
+  bool bar = true;          // false: the bar's place stays empty
 };
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot);
 void themeTitleFoot(const GfxRenderer& r, int top, const TitleFoot& foot);

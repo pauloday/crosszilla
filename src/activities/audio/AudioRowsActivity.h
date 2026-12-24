@@ -9,7 +9,7 @@
 #include "components/OptionPopup.h"
 
 // Base of the audio lists (the audio home and what it opens): themed rows with square pictures, read from the library
-// only for the part of the list on screen, and the now-playing bar at the foot while something is loaded in the player.
+// only for the part of the list on screen, and at the foot what plays, while something is loaded in the player.
 class AudioRowsActivity : public UiListActivity {
  public:
   void onEnter() override;
@@ -44,12 +44,10 @@ class AudioRowsActivity : public UiListActivity {
   virtual void playerChanged() {}
   // From metrics.topPadding down.
   virtual int headerHeight() const;
-  // Space at the foot under the now-playing bar (the audio home's segmented control).
-  virtual int bottomBand() const { return 0; }
-  // The now-playing bar at the foot while something is loaded.
-  virtual bool hasNowBar() const { return true; }
   // Drawn in the list's place when there are no rows.
   virtual void drawEmpty(const Rect& area) {}
+  // A band under the list, above the foot.
+  virtual int bottomBand() const { return 0; }
   virtual void drawBottomBand(const Rect& area) {}
   // Taps outside the rows. True: handled.
   virtual bool handleTap(int x, int y) { return false; }
@@ -67,25 +65,32 @@ class AudioRowsActivity : public UiListActivity {
   uint8_t rowSubtitleLines() const override { return 1; }
   void drawFooter() override;
 
+  // The player's own screen, over this one.
   void openPlayer();
+  // After starting something: the audio screen, which has the controls.
+  void showPlaying();
   // The area between the header and what is at the foot.
   Rect listArea() const;
+  // Reads `count` rows from `first` on, for drawing.
+  void readRows(int first, int count, int coverSize);
+  const Row* row(int index) const;
 
   OptionPopup popup;
   audioart::Maker covers;
 
+  std::vector<freeink::ui::ListItem> items_;  // of the rows read
+
  private:
-  int nowBarHeight() const;
-  void drawNowBar();
-  const Row* row(int index) const;
+  void drawNowFoot();
 
   std::vector<Row> rows_;
-  std::vector<freeink::ui::ListItem> items_;
   int first_ = 0;
   uint32_t playerVersion_ = 0;
   uint32_t playerFace_ = 0;
-  bool barShown_ = false;
-  Rect barHit_;
-  Rect barButton_;
+  uint32_t drawnAt_ = 0;
+  uint32_t drawAgainMs_ = 0;
+  bool footShown_ = false;
+  TitleFoot foot_;  // render task
+  Rect footHit_;
 };
 

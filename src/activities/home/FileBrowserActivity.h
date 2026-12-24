@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "activities/UiListActivity.h"
-#include "components/FloatingButton.h"
 #include "components/OptionPopup.h"
 #include "components/UITheme.h"
 
@@ -83,7 +82,13 @@ class FileBrowserActivity final : public UiListActivity {
   // Breadcrumb bar as last drawn (render task writes, loop task reads).
   Theme::BreadcrumbLayout crumbs;
   Theme::LibraryHeaderLayout stripHits;
-  FloatingButton addButton;
+  // Under the files.
+  enum Tile : int { USB, WIFI, AUDIO, TILES };
+  Rect tiles[TILES];
+  bool handleTileTap();
+  void showAudioSheet();
+  int footTop() const;
+  int bottomTop() const;  // where the files end
 
   // Data loading
   void loadFiles();
@@ -99,4 +104,5 @@ class FileBrowserActivity final : public UiListActivity {
   void onExit() override;
   void render(RenderLock&& lock) override;
   void saveState(JsonObject state) const override;
+  bool repeat(const screenstate::Step& step, const std::string& child) override;
 };

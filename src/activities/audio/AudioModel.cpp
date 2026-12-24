@@ -9,6 +9,7 @@
 #include "AudioUi.h"
 #include "activities/RenderLock.h"
 #include "audio/MusicLibrary.h"
+#include "audio/RecentAudio.h"
 
 namespace audiomodel {
 
@@ -62,6 +63,11 @@ void refreshOpenBook() {
 }
 
 void invalidate() { haveBooks = false; }
+
+bool resumeLast() {
+  audio::recent::Item item;
+  return audio::recent::list(&item, 1) > 0 && audio::recent::resume(item);
+}
 
 bool shuffleLibrary() {
   auto& lib = audio::MusicLibrary::get();

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "audio/AudioOutput.h"
 #include "audio/ListenRules.h"
 #include "components/icons/uiIcons.h"
 #include "components/theme/Theme.h"
@@ -89,6 +90,54 @@ void timeLeft(const uint32_t ms, char* out, const size_t cap) {
 void length(const uint32_t ms, char* out, const size_t cap) {
   audio::rules::lengthLabel(ms / 1000, out, cap, durationWords());
 }
+
+const char* troubleOf(const audio::NowPlaying& np) {
+  if (np.failed && np.outputReady) return tr(STR_AUDIO_CANNOT_PLAY);
+  if (np.outputReady) return nullptr;
+  // Paused since the reader started: the wired output starts with play, and only then finds the headphones.
+  if (np.state == audio::PlayState::Paused && !audio::Output::get().usbHostStarted() &&
+      audio::Player::get().outputRoute() == audio::OutputRoute::Usb) {
+    return nullptr;
+  }
+  return audio::Player::get().outputRoute() == audio::OutputRoute::Usb ? tr(STR_AUDIO_PLUG_IN_HEADPHONES)
+                                                                       : tr(STR_AUDIO_BLUETOOTH_NOT_CONNECTED);
+}
+
+TitleFoot nowFoot(const audio::NowPlaying& np) {
+  TitleFoot foot;
+  foot.inMenu = true;
+  foot.percentText = false;
+  foot.title = np.title;
+  const uint32_t at = std::min(np.positionMs, np.durationMs);
+  if (np.durationMs > 0) {
+    char clock[16];
+    clockLabel(at, clock, sizeof(clock));
+    foot.right = std::string(clock) + "/";
+    clockLabel(np.durationMs, clock, sizeof(clock));
+    foot.right += clock;
+    foot.percent = static_cast<int>(static_cast<uint64_t>(at) * 100 / np.durationMs);
+  }
+  const bool book = np.source == audio::Source::Book;
+  if (const char* trouble = troubleOf(np)) {
+    foot.sub = trouble;
+  } else if (book && np.count > 1) {
+    // The clock is the chapter's; how much of the book is left stands with the chapter.
+    char text[48];
+    snprintf(text, sizeof(text), tr(STR_AUDIO_OF_FORMAT), np.index + 1, np.count);
+    foot.sub = np.chapter[0] ? np.chapter : text;
+    if (np.bookDurationMs > np.bookPositionMs) {
+      timeLeft(audio::rules::listeningLeftMs(np.bookPositionMs, np.bookDurationMs,
+                                             static_cast<uint16_t>(np.speed * 100.0f + 0.5f)),
+               text, sizeof(text));
+      foot.sub += std::string(" \xC2\xB7 ") + text;
+    }
+  } else {
+    foot.sub = np.artist[0] ? np.artist : np.album;
+  }
+  return foot;
+}
+
+uint32_t positionEveryMs(const audio::NowPlaying& np) { return np.durationMs < 10u * 60u * 1000u ? 10000 : 60000; }
 
 bool contains(const Rect& r, const int x, const int y) {
   return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;

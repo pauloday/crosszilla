@@ -21,11 +21,17 @@
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
+#include "activities/audio/AudioFindActivity.h"
+#include "activities/audio/AudioJobs.h"
+#include "activities/audio/AudioTransferActivity.h"
+#include "activities/audio/AudioUi.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
-#include "components/icons/controlCenterIcons.h"
+#include "components/InputFeedback.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
 #include "sync/SyncEngine.h"
 #include "util/BookCacheUtils.h"
@@ -736,13 +742,77 @@ bool FileBrowserActivity::handleStripTap() {
   return true;
 }
 
+bool FileBrowserActivity::handleTileTap() {
+  int x = 0;
+  int y = 0;
+  if (!mappedInput.wasScreenTapped(x, y)) return false;
+  int tile = 0;
+  {
+    RenderLock lock(*this);
+    while (tile < TILES && !audioui::contains(tiles[tile], x, y)) ++tile;
+  }
+  if (tile == TILES) return false;
+  haptic_feedback::touchAction();
+  app.clearTapFlash();
+  switch (tile) {
+    case USB:
+      activityManager.goToUsbDrive();
+      break;
+    case WIFI:
+      activityManager.goToFileTransfer();
+      break;
+    default:
+      showAudioSheet();
+      break;
+  }
+  return true;
+}
+
+void FileBrowserActivity::showAudioSheet() {
+  noteStep({screenstate::Step::Kind::Action, AUDIO, {}});
+  const char* const options[] = {tr(STR_PODCAST_FIND_PODCASTS), tr(STR_PODCAST_UPDATE_ALL),
+                                 tr(STR_AUDIO_FIND_AUDIOBOOKS)};
+  {
+    RenderLock lock(*this);
+    optionPopup.show(tr(STR_AUDIO_GET), options, 3, /*currentIndex=*/-1, [this](const int choice) {
+      std::unique_ptr<Activity> screen;
+      if (choice == 0) {
+        screen = makeUniqueNoThrow<AudioFindActivity>(renderer, mappedInput, AudioFindActivity::What::Podcasts);
+      } else if (choice == 1) {
+        screen = makeUniqueNoThrow<AudioTransferActivity>(renderer, mappedInput, tr(STR_APP_PODCASTS),
+                                                          audiojobs::updateFeeds());
+      } else if (choice == 2) {
+        screen = makeUniqueNoThrow<AudioFindActivity>(renderer, mappedInput, AudioFindActivity::What::Audiobooks);
+      } else {
+        return;
+      }
+      if (!screen) {
+        LOG_ERR("FileBrowser", "OOM: audio screen");
+        return;
+      }
+      startActivityForResult(std::move(screen), [this](const ActivityResult&) {
+        {
+          // It can have made folders.
+          RenderLock lock(*this);
+          loadFiles();
+          nav.follow(listCount());
+        }
+        requestUpdate();
+      });
+    });
+  }
+  requestUpdate();
+}
+
+bool FileBrowserActivity::repeat(const screenstate::Step& step, const std::string& child) {
+  if (step.kind != screenstate::Step::Kind::Action || step.index != AUDIO) return UiListActivity::repeat(step, child);
+  showAudioSheet();
+  return true;
+}
+
 bool FileBrowserActivity::handleCustomInput() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
-  if (addButton.tapped(renderer, mappedInput)) {
-    app.clearTapFlash();
-    activityManager.goToFileTransfer();
-    return true;
-  }
+  if (handleTileTap()) return true;
   if (handleStripTap()) return true;
   if (handleBreadcrumbTap()) return true;
 
@@ -819,8 +889,7 @@ std::string getFileExtension(const std::string& filename) {
 
 void FileBrowserActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getMetrics();
-  const Rect content = UITheme::getContentArea(renderer);
-  const int bottomInset = renderer.getScreenHeight() - (content.y + content.height) + GUI.breadcrumbBarHeight(renderer);
+  const int bottomInset = renderer.getScreenHeight() - bottomTop();
   screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + headerHeight()), 0,
                                                 static_cast<int16_t>(bottomInset), 0});
   fui::ListProps props;
@@ -856,6 +925,19 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   drawRows(screen, props);
 }
 
+// The top folder says where it is with the battery, at the foot, as the menus do. In the other folders the bar with the
+// path is also the way back up.
+int FileBrowserActivity::footTop() const {
+  if (hasStrip()) return renderer.getScreenHeight() - menuFootHeight(renderer, tr(STR_SD_CARD));
+  const Rect content = UITheme::getContentArea(renderer);
+  return content.y + content.height - GUI.breadcrumbBarHeight(renderer);
+}
+
+int FileBrowserActivity::bottomTop() const {
+  if (mode != Mode::Books) return footTop();
+  return footTop() - designToLogical(renderer, CELL_HEIGHT) - designToLogical(renderer, 1);
+}
+
 int FileBrowserActivity::headerHeight() const {
   return hasStrip() ? GUI.libraryHeaderHeight(renderer) : UITheme::getMetrics().headerHeight;
 }
@@ -877,24 +959,37 @@ void FileBrowserActivity::drawChrome() {
     GUI.drawHeader(renderer, band, folderName.c_str());
   }
 
-  // The path bar sits on the bottom edge of the content; an empty folder shows its message
-  // between the header and the bar.
   const Rect content = UITheme::getContentArea(renderer);
-  const int barH = GUI.breadcrumbBarHeight(renderer);
-  const int barY = content.y + content.height - barH;
-  GUI.drawBreadcrumbBar(renderer, Rect{0, barY, pageWidth, barH}, tr(STR_SD_CARD), basepath.c_str(), crumbs);
+  crumbs.count = 0;
+  if (!hasStrip()) {
+    GUI.drawBreadcrumbBar(renderer, Rect{0, footTop(), pageWidth, GUI.breadcrumbBarHeight(renderer)}, tr(STR_SD_CARD),
+                          basepath.c_str(), crumbs);
+  }
   if (files.empty()) {
     const int top = metrics.topPadding + headerHeight();
-    GUI.drawEmptyState(renderer, Rect{content.x, top, content.width, barY - top}, Theme::EmptyIcon::File,
+    GUI.drawEmptyState(renderer, Rect{content.x, top, content.width, bottomTop() - top}, Theme::EmptyIcon::File,
                        mode == Mode::PickFirmware ? tr(STR_NO_BIN_FILES) : tr(STR_NO_FILES_FOUND), nullptr);
   }
 }
 
+// The ways to put something on the card, under the files.
 void FileBrowserActivity::drawFooter() {
-  if (mode == Mode::Books) {
-    const Rect content = UITheme::getContentArea(renderer);
-    const int bar = GUI.breadcrumbBarHeight(renderer);
-    addButton.draw(renderer, Rect{content.x, content.y, content.width, content.height - bar}, &icon_cc_plus);
+  if (mode != Mode::Books) return;
+  const int width = renderer.getScreenWidth();
+  const int line = designToLogical(renderer, 1);
+  const int top = bottomTop();
+  if (hasStrip()) menuFoot(renderer, footTop(), tr(STR_SD_CARD));
+  themeDottedHLine(renderer, 0, top, width, line);
+  const struct {
+    const MaskArt* icon;
+    const char* label;
+  } items[TILES] = {
+      {&icon_k_usb, tr(STR_USB_DRIVE)}, {&icon_k_wifi, tr(STR_WIFI)}, {&icon_k_podcast, tr(STR_AUDIO_GET)}};
+  for (int i = 0; i < TILES; ++i) {
+    const int x = width * i / TILES;
+    tiles[i] = Rect{x, top + line, width * (i + 1) / TILES - x, designToLogical(renderer, CELL_HEIGHT)};
+    menuCell(renderer, tiles[i], items[i].icon, items[i].label);
+    inputfeedback::target(renderer, tiles[i]);
   }
 }
 

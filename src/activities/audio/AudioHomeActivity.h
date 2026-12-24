@@ -1,68 +1,55 @@
 #pragma once
 
-#include "AudioRowsActivity.h"
-#include "components/FloatingButton.h"
+#include "AudioControls.h"
+#include "activities/Activity.h"
+#include "audio/RecentAudio.h"
+#include "components/OptionPopup.h"
+#include "voice/NoteRecorder.h"
 
-// The audio home, the audio icon's other side of the Library: Music, Audiobooks and Podcasts on the segmented
-// control at the foot. Same title row as the Library; its audio icon is a library icon here and goes
-// back.
-class AudioHomeActivity final : public AudioRowsActivity {
+// The audio screen: record, the ways to what is on the card, and the controls of what plays. A tap on what plays, at
+// the foot, opens the player with the rest.
+class AudioHomeActivity final : public Activity {
  public:
-  AudioHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool openPlayerFirst)
-      : AudioRowsActivity("AudioHome", renderer, mappedInput), openPlayerFirst_(openPlayerFirst) {}
+  AudioHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+      : Activity("AudioHome", renderer, mappedInput) {}
 
   void onEnter() override;
   void onExit() override;
+  void loop() override;
   void render(RenderLock&&) override;
-  void saveState(JsonObject state) const override;
-  bool restoreState(JsonObjectConst state) override;
-  bool settle() override;
   bool repeat(const screenstate::Step& step, const std::string& child) override;
+  bool handleHomeGesture() override;
   navstrip::Place place() const override { return navstrip::Place::Audio; }
 
- protected:
-  int listCount() const override;
-  void fillRow(int index, Row& row) override;
-  void activateIndex(int index) override;
-  void onRowLongPress(int index) override;
-  void onBackButton() override;
-  bool handleHomeGesture() override;
-  std::string rowKey(int index) const override;
-  void drawChrome() override;
-  void drawFooter() override;
-  bool handleCustomInput() override;
-  int headerHeight() const override;
-  int bottomBand() const override;
-  void drawBottomBand(const Rect& area) override;
-  void drawEmpty(const Rect& area) override;
-  bool handleTap(int x, int y) override;
-  void playerChanged() override;
-  void work() override;
-  void navigateButtons() override;
-
  private:
-  enum Tab : int { MUSIC, BOOKS, PODCASTS, TAB_COUNT };
-  enum class Load : uint8_t { Waiting, Scanning, Done };
+  enum Tile : int { MUSIC, BOOKS, PODCASTS, RECORDINGS, TILES };
+  static constexpr int PLAYER = TILES;  // the foot, as a step
 
-  void selectTab(int tab);
-  void keepTab() const;
-  void loadTab();
-  void loadMusic();
-  void status(const char* text);
-  void showAddSheet();
-  void updatePodcasts();
-  void openBook(int index);
-  void afterSubScreen();
+  void open(int what);
+  void toggleRecording();
+  void watchRecorder();
+  bool handleTap();
+  void readLast();
+  void say(const char* text);
+  void drawRecord(const Rect& cell);
+  TitleFoot foot(const audio::NowPlaying& np) const;
 
-  int tab_ = MUSIC;
-  freeink::ui::ListNav savedNav_[TAB_COUNT];
-  Load load_[TAB_COUNT] = {};  // Waiting
-  bool openPlayerFirst_;
-  bool drawn_ = false;
-  bool statusOn_ = false;
-  uint32_t statusAt_ = 0;
-  Theme::LibraryHeaderLayout headerHits_;
-  FloatingButton addButton_;
-  Theme::SegmentedHeaderLayout footerHits_;
+  OptionPopup popup_;
+  VolumeKeys keys_;
+  // What was heard last, while nothing is loaded.
+  audio::recent::Item last_;
+  voice::recorder::State recording_ = voice::recorder::State::Idle;
+  uint32_t shownSeconds_ = 0;
+  uint32_t version_ = 0;
+  uint32_t drawnAt_ = 0;
+  uint32_t drawAgainMs_ = 60000;
+
+  struct Hits {
+    Theme::LibraryHeaderLayout header;
+    Rect record;
+    Rect tile[TILES];
+    AudioControls controls;
+    Rect foot;
+  };
+  Hits hits_;
 };
-

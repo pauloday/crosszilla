@@ -7,16 +7,11 @@
 #include <memory>
 
 #include "AudioUi.h"
-#include "HapticFeedback.h"
 #include "NoteActivity.h"
-#include "activities/ActivityManager.h"
-#include "components/icons/controlCenterIcons.h"
+#include "components/UITheme.h"
 #include "voice/Transcriber.h"
 
 namespace {
-// How often the running length is drawn: each is a refresh, so a long recording counts in larger steps.
-constexpr uint32_t COUNT_EACH_SECOND_S = 60;
-constexpr uint32_t LENGTH_EVERY_S = 5;
 constexpr int PROGRESS_STEP = 10;
 }  // namespace
 
@@ -25,85 +20,18 @@ void NotesActivity::onEnter() {
   AudioRowsActivity::onEnter();
 }
 
-void NotesActivity::onExit() {
-  if (voice::recorder::state() == voice::recorder::State::Recording) {
-    voice::recorder::stopAndWait();
-    if (voice::transcriber::ready()) voice::transcriber::add(voice::recorder::path());
-  } else {
-    voice::recorder::stop();
-  }
-  AudioRowsActivity::onExit();
-}
-
-int NotesActivity::headerHeight() const { return GUI.libraryHeaderHeight(renderer); }
-
-void NotesActivity::drawChrome() {
-  const auto& metrics = UITheme::getMetrics();
-  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), headerHeight()},
-                        /*divider=*/true, navstrip::Place::Recorder, headerHits_);
-}
+const char* NotesActivity::headerTitle() const { return tr(STR_NOTES_RECORDINGS); }
 
 void NotesActivity::drawEmpty(const Rect& area) {
   if (stale_) return;  // not read yet
   GUI.drawEmptyState(renderer, area, Theme::EmptyIcon::Podcast, tr(STR_NOTES_EMPTY), tr(STR_NOTES_EMPTY_BODY));
 }
 
-void NotesActivity::drawFooter() {
-  AudioRowsActivity::drawFooter();
-  recordButton_.draw(renderer, listArea(), recordingRows() ? nullptr : &icon_cc_plus);
-}
-
-// Before the rows it floats over.
-bool NotesActivity::handleCustomInput() {
-  if (!popup.isActive()) {
-    if (recordButton_.tapped(renderer, mappedInput)) {
-      app.clearTapFlash();
-      toggleRecording();
-      return true;
-    }
-  }
-  return AudioRowsActivity::handleCustomInput();
-}
-
-bool NotesActivity::handleTap(const int x, const int y) {
-  Theme::LibraryHeaderLayout header;
-  {
-    RenderLock lock(*this);
-    header = headerHits_;
-  }
-  navstrip::Place place;
-  if (!header.placeAt(x, y, place)) return false;
-  haptic_feedback::touchAction();
-  app.clearTapFlash();
-  if (place != navstrip::Place::Recorder) activityManager.goToPlace(place);
-  return true;
-}
-
-int NotesActivity::listCount() const { return recordingRows() + static_cast<int>(notes_.size()); }
+int NotesActivity::listCount() const { return static_cast<int>(notes_.size()); }
 
 void NotesActivity::fillRow(const int index, Row& row) {
-  using voice::recorder::State;
   char text[64];
-  if (index < recordingRows()) {
-    row.icon = UIIcon::Podcast;
-    switch (recording_) {
-      case State::Idle:
-        break;
-      case State::Starting:
-        row.title = tr(STR_NOTES_STARTING);
-        break;
-      case State::Recording:
-        row.title = tr(STR_NOTES_STOP);
-        audioui::clockLabel(shownSeconds_ * 1000, text, sizeof(text));
-        row.value = text;
-        break;
-      case State::Saving:
-        row.title = tr(STR_NOTES_SAVING);
-        break;
-    }
-    return;
-  }
-  const voice::Note& n = notes_[static_cast<size_t>(index - recordingRows())];
+  const voice::Note& n = notes_[static_cast<size_t>(index)];
   row.icon = UIIcon::FileOther;
   row.title = n.opening.empty() ? n.when() : n.opening;
   if (!n.opening.empty()) row.subtitle = n.when() + " \xC2\xB7 ";
@@ -128,32 +56,12 @@ void NotesActivity::say(const char* text) {
 void NotesActivity::activateIndex(const int index) {
   nav.selected = index;
   app.clearTapFlash();
-  if (index < recordingRows()) {
-    toggleRecording();
-  } else {
-    openNote(static_cast<size_t>(index - recordingRows()));
-  }
+  openNote(static_cast<size_t>(index));
 }
 
 void NotesActivity::onRowLongPress(const int index) {
   app.clearTapFlash();
-  if (index >= recordingRows()) noteMenu(static_cast<size_t>(index - recordingRows()));
-}
-
-void NotesActivity::toggleRecording() {
-  using voice::recorder::State;
-  if (voice::recorder::state() != State::Idle) {
-    voice::recorder::stop();
-    return;
-  }
-  if (!voice::recorder::available()) {
-    say(tr(STR_NOTES_NO_MICROPHONE));
-    return;
-  }
-  auto& player = audio::Player::get();
-  if (player.playing()) player.pause();
-  player.releaseMemory();
-  if (!voice::recorder::start(voice::newNotePath())) say(tr(STR_NOTES_NO_MEMORY));
+  noteMenu(static_cast<size_t>(index));
 }
 
 void NotesActivity::openNote(const size_t at) {
@@ -217,49 +125,7 @@ bool NotesActivity::settle() {
 }
 
 std::string NotesActivity::rowKey(const int index) const {
-  return index < recordingRows() ? "recording" : notes_[static_cast<size_t>(index - recordingRows())].path;
-}
-
-void NotesActivity::watchRecorder() {
-  using voice::recorder::State;
-  voice::recorder::onScreen();
-  voice::recorder::prepare();
-  const State now = voice::recorder::state();
-  if (now != recording_) {
-    {
-      RenderLock lock(*this);
-      recording_ = now;
-      shownSeconds_ = 0;
-    }
-    if (now == State::Idle) {
-      stale_ = true;
-      using voice::recorder::Problem;
-      switch (voice::recorder::problem()) {
-        case Problem::None:
-          break;
-        case Problem::NoMicrophone:
-          say(tr(STR_NOTES_NO_MICROPHONE));
-          break;
-        case Problem::Silent:
-          say(tr(STR_NOTES_SILENT));
-          break;
-        case Problem::Card:
-          say(tr(STR_AUDIO_CARD_ERROR));
-          break;
-        case Problem::Memory:
-          say(tr(STR_NOTES_NO_MEMORY));
-          break;
-      }
-      if (voice::transcriber::ready()) voice::transcriber::add(voice::recorder::path());
-    }
-    requestUpdate();
-  }
-  uint32_t seconds = voice::recorder::lengthMs() / 1000;
-  if (seconds > COUNT_EACH_SECOND_S) seconds = seconds / LENGTH_EVERY_S * LENGTH_EVERY_S;
-  if (now == State::Recording && seconds != shownSeconds_) {
-    shownSeconds_ = seconds;
-    requestUpdate();
-  }
+  return notes_[static_cast<size_t>(index)].path;
 }
 
 void NotesActivity::watchTranscriber() {
@@ -293,7 +159,6 @@ void NotesActivity::watchTranscriber() {
 }
 
 void NotesActivity::work() {
-  watchRecorder();
   watchTranscriber();
   if (stale_ && drawn_) readNotes();  // the first frame goes out before the card is read
 }

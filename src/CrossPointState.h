@@ -26,7 +26,6 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   bool showBootScreen = true;
   Content lastContent = Content::None;  // the last one viewed
   Content lastRead = Content::None;     // the same without audio: where the audio screen goes back to
-  uint8_t audioTab = 0;
 
   // Notes what is on screen now, and saves it when it changed.
   void viewing(Content content);

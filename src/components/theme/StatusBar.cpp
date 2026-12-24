@@ -276,7 +276,7 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
     batteryLabel(r, span.left, y + ROW / 2, /*draw=*/true);
     int right = span.right;
     if (!foot.right.empty()) right = positionLabel(r, right, y, foot.right) - INFO_ITEM_GAP;
-    if (foot.percent >= 0) {
+    if (foot.percentText && foot.percent >= 0) {
       const std::string percent = std::to_string(foot.percent) + "%";
       drawText(r, right - textWidth(r, percent.c_str()), textTop(r, y + ROW / 2), percent.c_str());
     }
@@ -286,6 +286,7 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
     if (!foot.right.empty()) positionLabel(r, span.right, footTop + PAD, foot.right);
     pageTitle(r, footTop + PAD, foot.title, /*draw=*/true);
   }
+  if (!foot.bar) return;
   const int width = span.right - span.left;
   progressTrack(r, span.left, barY, width, thickness, width * std::clamp(foot.percent, 0, 100) / 100);
 }

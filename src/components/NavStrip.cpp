@@ -17,8 +17,6 @@ const MaskArt& icon(const Place place) {
       return icon_k_wrench;
     case Place::Files:
       return icon_k_folderOpen;
-    case Place::Recorder:
-      return icon_k_microphone;
     case Place::Map:
       return icon_k_earth;
     case Place::Wiki:

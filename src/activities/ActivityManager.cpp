@@ -19,7 +19,6 @@
 #include "SilentRestart.h"
 #include "audio/AudioHomeActivity.h"
 #include "audio/AudioService.h"
-#include "audio/NotesActivity.h"
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
@@ -386,17 +385,8 @@ void ActivityManager::goToFileBrowser(std::string path) {
   replaceActivity(std::make_unique<FileBrowserActivity>(renderer, mappedInput, std::move(path)));
 }
 
-void ActivityManager::goToRecorder() {
-  auto activity = makeUniqueNoThrow<NotesActivity>(renderer, mappedInput);
-  if (!activity) {
-    LOG_ERR("ACT", "OOM: recorder activity");
-    return;
-  }
-  replaceActivity(std::move(activity));
-}
-
-void ActivityManager::goToAudio(const bool openPlayer) {
-  auto activity = makeUniqueNoThrow<AudioHomeActivity>(renderer, mappedInput, openPlayer);
+void ActivityManager::goToAudio() {
+  auto activity = makeUniqueNoThrow<AudioHomeActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: audio activity");
     return;
@@ -514,9 +504,6 @@ void ActivityManager::goToPlace(const navstrip::Place place) {
       break;
     case Place::Files:
       goToFileBrowser("/");
-      break;
-    case Place::Recorder:
-      goToRecorder();
       break;
     case Place::Map:
       goToMaps();
@@ -733,8 +720,6 @@ bool ActivityManager::openKeptRoot(const std::string& name, const std::string& p
     goToWiki();
   } else if (name == "AudioHome") {
     goToAudio();
-  } else if (name == "Notes") {
-    goToRecorder();
   } else {
     return false;
   }

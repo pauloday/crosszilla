@@ -1,0 +1,164 @@
+#include "AudioControls.h"
+
+#include <Arduino.h>
+#include <I18n.h>
+
+#include <algorithm>
+#include <cstdio>
+
+#include "AudioModel.h"
+#include "AudioUi.h"
+#include "HapticFeedback.h"
+#include "MappedInputManager.h"
+#include "UiFontIds.h"
+#include "components/InputFeedback.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/ReaderMenu.h"
+#include "voice/NoteRecorder.h"
+
+namespace {
+// Design px.
+constexpr int TRANSPORT_HEIGHT = 72;
+constexpr int PLAY_ICON = 48;
+constexpr int ICON = 32;
+
+constexpr int VOLUME_STEP = 5;
+constexpr uint32_t VOLUME_SETTLE_MS = 350;
+
+// How far the round arrows jump.
+int jumpBackSeconds(const audio::Source s) { return s == audio::Source::Podcast ? 15 : 30; }
+constexpr int JUMP_FORWARD_SECONDS = 30;
+}  // namespace
+
+int AudioControls::height(const GfxRenderer& r) {
+  return designToLogical(r, TRANSPORT_HEIGHT) + readerSliderHeight(r);
+}
+
+void AudioControls::draw(const GfxRenderer& r, const audio::NowPlaying& np, const int top, const bool ready) {
+  const auto d = [&r](const int px) { return designToLogical(r, px); };
+  struct Slot {
+    Button button;
+    const MaskArt* art;
+    int seconds;  // written in the arrow
+  };
+  Slot slots[BUTTONS];
+  int count = 0;
+  const bool podcast = np.source == audio::Source::Podcast;
+  const bool book = np.source == audio::Source::Book;
+  const MaskArt& play = np.state == audio::PlayState::Playing ? icon_k_pause : icon_k_play;
+  if (!podcast) slots[count++] = {PREVIOUS, &icon_k_previous, 0};
+  if (podcast || book) slots[count++] = {JUMP_BACK, &icon_k_jumpBack, jumpBackSeconds(np.source)};
+  slots[count++] = {PLAY, &play, 0};
+  if (podcast || book) slots[count++] = {JUMP_FORWARD, &icon_k_jumpForward, JUMP_FORWARD_SECONDS};
+  if (!podcast) slots[count++] = {NEXT, &icon_k_next, 0};
+
+  for (Rect& rc : button_) rc = Rect{0, 0, 0, 0};
+  const int width = r.getScreenWidth();
+  const int height = d(TRANSPORT_HEIGHT);
+  const bool active = np.state != audio::PlayState::Stopped;
+  for (int i = 0; i < count; ++i) {
+    const int x = width * i / count;
+    const Rect cell{x, top, width * (i + 1) / count - x, height};
+    const bool main = slots[i].button == PLAY;
+    const int size = d(main ? PLAY_ICON : ICON);
+    const int ix = cell.x + (cell.width - size) / 2;
+    const int iy = cell.y + (height - size) / 2;
+    if (active || (main && ready)) {
+      MaskArt art = *slots[i].art;
+      if (!art.ink) art.ink = art.dark;  // the play icon has one gray layer: in ink, like the others
+      drawMaskArt(r, art, UI_ICON_SRC, ix, iy, size);
+      button_[slots[i].button] = cell;
+      inputfeedback::target(r, cell);
+    } else {
+      const MaskArt& art = *slots[i].art;
+      drawMaskIcon(r, art.ink ? art.ink : art.dark, UI_ICON_SRC, UI_ICON_SRC, true, ix, iy, size, size, true,
+                   Shade::TERTIARY);
+    }
+    if (slots[i].seconds) {
+      char text[4];
+      snprintf(text, sizeof(text), "%d", slots[i].seconds);
+      const int tw = r.getTextWidth(UI_CAPTION_FONT_ID, text, EpdFontFamily::BOLD);
+      r.drawText(UI_CAPTION_FONT_ID, cell.x + (cell.width - tw) / 2,
+                 cell.y + (height - r.getLineHeight(UI_CAPTION_FONT_ID)) / 2 + d(1), text, true, EpdFontFamily::BOLD);
+    }
+  }
+
+  const Rect slider{0, top + height, width, readerSliderHeight(r)};
+  char volume[8];
+  snprintf(volume, sizeof(volume), "%d%%", np.volume);
+  readerSliderRects(r, slider, minus_, track_, plus_);
+  readerSlider(r, slider, tr(STR_BTN_VOLUME), volume, np.volume * 10, false);
+  inputfeedback::target(r, minus_);
+  inputfeedback::target(r, plus_);
+}
+
+// With nothing loaded, play goes on with what was heard last.
+void AudioControls::togglePlay() {
+  auto& player = audio::Player::get();
+  if (!player.playing()) voice::recorder::stop();
+  if (player.active()) {
+    player.togglePause();
+  } else {
+    audiomodel::resumeLast();
+  }
+}
+
+void AudioControls::press(const Button button) {
+  auto& player = audio::Player::get();
+  switch (button) {
+    case PREVIOUS:
+      player.skip(-1);
+      break;
+    case JUMP_BACK:
+      player.jump(-jumpBackSeconds(player.source()));
+      break;
+    case PLAY:
+      togglePlay();
+      break;
+    case JUMP_FORWARD:
+      player.jump(JUMP_FORWARD_SECONDS);
+      break;
+    case NEXT:
+      player.skip(1);
+      break;
+    default:
+      break;
+  }
+}
+
+bool AudioControls::tap(const int x, const int y) const {
+  using audioui::contains;
+  auto& player = audio::Player::get();
+  for (int i = 0; i < BUTTONS; ++i) {
+    if (!contains(button_[i], x, y)) continue;
+    haptic_feedback::touchAction();
+    press(static_cast<Button>(i));
+    return true;
+  }
+  if (contains(minus_, x, y)) {
+    player.volumeStep(-VOLUME_STEP);
+  } else if (contains(plus_, x, y)) {
+    player.volumeStep(VOLUME_STEP);
+  } else if (contains(track_, x, y)) {
+    player.setVolume((x - track_.x) * 100 / std::max(1, track_.width));
+  } else {
+    return false;
+  }
+  haptic_feedback::touchAction();
+  return true;
+}
+
+bool VolumeKeys::update(const MappedInputManager& input) {
+  using B = MappedInputManager::Button;
+  const uint32_t now = millis();
+  const B keys[2] = {B::Up, B::Down};
+  for (int i = 0; i < 2; ++i) {
+    if (repeats_[i].update(input.wasPressed(keys[i]), input.isPressed(keys[i]), now) != KeyRepeat::Step::None) {
+      audio::Player::get().volumeStep(i == 0 ? VOLUME_STEP : -VOLUME_STEP);
+      changedAt_ = now ? now : 1;
+    }
+  }
+  if (!changedAt_ || now - changedAt_ < VOLUME_SETTLE_MS) return false;
+  changedAt_ = 0;
+  return true;
+}

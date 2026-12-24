@@ -15,9 +15,9 @@ namespace audioart {
 
 // Sizes in design px (designToLogical).
 constexpr int LIST = 48;
-constexpr int PLAYER = 204;       // one line of title and one under it
-constexpr int PLAYER_SMALL = 176;  // a line or two more
-constexpr int PLAYER_LEAST = 144;  // a long title with a chapter line
+constexpr int SHELF = 112;
+constexpr int PLAYER = 144;
+constexpr int SLEEP = 204;
 
 // Panel pixels of a square of `design` px, the size audio::cover wants.
 int panelPixels(const GfxRenderer& r, int design);
