@@ -502,6 +502,11 @@ void themeCell(const GfxRenderer& r, const Rect& rc);
 // Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
 // icon or text in it (`contentWidth`).
 void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
+// The sizes of the dots, in design px. There is no other size on the screens, apart from the 1 px dots of the lines
+// between rows (themeDottedHLine) and the places on the map.
+constexpr int DOT_SMALL = 3;   // of a dotted line; a solid line is as thick
+constexpr int DOT_MEDIUM = 8;  // marks a spot: the open place, the corners of a pressed control, the ends of the chapters
+constexpr int DOT_LARGE = 12;  // a handle: of a slider, of a switch
 // The dots of a slider, also of a switch that is off, along a line as thick as they are (ControlCenter.cpp).
 void themeDots(const GfxRenderer& r, const Rect& line);
 // A slider's track (ControlCenter.cpp): a dotted line, with a knob on it at `permille` (0..1000) and a needle up from the

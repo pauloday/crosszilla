@@ -78,6 +78,7 @@ void HalGPIO::begin() {
 }
 
 void HalGPIO::update() {
+  if (!inputMgr.isTouchPressed()) tapCancelled = false;  // its release has been seen
   inputMgr.update();
   const uint8_t pageButtons = inputMgr.capacitivePageButtonMask();
   capacitivePagePressed = (pageButtons & ~previousCapacitivePageButtons) != 0;
@@ -126,7 +127,7 @@ bool HalGPIO::wasHomeKeyTapped() const { return inputMgr.wasHomeKeyTapped(); }
 bool HalGPIO::wasHomeKeyLongPressed() const { return inputMgr.wasHomeKeyLongPressed(); }
 
 bool HalGPIO::wasTouchTap(float& nx, float& ny) const {
-  return inputMgr.wasTouchTap(nx, ny);
+  return !tapCancelled && inputMgr.wasTouchTap(nx, ny);
 }
 
 bool HalGPIO::wasTouchDown(float& nx, float& ny) const {
@@ -138,14 +139,16 @@ bool HalGPIO::wasTouchReleased() const {
 }
 
 bool HalGPIO::isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const {
-  return inputMgr.isTouchTapCandidate(nx, ny, heldMs);
+  return !tapCancelled && inputMgr.isTouchTapCandidate(nx, ny, heldMs);
 }
 
 bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const {
   return inputMgr.isTouchHeldAt(nx, ny);
 }
 
-bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const { return inputMgr.wasTouchLongPress(nx, ny); }
+bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const {
+  return !tapCancelled && inputMgr.wasTouchLongPress(nx, ny);
+}
 
 void HalGPIO::suppressTouchContact() { inputMgr.suppressTouchContact(); }
 

@@ -47,7 +47,6 @@ constexpr int EDGE = 16;
 constexpr int SCALE_MAX_WIDTH = 96;
 constexpr uint8_t MAX_STREET_NAMES = 10;
 constexpr int MARKER_SIZE = 24;
-constexpr int MARKER_DOT = 8;
 constexpr int PIN_SIZE = 42;  // of the selected place
 // Of the pin in icon_k_map, on its 24 px artboard: its point, and the middle and size of its hole.
 constexpr int PIN_ART = 24;
@@ -1018,7 +1017,7 @@ void OfflineMapActivity::drawMarkers(const View& view) const {
   const Rect area = mapArea();
   const int border = designToLogical(renderer, 2);
   const int radius = designToLogical(renderer, 5);
-  const int dot = designToLogical(renderer, MARKER_DOT);
+  const int dot = designToLogical(renderer, DOT_MEDIUM);
   // Backwards, so that the one a tap finds first is on top.
   for (int i = static_cast<int>(markers_.size()) - 1; i >= 0; --i) {
     const Rect r = markerRect(markers_[i], view);

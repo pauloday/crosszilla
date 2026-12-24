@@ -12,6 +12,7 @@ class HalGPIO {
   bool usbStateChanged = false;
   uint8_t previousCapacitivePageButtons = 0;
   bool capacitivePagePressed = false;
+  bool tapCancelled = false;
 
  public:
   HalGPIO() = default;
@@ -62,6 +63,10 @@ class HalGPIO {
   bool wasTouchReleased() const;
   bool isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const;
   bool isTouchHeldAt(float& nx, float& ny) const;
+  // On the release edge: where the finger was last.
+  bool wasTouchReleasedAt(float& nx, float& ny) const { return inputMgr.wasTouchReleasedAt(nx, ny); }
+  // The current contact is neither a tap nor a long press any more. It can still become a swipe.
+  void cancelTap() { tapCancelled = true; }
   // One-shot long-press, fired by the SDK classifier while the finger is still
   // down (stationary contact held past its threshold). Position = touch-down
   // point. Callers that act on it should suppressTouchContact() so the lift

@@ -8,11 +8,12 @@ class GfxRenderer;
 class MappedInputManager;
 struct Rect;
 
-// The right angles in the corners of a control, from the touch until what the tap started is finished. FeedbackState.h
-// has the rules, docs/ui-feedback.md the ways to use it.
+// The mark in the corners of a control: dots while the finger is on it, right angles with them from the lift until what
+// the tap started is finished. A finger that leaves the control cancels the tap. FeedbackState.h has the rules, docs/ui-feedback.md the ways to use it.
 namespace inputfeedback {
-// Loop task. Paints the press at once; the same rect again keeps its token.
-Token show(const GfxRenderer& renderer, const Rect& rect);
+// Loop task. Paints the press at once; the same rect again keeps its token. The right angles come
+// when the finger is up, or before that when the action starts under it (`acting`, a long press).
+Token show(const GfxRenderer& renderer, const Rect& rect, bool acting = false);
 // Keeps the current press until complete(), for work that goes on after this loop pass.
 Token hold();
 void complete(Token token);  // any task

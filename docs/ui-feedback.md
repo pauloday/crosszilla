@@ -14,10 +14,15 @@ was changed after a device test and has to be looked at again.
 
 ### Interaction feedback
 
-- From the touch until its action is finished a control has a right angle in each corner, 3 design px thick, just inside
-  its touch area. That means "the input was received and is being worked on". They are black, or white on a black
-  control, and take one quick frame. `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it. There is no
-  gray in it: large gray areas come out uneven on the panel.
+- While the finger is on a control, it has a dot in each corner, just inside its touch area. When the finger lifts and the
+  action starts, a right angle is added around each dot, 3 design px thick, with the dot as far inside it as it can be
+  without white between them, and both stay until the action is finished: that means "the input was received and is being worked on". They are black, or white on a black control, and each of the two
+  takes one quick frame. `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it. There is no gray in it:
+  large gray areas come out uneven on the panel.
+- A finger that leaves its control, by more than 20 design px, cancels the tap and the long press, also when it comes back
+  (`MappedInputManager::cancelTap()`). The contact can still be a swipe. The dots go with the frame that the swipe asks
+  for, or after 200 ms with a quick frame of their own. The same happens on a control when the finger moves so far that its
+  lift would be no tap.
 - The panel redraws as little as it can (`EpdiyDriver.cpp`). A press changes only the pixels of its control
   (`GfxRenderer::displayPress()`) and does not hold up the action; where the panel cannot draw it alone, there is no
   mark, never a whole frame for it. Grays that replace ink are pushed straight to their level, which takes 16 phases
@@ -42,9 +47,12 @@ was changed after a device test and has to be looked at again.
   (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
   screens, and the bars of tabs at the bottom of the wiki and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
-  strip a triangle from the top edge of the screen points down at the open place instead (`placePointer()`). The sliders
+  strip a dot above its icon marks the open place instead (`placeDot()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
+- Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
+  open place, the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
+  for a new dot. Only the 1 px dots of the lines between rows and the places on the map are not among them.
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
 - The quick settings are, below the icon strip: a row with a lamp, the cool light (a snowflake), an "&", the warm light
@@ -95,8 +103,10 @@ was changed after a device test and has to be looked at again.
   circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a
   quick frame can draw, with white around them against dark parts of the map.
-  Nothing follows the finger, but a small arrow in the first circle turns to point at it. The quick frames that turn it
-  cannot put back grays, so the map in that circle is black and white until the next whole frame. Letting go inside the
+  Nothing follows the finger, but an arrow head goes around the outside of the first circle, on the side of the finger.
+  It is the same head as that of the straight arrow.
+  The quick frames that turn it cannot put back grays, so the map in the ring that it goes through is black and white
+  until the next whole frame. Letting go inside the
   circle leaves the map where it was. A pinch has the same circle and arrow where each finger landed. It begins when a
   second finger lands, also during a drag, which it ends. The map zooms when both fingers are up. After zooming out, in
   any way, a dotted box shows for a moment what filled the screen before. After a pinch that zooms in, its circles stay
@@ -144,6 +154,7 @@ standalone firmware the project root" (`test/input_feedback`, `test/freeink_sdk`
 ## Device acceptance checklist
 
 - Touch-down gives visible feedback in the exact action area before slow work finishes.
+- The dots show until the lift, and a finger that slides off takes them away without an action.
 - The right angles remain for pending work and clear after success, failure, cancellation, and navigation.
 - No sequence leaves a stuck mark or permanently blocks rendering, including long press, multi-touch, direct control-to-control movement, and late async completion.
 - Targets are large enough, rounded controls look intentional, and both orientations work.

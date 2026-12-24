@@ -13,7 +13,8 @@ class GfxRenderer;
 // on release a straight arrow from it to a second circle, around the finger. It stays until the moved map replaces it. On the moved map the circle stays around the end for a moment: the place that
 // was in the first one is there now. That arrow does not follow the finger, because the quick frames that could keep up
 // cannot put back the grays of the map under it. All of it is gray dots.
-// Until then a small arrow in the first circle turns to point at the finger. The map in that circle has no grays.
+// Until then an arrow head goes around the outside of the first circle, on the side of the finger. The map has no grays
+// in the ring that it goes through.
 // A pinch has the same circle and arrow for each finger. After zooming out, a dotted box shows for a moment what filled the
 // screen before. After a pinch that zoomed in, its circles are there for a moment, enlarged and moved with the map.
 //
@@ -41,7 +42,7 @@ class MapDragMark {
   // False when the framebuffer has the mark already.
   bool draw(GfxRenderer& renderer);
   bool drawn() const { return drawn_; }
-  // Turns the arrows in the circles that are drawn already, and shows them.
+  // Turns the arrow heads around the circles that are drawn already, and shows them.
   void turn(GfxRenderer& renderer);
   // Before the framebuffer is used for something else. With `restore`, the map is back without the mark; false when it
   // has to be drawn again.
@@ -66,7 +67,7 @@ class MapDragMark {
     float angle = 0;  // clockwise from the right
     bool operator==(const Aim& other) const { return shown == other.shown && angle == other.angle; }
   };
-  // The arrow in a circle, and what it covers.
+  // The arrow head outside a circle, and what it covers.
   struct Needle {
     HalMemory::PsramBuffer under;
     size_t bytes = 0;

@@ -36,13 +36,11 @@ constexpr int AND_WIDTH = 14;
 constexpr int RADIO_LINE = 60;
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
-constexpr int SLIDER_LINE = 3;
 constexpr int SLIDER_DOT_STEP = 7;  // from one dot of the line to the next
-constexpr int SLIDER_KNOB = 12;
 constexpr int SLIDER_NEEDLE = 4;
 
 int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
-  const int knob = D(r, SLIDER_KNOB);
+  const int knob = D(r, DOT_LARGE);
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
 }
 
@@ -71,7 +69,7 @@ void bothCell(const GfxRenderer& r, const Rect& cell, const bool on) {
   const Rect rc = ringRect(r, BOTH, cell);
   icon(r, icon_cc_and, rc);
   if (!on) return;
-  const int dot = D(r, SLIDER_LINE);
+  const int dot = D(r, DOT_SMALL);
   const int space = D(r, 3);  // to the icon and the ring
   const int inner = (rc.width - D(r, AND_WIDTH)) / 2 - space;
   const int y = rc.y + (rc.height - dot) / 2;
@@ -159,8 +157,8 @@ void themeDots(const GfxRenderer& r, const Rect& line) {
 }
 
 Rect themeSliderLine(const GfxRenderer& r, const Rect& track) {
-  const int line = D(r, SLIDER_LINE);
-  return Rect(track.x, track.y + track.height - D(r, SLIDER_KNOB) / 2 - line / 2, track.width, line);
+  const int line = D(r, DOT_SMALL);
+  return Rect(track.x, track.y + track.height - D(r, DOT_LARGE) / 2 - line / 2, track.width, line);
 }
 
 void themeSliderFill(const GfxRenderer& r, const Rect& track, const int from, const int to) {
@@ -178,7 +176,7 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
     r.drawText(font, track.x + track.width - pad - r.getTextWidth(font, right, BOLD), y, right, ink, BOLD);
   };
   // The line and the knob on it lie below the text, all inside the track.
-  const int knob = D(r, SLIDER_KNOB);
+  const int knob = D(r, DOT_LARGE);
   const int needle = D(r, SLIDER_NEEDLE);
   const int centerX = sliderKnobX(r, track, permille);
   const int centerY = track.y + track.height - knob / 2;
