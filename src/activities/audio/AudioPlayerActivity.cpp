@@ -282,7 +282,8 @@ void AudioPlayerActivity::render(RenderLock&&) {
   audio::Player::get().snapshot(np);
 
   renderer.clearScreen();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, width, metrics.headerHeight}, tr(STR_AUDIO), nullptr, true);
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, width, metrics.headerHeight}, tr(STR_AUDIO), nullptr,
+                 /*backButton=*/true, /*battery=*/true);
   const int top = metrics.topPadding + metrics.headerHeight;
 
   // From the bottom up: what plays, the controls, the choices. The picture takes the rest.

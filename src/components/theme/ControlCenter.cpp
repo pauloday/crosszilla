@@ -46,11 +46,11 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
 
 int switchWidth(const GfxRenderer& r) { return D(r, 24 + SWITCH_GAP + SWITCH_WIDTH); }
 
-// The icon and the switch, in the middle of the cell or, for the last one, against the edge padding.
-void switchCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool on, const bool last) {
+// The icon and the switch, in the middle of the cell or, for the first one, after the edge padding.
+void switchCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool on, const bool first) {
   themeCell(r, rc);
   const int width = switchWidth(r);
-  const int x = last ? rc.x + rc.width - D(r, EDGE) - width : rc.x + (rc.width - width) / 2;
+  const int x = first ? rc.x + D(r, EDGE) : rc.x + (rc.width - width) / 2;
   icon(r, art, Rect(x, rc.y, D(r, 24), rc.height));
   const int height = D(r, 24);
   readerToggle(r, Rect(x + width - D(r, SWITCH_WIDTH), rc.y + (rc.height - height) / 2, D(r, SWITCH_WIDTH), height),
@@ -157,11 +157,11 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    // The battery and the switches from edge to edge, with the same space between them.
-    Rect* const cells[4] = {&layout.battery, &layout.link, &layout.toggle[0], &layout.toggle[1]};
+    // The switches and the battery from edge to edge, with the same space between them.
+    Rect* const cells[4] = {&layout.link, &layout.toggle[0], &layout.toggle[1], &layout.battery};
     const int edge = D(renderer, EDGE);
-    const int need[4] = {themeBatteryWidth(renderer), switchWidth(renderer), switchWidth(renderer),
-                         switchWidth(renderer)};
+    const int need[4] = {switchWidth(renderer), switchWidth(renderer), switchWidth(renderer),
+                         themeBatteryWidth(renderer)};
     const int gap = (width - 2 * edge - need[0] - need[1] - need[2] - need[3]) / 3;
     for (int i = 0, x = 0; i < 4; ++i) {
       const int right = i == 3 ? width : x + need[i] + gap + (i == 0 ? edge - gap / 2 : 0);
@@ -194,12 +194,11 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
                               const ControlCenterState& state) const {
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
-    themeCell(renderer, layout.battery);
-    const Rect& battery = layout.battery;
-    themeBattery(renderer, Rect(battery.x + D(renderer, EDGE), battery.y, battery.width, battery.height));
-    switchCell(renderer, layout.link, icon_cc_link, state.linked, false);
+    switchCell(renderer, layout.link, icon_cc_link, state.linked, true);
     switchCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0], false);
-    switchCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1], true);
+    switchCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1], false);
+    themeCell(renderer, layout.battery);
+    themeBattery(renderer, layout.battery.y);
   }
   for (int i = 0; i < 2; ++i) {
     if (!spec.slider[i]) continue;

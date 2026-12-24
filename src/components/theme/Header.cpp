@@ -149,8 +149,11 @@ void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* tit
 }  // namespace
 
 void Theme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
-                       const bool backButton) const {
-  drawTitleRow(renderer, drawBand(renderer, rect, 0, true, 4), title, subtitle, backButton, 0);
+                       const bool backButton, const bool battery) const {
+  const Band band = drawBand(renderer, rect, 0, true, 4);
+  if (battery) themeBattery(renderer, stripHeaderHeight(renderer));
+  drawTitleRow(renderer, band, title, subtitle, backButton,
+               battery ? D(renderer, 8) + themeBatteryWidth(renderer) + D(renderer, 12) : 0);
 }
 
 // The reader sub-header's value style (16 SemiBold, secondary gray), ending 16
@@ -307,7 +310,7 @@ constexpr int CRUMB_SHOWN = 5;  // root, first folder, more, parent, current
 int Theme::breadcrumbBarHeight(const GfxRenderer& r) const { return D(r, CRUMB_BAR); }
 
 void Theme::drawBreadcrumbBar(const GfxRenderer& r, Rect rect, const char* root, const char* path,
-                              BreadcrumbLayout& layout, const bool battery) const {
+                              BreadcrumbLayout& layout) const {
   layout.count = 0;
   themeDottedHLine(r, rect.x, rect.y, rect.width, D(r, 1));
 
@@ -341,9 +344,7 @@ void Theme::drawBreadcrumbBar(const GfxRenderer& r, Rect rect, const char* root,
   int left, top, right, bottom;
   r.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   const int x0 = rect.x + left + D(r, CRUMB_PAD);
-  const int end = rect.x + rect.width - right - D(r, CRUMB_PAD);
-  if (battery) themeBattery(r, Rect(x0, rect.y, end - x0, rect.height), /*atRight=*/true);
-  const int avail = end - x0 - (battery ? themeBatteryWidth(r) + D(r, CRUMB_PAD) : 0);
+  const int avail = rect.x + rect.width - right - D(r, CRUMB_PAD) - x0;
   const int chevron = D(r, CHEVRON);
   const int joint = D(r, CRUMB_GAP) + chevron + D(r, CRUMB_GAP);
   const int more = D(r, CHEVRON);

@@ -107,7 +107,6 @@ TitleFoot nowFoot(const audio::NowPlaying& np) {
   TitleFoot foot;
   foot.inMenu = true;
   foot.percentText = false;
-  foot.battery = true;
   foot.title = np.title;
   const uint32_t at = std::min(np.positionMs, np.durationMs);
   if (np.durationMs > 0) {

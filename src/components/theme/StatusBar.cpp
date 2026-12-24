@@ -252,9 +252,9 @@ int themeBatteryWidth(const GfxRenderer& r) {
   return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, BATTERY_GAP) + textWidth(r, "100%");
 }
 
-void themeBattery(const GfxRenderer& r, const Rect& rc, const bool atRight) {
-  const int x = atRight ? rc.x + rc.width - batteryLabel(r, 0, 0, /*draw=*/false) : rc.x;
-  batteryLabel(r, x, rc.y + rc.height / 2, /*draw=*/true);
+void themeBattery(const GfxRenderer& r, const int top) {
+  const int right = r.getScreenWidth() - designToLogical(r, 16);
+  batteryLabel(r, right - batteryLabel(r, 0, 0, /*draw=*/false), top + designToLogical(r, 48) / 2, /*draw=*/true);
 }
 
 int footLineHeight() { return PAD + ROW + PAD; }
@@ -285,7 +285,6 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
     const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
     const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
     const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
-    if (foot.battery) themeBattery(r, Rect(span.left, y, span.right - span.left, ROW));
     int right = span.right;
     if (!foot.right.empty()) right = positionLabel(r, right, y, foot.right) - INFO_ITEM_GAP;
     if (foot.percentText && foot.percent >= 0) {

@@ -188,7 +188,7 @@ class Theme {
   // A tappable back button leads the band (see HeaderBackTapTarget); root
   // screens that own their stack bottom pass backButton = false.
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
-                  bool backButton = true) const;
+                  bool backButton = true, bool battery = false) const;
   // A header with a secondary value at the right of the title row.
   void drawValueHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* value) const;
   // Top of the status row, on every screen.
@@ -338,7 +338,7 @@ class Theme {
   };
   int breadcrumbBarHeight(const GfxRenderer& renderer) const;
   void drawBreadcrumbBar(const GfxRenderer& renderer, Rect rect, const char* root, const char* path,
-                         BreadcrumbLayout& layout, bool battery = false) const;
+                         BreadcrumbLayout& layout) const;
   // A segmented control, in a header under the title row (Book details) or in a band at the foot of the screen. The
   // hooks fill `layout` with the rects they drew; the activity hit-tests and acts.
   static constexpr int SEGMENTED_HEADER_MAX = 4;
@@ -540,8 +540,9 @@ int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage = true);
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
-// The battery icon and percentage, at the left or right end of `rc`.
-void themeBattery(const GfxRenderer& r, const Rect& rc, bool atRight = false);
+// The battery icon and percentage at the right of the row that starts at `top`: the one under the icon strip, so that it
+// has the same place on every screen.
+void themeBattery(const GfxRenderer& r, int top);
 int themeBatteryWidth(const GfxRenderer& r);  // of a full one
 int footLineHeight();  // one line of text at the foot of the screen
 // `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
@@ -558,7 +559,6 @@ struct TitleFoot {
   // In a menu:
   bool percentText = true;  // `percent` in the info line too, not only as the bar
   bool bar = true;          // false: the bar's place stays empty
-  bool battery = false;     // at the left of the info line
 };
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot);
 void themeTitleFoot(const GfxRenderer& r, int top, const TitleFoot& foot);

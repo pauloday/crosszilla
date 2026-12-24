@@ -112,6 +112,7 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Header band, drawn before the app renders. Default paints GUI.drawHeader
   // with headerTitle(); override either for custom chrome.
   virtual const char* headerTitle() const { return nullptr; }
+  virtual bool headerBattery() const { return false; }
   virtual void drawChrome();
   // A band under the list, drawn after the app renders.
   virtual void drawFooter() {}
