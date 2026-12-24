@@ -52,8 +52,8 @@ colors were changed after a device test and have to be looked at again.
   their own brightness. Link turns both on, with one slider that sets them alike, and turns both off. Turning one light
   off ends the link. The light button, or a double tap on Home, turns both off and brings back what was on. Auto warmth
   keeps the brightness of the brighter light and sets the other; a switch or slider pauses it until its next step.
-- The files screen has the battery at the right of its bottom line, the audio screen and the player at the left of the
-  line above the title.
+- The files screen has the battery at the right of its bottom line, the audio screen at the top left, where the quick
+  settings have it, and the player at the left of the line above the title.
 - Texts, switches, the battery, arrows and the minus and plus of a slider start 16 design px from the side of the screen,
   and so do the 24 px boxes of the other icons. An icon that is narrower than its box is moved to fit
   (`themeSliderCells()`, `readerBackRect()`). On a landscape screen two light sliders stand side by side.

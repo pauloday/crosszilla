@@ -284,10 +284,13 @@ void AudioHomeActivity::drawRecord(const Rect& cell) {
 TitleFoot AudioHomeActivity::foot(const audio::NowPlaying& np) const {
   using voice::recorder::State;
   TitleFoot foot;
-  if (recording_ == State::Idle && np.state != audio::PlayState::Stopped) return audioui::nowFoot(np);
+  if (recording_ == State::Idle && np.state != audio::PlayState::Stopped) {
+    foot = audioui::nowFoot(np);
+    foot.battery = false;  // it is at the top
+    return foot;
+  }
   foot.inMenu = true;
   foot.bar = false;
-  foot.battery = true;
   switch (recording_) {
     case State::Starting:
       foot.title = tr(STR_NOTES_STARTING);
@@ -346,6 +349,8 @@ void AudioHomeActivity::render(RenderLock&&) {
 
   hits_.record = Rect{0, top, width, recordHeight};
   drawRecord(hits_.record);
+  // Where the quick settings have it.
+  themeBattery(renderer, Rect{d(16), top, width, d(48)});
   int y = top + recordHeight;
   themeDottedHLine(renderer, 0, y, width, line);
   y += line;
