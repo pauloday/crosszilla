@@ -47,8 +47,8 @@ colors were changed after a device test and have to be looked at again.
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
-- A switch is a black circle on a thin black line, at the right end when it is on, at the left and gray when it is off
-  (`readerToggle()`).
+- A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
+  is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
 - The quick settings are, below the icon strip: a row with three switches with an icon, link (a chain), cool (a
   snowflake) and warm (a flame), and the battery, then a slider for each light that is on (`QuickSettings`). The two
   lights have their own brightness. Link turns both on, with one slider that sets them alike, and turns both off.
