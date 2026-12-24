@@ -327,7 +327,7 @@ void WikiArticleActivity::goToHeading(const int index) {
 }
 
 bool WikiArticleActivity::handleMenu() {
-  const auto choice = menu_.handleInput(*this, mappedInput);
+  const auto choice = menu_.handleInput(mappedInput);
   if (!choice.handled) return menu_.isOpen();
   requestUpdate();
   if (choice.tile >= 0) {

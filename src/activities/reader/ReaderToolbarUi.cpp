@@ -407,12 +407,13 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
     const int quickTop = stripHeaderHeight(r);
     // Turning a light on must not push them out.
     quick = quickTop + QuickSettings::menuMaxHeight(r) + rule <= sheetTop;
-    dimTop = quickTop + (quick ? QuickSettings::menuHeight(r) : 0) + rule;
+    const int room = sheetTop - quickTop - rule;
+    dimTop = quickTop + (quick ? QuickSettings::menuHeight(r, room) : 0) + rule;
     readerPaper(r, ::Rect(0, 0, W, dimTop));
     themeDottedHLine(r, 0, dimTop - rule, W, rule);
     const StripRow row = stripRow(r, sheet_.here);
     if (quick) {
-      quick_.setMenuTop(quickTop);
+      quick_.setMenuPlace(quickTop, room);
       quick_.draw();
     }
     for (int i = 0; i < sheet_.count; ++i) {

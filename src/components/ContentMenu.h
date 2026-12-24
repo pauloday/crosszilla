@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ArduinoJson.h>
 #include <memory>
 #include <string>
 #include <vector>
@@ -7,7 +8,6 @@
 #include "activities/reader/ReaderToolbarUi.h"
 #include "components/NavStrip.h"
 
-class Activity;
 class GfxRenderer;
 class MappedInputManager;
 
@@ -61,7 +61,7 @@ class ContentMenu {
   // A choice leaves the menu open: the host closes it, or goes to another screen.
   // Where an `overContent` sheet starts at its tallest page; logical px.
   int top() const { return top_; }
-  Choice handleInput(Activity& host, MappedInputManager& input);
+  Choice handleInput(MappedInputManager& input);
   void setTileOn(size_t tile, bool on);
   // The page of the open sheet and the cursor on it, for a start that opens it again (ScreenState.h).
   void saveView(JsonObject out) const;

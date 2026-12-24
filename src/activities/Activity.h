@@ -68,6 +68,8 @@ class Activity {
   // The part of the reader this screen belongs to, for the mark on the icon strip; NOWHERE takes it from the screen
   // under it.
   virtual navstrip::Place place() const { return navstrip::NOWHERE; }
+  // What this screen uses Wi-Fi for, for the quick settings; null when it does not.
+  virtual const char* wifiUse() const { return nullptr; }
   // A tap on the icon strip above the title row.
   virtual void leaveFor(navstrip::Place place);
   // The name of the book, area or sound on screen, for the title line of a sleeping reader; empty when the screen's own
@@ -86,7 +88,7 @@ class Activity {
   // Opens the menu this screen draws itself, once settle() is done.
   virtual void restoreMenu(JsonObjectConst state) {}
   // Takes a step again. `child` is the screen it led to, empty for a sheet. Nothing may be changed or started by it.
-  virtual bool repeat(const screenstate::Step& step, const std::string& child);
+  virtual bool repeat(const screenstate::Step& step, const std::string& child) { return false; }
   // Loop task: called where a sheet or a screen is opened, with what repeat() needs to do the same. A choice adds to the
   // steps, everything else starts them anew.
   void noteStep(screenstate::Step step);

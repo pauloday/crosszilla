@@ -1,7 +1,6 @@
 #include "Activity.h"
 
 #include "ActivityManager.h"
-#include "components/QuickSettings.h"
 
 void Activity::onEnter() { LOG_DBG("ACT", "Entering activity: %s", name.c_str()); }
 
@@ -29,10 +28,4 @@ void Activity::finish() { activityManager.popActivity(); }
 void Activity::noteStep(screenstate::Step step) {
   if (step.kind != screenstate::Step::Kind::Choice) steps_.clear();
   steps_.push_back(std::move(step));
-}
-
-bool Activity::repeat(const screenstate::Step& step, const std::string& child) {
-  if (step.kind != screenstate::Step::Kind::Quick) return false;
-  QuickSettings::openScreen(*this, static_cast<QuickSettings::Result>(step.index), renderer, mappedInput);
-  return true;
 }

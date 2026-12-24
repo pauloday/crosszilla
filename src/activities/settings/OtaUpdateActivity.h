@@ -1,5 +1,6 @@
 #pragma once
 
+#include <I18n.h>
 #include <string>
 
 #include "activities/Activity.h"
@@ -40,6 +41,7 @@ class OtaUpdateActivity : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  const char* wifiUse() const override { return tr(STR_CHECK_UPDATES); }
   bool preventAutoSleep() override { return state == State::Running || state == State::Installing; }
   bool skipLoopDelay() override { return true; }  // Prevent power-saving mode
 };

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "components/NavStrip.h"
+#include "components/RadioUse.h"
 #include "components/theme/Shade.h"
 
 class Bitmap;
@@ -232,31 +233,25 @@ class Theme {
   int statusLineFont() const;
   void drawHeaderStatusRow(const GfxRenderer& renderer) const;
 
-  // The battery, light switches and sliders, and quick tiles ("control center"); QuickSettings runs the actions.
-  // Tiles left to right; Bluetooth is last and optional. CC_TILES is the count.
-  enum ControlCenterTile {
-    CC_TILE_WIFI,
-    CC_TILE_BLUETOOTH,
-    CC_TILES
-  };
+  // The battery, light switches and sliders, and what uses the radio ("control center"); QuickSettings runs the actions.
   struct ControlCenterSpec {
     int top = -1;             // where it starts, -1 = under the icon strip
     bool switches = false;    // row with the bulb, the two lights, invert and the battery
     bool slider[2] = {};      // of the cool and the warm light; linked, the first is for both
-    int tileCount = 0;        // 0 = no quick tiles
+    bool radio = false;       // line with what uses the radio now
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
     Rect bulb, toggle[2], link, invert, battery;  // the link lies between the two lights
     Rect minus[2], track[2], plus[2];
-    Rect tile[CC_TILES];
+    Rect radio, radioOff;  // the line, and the X in it
   };
   struct ControlCenterState {
     int percent[2] = {0, 0};
     bool on[2] = {false, false};
     bool linked = false;
+    radiouse::Use radio;
     bool inverted = false;
-    bool tileOn[CC_TILES] = {};
   };
   void layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
                            ControlCenterLayout& layout) const;

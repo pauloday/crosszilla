@@ -172,9 +172,6 @@ bool SettingsListActivity::handleCustomInput() {
   using Quick = QuickSettings::Result;
   const Quick quick = quick_.handleInput(mappedInput);
   if (quick == Quick::Redraw) requestUpdate();
-  if (QuickSettings::opensScreen(quick)) {
-    QuickSettings::openScreen(*this, quick, renderer, mappedInput, [this] { requestUpdate(); });
-  }
   if (quick != Quick::None) return true;
   int x = 0;
   int y = 0;

@@ -212,6 +212,8 @@ struct Peer {
 bool switchOn();
 // The user turned it off: clears the reasons and stops, waiting up to 1 s.
 bool switchOff();
+// Off until a book is opened again, without waiting. The setting stays on.
+void stopForVisit();
 // Connection work while the settings screen is open. True when it changed the Config (a remote
 // being paired linked and became the chosen one): the host saves it.
 bool service();

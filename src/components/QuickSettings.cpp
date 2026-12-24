@@ -1,21 +1,15 @@
 #include "QuickSettings.h"
 
-#include <BlePageTurner.h>
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
-#include <I18n.h>
-#include <Logging.h>
-#include <Memory.h>
 
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
-#include "activities/network/WifiSelectionActivity.h"
 #include "components/DragLine.h"
 #include "components/InputFeedback.h"
-#include "components/StatusLine.h"
+#include "components/RadioUse.h"
 #include "components/UITheme.h"
-#include "network/WifiSwitch.h"
 #include "util/AutoWarmth.h"
 
 namespace {
@@ -24,56 +18,65 @@ bool contains(const Rect& r, const int x, const int y) {
 }
 }  // namespace
 
-Theme::ControlCenterSpec QuickSettings::parts(const int menuTop, const bool cool, const bool warm) {
+Theme::ControlCenterSpec QuickSettings::parts(const int menuTop, const bool cool, const bool warm,
+                                               const bool radio) {
   Theme::ControlCenterSpec spec;
   spec.top = menuTop;
   spec.switches = true;
   spec.slider[HalFrontlight::COOL] = cool;
   spec.slider[HalFrontlight::WARM] = warm;
-  if (menuTop < 0) {
-    spec.tileCount = bleturner::status().compiledIn ? Theme::CC_TILES : Theme::CC_TILES - 1;
+  spec.radio = radio;
+  return spec;
+}
+
+Theme::ControlCenterSpec QuickSettings::partsNow(const GfxRenderer& renderer, const int menuTop, const int menuRoom) {
+  auto spec = parts(menuTop, Frontlight.isToneOn(HalFrontlight::COOL),
+                    Frontlight.isToneOn(HalFrontlight::WARM) && !Frontlight.isLinked(),
+                    radiouse::current().kind != radiouse::Kind::None);
+  if (menuTop >= 0 && spec.radio) {
+    Theme::ControlCenterLayout layout;
+    GUI.layoutControlCenter(renderer, spec, layout);
+    spec.radio = layout.bottom - menuTop <= menuRoom;
   }
   return spec;
 }
 
-Theme::ControlCenterSpec QuickSettings::partsNow(const int menuTop) {
-  return parts(menuTop, Frontlight.isToneOn(HalFrontlight::COOL),
-               Frontlight.isToneOn(HalFrontlight::WARM) && !Frontlight.isLinked());
-}
-
 int QuickSettings::bottom(const GfxRenderer& renderer) {
   Theme::ControlCenterLayout layout;
-  GUI.layoutControlCenter(renderer, partsNow(-1), layout);
+  GUI.layoutControlCenter(renderer, partsNow(renderer, -1, 0), layout);
   return layout.bottom;
 }
 
-int QuickSettings::bottom(const GfxRenderer& renderer, const bool lightsOn) {
+int QuickSettings::bottom(const GfxRenderer& renderer, const bool full) {
   Theme::ControlCenterLayout layout;
-  GUI.layoutControlCenter(renderer, parts(-1, lightsOn, lightsOn), layout);
+  GUI.layoutControlCenter(renderer, parts(-1, full, full, full), layout);
   return layout.bottom;
 }
 
-int QuickSettings::menuHeight(const GfxRenderer& renderer) {
+int QuickSettings::menuHeight(const GfxRenderer& renderer, const int room) {
   Theme::ControlCenterLayout layout;
-  GUI.layoutControlCenter(renderer, partsNow(0), layout);
+  GUI.layoutControlCenter(renderer, partsNow(renderer, 0, room), layout);
   return layout.bottom;
 }
 
 int QuickSettings::menuMaxHeight(const GfxRenderer& renderer) {
   Theme::ControlCenterLayout layout;
-  GUI.layoutControlCenter(renderer, parts(0, true, true), layout);
+  GUI.layoutControlCenter(renderer, parts(0, true, true, false), layout);
   return layout.bottom;
 }
 
 Theme::ControlCenterLayout QuickSettings::shown() const {
   Theme::ControlCenterLayout layout;
   GUI.layoutControlCenter(renderer_,
-                          parts(menuTop_, sliderShown_[HalFrontlight::COOL], sliderShown_[HalFrontlight::WARM]), layout);
+                          parts(menuTop_, sliderShown_[HalFrontlight::COOL], sliderShown_[HalFrontlight::WARM],
+                                radioShown_ != radiouse::Kind::None),
+                          layout);
   return layout;
 }
 
 void QuickSettings::draw() {
-  const auto what = partsNow(menuTop_);
+  auto what = partsNow(renderer_, menuTop_, menuRoom_);
+  const radiouse::Use use = radiouse::current();
   Theme::ControlCenterLayout layout;
   GUI.layoutControlCenter(renderer_, what, layout);
   Theme::ControlCenterState state;
@@ -83,9 +86,9 @@ void QuickSettings::draw() {
     state.percent[i] = Frontlight.tones().level(static_cast<Tone>(i));
   }
   state.linked = Frontlight.isLinked();
-  state.tileOn[Theme::CC_TILE_WIFI] = wifiswitch::isOn();
+  radioShown_ = what.radio ? use.kind : radiouse::Kind::None;
+  state.radio = use;
   state.inverted = SETTINGS.screenInverted != 0;
-  state.tileOn[Theme::CC_TILE_BLUETOOTH] = SETTINGS.ble.enabled != 0;
   GUI.drawControlCenter(renderer_, what, layout, state);
   // The buttons with a ring show no press: the light or the screen changes at once.
   for (int i = 0; i < TONES; ++i) {
@@ -93,9 +96,7 @@ void QuickSettings::draw() {
     inputfeedback::target(renderer_, layout.minus[i]);
     inputfeedback::target(renderer_, layout.plus[i]);
   }
-  for (int i = 0; i < what.tileCount; ++i) {
-    inputfeedback::target(renderer_, layout.tile[i]);
-  }
+  if (what.radio) inputfeedback::target(renderer_, layout.radioOff);
 }
 
 void QuickSettings::setPercent(const int tone, const int percent) {
@@ -122,16 +123,14 @@ void QuickSettings::toggleLight() {
   lightChanged_ = true;
 }
 
+QuickSettings::QuickSettings(GfxRenderer& renderer)
+    : renderer_(renderer), radioVersion_(radiouse::refresh(/*force=*/true)) {}
+
 QuickSettings::~QuickSettings() {
-  inputfeedback::complete(joining_);
   save();
 }
 
 QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input) {
-  if (joining_ != 0 && !wifiswitch::joining()) {
-    inputfeedback::complete(joining_);
-    joining_ = 0;
-  }
   int x = 0;
   int y = 0;
   if (dragging_ >= 0) {
@@ -159,7 +158,11 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
     }
     return Result::None;
   }
-  return input.wasScreenTapped(x, y) ? tapped(x, y) : Result::None;
+  if (input.wasScreenTapped(x, y)) return tapped(x, y);
+  const uint32_t version = radiouse::refresh();
+  if (version == radioVersion_) return Result::None;
+  radioVersion_ = version;
+  return Result::Redraw;
 }
 
 QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
@@ -206,41 +209,14 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
     setPercent(i, Frontlight.tones().level(static_cast<Tone>(i)) + step);
     return Result::Redraw;
   }
-  for (int i = 0; i < Theme::CC_TILES; ++i) {
-    if (!contains(layout.tile[i], x, y)) continue;
-    inputfeedback::show(renderer_, layout.tile[i]);
-    return runTile(i);
+  if (contains(layout.radioOff, x, y)) {
+    inputfeedback::show(renderer_, layout.radioOff);
+    haptic_feedback::touchAction();
+    radiouse::end(radioShown_);
+    radioVersion_ = radiouse::refresh(/*force=*/true);
+    return Result::Redraw;
   }
   return Result::None;
-}
-
-QuickSettings::Result QuickSettings::runTile(const int tile) {
-  haptic_feedback::touchAction();
-  switch (tile) {
-    case Theme::CC_TILE_WIFI:
-      if (wifiswitch::isOn()) {
-        wifiswitch::turnOff();
-        return Result::Redraw;
-      }
-      switch (wifiswitch::turnOn()) {
-        case wifiswitch::Start::NoNetwork:
-          save();
-          return Result::Networks;
-        case wifiswitch::Start::Failed:
-          statusline::set(tr(STR_WIFI_START_FAILED), statusline::Tone::Note, statusline::NOTE_MS);
-          break;
-        default:
-          joining_ = inputfeedback::hold();  // until it is connected, or cannot be
-          break;
-      }
-      return Result::Redraw;
-    default:
-      SETTINGS.ble.enabled = SETTINGS.ble.enabled ? 0 : 1;
-      if (!SETTINGS.ble.enabled) bleturner::switchOff();
-      break;
-  }
-  SETTINGS.saveToFile();
-  return Result::Redraw;
 }
 
 void QuickSettings::save() {
@@ -257,19 +233,4 @@ void QuickSettings::save() {
   if (lightChanged_) SETTINGS.frontlightOn = Frontlight.isOn() ? 1 : 0;
   tonesChanged_ = lightChanged_ = false;
   SETTINGS.saveToFile();
-}
-
-void QuickSettings::openScreen(Activity& host, const Result which, GfxRenderer& renderer, MappedInputManager& input,
-                               std::function<void()> closed) {
-  auto screen = makeUniqueNoThrow<WifiSelectionActivity>(renderer, input);
-  if (!screen) {
-    LOG_ERR("QSET", "OOM: screen");
-    return;
-  }
-  host.noteStep({screenstate::Step::Kind::Quick, static_cast<int32_t>(which), {}});
-  host.startActivityForResult(std::move(screen), [closed = std::move(closed)](const ActivityResult& result) {
-    // The search alone turns the radio on.
-    if (result.isCancelled) wifiswitch::turnOff();
-    if (closed) closed();
-  });
 }

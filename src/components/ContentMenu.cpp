@@ -176,7 +176,7 @@ void ContentMenu::turn(const int delta) {
   ui_->sheet().cursor = -1;
 }
 
-ContentMenu::Choice ContentMenu::handleInput(Activity& host, MappedInputManager& input) {
+ContentMenu::Choice ContentMenu::handleInput(MappedInputManager& input) {
   using B = MappedInputManager::Button;
   Choice choice;
   if (!isOpen()) return choice;
@@ -185,13 +185,6 @@ ContentMenu::Choice ContentMenu::handleInput(Activity& host, MappedInputManager&
   const auto routed = ui_->route(input);
   if (routed.quick != QuickSettings::Result::None) {
     choice.handled = routed.quick != QuickSettings::Result::Used;
-    if (QuickSettings::opensScreen(routed.quick)) {
-      {
-        RenderLock lock;
-        release();
-      }
-      QuickSettings::openScreen(host, routed.quick, renderer_, input);
-    }
     return choice;
   }
   int id = routed.id;

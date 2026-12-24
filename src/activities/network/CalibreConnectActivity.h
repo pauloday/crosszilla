@@ -1,5 +1,6 @@
 #pragma once
 
+#include <I18n.h>
 #include <functional>
 #include <memory>
 #include <string>
@@ -45,6 +46,7 @@ class CalibreConnectActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  const char* wifiUse() const override { return tr(STR_CALIBRE_WIRELESS); }
   bool skipLoopDelay() override { return webServer && webServer->isRunning(); }
   bool preventAutoSleep() override { return webServer && webServer->isRunning(); }
 };

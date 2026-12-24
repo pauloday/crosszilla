@@ -275,7 +275,7 @@ void follow(const uint32_t now) {
 // off; that sleep stays the full one.
 bool wanted() {
   return audio::deviceSupported() && audio::Player::get().playing() &&
-         (!wifiswitch::isOn() || wifiswitch::turnedOn());
+         !wifiswitch::isOn();
 }
 
 bool fromTimeout() { return g.fromTimeout; }
@@ -288,7 +288,6 @@ void enter(const bool fromTimeout) {
     LOG_ERR("AUDIO", "OOM: audio sleep screen");
     return;
   }
-  wifiswitch::turnOff();
   audio::Player& player = audio::Player::get();
   player.saveNow();
   g = State{};

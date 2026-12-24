@@ -1,5 +1,6 @@
 #pragma once
 
+#include <I18n.h>
 #include <functional>
 #include <string>
 
@@ -43,6 +44,7 @@ class AudioTransferActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+  const char* wifiUse() const override { return tr(STR_DOWNLOAD); }
   bool preventAutoSleep() override { return state_ != State::Ended; }
   bool skipLoopDelay() override { return true; }
 
