@@ -176,7 +176,7 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
 QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   const Theme::ControlCenterLayout layout = shown();
   if (y >= layout.bottom) return Result::None;
-  if (contains(layout.bulb, x, y)) return setLight(HalFrontlight::Mode::Linked);
+  if (contains(layout.lamp, x, y)) return setLight(HalFrontlight::Mode::Linked);
   if (contains(layout.invert, x, y)) {
     haptic_feedback::touchAction();
     SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;

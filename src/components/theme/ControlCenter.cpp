@@ -47,7 +47,7 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
 }
 
 // The buttons in the row of the lights, under the icons of the strip.
-enum Column { BULB, COOL, BOTH, WARM, INVERT, COLUMNS };
+enum Column { LAMP, COOL, BOTH, WARM, INVERT, COLUMNS };
 
 Rect columnRect(const GfxRenderer& r, const int column, const int y, const int height) {
   const int x = stripColumnX(r, column);
@@ -204,7 +204,7 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
     // The battery is in the last column, which belongs to the strip (stripRow()).
-    layout.bulb = columnRect(renderer, BULB, y, h);
+    layout.lamp = columnRect(renderer, LAMP, y, h);
     layout.toggle[0] = columnRect(renderer, COOL, y, h);
     layout.both = columnRect(renderer, BOTH, y, h);
     layout.toggle[1] = columnRect(renderer, WARM, y, h);
@@ -233,8 +233,8 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
     // The panel opens over another screen.
-    themeCell(renderer, Rect(0, layout.bulb.y, stripColumnX(renderer, COLUMNS), layout.bulb.height));
-    ringCell(renderer, BULB, layout.bulb, icon_cc_bulb, state.linked);
+    themeCell(renderer, Rect(0, layout.lamp.y, stripColumnX(renderer, COLUMNS), layout.lamp.height));
+    ringCell(renderer, LAMP, layout.lamp, icon_cc_lamp, state.linked);
     ringCell(renderer, COOL, layout.toggle[0], icon_cc_snowflake, state.on[0] && !state.linked);
     ringCell(renderer, WARM, layout.toggle[1], icon_cc_flame, state.on[1] && !state.linked);
     bothCell(renderer, layout.both, state.on[0] && state.on[1] && !state.linked);
