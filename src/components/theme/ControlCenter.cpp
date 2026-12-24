@@ -36,7 +36,9 @@ void iconLevel(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const i
                true, level);
 }
 
-constexpr int SLIDER_HANDLE = 12;  // about one letter
+constexpr int SLIDER_LINE = 3;
+constexpr int SLIDER_KNOB = 12;
+constexpr int SLIDER_NEEDLE = 4;
 constexpr int DISABLED_ICON_LEVEL = Shade::TERTIARY;  // the warmth row while auto warmth is on
 }  // namespace
 
@@ -86,22 +88,20 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
     r.drawText(font, track.x + pad, y, left, ink, BOLD);
     r.drawText(font, track.x + track.width - pad - r.getTextWidth(font, right, BOLD), y, right, ink, BOLD);
   };
-  const int width = D(r, SLIDER_HANDLE);
-  const int x = track.x + (track.width - width) * std::clamp(permille, 0, 1000) / 1000;
-  // The line that the handle slides along, with a gap around the handle.
-  const int line = std::max(1, D(r, 1));
-  const int lineY = track.y + track.height - D(r, 4);
-  const int gap = D(r, 3);
-  r.fillRect(track.x, lineY, track.width, line, true);
-  r.fillRect(x - gap, lineY, width + 2 * gap, line, false);
+  // The line and the knob on it lie below the text, all inside the track.
+  const int knob = D(r, SLIDER_KNOB);
+  const int needle = D(r, SLIDER_NEEDLE);
+  const int line = D(r, SLIDER_LINE);
+  const int centerX = track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
+  const int centerY = track.y + track.height - knob / 2;
+  const int top = track.y + D(r, 4);
+  const int x = centerX - needle / 2;
+  r.fillRect(track.x, centerY - line / 2, track.width, line, true);
+  r.fillRoundedRect(centerX - knob / 2, centerY - knob / 2, knob, knob, knob / 2, Color::Black);
   labels(true);
-  r.fillRoundedRect(x, track.y, width, track.height, width / 2, Color::Black);
-  const int dot = D(r, 4);
-  for (const int dotY : {track.y + dot, track.y + track.height - 2 * dot}) {
-    r.fillRoundedRect(x + (width - dot) / 2, dotY, dot, dot, dot / 2, Color::White);
-  }
+  r.fillRoundedRect(x, top, needle, centerY - top, needle / 2, Color::Black);
   const auto clip = r.getClipRect();
-  r.setClipRect(x, track.y, width, track.height);
+  r.setClipRect(x, track.y, needle, track.height);
   labels(false);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
@@ -160,7 +160,7 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     themeCell(renderer, layout.track[i]);
     themeCell(renderer, layout.plus[i]);
     // Lower than its cell, so that the two tracks stay apart.
-    const int inset = D(renderer, 6);
+    const int inset = D(renderer, 2);
     const Rect tr{layout.track[i].x, layout.track[i].y + inset, layout.track[i].width, layout.track[i].height - 2 * inset};
     const bool locked = i == 1 && state.autoWarmth;
     char value[8];

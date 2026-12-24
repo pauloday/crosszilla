@@ -37,8 +37,8 @@ colors were changed after a device test and have to be looked at again.
   (`themeCell()`) without lines between them. So are the bars of tabs at the bottom of the library, audio, wiki
   and player screens and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
-  (light, font size, margins, volume) have a thin line with a black handle at their value, 12 design px wide with round
-  ends and a hole near each; the text under it is white (`themeSlider()`). The first cell of the strip holds the battery
+  (light, font size, margins, volume) are like a radio dial: a line 3 design px thick, with a 12 design px knob on it at
+  their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`). The first cell of the strip holds the battery
   and the wrench.
 - On a portrait screen the icon strip and the light sliders share their columns (`themeColumns()`): 8, of which the
   battery and wrench take two and every other icon, minus, plus and toggle one. On a landscape screen the strip is 7
