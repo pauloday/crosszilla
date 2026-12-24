@@ -132,6 +132,9 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   for (size_t i = 0; i < std::size(home_button::FIELDS); ++i) {
     doc[home_button::KEYS[i]] = this->*home_button::FIELDS[i];
     doc[shortcut_button::KEYS[i]] = this->*shortcut_button::FIELDS[i];
+    for (size_t key = 0; key < std::size(front_button::FIELDS); ++key) {
+      doc[front_button::KEYS[key][i]] = this->*front_button::FIELDS[key][i];
+    }
   }
 
   // Language -- managed by Settings > System > Language, not in SettingsList.
@@ -351,6 +354,9 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     };
     load(home_button::KEYS[i], home_button::FIELDS[i]);
     load(shortcut_button::KEYS[i], shortcut_button::FIELDS[i]);
+    for (size_t key = 0; key < std::size(front_button::FIELDS); ++key) {
+      load(front_button::KEYS[key][i], front_button::FIELDS[key][i]);
+    }
   }
   if (doc["homeButtonLongPressAction"].isNull() && !doc["longPressMenuFunction"].isNull()) {
     static constexpr HomeButtonAction LEGACY[] = {HomeButtonAction::Sync,       HomeButtonAction::Ignore,

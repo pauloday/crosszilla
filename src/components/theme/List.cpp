@@ -45,6 +45,12 @@ constexpr int HIGHLIGHT_ICON_LEVEL = Shade::INK;      // icon/primary: row icons
 
 const MaskArt* iconArt(const UIIcon icon) {
   switch (icon) {
+    case UIIcon::Number1:
+    case UIIcon::Number2:
+    case UIIcon::Number3:
+    case UIIcon::Number4:
+    case UIIcon::Number5:
+    case UIIcon::Number6:
     case UIIcon::None:
       return nullptr;
     case UIIcon::Folder:
@@ -72,14 +78,6 @@ const MaskArt* iconArt(const UIIcon icon) {
     case UIIcon::Next:
     case UIIcon::NextTertiary:
       return &icon_k_here;
-    case UIIcon::Badge1:
-      return &icon_k_badge1;
-    case UIIcon::Badge2:
-      return &icon_k_badge2;
-    case UIIcon::Badge3:
-      return &icon_k_badge3;
-    case UIIcon::Badge4:
-      return &icon_k_badge4;
     case UIIcon::Bookmark:
       return &icon_k_bookmarks;
     case UIIcon::ClippingRow:
@@ -148,9 +146,14 @@ const MaskArt* iconArt(const UIIcon icon) {
 // their own Figma colors.
 bool ownColors(const UIIcon icon) {
   return icon == UIIcon::WifiSignal100 || icon == UIIcon::WifiSignal66 || icon == UIIcon::WifiSignal33 ||
-         icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::Badge1 || icon == UIIcon::Badge2 ||
-         icon == UIIcon::Badge3 || icon == UIIcon::Badge4 || icon == UIIcon::RadioChecked ||
+         icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::RadioChecked ||
          icon == UIIcon::RadioUnchecked || icon == UIIcon::BookInSeries || icon == UIIcon::Here;
+}
+
+// The digit of a Number icon, which is text and has no mask; 0 for the others.
+char iconDigit(const UIIcon icon) {
+  if (icon < UIIcon::Number1 || icon > UIIcon::Number6) return 0;
+  return static_cast<char>('1' + static_cast<int>(icon) - static_cast<int>(UIIcon::Number1));
 }
 
 void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y, const int size,
@@ -418,13 +421,19 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
     drawRowIcon(r, spec.icon, *art, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
   }
 
+  const char number[2] = {cover ? '\0' : iconDigit(spec.icon), '\0'};
+  if (number[0]) {
+    const int box = twoLine ? 2 * pad + D(r, ICON) : body;
+    r.drawText(FONT, row.x + pad, row.y + (box - r.getLineHeight(FONT)) / 2, number, true, BOLD);
+  }
+
   // The marked row's icon; the other rows keep its column free, so that the titles line up.
   if (const MaskArt* mark = iconArt(spec.mark)) {
     const int size = D(r, ICON);
     drawRowIcon(r, spec.mark, *mark, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
   }
 
-  const int textX = row.x + textInset(r, art != nullptr || spec.markColumn, cover, spec.squareCover) +
+  const int textX = row.x + textInset(r, art != nullptr || number[0] || spec.markColumn, cover, spec.squareCover) +
                     (spec.child ? D(r, CHILD_INDENT) : 0);
   int textRight = row.x + row.width - pad;
   if (spec.toggle) {
@@ -501,62 +510,70 @@ void Theme::drawStrongButton(const GfxRenderer& r, const Rect& rect, const char*
 }
 
 namespace {
-// One badge by a button: on the art's right or left, its centre at a fraction of the art's height.
-struct DeviceBadge {
-  const MaskArt* art;
-  bool right;
+// One number by a button: on the art's right or left, its centre at a fraction of the art's height, or below the art,
+// its centre at a fraction of the art's width.
+struct DeviceNumber {
+  enum class Side : uint8_t { Left, Right, Below };
+  Side side;
   float fraction;
 };
-// Figma "Button mapping": the device drawing at its natural size in design px, its gap to the area
-// edge, the badge gaps to the art, and the badges.
+// Figma "Button mapping": the device drawing at its natural size in design px, its gaps to the area
+// edges, the gap between the art and the numbers, and the numbers, from 1.
 struct DeviceArt {
   const PackedMask* mask;
   float artW, artH;
-  float padY;
-  float leftGap, rightGap;
-  DeviceBadge badges[4];
+  float padTop, padBottom;  // the lower one holds the numbers below the art
+  float gap;
+  DeviceNumber numbers[6];
 };
-// 293:9696: 1 shortcut, 2 volume, 3 power (right side), 4 home (left of the button).
+// 293:9696: 1 shortcut, 2 volume, 3 power (right side), 4 home (left of the button), 5 and 6 the keys right of it
+// (below).
 constexpr DeviceArt kDeviceArt = {&kButtonDeviceMask,
                                   123.4f,
                                   205.6f,
-                                  41.7f,
-                                  9.5f,
-                                  7.1f,
-                                  {{&icon_k_deviceBadge1, true, 0.235f},
-                                   {&icon_k_deviceBadge2, true, 0.459f},
-                                   {&icon_k_deviceBadge3, true, 0.658f},
-                                   {&icon_k_deviceBadge4, false, 0.930f}}};
+                                  12.0f,
+                                  30.0f,
+                                  8.0f,
+                                  {{DeviceNumber::Side::Right, 0.235f},
+                                   {DeviceNumber::Side::Right, 0.459f},
+                                   {DeviceNumber::Side::Right, 0.658f},
+                                   {DeviceNumber::Side::Left, 0.930f},
+                                   {DeviceNumber::Side::Below, 0.569f},
+                                   {DeviceNumber::Side::Below, 0.804f}}};
 }  // namespace
 
-// Button mapping: the device drawing with a badge by each button, centred in `area`, then the 1 design
+// Button mapping: the device drawing with a number by each button, centred in `area`, then the 1 design
 // px divider above the rows at the bottom of `area`. The drawing scales to fill the area (within the
-// width); the badges keep their size and gap to the art, at the same fraction of its height, so they
+// width); the numbers keep their size and gap to the art, at the same fraction of its height, so they
 // follow the buttons.
 void Theme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
   const DeviceArt& d = kDeviceArt;
   const float k = static_cast<float>(D(r, 1000)) / 1000.0f;  // logical px per design px
   const auto L = [k](const float px) { return static_cast<int>(lroundf(px * k)); };
-  constexpr float BADGE = ICON;
   constexpr float SIDE_PAD = 16.0f;
-  const float leftExtra = BADGE + d.leftGap;
-  const float rightExtra = d.rightGap + BADGE;
+  const int lineH = r.getLineHeight(FONT);
+  const float sideExtra = d.gap + static_cast<float>(r.getTextWidth(FONT, "4", BOLD)) / k;
   themeDottedHLine(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1));
   const float availH = static_cast<float>(area.height - D(r, 1));
-  float f = (availH / k - 2 * d.padY) / d.artH;
-  const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - leftExtra - rightExtra) / d.artW;
+  float f = (availH / k - d.padTop - d.padBottom) / d.artH;
+  const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - 2 * sideExtra) / d.artW;
   if (fWidth < f) f = fWidth;
   if (f <= 0.2f) return;
   const int artW = L(d.artW * f);
   const int artH = L(d.artH * f);
-  const int blockW = artW + L(leftExtra + rightExtra);
-  const int artX = area.x + (area.width - blockW) / 2 + L(leftExtra);
-  const int artY = area.y + (static_cast<int>(availH) - artH) / 2;
+  const int artX = area.x + (area.width - artW) / 2;
+  const int artY = area.y + L(d.padTop) + (static_cast<int>(availH) - L(d.padTop + d.padBottom) - artH) / 2;
   drawPackedMask(r, *d.mask, artX, artY, artW, artH);
-  const int size = D(r, ICON);
-  for (const DeviceBadge& b : d.badges) {
-    const int x = b.right ? artX + artW + L(d.rightGap) : artX - L(d.leftGap) - size;
-    const int y = artY + static_cast<int>(lroundf(b.fraction * artH)) - size / 2;
-    drawMaskArt(r, *b.art, UI_ICON_SRC, x, y, size);
+  char digit[2] = "1";
+  for (const DeviceNumber& number : d.numbers) {
+    const int w = r.getTextWidth(FONT, digit, BOLD);
+    int x = artX + static_cast<int>(lroundf(number.fraction * artW)) - w / 2;
+    int y = artY + artH + L(d.gap) / 2;
+    if (number.side != DeviceNumber::Side::Below) {
+      x = number.side == DeviceNumber::Side::Right ? artX + artW + L(d.gap) : artX - L(d.gap) - w;
+      y = artY + static_cast<int>(lroundf(number.fraction * artH)) - lineH / 2;
+    }
+    r.drawText(FONT, x, y, digit, true, BOLD);
+    ++digit[0];
   }
 }

@@ -99,10 +99,12 @@ enum UIIcon {
   WifiSignal33,
   Lock,    // trailing mark of an encrypted network
   Next,    // trailing right-pointing triangle
-  Badge1,  // Button mapping: numbered badge of a row
-  Badge2,
-  Badge3,
-  Badge4,
+  Number1,  // Button mapping: the number of a row, drawn as text
+  Number2,
+  Number3,
+  Number4,
+  Number5,
+  Number6,
   RadioChecked,  // option rows of a full-screen choice list
   RadioUnchecked,
   SettingsPlugins,
