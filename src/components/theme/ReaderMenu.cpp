@@ -324,8 +324,10 @@ void readerToggle(const GfxRenderer& r, const Rect& rc, const bool on) {
   const int line = std::max(1, readerPx(r, 3));  // as the line of a slider
   const int knob = readerPx(r, 18);
   r.fillRoundedRect(rc.x, rc.y + (rc.height - line) / 2, rc.width, line, line / 2, Color::Black);
-  r.fillRoundedRect(on ? rc.x + rc.width - knob : rc.x, rc.y + (rc.height - knob) / 2, knob, knob, knob / 2,
-                    Color::Black);
+  const int x = on ? rc.x + rc.width - knob : rc.x;
+  const int y = rc.y + (rc.height - knob) / 2;
+  r.fillRoundedRect(x, y, knob, knob, knob / 2, Color::Black);
+  if (!on) r.tintGray(x, y, knob, knob, Shade::SECONDARY);
 }
 
 void readerRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const MaskArt* trailing,
