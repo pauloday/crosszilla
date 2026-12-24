@@ -19,6 +19,8 @@ colors were changed after a device test and have to be looked at again.
   means "the input was received and is being worked on". Each of the two is one quick frame. A white
   control turns light gray (level 5) with its text and icon in black, a black one dark gray (level 10) with them in white.
   `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it.
+  Both have the same gray: the frame that fills the control drives the outline again as well (`redrivePressGray()` in
+  `EpdiyDriver.cpp`), because a gray that is left alone darkens while the panel is scanned.
 - The panel redraws as little as it can (`EpdiyDriver.cpp`). A press changes only the pixels of its control
   (`GfxRenderer::displayPress()`) and does not hold up the action; where the panel cannot draw it alone, there is no
   gray, never a whole frame for it. Grays that replace ink are pushed straight to their level, which takes 16 phases
@@ -38,15 +40,16 @@ colors were changed after a device test and have to be looked at again.
   and player screens and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
   (light, font size, margins, volume) are like a radio dial: a line 3 design px thick, with a 12 design px knob on it at
-  their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`). The first cell of the strip holds the battery
-  and the wrench.
-- On a portrait screen the icon strip and the light sliders share their columns (`themeColumns()`): 8, of which the
-  battery and wrench take two and every other icon, minus, plus and toggle one. On a landscape screen the strip is 7
-  equal cells, with nothing but the icons and the battery, and the two sliders stand side by side in 12 columns.
+  their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
+- On a portrait screen the icon strip and the light sliders share their columns (`themeColumns()`): 7, one for every
+  icon, minus, plus and toggle. On a landscape screen the strip is the same 7 cells and the two sliders stand side by
+  side in 12 columns.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the light sliders, the page, its
-  tiles, and title and progress. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets,
-  which need the page above them, have no strip. A sleeping reader that keeps the page has its title and "Off" in
-  the same place, white on black.
+  tiles, a line with the battery and progress, and the title below that. A title that is too long for one line goes on
+  below it. The book and the wiki article always have a progress bar at the very bottom, in the same style: the thickness
+  set in the reader's status bar settings is for both. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets, which need the page
+  above them, have no strip.
+  A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line
   along their edge sets them apart.
 - A quick frame could draw only black and white, so a gray press on white paper did not show on the panel.

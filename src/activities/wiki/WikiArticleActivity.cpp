@@ -61,7 +61,7 @@ Rect WikiArticleActivity::textArea() const {
   const Rect content = UITheme::getContentArea(renderer);
   const int side = designToLogical(renderer, SIDE);
   const int top = content.y + designToLogical(renderer, ABOVE_TEXT);
-  int bottom = renderer.getScreenHeight() - titleFootHeight({});
+  int bottom = renderer.getScreenHeight() - titleFootHeight(renderer, foot());
   return Rect{content.x + side, top, content.width - 2 * side, bottom - top};
 }
 
@@ -75,8 +75,9 @@ void WikiArticleActivity::open(const Place& place) {
   links_.clear();
   title_.clear();
   openedAt_ = millis();
-  const Rect area = textArea();
-  failed_ = !archive_->reader().title(place.article, title_) ||
+  const bool titled = archive_->reader().title(place.article, title_);
+  const Rect area = textArea();  // depends on the title
+  failed_ = !titled ||
             !pages_.begin(renderer, archive_->reader(), place.article, area.width, area.height);
   if (failed_) {
     pages_.clear();
@@ -261,6 +262,7 @@ void WikiArticleActivity::openMenu() {
     RenderLock lock(*this);
     const auto& headings = pages_.headings();
     sheet.titleFoot = foot();
+    sheet.titleFoot.inMenu = true;
     if (!headings.empty()) {
       sheet.tiles.push_back({&icon_k_list, tr(STR_WIKI_INDEX)});
       const uint8_t top = topLevel();
@@ -274,10 +276,7 @@ void WikiArticleActivity::openMenu() {
       }
       // Before the first heading there is no section to name, so the page stays.
       if (section > 0) sheet.titleFoot.right = std::to_string(section) + "/" + std::to_string(sections);
-      if (current >= 0) {
-        sheet.titleFoot.sub = headings[current].title;
-        if (const int done = percent(); done >= 0) sheet.titleFoot.subRight = std::to_string(done) + "%";
-      }
+      if (current >= 0) sheet.titleFoot.sub = headings[current].title;
     }
   }
   bookmarkTile_ = sheet.tiles.size();
@@ -492,5 +491,5 @@ void WikiArticleActivity::drawPage() {
     LOG_ERR("WIKI", "Cannot read page %d", page_);
   }
   const TitleFoot shown = foot();
-  themeTitleFoot(renderer, renderer.getScreenHeight() - titleFootHeight(shown), shown);
+  themeTitleFoot(renderer, renderer.getScreenHeight() - titleFootHeight(renderer, shown), shown);
 }

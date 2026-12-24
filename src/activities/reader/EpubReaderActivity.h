@@ -323,8 +323,8 @@ class EpubReaderActivity final : public ReaderActivity {
   // What a page shows besides its text: the bookmark corner and a note.
   void renderStatusBar() const;
   // The status bar, at the foot of the menu.
-  void drawStatusBar(const char* note) const;
-  static int menuStatusBarHeight();
+  // Returns its height; without `draw` it only measures.
+  int menuStatusBar(bool draw) const;
   bool loadSpineEnds() const;
   void loadChapterMarks() const;
   // Book page and page count, estimated from the chapters laid out so far;
