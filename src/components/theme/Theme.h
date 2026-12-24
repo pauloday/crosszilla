@@ -540,7 +540,7 @@ int footLineHeight();  // one line of text at the foot of the screen
 int menuFootHeight(const GfxRenderer& r, const std::string& title);
 void menuFoot(const GfxRenderer& r, int top, const std::string& title);
 // The title of a text, `right` at the other end, over a progress bar. In a menu the battery, `percent` and `right` have
-// a line of their own above the title, and `sub` is indented below it. A long title takes more lines.
+// a line of their own above the title, and `sub` is below it. A long title takes more lines.
 struct TitleFoot {
   std::string title;
   std::string right;

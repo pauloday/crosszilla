@@ -35,6 +35,7 @@ constexpr int BOLT_GAP = 3;     // 2, bolt to the percentage
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
 // Under a text (themeTitleFoot) and in the foot of a menu.
 constexpr int FOOT_LINE_GAP = 5;  // 4
+constexpr int INFO_ITEM_GAP = 24;  // 18, between the items of a menu's info line
 constexpr int INFO_GAP = 8;       // 6, a menu's info line to the title below it
 constexpr int FOOT_BAR_GAP = 8;   // 6
 constexpr int FOOT_BAR = 1;       // thickness, as progressBarHeightPx: 3 Figma px
@@ -206,9 +207,7 @@ int menuTitle(const GfxRenderer& r, const int top, const std::string& title, con
 
 // The section below the title.
 int menuSection(const GfxRenderer& r, const int top, const std::string& section, const bool draw) {
-  FootSpan span = footSpan(r);
-  span.left += HEADER_PAD;
-  return titleBlock(r, span, top, FOOT_LINE_GAP, section, EpdFontFamily::REGULAR, draw);
+  return titleBlock(r, footSpan(r), top, FOOT_LINE_GAP, section, EpdFontFamily::REGULAR, draw);
 }
 
 // The title at the foot of a page, beside the page number. The page is laid out above it before its number is known, so
@@ -255,7 +254,7 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
   const auto atRight = [&](const std::string& text) {
     const int x = right - textWidth(r, text.c_str());
     drawText(r, x, top, text.c_str());
-    right = x - ITEM_GAP;
+    right = x - INFO_ITEM_GAP;
   };
   if (!foot.right.empty()) atRight(foot.right);
   if (foot.inMenu) {
@@ -364,7 +363,7 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
   const auto text = [&](const int x, const char* s) { drawText(renderer, x, top, s); };
   char clock[9];
   const bool showClock = clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h);
-  const int left = x0 + batteryLabel(renderer, x0, rowY + ROW / 2, /*draw=*/true) + ITEM_GAP;
+  const int left = x0 + batteryLabel(renderer, x0, rowY + ROW / 2, /*draw=*/true) + INFO_ITEM_GAP;
   if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) text(left, clock);
 
   int right = x1;
@@ -390,14 +389,14 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
     text(slashX, "/");
     renderer.tintGray(slashX, rowY, slashW, ROW, SLASH_LEVEL);
     text(curX, cur);
-    right = curX - ITEM_GAP;
+    right = curX - INFO_ITEM_GAP;
   }
   if (sb.showBookProgressPercent) {
     char percent[8];
     snprintf(percent, sizeof(percent), "%.0f%%", bookProgress);
     const int x = right - textWidth(renderer, percent);
     text(x, percent);
-    right = x - ITEM_GAP;
+    right = x - INFO_ITEM_GAP;
   }
   if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_RIGHT) {
     text(right - textWidth(renderer, clock), clock);
