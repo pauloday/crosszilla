@@ -126,6 +126,8 @@ class ActivityManager {
   std::string contentTitle() const;
   // The part of the reader the current screen belongs to.
   navstrip::Place place() const;
+  // The open screen that uses Wi-Fi says for what; null when none does.
+  const char* wifiUse() const;
   bool goToSleep(bool fromTimeout = false);
   void goToBoot();
   void goToFullScreenMessage(std::string message, EpdFontFamily::Style style = EpdFontFamily::REGULAR,

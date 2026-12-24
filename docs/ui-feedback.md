@@ -62,13 +62,18 @@ colors were changed after a device test and have to be looked at again.
 - The battery lies on its side with the percentage inside, white over the filled part; a bolt is before it while it
   charges. It has one place, at the right of the row under the icon strip (`themeBattery()`): in the quick settings,
   on the files and audio screens, in their lists and in the player.
+- While the radio is on, the quick settings have a line under the sliders: what uses it (an open screen for Wi-Fi, the
+  headphones, or the page turner), when it goes off by itself, and an X that ends it (`RadioUse`). Only one of the three
+  runs at a time, so there is one line at most, and none when the radio is off. The X closes the screen that uses Wi-Fi;
+  the page turner stays off until a book is opened. A menu over a book, map or article leaves the line out when there
+  is no room for it above the sheet.
 - Texts, switches, the battery, arrows and the minus and plus of a slider start 16 design px from the side of the screen,
   and so do the 24 px boxes of the other icons. An icon that is narrower than its box is moved to fit
   (`themeSliderCells()`, `readerBackRect()`). On a landscape screen two light sliders stand side by side.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings without tiles, the
   page, its tiles, a line with the progress, and the title below that. A title that is too long for one line goes on
   below it. The book and the wiki article always have a progress bar at the very bottom, in the same style: the thickness
-  set in the reader's status bar settings is for both. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets, which need the page
+  set in the reader's status bar settings is for both. The invert tile is on the main settings screen. The text settings sheets, which need the page
   above them, have no strip.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line

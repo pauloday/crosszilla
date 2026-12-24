@@ -79,6 +79,7 @@
 #include "components/UITheme.h"
 #include "components/theme/Theme.h"
 #include "fontIds.h"
+#include "network/WifiSwitch.h"
 #include "sync/SyncEngine.h"
 #include "util/BookmarkUtil.h"
 #include "util/ButtonNavigator.h"
@@ -1865,14 +1866,14 @@ void EpubReaderActivity::beginLoanTimeSync() {
   }
   startActivityForResult(std::move(wifi), [this](const ActivityResult& result) {
     if (result.isCancelled || WiFi.status() != WL_CONNECTED) {
+      wifiswitch::turnOff();
       finish();
       return;
     }
     statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK), statusline::Tone::Working, statusline::Where::Reader);
     const bool synced = trustedtime::syncNow(5000);
     statusline::clear();
-    WiFi.disconnect(false);
-    delay(30);
+    wifiswitch::turnOff();
     if (!synced) {
       // Reopening would hit the same unverified-time refusal: offer a retry.
       const char* options[2] = {I18N.get(StrId::STR_RETRY), I18N.get(StrId::STR_OK_BUTTON)};
@@ -4323,19 +4324,6 @@ void EpubReaderActivity::leaveFor(const navstrip::Place place) {
   Activity::leaveFor(place);
 }
 
-// Over the menu; closing it returns to the sheet it was opened from.
-void EpubReaderActivity::openQuickSettingsScreen(const QuickSettings::Result which) {
-  const Overlay from = overlay.load();
-  overlay = Overlay::None;
-  discardOverlayPage();
-  {
-    RenderLock lock;  // that screen paints the framebuffer
-    settleOverlayRefresh();
-  }
-  QuickSettings::openScreen(*this, which, renderer, mappedInput, [this, from] { openReaderMenu(from); });
-  noteStep({screenstate::Step::Kind::Quick, static_cast<int32_t>(which), std::to_string(static_cast<int>(from))});
-}
-
 bool EpubReaderActivity::handleLightPanelGesture() {
   if (isAtEndOfBook()) return false;
   return overlay != Overlay::None || handleHomeGesture();
@@ -4635,7 +4623,6 @@ void EpubReaderActivity::handleOverlayInput() {
   const auto routed = toolbarUi->route(mappedInput);
   if (routed.quick != QuickSettings::Result::None) {
     if (routed.quick == QuickSettings::Result::Redraw) repaintOverlay();
-    if (QuickSettings::opensScreen(routed.quick)) openQuickSettingsScreen(routed.quick);
     return;
   }
   if (routed.id == ReaderToolbarUi::kDismiss) {
@@ -4905,12 +4892,6 @@ bool EpubReaderActivity::restoreState(const JsonObjectConst state) {
 bool EpubReaderActivity::repeat(const screenstate::Step& step, const std::string& child) {
   using Kind = screenstate::Step::Kind;
   if (!epub) return false;
-  if (step.kind == Kind::Quick) {
-    // Closing that screen goes back to the sheet it was opened from.
-    overlay = static_cast<Overlay>(std::clamp(atoi(step.what.c_str()), 0, static_cast<int>(Overlay::StatusBarOption)));
-    openQuickSettingsScreen(static_cast<QuickSettings::Result>(step.index));
-    return true;
-  }
   if (step.kind != Kind::Action) return false;
   if (step.index == STEP_XRAY) return openXRayFor(step.what);
   if (step.index == STEP_LOOKUP) {

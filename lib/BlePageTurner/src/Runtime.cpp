@@ -621,6 +621,8 @@ bool switchOff() {
   return detail::suspend(1000);
 }
 
+void stopForVisit() { detail::stopForIdle(); }
+
 bool service() {
   port::poll();
   if (pairing.addr[0] == '\0' || !port::connected() ||

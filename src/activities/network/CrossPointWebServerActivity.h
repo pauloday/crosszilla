@@ -1,5 +1,6 @@
 #pragma once
 
+#include <I18n.h>
 #include <functional>
 #include <memory>
 #include <string>
@@ -75,6 +76,7 @@ class CrossPointWebServerActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  const char* wifiUse() const override { return tr(STR_FILE_TRANSFER); }
   bool skipLoopDelay() override { return webServer && webServer->isRunning(); }
   bool preventAutoSleep() override { return webServer && webServer->isRunning(); }
 };

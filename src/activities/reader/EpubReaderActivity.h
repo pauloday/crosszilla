@@ -268,7 +268,6 @@ class EpubReaderActivity final : public ReaderActivity {
   void activateMenuId(int id);
   void menuBack();
   void repaintOverlay();
-  void openQuickSettingsScreen(QuickSettings::Result which);
   void runMenuLeaf(EpubReaderMenuActivity::MenuAction action);
   void selectSheetOption(int option);
   void commitSliderDraft();

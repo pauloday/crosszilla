@@ -35,6 +35,7 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
 constexpr int LIGHT_CELL = 54;  // of a light, and of the link between the two
 constexpr int LIGHT_RING = 38;
 constexpr int LIGHT_RING_DOTS = 16;  // about as far apart as those of a line
+constexpr int RADIO_LINE = 60;
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
 constexpr int SLIDER_LINE = 3;
@@ -82,6 +83,24 @@ void linkCell(const GfxRenderer& r, const Rect& rc, const bool linked) {
   const int y = rc.y + (rc.height - dot) / 2;
   themeDots(r, Rect(rc.x - from + space, y, length, dot));
   themeDots(r, Rect(rc.x + rc.width + from - space - length, y, length, dot));
+}
+
+// What uses the radio, under it when it goes off, and an X that ends it.
+void radioLine(const GfxRenderer& r, const Rect& rc, const Rect& off, const radiouse::Use& use) {
+  themeCell(r, rc);
+  const int iconCell = D(r, 2 * (EDGE + 12));
+  const MaskArt& art = use.kind == radiouse::Kind::Wifi         ? icon_k_wifi
+                       : use.kind == radiouse::Kind::Headphones ? icon_cc_headphones
+                                                                : icon_cc_pageTurner;
+  icon(r, art, Rect(rc.x, rc.y, iconCell, rc.height));
+  icon(r, icon_k_x, off);
+  const int x = rc.x + D(r, EDGE + 24 + 12);
+  const int room = off.x - x;
+  const int height = r.getLineHeight(FONT);
+  const int detailHeight = r.getLineHeight(UI_SMALL_FONT_ID);
+  const int y = rc.y + (rc.height - height - detailHeight) / 2;
+  r.drawText(FONT, x, y, r.truncatedText(FONT, use.name.c_str(), room, BOLD).c_str(), true, BOLD);
+  r.drawText(UI_SMALL_FONT_ID, x, y + height, r.truncatedText(UI_SMALL_FONT_ID, use.detail.c_str(), room).c_str());
 }
 }  // namespace
 
@@ -208,8 +227,13 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
     themeSliderCells(renderer, Rect(left, y, right - left, h), layout.minus[i], layout.track[i], layout.plus[i]);
     if (!paired || i == 1) y += h;
   }
+  if (spec.radio) {
+    layout.radio = Rect(0, y, width, D(renderer, RADIO_LINE));
+    const int cell = D(renderer, 2 * (EDGE + 12));  // the X as far from the side as the icon
+    layout.radioOff = Rect(width - cell, y, cell, layout.radio.height);
+    y += layout.radio.height;
+  }
   if (spec.tileCount > 0) {
-    // Without Bluetooth the other two stretch to fill the row (Figma comment on the auto warmth panel, 17 Dec).
     const int side = D(renderer, CELL_HEIGHT);
     for (int i = 0; i < spec.tileCount; ++i) {
       const int left = width * i / spec.tileCount;
@@ -247,12 +271,10 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     icon(renderer, icon_cc_plus, layout.plus[i]);
   }
 
-  const char* labels[CC_TILES] = {tr(STR_WIFI), tr(STR_INVERT), tr(STR_BLUETOOTH)};
-  // A radio that is off is gray, hollow (Wi-Fi) or crossed out (Bluetooth), and its cell has no line.
-  const MaskArt wifiOff{icon_wifiOff.gray, nullptr, nullptr};
-  const MaskArt bluetoothOff{icon_bluetoothOff.gray, nullptr, nullptr};
-  const MaskArt tileIcon[CC_TILES] = {state.tileOn[CC_TILE_WIFI] ? icon_k_wifi : wifiOff, icon_cc_inverted,
-                                      state.tileOn[CC_TILE_BLUETOOTH] ? icon_bluetooth : bluetoothOff};
+  if (spec.radio) radioLine(renderer, layout.radio, layout.radioOff, state.radio);
+
+  const char* labels[CC_TILES] = {tr(STR_INVERT)};
+  const MaskArt tileIcon[CC_TILES] = {icon_cc_inverted};
   for (int i = 0; i < spec.tileCount; ++i) {
     menuCell(renderer, layout.tile[i], &tileIcon[i], labels[i], state.tileOn[i]);
   }

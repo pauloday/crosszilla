@@ -28,13 +28,6 @@ bool FrontlightPanelActivity::handleHomeGesture() {
   return true;
 }
 
-bool FrontlightPanelActivity::repeat(const screenstate::Step& step, const std::string&) {
-  if (step.kind != screenstate::Step::Kind::Quick) return false;
-  QuickSettings::openScreen(*this, static_cast<QuickSettings::Result>(step.index), renderer, mappedInput,
-                            [this] { finish(); });
-  return true;
-}
-
 void FrontlightPanelActivity::loop() {
   using Result = QuickSettings::Result;
   if (!looped_) {
@@ -43,10 +36,6 @@ void FrontlightPanelActivity::loop() {
   }
   const Result result = quick_.handleInput(mappedInput);
   if (result == Result::Redraw) requestUpdate();
-  if (QuickSettings::opensScreen(result)) {
-    // Back from there closes the panel too, so the screen below repaints whole.
-    QuickSettings::openScreen(*this, result, renderer, mappedInput, [this] { finish(); });
-  }
   if (result != Result::None) return;
 
   int x = 0;
@@ -88,8 +77,8 @@ void FrontlightPanelActivity::loop() {
 void FrontlightPanelActivity::render(RenderLock&&) {
   const int top = UITheme::getMetrics().topPadding;
   if (!belowPixels_) {
-    const int from = QuickSettings::bottom(renderer, /*lightsOn=*/false);
-    below_ = Rect(0, from, renderer.getScreenWidth(), QuickSettings::bottom(renderer, /*lightsOn=*/true) - from);
+    const int from = QuickSettings::bottom(renderer, /*full=*/false);
+    below_ = Rect(0, from, renderer.getScreenWidth(), QuickSettings::bottom(renderer, /*full=*/true) - from);
     const size_t bytes = renderer.getRegionByteSize(below_.x, below_.y, below_.width, below_.height);
     belowPixels_ = HalMemory::allocatePsram(bytes);
     if (belowPixels_) {

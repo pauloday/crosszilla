@@ -24,8 +24,7 @@ struct Step {
     Row,        // a tap on row `index` of a list
     LongPress,  // a long press on it
     Action,     // something of the screen's own: its number is the screen's
-    Quick,      // a screen of the quick settings
-    Choice      // option `index` of the sheet that the steps before opened
+    Choice = 4  // option `index` of the sheet that the steps before opened
   };
   Kind kind = Kind::Row;
   int32_t index = 0;

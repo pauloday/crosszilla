@@ -451,6 +451,12 @@ navstrip::Place ActivityManager::place() const {
   return navstrip::Place::Settings;  // Tools leads to every other screen
 }
 
+const char* ActivityManager::wifiUse() const {
+  const char* use = currentActivity ? currentActivity->wifiUse() : nullptr;
+  for (auto it = stackActivities.rbegin(); !use && it != stackActivities.rend(); ++it) use = (*it)->wifiUse();
+  return use;
+}
+
 bool ActivityManager::goToSleep(bool fromTimeout) {
   auto sleep = std::make_unique<SleepActivity>(renderer, mappedInput, contentTitle(), fromTimeout);
   auto* screen = sleep.get();

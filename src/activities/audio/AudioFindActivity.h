@@ -1,5 +1,6 @@
 #pragma once
 
+#include <I18n.h>
 #include <memory>
 #include <string>
 #include <vector>
@@ -22,6 +23,7 @@ class AudioFindActivity final : public AudioRowsActivity {
   void onEnter() override;
   void onExit() override;
   void render(RenderLock&&) override;
+  const char* wifiUse() const override { return tr(STR_AUDIO_GET); }
   void saveState(JsonObject state) const override;
   bool restoreState(JsonObjectConst state) override;
   bool preventAutoSleep() override { return busy_; }

@@ -23,6 +23,5 @@ class FrontlightPanelActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool repeat(const screenstate::Step& step, const std::string& child) override;
   bool handleHomeGesture() override;
 };

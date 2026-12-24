@@ -27,6 +27,7 @@ class CatalogActivity : public UiListActivity {
   void onEnter() override;
   void onExit() override;
   void render(RenderLock&& lock) override;
+  const char* wifiUse() const override { return tr(STR_DOWNLOAD); }
 
  protected:
   using UiListActivity::UiListActivity;
