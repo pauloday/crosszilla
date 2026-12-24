@@ -29,7 +29,6 @@ namespace {
 constexpr int TITLE_FONT = UI_12_FONT_ID;
 constexpr int PILL_FONT = UI_10_FONT_ID;  // Medium 14 as bold, like the status bar
 constexpr auto BOLD = EpdFontFamily::BOLD;
-constexpr int DIVIDER_LEVEL = Shade::DIVIDER;  // border/subtle
 constexpr int VALUE_LEVEL = Shade::SECONDARY;  // text/secondary
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
@@ -59,7 +58,7 @@ Band drawBand(const GfxRenderer& r, const Rect& rect, const int belowDesign, con
 
   const int bottom = rect.y + rect.height;
   const int divider = D(r, 1);
-  if (withDivider) themeGrayFill(r, rect.x, bottom - divider, rect.width, divider, DIVIDER_LEVEL);
+  if (withDivider) themeDottedHLine(r, rect.x, bottom - divider, rect.width, divider);
   const int height = D(r, CONTENT);
   return Band{rect.x + left + D(r, 16), rect.x + rect.width - right - D(r, 8),
               bottom - divider - D(r, padDesign) - D(r, belowDesign) - height, height};
@@ -313,7 +312,7 @@ int Theme::breadcrumbBarHeight(const GfxRenderer& r) const { return D(r, CRUMB_B
 void Theme::drawBreadcrumbBar(const GfxRenderer& r, Rect rect, const char* root, const char* path,
                               BreadcrumbLayout& layout) const {
   layout.count = 0;
-  themeGrayFill(r, rect.x, rect.y, rect.width, D(r, 1), DIVIDER_LEVEL);
+  themeDottedHLine(r, rect.x, rect.y, rect.width, D(r, 1));
 
   struct Piece {
     char text[160] = "";  // empty for the "more" icon

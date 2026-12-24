@@ -20,7 +20,6 @@ namespace {
 constexpr int FONT = UI_10_FONT_ID;
 constexpr auto BOLD = EpdFontFamily::BOLD;
 constexpr int VALUE_LEVEL = Shade::SECONDARY;  // text/secondary
-constexpr int DIVIDER_LEVEL = Shade::DIVIDER;  // border/subtle
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int ROW = 56;  // single-line row, without its divider
@@ -204,6 +203,22 @@ void themeGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int l
   r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
+void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness) {
+  if (w <= 0 || thickness <= 0) return;
+  const float panelPerDesign = 2.0f * r.uiScale() / REFERENCE_UI_SCALE;
+  const int designH = std::max(1, static_cast<int>(lroundf(thickness * r.uiScale() / panelPerDesign)));
+  r.physicalRect(x, y, w, thickness);
+  thickness = std::max(1, static_cast<int>(lroundf(designH * panelPerDesign)));
+  const GfxRenderer::PhysicalScope physical(r);
+  // Sparse dots: 2 px of ink then 4 px of gap, in physical pixels so the
+  // pattern is even regardless of position.
+  const int dot = std::max(1, thickness);
+  const int gap = dot * 2;
+  for (int dx = 0; dx < w; dx += dot + gap) {
+    r.fillRect(x + dx, y, std::min(dot, w - dx), thickness, true);
+  }
+}
+
 // Figma "Book Cover" (list rows and the grid): the thumb filling the box in the shelf's
 // tones, else a gray placeholder with a clock (cover still being made) or a
 // picture (no cover). A 1 design px edge darkens what is under it by 10%
@@ -295,7 +310,7 @@ int Theme::rowListMinHeight(const GfxRenderer& r) const { return D(r, ROW) + D(r
 
 void Theme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* text, const bool prevEnabled,
                          const bool nextEnabled) const {
-  themeGrayFill(r, rect.x, rect.y, rect.width, D(r, 1), DIVIDER_LEVEL);
+  themeDottedHLine(r, rect.x, rect.y, rect.width, D(r, 1));
   readerPager(r, Rect(rect.x, rect.y + D(r, 1), rect.width, rect.height - D(r, 1)), text, prevEnabled, nextEnabled);
 }
 
@@ -349,7 +364,7 @@ int syncBlock(const GfxRenderer& r, const Rect& area, const UIIcon icon, const c
                       D(r, 8) + ring, true);
   }
   y += button.height + pad;
-  themeGrayFill(r, area.x, y, area.width, D(r, 1), DIVIDER_LEVEL);
+  themeDottedHLine(r, area.x, y, area.width, D(r, 1));
   return y + D(r, 1) - area.y;
 }
 
@@ -374,7 +389,7 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
     const int y = full.y + (band - lineH) / 2;
     drawFit(r, x, y, spec.heading, full.width - 2 * pad, BOLD);
     r.tintGray(x, y, std::min(full.width - 2 * pad, r.getTextWidth(FONT, spec.heading, BOLD)), lineH, VALUE_LEVEL);
-    themeGrayFill(r, full.x, full.y + band, full.width, divider, DIVIDER_LEVEL);
+    themeDottedHLine(r, full.x, full.y + band, full.width, divider);
     row = Rect(full.x, full.y + band + divider, full.width, full.height - band - divider);
   }
   const int body = row.height - (spec.divider ? divider : 0);
@@ -458,7 +473,7 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
                  VALUE_LEVEL);
   }
 
-  if (spec.divider) themeGrayFill(r, row.x, row.y + body, row.width, divider, DIVIDER_LEVEL);
+  if (spec.divider) themeDottedHLine(r, row.x, row.y + body, row.width, divider);
 }
 
 // Figma "Check for updates" button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.
@@ -517,7 +532,7 @@ void Theme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
   constexpr float SIDE_PAD = 16.0f;
   const float leftExtra = BADGE + d.leftGap;
   const float rightExtra = d.rightGap + BADGE;
-  themeGrayFill(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1), DIVIDER_LEVEL);
+  themeDottedHLine(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1));
   const float availH = static_cast<float>(area.height - D(r, 1));
   float f = (availH / k - 2 * d.padY) / d.artH;
   const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - leftExtra - rightExtra) / d.artW;

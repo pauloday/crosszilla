@@ -560,6 +560,10 @@ void bookmarkCorner(const GfxRenderer& r);
 // A flat rectangle at a panel gray level (0 paper .. 15 ink); a light dither
 // where the frame has no grays (List.cpp).
 void themeGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
+// A horizontal black dotted line, `thickness` px tall, with sparse gaps
+// between dots (List.cpp). Used for every horizontal separator so the line
+// draws in the black pass only, never as a gray that pops in after.
+void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness);
 // Tone curve for cover art on the panel (Library.cpp): GfxRenderer::remapGray table.
 const uint8_t* coverToneLut();
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (List.cpp).

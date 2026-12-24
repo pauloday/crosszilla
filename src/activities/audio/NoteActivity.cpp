@@ -58,7 +58,7 @@ Rect NoteActivity::bar() const {
 void NoteActivity::drawFoot() {
   const auto d = [this](const int px) { return designToLogical(renderer, px); };
   const Rect b = bar();
-  themeGrayFill(renderer, b.x, b.y, b.width, d(1), Shade::DIVIDER);
+  themeDottedHLine(renderer, b.x, b.y, b.width, d(1));
   const int icon = d(ICON);
   drawMaskArt(renderer, shownPlaying_ ? icon_k_pause : icon_k_play, UI_ICON_SRC, b.x + d(BAR_PAD),
               b.y + (b.height - icon) / 2, icon);

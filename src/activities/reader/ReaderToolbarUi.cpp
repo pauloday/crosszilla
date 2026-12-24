@@ -398,7 +398,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
     quick = quickBottom + rule <= sheetTop;
     dimTop = (quick ? quickBottom : quickTop) + rule;
     readerPaper(r, ::Rect(0, 0, W, dimTop));
-    themeGrayFill(r, 0, dimTop - rule, W, rule, Shade::INTERACTION_BORDER);
+    themeDottedHLine(r, 0, dimTop - rule, W, rule);
     const StripRow row = stripRow(r, sheet_.here);
     if (quick) {
       quick_.setMenuTop(quickTop);
@@ -427,7 +427,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   // The panel stops above the page's status bar: nothing of the list reaches it.
   const auto savedClip = r.getClipRect();
   if (full) r.setClipRect(0, 0, W, dock.height);
-  if (!full) themeGrayFill(r, 0, sheetTop, W, rule, Shade::INTERACTION_BORDER);
+  if (!full) themeDottedHLine(r, 0, sheetTop, W, rule);
   if (sub) {
     const ::Rect header(l, sheetTop + subY, rowW, subH);
     readerSubHeader(r, header, sheet_.title.c_str(), sheet_.titleValue.empty() ? nullptr : sheet_.titleValue.c_str());

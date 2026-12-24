@@ -205,7 +205,7 @@ void CalibreConnectActivity::renderRunning() const {
                       renderer.truncatedText(UI_10_FONT_ID, step, textW, EpdFontFamily::REGULAR).c_str());
     lineY += D(22);
   }
-  themeGrayFill(renderer, safe.x, y + setupHeight - D(1), safe.width, D(1), Shade::DIVIDER);
+  themeDottedHLine(renderer, safe.x, y + setupHeight - D(1), safe.width, D(1));
   y += setupHeight;
 
   const Theme::ListRowSpec status{tr(STR_CALIBRE_STATUS)};

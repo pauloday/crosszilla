@@ -1078,7 +1078,7 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
     const int top = belowMacRow(renderer, *metrics);
     const int rowTop = bottomRowTop();
     const int line = designToLogical(renderer, 1);
-    themeGrayFill(renderer, screen->x, rowTop - line, screen->width, line, Shade::DIVIDER);
+    themeDottedHLine(renderer, screen->x, rowTop - line, screen->width, line);
     drawStatusMessage(renderer, Rect{screen->x, top, screen->width, rowTop - line - top},
                       startFailed ? tr(STR_WIFI_START_FAILED) : tr(STR_NO_NETWORKS),
                       startFailed ? tr(STR_WIFI_START_FAILED_HINT) : tr(STR_WIFI_RADIO_NOTE), 0,

@@ -141,7 +141,7 @@ void AudioRowsActivity::drawNowBar() {
   const Rect area = listArea();
   const Rect bar{area.x, area.y + area.height, area.width, nowBarHeight()};
   renderer.fillRect(bar.x, bar.y, bar.width, bar.height, false);
-  themeGrayFill(renderer, bar.x, bar.y, bar.width, d(1), Shade::DIVIDER);
+  themeDottedHLine(renderer, bar.x, bar.y, bar.width, d(1));
 
   const int side = d(BAR_COVER);
   const int y = bar.y + (bar.height - side) / 2;
