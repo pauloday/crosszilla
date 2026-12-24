@@ -1,0 +1,10 @@
+{
+  "name": "Oido",
+  "version": "1.0.0",
+  "description": "Oido speech recognition engine (github.com/lokutor-ai/oido, GPL-3.0), with ESP32-S31 kernels. English, runs on the device.",
+  "license": "GPL-3.0-only",
+  "build": {
+    "flags": ["-O2", "-ffp-contract=off", "-DTASR_NO_RNNT"],
+    "srcFilter": ["+<*.c>", "+<*.S>"]
+  }
+}

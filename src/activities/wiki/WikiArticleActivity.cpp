@@ -1,0 +1,500 @@
+#include "WikiArticleActivity.h"
+
+#include <FontCacheManager.h>
+#include <GfxRenderer.h>
+#include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#include <algorithm>
+
+#include "CrossPointSettings.h"
+#include "CrossPointState.h"
+#include "HapticFeedback.h"
+#include "MappedInputManager.h"
+#include "SdCardFontSystem.h"
+#include "WikiHtml.h"
+#include "WikiIndexActivity.h"
+#include "activities/ActivityManager.h"
+#include "activities/reader/EpubReaderUtils.h"
+#include "activities/reader/ReaderUtils.h"
+#include "components/StatusMessage.h"
+#include "components/UITheme.h"
+#include "components/icons/kaftIcons.h"
+
+namespace {
+// Design px (see designToLogical).
+constexpr int SIDE = 20;
+constexpr int ABOVE_TEXT = 16;
+// Layout runs between looks at the input, this long at a time.
+constexpr uint32_t LAYOUT_STEP_MS = 40;
+// A short article is finished within this, and then its first frame has the page count.
+constexpr uint32_t WAIT_FOR_COUNT_MS = 400;
+constexpr uint32_t WAIT_FOR_REST_MS = 3000;
+// For repeat().
+constexpr int STEP_INDEX = 1;
+constexpr int STEP_LINKS = 2;
+}  // namespace
+
+void WikiArticleActivity::onEnter() {
+  Activity::onEnter();
+  {
+    RenderLock lock(*this);
+    sdFontSystem.ensureLoaded(renderer);
+  }
+  open(here_);
+}
+
+// The render lock is held in onExit and prepareForSleep.
+void WikiArticleActivity::onExit() {
+  rememberPlace();
+  menu_.release();
+  pages_.clear();
+  if (auto* fonts = renderer.getFontCacheManager()) fonts->releaseSdFontCaches();
+  Activity::onExit();
+}
+
+void WikiArticleActivity::prepareForSleep() { rememberPlace(); }
+
+Rect WikiArticleActivity::textArea() const {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const Rect content = UITheme::getContentArea(renderer);
+  const int side = designToLogical(renderer, SIDE);
+  const int top = content.y + designToLogical(renderer, ABOVE_TEXT);
+  int bottom = renderer.getScreenHeight() - kaftTitleFootHeight({});
+  if (!mappedInput.hasTouch()) bottom -= metrics.buttonHintsHeight;
+  return Rect{content.x + side, top, content.width - 2 * side, bottom - top};
+}
+
+void WikiArticleActivity::open(const Place& place) {
+  RenderLock lock(*this);
+  here_ = place;
+  target_ = place.position;
+  page_ = 0;
+  placed_ = turnWhenReady_ = false;
+  changed_ = true;
+  links_.clear();
+  title_.clear();
+  openedAt_ = millis();
+  const Rect area = textArea();
+  failed_ = !archive_->reader().title(place.article, title_) ||
+            !pages_.begin(renderer, archive_->reader(), place.article, area.width, area.height);
+  if (failed_) {
+    pages_.clear();
+    if (title_.empty()) title_ = tr(STR_WIKI);
+    requestUpdate();
+    return;
+  }
+  archive_->marks().read(place.article, title_, place.position);
+  APP_STATE.viewing(CrossPointState::Content::Wiki);
+}
+
+// Keeps the place for the Recent and Saved lists. The caller holds the render lock.
+void WikiArticleActivity::rememberPlace() {
+  if (failed_ || !placed_) return;
+  here_.position = pages_.position(page_);
+  archive_->marks().left(title_, here_.position);
+  archive_->saveMarks();
+}
+
+void WikiArticleActivity::follow(const uint32_t article) {
+  {
+    RenderLock lock(*this);
+    rememberPlace();
+  }
+  if (trail_.size() == TRAIL_MAX) trail_.erase(trail_.begin());
+  trail_.push_back(here_);
+  open(Place{article, 0});
+}
+
+void WikiArticleActivity::goBack() {
+  if (trail_.empty()) {
+    finish();
+    return;
+  }
+  {
+    RenderLock lock(*this);
+    rememberPlace();
+  }
+  const Place place = trail_.back();
+  trail_.pop_back();
+  open(place);
+}
+
+void WikiArticleActivity::layOut() {
+  if (failed_ || pages_.done()) return;
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  if (!pages_.work(LAYOUT_STEP_MS)) {
+    // What is laid out can still be read; with nothing to show, say so.
+    if (pages_.count() == 0) {
+      failed_ = true;
+      requestUpdate();
+      return;
+    }
+  }
+  const bool done = pages_.done();
+  if (!placed_) {
+    if (pages_.isLaidOut(target_) && (done || millis() - openedAt_ >= WAIT_FOR_COUNT_MS)) {
+      page_ = pages_.pageAt(target_);
+      placed_ = true;
+      requestUpdate();
+    }
+  } else if (turnWhenReady_ && page_ + 1 < pages_.count()) {
+    ++page_;
+    changed_ = true;
+    turnWhenReady_ = false;
+    requestUpdate();
+  }
+  if (done) {
+    turnWhenReady_ = false;
+    LOG_INF("WIKI", "Laid out %d pages in %lu ms", pages_.count(), millis() - openedAt_);
+  }
+}
+
+void WikiArticleActivity::turn(const int delta) {
+  if (!placed_) return;
+  RenderLock lock(*this);
+  if (delta > 0 && page_ + 1 >= pages_.count()) {
+    turnWhenReady_ = !pages_.done();
+    return;
+  }
+  const int page = std::clamp(page_ + delta, 0, pages_.count() - 1);
+  if (page == page_) return;
+  page_ = page;
+  changed_ = true;
+  requestUpdate();
+}
+
+void WikiArticleActivity::toggleSaved() {
+  if (failed_) return;
+  {
+    RenderLock lock(*this);
+    archive_->marks().toggleSaved(here_.article, title_, placed_ ? pages_.position(page_) : here_.position);
+    archive_->saveMarks();
+  }
+  // Takes the render lock itself, which cannot be taken twice.
+  menu_.setTileOn(bookmarkTile_, archive_->marks().isSaved(title_));
+  requestUpdate();
+}
+
+// Confirm, for reading with the buttons alone: the links on the page as a list.
+void WikiArticleActivity::showLinks() {
+  std::vector<uint32_t> articles;
+  std::vector<std::string> names;
+  {
+    RenderLock lock(*this);
+    for (const PageLink& link : links_) {
+      uint32_t article = 0;
+      std::string name;
+      if (!wiki::HtmlWriter::parseHref(link.href, article) ||
+          std::find(articles.begin(), articles.end(), article) != articles.end() ||
+          !archive_->reader().title(article, name)) {
+        continue;
+      }
+      articles.push_back(article);
+      names.push_back(std::move(name));
+    }
+  }
+  if (articles.empty()) return;
+  noteStep({screenstate::Step::Kind::Action, STEP_LINKS, {}});
+  popup_.show(StrId::STR_WIKI_LINKS, std::move(names), 0,
+              [this, articles = std::move(articles)](const int index) { follow(articles[index]); });
+  requestUpdate();
+}
+
+bool WikiArticleActivity::handleTap() {
+  int x = 0;
+  int y = 0;
+  if (!mappedInput.wasScreenTapped(x, y)) return false;
+  uint32_t article = 0;
+  bool onLink = false;
+  {
+    RenderLock lock(*this);
+    const Rect area = textArea();
+    const PageLink* link = SETTINGS.touchReaderControls ? EpubReaderUtils::linkAtPoint(links_, x, y, area.x, area.y)
+                                                        : nullptr;
+    onLink = link && wiki::HtmlWriter::parseHref(link->href, article);
+  }
+  if (onLink) {
+    haptic_feedback::touchAction();
+    follow(article);
+    return true;
+  }
+  return false;
+}
+
+int WikiArticleActivity::percent() const {
+  return pages_.done() && pages_.count() > 0 ? (page_ + 1) * 100 / pages_.count() : -1;
+}
+
+KaftTitleFoot WikiArticleActivity::foot() const {
+  KaftTitleFoot foot;
+  foot.title = title_;
+  foot.right = std::to_string(page_ + 1);
+  if (pages_.done()) foot.right += "/" + std::to_string(pages_.count());
+  foot.percent = percent();
+  return foot;
+}
+
+int WikiArticleActivity::currentHeading() const {
+  const auto& headings = pages_.headings();
+  int current = -1;
+  for (size_t i = 0; i < headings.size(); ++i) {
+    if (pages_.isLaidOut(headings[i].position) && pages_.pageAt(headings[i].position) <= page_) {
+      current = static_cast<int>(i);
+    }
+  }
+  return current;
+}
+
+uint8_t WikiArticleActivity::topLevel() const {
+  uint8_t top = UINT8_MAX;
+  for (const auto& heading : pages_.headings()) top = std::min(top, heading.level);
+  return top;
+}
+
+void WikiArticleActivity::openMenu() {
+  if (!placed_) return;
+  ContentMenu::Sheet sheet;
+  sheet.tiles.push_back({&icon_k_home, tr(STR_BTN_HOME)});
+  {
+    RenderLock lock(*this);
+    const auto& headings = pages_.headings();
+    sheet.titleFoot = foot();
+    if (!headings.empty()) {
+      sheet.tiles.push_back({&icon_k_list, tr(STR_WIKI_INDEX)});
+      const uint8_t top = topLevel();
+      const int current = currentHeading();
+      int section = 0;
+      int sections = 0;
+      for (int i = 0; i < static_cast<int>(headings.size()); ++i) {
+        if (headings[i].level > top) continue;
+        ++sections;
+        if (i <= current) section = sections;
+      }
+      // Before the first heading there is no section to name, so the page stays.
+      if (section > 0) sheet.titleFoot.right = std::to_string(section) + "/" + std::to_string(sections);
+      if (current >= 0) {
+        sheet.titleFoot.sub = headings[current].title;
+        if (const int done = percent(); done >= 0) sheet.titleFoot.subRight = std::to_string(done) + "%";
+      }
+    }
+  }
+  bookmarkTile_ = sheet.tiles.size();
+  sheet.tiles.push_back({&icon_k_bookmarks, tr(STR_BOOKMARK_OPTION), archive_->marks().isSaved(title_)});
+  menu_.open(std::move(sheet));
+  requestUpdate();
+}
+
+void WikiArticleActivity::openIndex() {
+  std::vector<WikiIndexActivity::Section> sections;
+  int current = -1;
+  menu_.close();
+  {
+    RenderLock lock(*this);
+    menu_.release();
+    changed_ = true;  // the index draws over the page
+    const uint8_t top = topLevel();
+    sections.reserve(pages_.headings().size());
+    for (const auto& heading : pages_.headings()) {
+      sections.push_back({heading.title,
+                          pages_.isLaidOut(heading.position) ? std::to_string(pages_.pageAt(heading.position) + 1) : "",
+                          heading.level > top});
+    }
+    current = currentHeading();
+  }
+  auto screen = makeUniqueNoThrow<WikiIndexActivity>(renderer, mappedInput, title_, std::move(sections), current);
+  if (!screen) {
+    LOG_ERR("WIKI", "OOM: index screen");
+    return;
+  }
+  noteStep({screenstate::Step::Kind::Action, STEP_INDEX, {}});
+  startActivityForResult(std::move(screen), [this](const ActivityResult& result) {
+    if (const auto* picked = std::get_if<PageResult>(&result.data); picked && !result.isCancelled) {
+      goToHeading(static_cast<int>(picked->page));
+    }
+  });
+}
+
+void WikiArticleActivity::goToHeading(const int index) {
+  RenderLock lock(*this);
+  if (index >= static_cast<int>(pages_.headings().size())) return;
+  target_ = pages_.headings()[index].position;
+  turnWhenReady_ = false;
+  changed_ = true;
+  // Further on than the layout has come: layOut() shows it when it gets there.
+  placed_ = pages_.isLaidOut(target_);
+  if (placed_) page_ = pages_.pageAt(target_);
+}
+
+bool WikiArticleActivity::handleMenu() {
+  const auto choice = menu_.handleInput(*this, mappedInput);
+  if (!choice.handled) return menu_.isOpen();
+  requestUpdate();
+  if (choice.tile >= 0) {
+    haptic_feedback::touchAction();
+    if (choice.tile == static_cast<int>(bookmarkTile_)) {
+      toggleSaved();
+    } else if (choice.tile == 0) {
+      finish();  // to the list of articles
+    } else {
+      openIndex();
+    }
+  } else if (choice.toPlace) {
+    haptic_feedback::touchAction();
+    if (choice.place == navstrip::Place::Wiki) {
+      finish();  // to the list of articles
+    } else {
+      menu_.leaveFor(choice.place);
+    }
+  }
+  return true;
+}
+
+bool WikiArticleActivity::handleHomeGesture() {
+  if (failed_) return false;
+  if (menu_.isOpen()) {
+    menu_.close();
+    requestUpdate();
+  } else {
+    openMenu();
+  }
+  return true;
+}
+
+bool WikiArticleActivity::handleLightPanelGesture() {
+  if (failed_) return false;
+  return menu_.isOpen() || handleHomeGesture();
+}
+
+void WikiArticleActivity::saveState(const JsonObject state) const {
+  state["article"] = here_.article;
+  state["title"] = title_;
+  state["at"] = placed_ ? pages_.position(page_) : target_;
+  const JsonArray trail = state["trail"].to<JsonArray>();
+  for (const Place& place : trail_) {
+    trail.add(place.article);
+    trail.add(place.position);
+  }
+  if (menu_.isOpen()) menu_.saveView(state["menu"].to<JsonObject>());
+}
+
+bool WikiArticleActivity::restoreState(const JsonObjectConst state) {
+  const Place place{state["article"] | UINT32_MAX, state["at"] | 0u};
+  std::string title;
+  {
+    RenderLock lock(*this);
+    archive_->reader().title(place.article, title);
+  }
+  if (title.empty() || title != (state["title"] | "")) return false;  // the archive was replaced
+  const JsonArrayConst trail = state["trail"];
+  for (size_t i = 0; i + 1 < trail.size() && trail_.size() < TRAIL_MAX; i += 2) {
+    trail_.push_back(Place{trail[i] | 0u, trail[i + 1] | 0u});
+  }
+  open(place);
+  return true;
+}
+
+bool WikiArticleActivity::settle() {
+  layOut();
+  return placed_ || failed_;
+}
+
+void WikiArticleActivity::layOutRest() {
+  const uint32_t start = millis();
+  while (!failed_ && !pages_.done() && millis() - start < WAIT_FOR_REST_MS) layOut();
+}
+
+void WikiArticleActivity::restoreMenu(const JsonObjectConst state) {
+  if (state["menu"].isNull()) return;
+  layOutRest();
+  openMenu();
+  menu_.restoreView(state["menu"]);
+}
+
+bool WikiArticleActivity::repeat(const screenstate::Step& step, const std::string& child) {
+  if (step.kind != screenstate::Step::Kind::Action || !placed_) return Activity::repeat(step, child);
+  if (step.index == STEP_LINKS) {
+    showLinks();
+  } else {
+    layOutRest();
+    if (pages_.headings().empty()) return false;
+    openIndex();
+  }
+  return true;
+}
+
+void WikiArticleActivity::loop() {
+  layOut();
+  if (handleMenu()) return;
+  if (popup_.handleInput(mappedInput, [this] { requestUpdate(); })) return;
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    goBack();
+    return;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    showLinks();
+    return;
+  }
+  if (handleTap()) return;
+  if (ReaderUtils::isTouchMenuGesture(renderer, mappedInput)) {
+    haptic_feedback::touchAction();
+    openMenu();
+    return;
+  }
+
+  const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput, false);
+  if (touch.prev || touch.next) {
+    if (touch.tapped()) haptic_feedback::touchAction();
+    turn(touch.next ? 1 : -1);
+    return;
+  }
+  const auto front = ReaderUtils::getFrontPageTurnButtons(mappedInput);
+  buttonNavigator_.onPressAndContinuous({MappedInputManager::Button::PageForward, front.next}, [this] { turn(1); });
+  buttonNavigator_.onPressAndContinuous({MappedInputManager::Button::PageBack, front.previous}, [this] { turn(-1); });
+}
+
+void WikiArticleActivity::render(RenderLock&&) {
+  if (popup_.processRender(renderer, mappedInput)) {
+    menu_.release();  // the frame has the popup now
+    return;
+  }
+  // Until its first page is known, the screen before stays: a frame without text would only be a flash.
+  if (!placed_ && !failed_) return;
+  if (!menu_.pageReady(!changed_)) drawPage();
+  changed_ = false;
+  menu_.finishFrame();
+  menu_.show();
+}
+
+void WikiArticleActivity::drawPage() {
+  renderer.clearScreen();
+  if (failed_) {
+    const auto& metrics = UITheme::getInstance().getMetrics();
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                   title_.c_str());
+    links_.clear();
+    drawMessageScreen(renderer, MessageIcon::Error, tr(STR_WIKI_ARTICLE_FAILED), nullptr, nullptr, true);
+    return;
+  }
+
+  const Rect area = textArea();
+  if (const auto page = pages_.load(page_)) {
+    const int font = SETTINGS.getReaderFontId();
+    // Drawn twice: the first pass only collects the glyphs, so that they are loaded together.
+    auto scope = renderer.getFontCacheManager()->createPrewarmScope();
+    page->render(renderer, font, area.x, area.y);
+    scope.endScanAndPrewarm();
+    page->render(renderer, font, area.x, area.y);
+    links_ = page->links;
+  } else {
+    links_.clear();
+    LOG_ERR("WIKI", "Cannot read page %d", page_);
+  }
+  const KaftTitleFoot shown = foot();
+  kaftTitleFoot(renderer, renderer.getScreenHeight() - kaftTitleFootHeight(shown), shown);
+
+  const auto labels = mappedInput.mapLabels(tr(STR_BACK), links_.empty() ? "" : tr(STR_WIKI_LINKS), "<", ">");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+}

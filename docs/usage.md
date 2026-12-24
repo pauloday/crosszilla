@@ -1,0 +1,45 @@
+# Usage
+
+## Moving around
+
+The firmware reopens the book, map, article, or audio screen that was last active. A tap opens the current screen's menu; the icon strip at its top leads to tools, files, recording, maps, wiki, audio, and the library.
+
+Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag shows a circle where it started and a line that follows the finger. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
+
+The lower-right button performs the screen's primary action, such as adding a book, starting a recording, or searching. Physical buttons can be reassigned under Tools > Controls.
+
+## Books
+
+The library separates Reading, Unread, and Finished books. Tap a book to open it; hold it for details and library actions. While reading, use the screen edges, swipe, or page keys to turn pages. The reader menu contains font, layout, navigation, bookmark, dictionary, and page-turning settings.
+
+A book with an [X-Ray file](data.md#x-ray-files) has X-Ray under Navigation in the reader menu: its people, places, terms and chapters, as far as you have read. Hold a name on the page and tap Look up to see who it is. Other words go to the dictionary.
+
+Copy EPUB or TXT files to visible folders on the SD card, or add them over Wi-Fi, OPDS, or Calibre. Copy TTF or OTF fonts to `/fonts`; variable fonts are supported.
+
+## Audio and recordings
+
+The audio screen provides music, audiobooks, and podcasts. Choose the speaker, USB audio, or Bluetooth in audio settings. Playback position and library state are kept on the card.
+
+The microphone icon opens voice notes. Use + to record and the same control to stop. Dictation is available from supported keyboards when the required `/speech` data is installed; it currently recognizes English and does not add punctuation.
+
+## Maps
+
+Drag to pan: when the finger lifts, an arrow shows how far the map will move until the moved map is drawn. Letting go inside the circle cancels the drag. Use +, −, page keys, or pinch to zoom. The map opens at its last position; it does not provide GPS location. Hold a place to add a marker, or use Add in the map menu. Tap places and markers for their details. The areas menu jumps between installed regions.
+
+A crosshatched tile is missing from the card. Map data must include the OpenStreetMap attribution shown in the areas menu.
+
+## Wiki
+
+The wiki opens the last-read article. Its menu provides sections, bookmarks, and the article list. Articles, Recent, and Saved are separate views; search matches titles, including later words in a title. Underlined text follows links, and Back returns to the previous article.
+
+## Tools and power
+
+Tools includes system, display, controls, library, and network settings. Quick settings provide frontlight brightness and warmth, Wi-Fi, inversion, and Bluetooth. Auto warmth uses the clock after it has been set.
+
+The power button sleeps the device while preserving the displayed page and interface state. Hold it to wake the Metalio. Network jobs, active recordings, and incomplete internet results are not resumed after sleep.
+
+## Updates and problems
+
+Update checks are disabled unless `release_url` is configured in `platformio.ini`. Firmware can also be replaced by building and uploading from a computer; this does not erase the SD card.
+
+After a crash, the firmware writes `crash_report.txt` to the SD card. If the device repeatedly restarts, reflash a known-good image before changing the card's books or media.

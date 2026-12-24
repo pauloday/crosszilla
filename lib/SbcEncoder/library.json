@@ -1,0 +1,11 @@
+{
+  "name": "SbcEncoder",
+  "version": "1.0.0",
+  "description": "The SBC encoder of ESP-IDF's Bluedroid (Broadcom, Apache-2.0), vendored from ESP-IDF commit 94639ab7251fc8230ca725df638c9a57dbb17153, components/bt/host/bluedroid/external/sbc/encoder (one change: SINT32 is int32_t, sbc_types.h). src/common, src/osi and src/stack are small stand-ins for the Bluedroid headers it includes. Classic Bluetooth audio (src/btaudio) uses it.",
+  "license": "Apache-2.0",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "flags": ["-O2", "-DBUILDCFG", "-Wno-unused-parameter", "-Wno-sign-compare"]
+  }
+}

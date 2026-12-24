@@ -1,0 +1,83 @@
+# E-Ink Reader
+
+Firmware for the Metalio E-Ink 4 Plus. It combines an EPUB and text reader, audio playback and voice notes, offline maps, and a PocketWiki reader in a touch interface designed for an e-ink display.
+
+## Target
+
+- Metalio E-Ink 4 Plus, ESP32-S31, 16 MB flash and 16 MB octal PSRAM
+- 1216 × 684 e-ink panel with touch and frontlight
+- microSD card required for books, media, maps, and persistent state
+
+This project configures only this device. It has no desktop, simulator, Android, or other board target.
+
+## Current development status
+
+The firmware builds, but the press and map drag feedback still need a test on the device. [UI feedback](docs/ui-feedback.md) lists what is done, what is left and what to check.
+
+## Features
+
+- EPUB and text reading with bookmarks, chapters, dictionaries, configurable fonts, and reading-position restore
+- Music, audiobook, and podcast playback through the speaker, USB audio, or Bluetooth
+- Voice recordings and optional on-device dictation
+- Offline OpenStreetMap tiles, places, regions, and personal markers
+- Offline PocketWiki archives with search, links, and saved articles
+- Wi-Fi book transfer, OPDS catalogs, Calibre and KOReader integration
+- USB mass storage, configurable controls, frontlight, sleep screens, and haptics
+
+See [Usage](docs/usage.md) and [SD-card data](docs/data.md) for the current interface and file layouts.
+
+## Build
+
+Requirements:
+
+- Python 3.13
+- PlatformIO Core 6.2.0 or newer
+- Git, used by PlatformIO and the dependency patch scripts
+
+```bash
+python3.13 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+pio run -e metalio_eink4_plus
+```
+
+The application image is written to `.pio/build/metalio_eink4_plus/firmware.bin`. The build generates the translation, map-style, and mode-mask headers and applies the included patches to the vendored SDK and downloaded dependencies. Build products stay under this directory's `.pio/` and `.cache/`.
+
+To flash a connected and awakened device:
+
+```bash
+pio run -e metalio_eink4_plus -t upload
+```
+
+To open the serial monitor:
+
+```bash
+pio device monitor -b 115200
+```
+
+## Project settings
+
+The `[project]` section in `platformio.ini` is the local source of identity and update settings:
+
+| Setting | Purpose |
+| --- | --- |
+| `name` | Unspaced project identity used on the About screen and in USB descriptors |
+| `version` | Firmware version, defined locally without Git metadata |
+| `repository` | Optional project identifier shown on the About screen |
+| `release_url` | Latest-release JSON URL; empty disables update checks |
+| `asset_prefix` | Prefix for update images named `<prefix>-<version>-<board>.bin` |
+
+Updates are disabled by default. Set `release_url` only when a compatible release feed and firmware assets are available.
+
+## Source layout
+
+- `src/`: application and device firmware
+- `lib/`: application libraries
+- `freeink-sdk/`: temporarily vendored SDK sources, including EPDiy
+- `assets/`, `data/`: icons, screen art, and map style inputs
+- `scripts/`: generators and reproducible dependency patches
+- `setup/`: scripts that make files for the card, run on a computer
+- `patches/`: SDK source patches applied during the build
+- `docs/`: usage, data formats, hardware, and module pins
+
+The vendored module revisions and their planned submodule conversion are recorded in [docs/submodules.md](docs/submodules.md). Third-party credits and licenses are in [ATTRIBUTION.md](ATTRIBUTION.md) and [licenses/](licenses/README.md).

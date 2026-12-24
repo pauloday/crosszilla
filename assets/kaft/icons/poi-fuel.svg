@@ -1,0 +1,6 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="poi-fuel">
+<circle cx="16" cy="16" r="15" fill="#20201F"/>
+<g transform="translate(6.4 6.4) scale(0.8)"><path d="M3 21V5A2 2 0 0 1 5 3H12A2 2 0 0 1 14 5V21Z" fill="#FFFFFF"/><path d="M5.8 6H11.2V10H5.8Z" fill="#20201F"/><path d="M14 13H16.2V16.5A1.9 1.9 0 0 0 20 16.5V8.5L17 5.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+</g>
+</svg>

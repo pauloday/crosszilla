@@ -1,0 +1,1252 @@
+diff --git a/libs/display/FreeInkDisplay/include/FreeInkDisplay.h b/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
+index dcd1ab3a..c1d911bd 100644
+--- a/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
++++ b/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
+@@ -118,6 +118,19 @@ class FreeInkDisplay {
+   // consume the image before returning need no framebuffer-intact window, so
+   // the caller may rebuild the image buffer immediately.
+   bool displayGray16ImageAsync(const uint8_t* levels, bool turnOffScreen = true, bool fast = false);
++  // A fast displayGray16Image() for a menu over a page: a shorter frame, whose
++  // grays may be less exact.
++  bool displayGray16Menu(const uint8_t* levels);
++  // For typing and presses: changed pixels go straight to black, white or the
++  // gray of a pressed control (ink 5 or 10) in a few frames;
++  // the next displayGray16Image() draws their real levels. False when the
++  // panel cannot do it now; nothing was drawn.
++  bool displayGray16Quick(const uint8_t* levels);
++  // The same for a pressed control: only the pixels in this rectangle (panel
++  // pixels, x and w multiples of 8) change. Returns while it is being drawn.
++  bool displayGray16Press(const uint8_t* levels, uint16_t x, uint16_t y, uint16_t w, uint16_t h);
++  // Power the panel in the background, ahead of a frame. Never blocks.
++  void powerUpSoon();
+   // Calibration hooks: three numbers per level (0 = white .. 15 = darkest),
+   // 16 rows, whose meaning is the panel driver's. setGray16Levels(nullptr)
+   // returns to the built-in levels; getGray16Levels() reads the ones in use,
+@@ -338,6 +351,8 @@ class FreeInkDisplay {
+   // The glass shows this B/W frame, e.g. an image left on the panel before a
+   // reboot (see PanelDriver::setGlassFrame).
+   void setGlassFrame(const uint8_t* bwBuffer);
++  // The same for a 16-level image, as displayGray16Image() takes it.
++  void setGlassGray16(const uint8_t* levels);
+   void beginDisplayWork();
+   void abortPostRefresh();
+   bool postRefreshAborted() const;
+diff --git a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
+index f125bdb5..b67fda0c 100644
+--- a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
++++ b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
+@@ -1080,6 +1080,45 @@ bool FreeInkDisplay::displayGray16ImageAsync(const uint8_t* levels, bool turnOff
+   return consumed;
+ }
+ 
++bool FreeInkDisplay::displayGray16Menu(const uint8_t* levels) {
++  if (!levels || !supportsGray16Image()) return false;
++  // The first refresh after a polarity change drives every pixel.
++  if (_inversionDirty) return displayGray16Image(levels);
++  cancelGrayscalePass();
++  DisplayPmLock pmLock;
++  syncPendingAsync();
++  _shadowValid = false;
++  _redRamSynced = false;
++  return _driver->displayGray16Menu(_bus, levels, _inverted);
++}
++
++bool FreeInkDisplay::displayGray16Quick(const uint8_t* levels) {
++  // The first refresh after a polarity change drives every pixel.
++  if (!levels || !supportsGray16Image() || _inversionDirty) return false;
++  cancelGrayscalePass();
++  DisplayPmLock pmLock;
++  syncPendingAsync();
++  _shadowValid = false;
++  _redRamSynced = false;
++  return _driver->displayGray16Quick(_bus, levels, _inverted);
++}
++
++bool FreeInkDisplay::displayGray16Press(const uint8_t* levels, uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
++  if (!levels || !supportsGray16Image() || _inversionDirty) return false;
++  cancelGrayscalePass();
++  DisplayPmLock pmLock;
++  syncPendingAsync();
++  _shadowValid = false;
++  _redRamSynced = false;
++  if (!_driver->displayGray16Press(_bus, levels, _inverted, x, y, w, h)) return false;
++  _refreshPending = true;
++  return true;
++}
++
++void FreeInkDisplay::powerUpSoon() {
++  if (_driver) _driver->powerUpSoon();
++}
++
+ bool FreeInkDisplay::setGray16Levels(const uint8_t (*paths)[3]) {
+   if (!_driver || !_driver->supportsGray16Image()) return false;
+   cancelGrayscalePass();
+@@ -1316,7 +1355,15 @@ void FreeInkDisplay::skipInitialResync() {
+ }
+ 
+ void FreeInkDisplay::setGlassFrame(const uint8_t* bwBuffer) {
+-  if (_driver && bwBuffer) _driver->setGlassFrame(_bus, bwBuffer, _inverted);
++  if (!_driver || !bwBuffer) return;
++  _driver->setGlassFrame(_bus, bwBuffer, _inverted);
++  _inversionDirty = false;  // the frame was shown in this polarity
++}
++
++void FreeInkDisplay::setGlassGray16(const uint8_t* levels) {
++  if (!_driver || !levels || !_driver->supportsGray16Image()) return;
++  _driver->setGlassGray16(_bus, levels, _inverted);
++  _inversionDirty = false;
+ }
+ 
+ void FreeInkDisplay::beginDisplayWork() {
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+index ff1bdd3b..12ab818e 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
+@@ -20,6 +20,8 @@
+ #define LOG_ERR ESP_LOGE
+ #endif
+ 
++#include <algorithm>
++#include <cstdlib>
+ #include <cstring>
+ 
+ extern "C" {
+@@ -66,7 +68,8 @@ RefreshMode g_baseMode = RefreshMode::Fast;
+ 
+ // The TPS65185 rails stay up this long after a frame, so frames in quick
+ // succession (typing, list scrolling) skip the ~85 ms power-up. EPDiy advises
+-// against holding VCOM on the glass, so the hold is kept short.
++// against holding VCOM on the glass, so the hold is kept short. CrossPoint's
++// keyboard draws its clean-up frame just inside it (FLASH_IDLE_MS).
+ constexpr uint64_t kPowerHoldUs = 1000 * 1000;
+ bool g_powered = false;
+ esp_timer_handle_t g_powerOffTimer = nullptr;
+@@ -220,6 +223,101 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
+ }
+ #endif
+ 
++#ifdef MY_WAVEFORM_HAS_TUNED
++// The calibration table without its second stage. That one draws the grays
++// whose pixels were cleared first, and nearly every screen has a few of those
++// along its letters, so it doubled the length of nearly every frame. Here such
++// a pixel is pushed straight from the level it has to the new one. That is
++// less exact, so an image with larger gray areas over ink keeps the full table
++// (g_grayOverInk). All other pixels are driven as by the full table.
++//
++// The menu table does the same for the grays that start from paper, which the
++// calibration table pushes to black and back: a menu then comes and goes in
++// about two thirds of that time and without a black step. kFlatGray is exact in
++// it, over ink too: it lies under the selected items.
++constexpr int kDirectMaxPhases = 24;
++struct DirectTable {
++  alignas(4) uint8_t luts[kDirectMaxPhases][16][4];
++  EpdWaveformPhases phases;
++};
++DirectTable g_directTable = {};
++DirectTable g_menuTable = {};
++constexpr int kFlatGray = 12;  // KaftShade::SELECTED
++// Pushes from paper to each level, in tenths, on the ramp of kQuickGrayLightPushes.
++constexpr int8_t kDirectDepth[16] = {40, 33, 30, 28, 25, 20, 18, 16, 14, 12, 10, 9, 7, 5, 3, 0};
++constexpr int kNearPaper = 13;  // levels from here on are drawn on like paper
++
++void buildDirectTable(DirectTable& table, const bool menu) {
++  table.phases.phases = 0;
++  const EpdWaveformPhases* tuned = my_waveform_tuned()->mode_data[0]->range_data[0];
++  const auto shift = [](const int from) { return 6 - 2 * (from % 4); };
++  const auto action = [&](const int phase, const int to, const int from) {
++    return (tuned->luts[phase * 64 + to * 4 + from / 4] >> shift(from)) & 3;
++  };
++  const auto length = [&](const int to, const int from) {
++    int n = tuned->phases;
++    while (n > 0 && action(n - 1, to, from) == 0) --n;
++    return n;
++  };
++  const int clearEnd = length(15, 0);
++  memset(table.luts, 0, sizeof(table.luts));
++  int phases = 0;
++  const auto put = [&](const int phase, const int to, const int from, const int what) {
++    table.luts[phase][to][from / 4] |= static_cast<uint8_t>(what << shift(from));
++    if (what) phases = std::max(phases, phase + 1);
++  };
++  for (int to = 0; to < 16; ++to) {
++    for (int from = 0; from < 16; ++from) {
++      const bool gray = to != 0 && to != 15 && to != from;
++      const bool exact = !menu || to == kFlatGray;
++      const int source = gray && from >= kNearPaper ? 15 : from;
++      const int n = length(to, source);
++      if (!gray || (exact && (menu || source == 15)) || (!menu && n <= clearEnd)) {
++        if (n > kDirectMaxPhases) return;
++        for (int f = 0; f < n; ++f) put(f, to, from, action(f, to, source));
++        continue;
++      }
++      const int depth = kDirectDepth[to] - kDirectDepth[from];
++      const int pushes = (std::abs(depth) + 5) / 10;
++      for (int f = clearEnd - pushes; f < clearEnd; ++f) put(f, to, from, depth > 0 ? 1 : 2);
++    }
++  }
++  constexpr int kHold = 2;  // as MY_TUNED_HOLD
++  if (phases + kHold > kDirectMaxPhases) return;
++  table.phases.luts = reinterpret_cast<const uint8_t*>(table.luts);
++  table.phases.phases = phases + kHold;
++}
++
++template <const DirectTable& table>
++const EpdWaveform* directWaveform() {
++  static const EpdWaveformPhases* const ranges[] = {&table.phases};
++  static const EpdWaveformMode mode = {
++      .type = MODE_GC16, .temp_ranges = 1, .range_data = const_cast<const EpdWaveformPhases**>(ranges)};
++  static const EpdWaveformMode* const modes[] = {&mode};
++  static const EpdWaveformTempInterval interval = {.min = 0, .max = 50};
++  static const EpdWaveform waveform = {.num_modes = 1,
++                                       .num_temp_ranges = 1,
++                                       .mode_data = const_cast<const EpdWaveformMode**>(modes),
++                                       .temp_intervals = &interval};
++  return &waveform;
++}
++#endif
++
++// How many 8-pixel groups of the last mapped image are mostly gray over old
++// ink: an area, where the edges of letters give one or two pixels.
++uint32_t g_grayOverInk = 0;
++constexpr uint32_t kGrayAreaDivisor = 200;  // of the panel's groups
++
++bool grayOverInk(const uint32_t next, const uint32_t glass) {
++  int pixels = 0;
++  for (int shift = 0; shift < 32; shift += 4) {
++    const uint32_t to = (next >> shift) & 0x0F;
++    const uint32_t from = (glass >> shift) & 0x0F;
++    pixels += to != from && to != 0 && to != 15 && from < 13;
++  }
++  return pixels >= 6;
++}
++
+ // Map a 16-level image into EPDiy's front buffer (see displayGray16Image),
+ // counting changed 2-pixel bytes and whether any changed pixel holds a
+ // non-endpoint level, which a Du pass would snap to black or white.
+@@ -228,6 +326,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+   const uint32_t total = epdiyDriver().geometry().bufferSize * 4;
+   uint32_t changed = 0;
+   approx = false;
++  g_grayOverInk = 0;
+   if (g_tuned) {
+     // Level 15 - ink with the nibbles swapped is ~byte with the nibbles
+     // swapped, four bytes at a time (upstream's bulk path).
+@@ -239,6 +338,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+       const uint32_t next = ((word >> 4) & 0x0F0F0F0Fu) | ((word << 4) & 0xF0F0F0F0u);
+       const uint32_t diff = frontWords[i] ^ next;
+       if (diff) {
++        g_grayOverInk += grayOverInk(next, frontWords[i]);
+         for (uint32_t b = 0; b < 4; ++b) {
+           if (!((diff >> (b * 8)) & 0xFF)) continue;
+           ++changed;  // a changed byte is one pixel pair the DU pass would drive
+@@ -263,17 +363,113 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+   return changed;
+ }
+ 
++// The quick typing frame. It records a pixel it turned white as this level, not
++// as white: the next calibrated image then clears that pixel once more, against
++// a ghost of what was there. No flat gray of a keyboard screen has this level.
++constexpr uint8_t kQuickWhite = 13;
++constexpr int kQuickPhases = 10;
++// The two grays a quick frame can draw: those of a pressed control, white (ink
++// 5) or black (ink 10). Night mode swaps them. The calibration table draws them with black
++// pushes and some back, which shows the control turning black first. Here a
++// pixel is only ever driven toward the gray, by a push or a few. The counts are
++// estimated from the measured ramp (kGrayUiLevels in GfxRenderer.cpp), not
++// measured.
++constexpr uint8_t kQuickGrayLight = 10;
++constexpr uint8_t kQuickGrayDark = 5;
++constexpr bool isQuickGray(const uint8_t level) { return level == kQuickGrayLight || level == kQuickGrayDark; }
++// Pushes toward black (positive) or white (negative), from the level on the
++// glass (0 black .. 15 white).
++constexpr int8_t kQuickGrayLightPushes[16] = {-3, -2, -2, -2, -2, -1, -1, -1, -1, 0, 0, 0, 1, 1, 1, 1};
++constexpr int8_t kQuickGrayDarkPushes[16] = {-2, -1, -1, -1, -1, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2};
++bool g_quickBuilt = false;
++uint8_t g_quickLuts[kQuickPhases][16][4];
++const EpdWaveform* quickWaveform() {
++  static const EpdWaveformPhases phases = {
++      .phases = kQuickPhases, .luts = reinterpret_cast<const uint8_t*>(g_quickLuts), .phase_times = nullptr};
++  static const EpdWaveformPhases* const ranges[] = {&phases};
++  static const EpdWaveformMode mode = {
++      .type = MODE_DU, .temp_ranges = 1, .range_data = const_cast<const EpdWaveformPhases**>(ranges)};
++  static const EpdWaveformMode* const modes[] = {&mode};
++  static const EpdWaveformTempInterval interval = {.min = 0, .max = 50};
++  static const EpdWaveform waveform = {.num_modes = 1,
++                                       .num_temp_ranges = 1,
++                                       .mode_data = const_cast<const EpdWaveformMode**>(modes),
++                                       .temp_intervals = &interval};
++  if (!g_quickBuilt) {
++    g_quickBuilt = true;
++    memset(g_quickLuts, 0, sizeof(g_quickLuts));
++    const auto push = [](int phase, int to, int from, uint8_t action) {
++      g_quickLuts[phase][to][from / 4] |= static_cast<uint8_t>(action << (6 - 2 * (from % 4)));
++    };
++    constexpr uint8_t kBlackPush = 1, kWhitePush = 2;
++    // White as in the short DU table (short_du_build in my_waveform.c). Black gets
++    // the calibrated table's ten pushes: it is recorded as full black, so no later
++    // frame would darken it. Black that stays is not pushed: typing would darken it.
++    for (int from = 0; from < 16; ++from) {
++      for (int f = 0; f < kQuickPhases && from != 0; ++f) push(f, 0, from, kBlackPush);
++      for (int f = 0; f < 8 && from != kQuickWhite; ++f) push(f, kQuickWhite, from, kWhitePush);
++    }
++    for (int f = 0; f < 2; ++f) push(f, 15, 15, kWhitePush);  // white that stays, as MY_SHORT_DU_WHITE_TOP_UP
++    for (const uint8_t to : {kQuickGrayLight, kQuickGrayDark}) {
++      for (int from = 0; from < 16; ++from) {
++        const int pushes = to == kQuickGrayLight ? kQuickGrayLightPushes[from] : kQuickGrayDarkPushes[from];
++        for (int f = 0; f < std::abs(pushes); ++f) push(f, to, from, pushes > 0 ? kBlackPush : kWhitePush);
++      }
++    }
++  }
++  return &waveform;
++}
++
++// The level a pixel holds after a quick frame, from the one on the glass and
++// the one asked for.
++uint8_t quickLevel(const uint8_t glass, const uint8_t want) {
++  if (want == glass) return glass;
++  if (isQuickGray(want)) return want;
++  if (want < 8) return 0;
++  return glass == 15 || glass == kQuickWhite ? glass : kQuickWhite;
++}
++
++// Map a part of a 16-level image into the front buffer as a quick frame shows
++// it: rows, and 8-pixel groups of each. Counts the changed 2-pixel bytes. The
++// front buffer must hold what the glass shows.
++uint32_t mapGray16Quick(const uint8_t* levels, const bool inverted, const uint32_t firstRow, const uint32_t rows,
++                        const uint32_t firstGroup, const uint32_t groups) {
++  uint32_t* front = reinterpret_cast<uint32_t*>(epd_hl_get_framebuffer(&g_hl));
++  const uint32_t rowWords = epdiyDriver().geometry().widthBytes;
++  uint32_t changed = 0;
++  for (uint32_t at = 0; at < rows * groups; ++at) {
++    const uint32_t row = firstRow + at / groups;
++    const uint32_t i = row * rowWords + firstGroup + at % groups;
++    uint32_t word;
++    memcpy(&word, levels + i * 4, 4);
++    if (!inverted) word = ~word;  // as in mapGray16Image
++    const uint32_t want = ((word >> 4) & 0x0F0F0F0Fu) | ((word << 4) & 0xF0F0F0F0u);
++    const uint32_t glass = front[i];
++    if (want == glass) continue;
++    uint32_t next = 0;
++    for (int shift = 0; shift < 32; shift += 4) {
++      next |= static_cast<uint32_t>(quickLevel((glass >> shift) & 0x0F, (want >> shift) & 0x0F)) << shift;
++    }
++    for (uint32_t diff = next ^ glass; diff; diff >>= 8) changed += (diff & 0xFF) != 0;
++    front[i] = next;
++  }
++  return changed;
++}
++
+ // How a frame reaches the glass.
+ enum class Draw : uint8_t {
+   Gc16Reinforced,  // trimmed transitions with gentle black/white same-color reinforcement
+   Gc16All,      // every pixel, unchanged ones included: each is driven through black and back
+   Gc16Clean,    // every pixel to white with the full table, then every pixel from white
+   Tuned,        // calibration table: changed pixels cleared to white, then driven to their level
++  TunedDirect,  // the same without the clearing for grays over ink (buildDirectTable), in about half the time
++  TunedMenu,    // as TunedDirect, with the grays from paper pushed straight to their level as well
+   TunedClean,   // one black/white clear cycle, then every pixel from white with the calibration table
+   TunedCleanFromFront,  // one black/white clear cycle, then every pixel from white, except that a pixel
+                         // turning white is cleared from its recorded level
+   Du,           // changed pixels driven straight to black/white, unchanged black and white topped up: a few
+                 // frames, grey lands as its nearest tone
++  Quick,        // a typing or press frame (mapGray16Quick): changed pixels straight to black, white or the press gray
+ };
+ 
+ // Which pass a B/W request wants. `changed` counts 8-pixel groups of `total`;
+@@ -304,7 +500,7 @@ bool planDraw(const RefreshMode mode, const uint32_t changed, const uint32_t tot
+ // Small changes take no DU here: DU snaps grey to black or white until a later
+ // whole-panel pass, so light greys go missing in the meantime, and its black is
+ // deeper than the table's, which leaves visible patches.
+-bool planGray16(const bool fast, const uint32_t changed, Draw& how) {
++bool planGray16(const bool fast, const uint32_t changed, Draw& how, const bool menu = false) {
+   // With the calibration table a clean (not fast) image is drawn from a
+   // cleared screen, so its levels are the table's own.
+   how = g_tuned ? (fast ? Draw::Tuned : Draw::TunedClean) : (fast ? Draw::Gc16Reinforced : Draw::Gc16All);
+@@ -327,6 +523,14 @@ bool planGray16(const bool fast, const uint32_t changed, Draw& how) {
+   } else if (fast && changed == 0 && g_glassMatchesFront && !g_grayApprox) {
+     return false;  // already on the glass
+   }
++#ifdef MY_WAVEFORM_HAS_TUNED
++  if (how == Draw::Tuned && menu && g_menuTable.phases.phases > 0) {
++    how = Draw::TunedMenu;
++  } else if (how == Draw::Tuned && g_directTable.phases.phases > 0 &&
++      g_grayOverInk <= epdiyDriver().geometry().bufferSize / kGrayAreaDivisor) {
++    how = Draw::TunedDirect;
++  }
++#endif
+   return true;
+ }
+ 
+@@ -339,6 +543,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+   if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
+   const int64_t startUs = esp_timer_get_time();
+   if (g_powerOffTimer) esp_timer_stop(g_powerOffTimer);
++  // Again where the power-up ahead of the frame (powerUpNow) failed.
++  if (g_powered && !metalioplus::panelPowerGood()) powerOffLocked();
+   if (!g_powered) {
+     epd_poweron();
+     g_powered = true;
+@@ -347,7 +553,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+   if (!metalioplus::panelPowerGood()) {
+     LOG_ERR(TAG, "panel power failed; frame not drawn");
+     powerOffLocked();
+-    g_resyncPending = true;
++    // Nothing was driven: the glass still shows the recorded frame, and the next one starts from that. Only a pass
++    // over every pixel stays owed.
++    if (how == Draw::Gc16All) g_resyncPending = true;
+     if (clean) g_firstFrameAllPixels = true;
+     g_glassMatchesFront = false;
+     if (g_powerLock) xSemaphoreGive(g_powerLock);
+@@ -365,7 +573,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+ #ifdef MY_WAVEFORM_HAS_TUNED
+   if ((how == Draw::Tuned || how == Draw::TunedClean || how == Draw::TunedCleanFromFront) && my_waveform_tuned())
+     waveform = my_waveform_tuned();
++  if (how == Draw::TunedDirect) waveform = directWaveform<g_directTable>();
++  if (how == Draw::TunedMenu) waveform = directWaveform<g_menuTable>();
+ #endif
++  if (how == Draw::Quick) waveform = quickWaveform();
+   epd_hl_waveform(&g_hl, waveform);
+   // Drive every pixel to white with the full GC16 table, keeping the frame.
+   const auto whitePass = [&]() -> enum EpdDrawError {
+@@ -384,6 +595,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+   const auto run = [&]() -> enum EpdDrawError {
+     switch (how) {
+       case Draw::Tuned:
++      case Draw::TunedDirect:
++      case Draw::TunedMenu:
+         return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
+       case Draw::TunedClean: {
+         // The frame from before the boot (the sleep cover) showed through a
+@@ -412,6 +625,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+         }
+         return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
+       }
++      case Draw::Quick:
+       case Draw::Du:
+         // Every pixel, so the short table's same-color top-ups reach the ones
+         // that did not change: each scanned frame darkens undriven white a
+@@ -442,7 +656,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+     // it again drives the same pixels from their recorded level to the target.
+     LOG_ERR(TAG, "line stream fault; redrawing frame");
+     err = run();
+-    // Still failing: drive every pixel on the next frame.
++    // Still failing: pixels are left half driven. Drive every one on the next frame.
+     if (err != EPD_DRAW_SUCCESS) {
+       g_resyncPending = true;
+       if (clean) g_firstFrameAllPixels = true;
+@@ -453,10 +667,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+   if (err == EPD_DRAW_FAILED_ALLOC && clean) g_firstFrameAllPixels = true;
+   // The rails drop kPowerHoldUs after the last frame (see kPowerHoldUs).
+   if (!g_powerOffTimer || esp_timer_start_once(g_powerOffTimer, kPowerHoldUs) != ESP_OK) powerOffLocked();
+-  static const char* const kDrawNames[] = {"GC16 reinforced", "GC16 all", "GC16 clean", "tuned", "tuned clean",
+-                                           "tuned clean from front", "DU"};
++  static const char* const kDrawNames[] = {"GC16 reinforced", "GC16 all", "GC16 clean", "tuned", "tuned direct", "tuned menu", "tuned clean",
++                                           "tuned clean from front", "DU", "quick"};
+   const int64_t endUs = esp_timer_get_time();
+-  const char* waveName = how == Draw::Du ? "short" : how == Draw::Gc16Reinforced && fast ? "trimmed" : "full";
++  const char* waveName = how == Draw::Du || how == Draw::Quick ? "short" : how == Draw::Gc16Reinforced && fast ? "trimmed" : "full";
+   LOG_INF(TAG, "%s frame: %lld ms (power on %lld, waveform %lld) waveform=%s skipped=%d+%d result=0x%x",
+           kDrawNames[static_cast<uint8_t>(how)],
+           static_cast<long long>((endUs - startUs) / 1000),
+@@ -471,6 +685,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+   if (g_grayApprox) g_glassMatchesFront = false;
+   if (err == EPD_DRAW_SUCCESS) {
+     g_glassFromBeforeBoot = false;
++  }
++  // A quick frame draws on what is there: the clearing that is owed for it stays owed.
++  if (err == EPD_DRAW_SUCCESS && how != Draw::Quick) {
+     g_deepInk = how == Draw::Gc16All || how == Draw::Gc16Clean;
+     g_builtinInk = how == Draw::Gc16All || how == Draw::Gc16Clean || how == Draw::Gc16Reinforced;
+   }
+@@ -492,11 +709,33 @@ SemaphoreHandle_t g_passDone = nullptr;
+ bool g_passInFlight = false;
+ Draw g_queuedDraw = Draw::Gc16All;
+ bool g_queuedGrayApprox = false;
++// What the worker is asked for (task notification bits).
++constexpr uint32_t kNotifyPass = 1;
++constexpr uint32_t kNotifyPowerUp = 2;
++
++// The rails, ahead of a frame. They drop after the usual hold if none comes.
++void powerUpNow() {
++  if (!g_powerLock || !g_powerOffTimer) return;
++  xSemaphoreTake(g_powerLock, portMAX_DELAY);
++  esp_timer_stop(g_powerOffTimer);
++  if (!g_powered) {
++    epd_poweron();
++    g_powered = true;
++  }
++  if (esp_timer_start_once(g_powerOffTimer, kPowerHoldUs) != ESP_OK) powerOffLocked();
++  xSemaphoreGive(g_powerLock);
++}
++
+ void epdiyPassTask(void*) {
+   for (;;) {
+-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+-    drawFront(g_queuedDraw, g_queuedGrayApprox);
+-    xSemaphoreGive(g_passDone);
++    uint32_t asked = 0;
++    xTaskNotifyWait(0, UINT32_MAX, &asked, portMAX_DELAY);
++    if (asked & kNotifyPass) {
++      drawFront(g_queuedDraw, g_queuedGrayApprox);
++      xSemaphoreGive(g_passDone);
++    } else if (asked & kNotifyPowerUp) {
++      powerUpNow();
++    }
+   }
+ }
+ 
+@@ -533,7 +772,7 @@ bool queuePass(Draw how, bool grayApprox) {
+   g_queuedDraw = how;
+   g_queuedGrayApprox = grayApprox;
+   g_passInFlight = true;
+-  xTaskNotifyGive(g_passTask);
++  xTaskNotify(g_passTask, kNotifyPass, eSetBits);
+   return true;
+ }
+ 
+@@ -615,15 +854,35 @@ void EpdiyDriver::skipInitialResync() {
+   g_resyncPending = false;
+ }
+ 
++namespace {
++// The front buffer is what the glass has shown since before the boot.
++void adoptFrontAsGlass() {
++  memcpy(g_hl.back_fb, epd_hl_get_framebuffer(&g_hl), static_cast<size_t>(epdiyDriver().geometry().bufferSize) * 4);
++  g_firstFrameAllPixels = false;
++  g_resyncPending = false;
++  g_glassMatchesFront = true;
++  g_grayApprox = false;
++  g_deepInk = false;
++}
++}  // namespace
++
+ void EpdiyDriver::setGlassFrame(EpdBus& bus, const uint8_t* bw, bool inverted) {
+   (void)bus;
+   waitPass();
+   if (!g_started || !bw) return;
+   expandFrame(bw, inverted);
+-  memcpy(g_hl.back_fb, epd_hl_get_framebuffer(&g_hl), static_cast<size_t>(geometry().bufferSize) * 4);
+-  g_firstFrameAllPixels = false;
+-  g_resyncPending = true;
+-  g_glassMatchesFront = true;
++  adoptFrontAsGlass();
++  g_builtinInk = true;
++}
++
++void EpdiyDriver::setGlassGray16(EpdBus& bus, const uint8_t* levels, bool inverted) {
++  (void)bus;
++  waitPass();
++  if (!g_started || !levels) return;
++  bool approx = false;
++  mapGray16Image(levels, approx, inverted);
++  adoptFrontAsGlass();
++  g_builtinInk = !g_tuned;
+ }
+ 
+ void EpdiyDriver::deepSleep(EpdBus& bus) {
+@@ -752,6 +1011,8 @@ bool EpdiyDriver::setGray16Levels(EpdBus& bus, const uint8_t (*paths)[3]) {
+   for (int ink = 0; ink < 16; ++ink) levels[15 - ink] = {paths[ink][0], paths[ink][1], paths[ink][2]};
+   if (my_waveform_tuned_set(levels) == 0) return false;
+   pullBlackToGray(levels);
++  buildDirectTable(g_directTable, false);
++  buildDirectTable(g_menuTable, true);
+   memcpy(g_tunedPaths, paths, sizeof(g_tunedPaths));
+   g_tuned = true;
+   return true;
+@@ -799,6 +1060,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+   return shown && (g_glassMatchesFront || duApprox);
+ }
+ 
++bool EpdiyDriver::displayGray16Menu(EpdBus& bus, const uint8_t* levels, bool inverted) {
++  (void)bus;
++  waitPass();
++  if (!g_started || !levels) return false;
++  bool approx = false;
++  const uint32_t changed = mapGray16Image(levels, approx, inverted);
++  g_basePending = false;  // the image replaces any staged grayscale base
++  Draw how;
++  if (!planGray16(/*fast=*/true, changed, how, /*menu=*/true)) return true;
++  return drawFront(how);
++}
++
+ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool* consumed) {
+   (void)bus;
+   // The power-off timer drops the rails after every frame (see the blocking
+@@ -828,6 +1101,41 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+   return false;
+ }
+ 
++bool EpdiyDriver::displayGray16Quick(EpdBus& bus, const uint8_t* levels, bool inverted) {
++  (void)bus;
++  waitPass();
++  if (!g_started || !levels) return false;
++  // Only over a finished image of the calibration table: everything else owes
++  // the glass a pass of its own first.
++  if (!g_tuned || !g_glassMatchesFront || g_firstFrameAllPixels || g_resyncPending || g_builtinInk || g_grayApprox ||
++      g_basePending) {
++    return false;
++  }
++  const PanelGeometry geom = geometry();
++  if (mapGray16Quick(levels, inverted, 0, geom.height, 0, geom.widthBytes) == 0) return true;  // already on the glass
++  return drawFront(Draw::Quick);
++}
++
++bool EpdiyDriver::displayGray16Press(EpdBus& bus, const uint8_t* levels, bool inverted, uint16_t x, uint16_t y,
++                                     uint16_t w, uint16_t h) {
++  (void)bus;
++  const PanelGeometry geom = geometry();
++  if (!g_started || !levels || w == 0 || h == 0 || x % 8 || w % 8 || x + w > geom.width || y + h > geom.height) {
++    return false;
++  }
++  waitPass();
++  // As above. Ink of a built-in table is fine here: the clearing it needs stays owed.
++  if (!g_tuned || !g_glassMatchesFront || g_firstFrameAllPixels || g_resyncPending || g_grayApprox || g_basePending) {
++    return false;
++  }
++  if (mapGray16Quick(levels, inverted, y, h, x / 8, w / 8) == 0) return true;
++  return queuePass(Draw::Quick, /*grayApprox=*/false) || drawFront(Draw::Quick);
++}
++
++void EpdiyDriver::powerUpSoon() {
++  if (g_started && g_passTask) xTaskNotify(g_passTask, kNotifyPowerUp, eSetBits);
++}
++
+ PanelDriver& epdiyDriver() {
+   static EpdiyDriver instance;
+   return instance;
+diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+index db664323..79f71d8f 100644
+--- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
+@@ -66,6 +66,13 @@ class EpdiyDriver : public PanelDriver {
+   bool supportsGray16Image() const override { return true; }
+   bool displayGray16Image(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast = false, bool inverted = false) override;
+   bool displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool* consumed) override;
++  bool displayGray16Menu(EpdBus& bus, const uint8_t* levels, bool inverted) override;
++  // Ten phases, straight to black, white or a press gray (ink 5 or 10). Grays that do not change are not driven. Needs the calibration table and a glass that matches the
++  // last image.
++  bool displayGray16Quick(EpdBus& bus, const uint8_t* levels, bool inverted) override;
++  bool displayGray16Press(EpdBus& bus, const uint8_t* levels, bool inverted, uint16_t x, uint16_t y, uint16_t w,
++                          uint16_t h) override;
++  void powerUpSoon() override;
+   // Calibration. paths[l] = {frames toward black from white, frames back
+   // toward white after them, frames toward white that clear the level};
+   // paths[0] (white) holds the top-up for unchanged pixels instead: its first
+@@ -83,8 +90,9 @@ class EpdiyDriver : public PanelDriver {
+   // The next frame drives every pixel with GC16 (as Half).
+   void requestResync(uint8_t settlePasses) override;
+   void skipInitialResync() override;
+-  // The next frame drives every pixel with GC16 from this frame's levels.
++  // The next frame starts from this frame's levels, as after any other frame.
+   void setGlassFrame(EpdBus& bus, const uint8_t* bw, bool inverted) override;
++  void setGlassGray16(EpdBus& bus, const uint8_t* levels, bool inverted) override;
+ };
+ 
+ PanelDriver& epdiyDriver();
+diff --git a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
+index 32e1b69a..63c6c0f4 100644
+--- a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
++++ b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
+@@ -177,6 +177,41 @@ class PanelDriver {
+     return false;  // completed inline, not deferred
+   }
+ 
++  // displayGray16Image() for the changed pixels when a menu opens, changes or
++  // closes over a page: grays may be less exact, for a shorter frame.
++  FREEINK_PLUS_VIRTUAL bool displayGray16Menu(EpdBus& bus, const uint8_t* levels, bool inverted) {
++    return displayGray16Image(bus, levels, /*turnOff=*/true, /*fast=*/true, inverted);
++  }
++
++  // Shows `levels` in a few frames for something typed or pressed: every changed
++  // pixel goes straight to black or white, whichever is nearer its level, or to
++  // the gray of a pressed control where the panel can draw it in that time. The
++  // next displayGray16Image() draws the real levels. False = not supported or
++  // not possible now; nothing was drawn and the caller sends a normal image.
++  FREEINK_PLUS_VIRTUAL bool displayGray16Quick(EpdBus& bus, const uint8_t* levels, bool inverted) {
++    (void)bus;
++    (void)levels;
++    (void)inverted;
++    return false;
++  }
++  // displayGray16Quick() for one rectangle, in panel pixels with x and w
++  // multiples of 8: nothing outside it changes. Does not wait for the frame,
++  // and `levels` is free again on return.
++  FREEINK_PLUS_VIRTUAL bool displayGray16Press(EpdBus& bus, const uint8_t* levels, bool inverted, uint16_t x,
++                                               uint16_t y, uint16_t w, uint16_t h) {
++    (void)bus;
++    (void)levels;
++    (void)inverted;
++    (void)x;
++    (void)y;
++    (void)w;
++    (void)h;
++    return false;
++  }
++  // A frame is about to be requested: power the panel in the background, so
++  // that drawing the frame and the power-up overlap. Never blocks.
++  FREEINK_PLUS_VIRTUAL void powerUpSoon() {}
++
+   // Calibration: choose how each level of a 16-level image is driven.
+   // paths[l] holds three numbers for level l (0 = white .. 15 = darkest);
+   // what they mean is the driver's (see each driver). nullptr goes back to the
+@@ -319,6 +354,13 @@ class PanelDriver {
+     (void)bus;
+     (void)bw;
+   }
++  // The same for a 16-level image, as displayGray16Image() takes it. Set the
++  // level tuning (setGray16Levels) first: the levels are read with it.
++  FREEINK_PLUS_VIRTUAL void setGlassGray16(EpdBus& bus, const uint8_t* levels, bool inverted) {
++    (void)inverted;
++    (void)bus;
++    (void)levels;
++  }
+   // Content-polarity hint: true while the facade is rendering inverted (dark
+   // background) frames. Differential drivers idle unchanged pixels, so on a
+   // dark background the residue of every white->black transition parks in the
+diff --git a/libs/hardware/BoardConfig/include/BoardConfig.h b/libs/hardware/BoardConfig/include/BoardConfig.h
+index 7b7dd7d0..c6086663 100644
+--- a/libs/hardware/BoardConfig/include/BoardConfig.h
++++ b/libs/hardware/BoardConfig/include/BoardConfig.h
+@@ -388,7 +388,9 @@
+ // Sticky has a PDM mic but no output codec. The Microphone lib compiles its
+ // capture path only when this is set; otherwise it links stub bodies.
+ #ifndef FREEINK_CAP_MIC
+-#define FREEINK_CAP_MIC (FREEINK_DEVICE_STICKY || FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_METALIO_EINK4)
++#define FREEINK_CAP_MIC                                                                    \
++  (FREEINK_DEVICE_STICKY || FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_METALIO_EINK4 ||    \
++   FREEINK_DEVICE_METALIO_EINK4_PLUS)
+ #endif
+ // On-board I2C sensors. Each lib (Rtc / EnvironmentSensor / Imu) compiles its
+ // I2C driver only when its flag is set; otherwise it links stub bodies.
+@@ -1938,7 +1940,8 @@ static_assert(PICCO.displayWidth / 8 * PICCO.displayHeight == 48000,
+ // Input: BOOT (GPIO61) = confirm; volume +/- and the power key sit on the TCA9555
+ // (P1.0/P1.1/P1.7) and are read in InputManager. FT6336U touch at 0x38 (INT=GPIO5,
+ // reset on TCA P1.2) also reports the HOME/PREV/NEXT bezel keys below the glass.
+-// Audio (BH1098G module) is not wired yet.
++// The BH1098G Bluetooth audio module's microphone is wired (MetalioAudio.h holds its I2S and
++// UART pins); its speaker output is not, so FREEINK_CAP_AUDIO stays off.
+ // Panel x=0 is at the top of the device held upright and y=0 at its right edge,
+ // which is the renderer's Portrait mapping, so the mount needs no flip.
+ constexpr BoardProfile METALIO_EINK4_PLUS = {
+@@ -1972,7 +1975,7 @@ constexpr BoardProfile METALIO_EINK4_PLUS = {
+     // BQ27220 gauge (0x55) on the shared bus SDA0/SCL1. The CX25601N charger (0x6B)
+     // is read for charge and USB-input status only; its setup is left as the hardware has it.
+     {0, 1, 400000, 0x55, 0x6B, 0, GaugeType::Bq27220, 0, ChargerType::Cx25601n},
+-    NO_MIC,
++    {MicInput::MetalioModule, PIN_UNASSIGNED, 45, PIN_UNASSIGNED, true},
+     // PCF8563 RTC (0x51) and SC7A20H accelerometer (0x19) on the shared bus.
+     {0, 1, 400000, 0x51, 0, 0x19, 0, RtcType::Pcf8563, ImuType::Sc7a20h},
+     1.5f,  // uiScale: slightly smaller controls on the 4.7" 1216x684 panel
+diff --git a/libs/hardware/BoardConfig/include/MetalioAudio.h b/libs/hardware/BoardConfig/include/MetalioAudio.h
+index 3c311e35..37a42e37 100644
+--- a/libs/hardware/BoardConfig/include/MetalioAudio.h
++++ b/libs/hardware/BoardConfig/include/MetalioAudio.h
+@@ -1,16 +1,31 @@
+ #pragma once
+ 
+ // Shared by AudioManager and Microphone. Only include in Metalio audio paths.
+-// Lifecycle calls belong to one hardware/control task. One reader and one
+-// writer may stream concurrently; end/powerDown must not race their own I/O.
++// One reader and one writer may stream concurrently, and their owners may open
++// and close from different tasks; end/powerDown must not race their own I/O.
+ #include <BoardConfig.h>
+ #include <HardwareSerial.h>
+ #include <driver/i2s_std.h>
+ #include <detail/MetalioPcm.h>
+ 
++#include <mutex>
++
+ namespace freeink { namespace metalio {
+ constexpr uint32_t AUDIO_RATE = 16000;
+ 
++// Where the BH1098G module sits. The E-Ink4 (S3) speaker pins come from the board profile; the Plus (S31) has no
++// AudioManager support, so its pins are here (vendor config.h, AUDIO_I2S_* and BT_AUDIO_*).
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++constexpr int PIN_UART_RX = 38, PIN_UART_TX = 39;
++constexpr int PIN_BCLK = 42, PIN_WS = 43, PIN_DOUT = 44;
++inline bool setAudioAmplifier(bool on) { return metalioplus::setOutput(metalioplus::PIN_AMP_ENABLE, on); }
++inline bool prepareBoard() { return metalioplus::ensureBooted() && setAudioAmplifier(false); }
++#else
++constexpr int PIN_UART_RX = 47, PIN_UART_TX = 48;
++inline bool setAudioAmplifier(bool on) { return setAmplifier(on); }
++inline bool prepareBoard() { return ensureBooted() && setAmplifier(false); }
++#endif
++
+ struct AudioBus {
+   i2s_chan_handle_t tx = nullptr;
+   i2s_chan_handle_t rx = nullptr;
+@@ -18,6 +33,10 @@ struct AudioBus {
+   const void* microphone = nullptr;
+   bool txEnabled = false;
+   bool rxEnabled = false;
++  // The module was put in mode 1 since the start. It keeps the mode (its rail stays on), and selecting it takes 1.7 s
++  // or more, so it is done once.
++  bool modeSelected = false;
++  std::recursive_mutex mutex;  // open and close, not the streaming
+   HardwareSerial uart{2};
+ };
+ 
+@@ -26,6 +45,42 @@ inline AudioBus& audioBus() {
+   return bus;
+ }
+ 
++// Mode 1 makes the module the I2S clock master. False only when the UART itself fails.
++inline bool selectAudioMode(HardwareSerial& uart) {
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  // The vendor waits a second for "SET MODE 1" and tries again without it. A module that never answers is not an
++  // error here: whether it gives a clock shows in the first reads.
++  constexpr int TRIES = 3;
++  constexpr uint32_t REPLY_MS = 1000;
++  constexpr char REPLY[] = "SET MODE 1";
++#else
++  constexpr int TRIES = 1;
++#endif
++  for (int i = 0; i < TRIES; ++i) {
++    if (uart.print("AT+RX=2\r\n") != 9) return false;
++    uart.flush();
++    delay(700);
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++    while (uart.available() > 0) uart.read();
++#endif
++    if (uart.print("AT+MODE=1\r\n") != 11) return false;
++    uart.flush();
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++    size_t matched = 0;
++    for (const uint32_t start = millis(); millis() - start < REPLY_MS;) {
++      if (uart.available() <= 0) {
++        delay(10);
++        continue;
++      }
++      const char c = static_cast<char>(uart.read());
++      matched = c == REPLY[matched] ? matched + 1 : (c == REPLY[0] ? 1 : 0);
++      if (matched == sizeof(REPLY) - 1) return true;
++    }
++#endif
++  }
++  return true;
++}
++
+ inline void destroyAudioBus() {
+   auto& b = audioBus();
+   if (b.txEnabled) i2s_channel_disable(b.tx);
+@@ -34,22 +89,29 @@ inline void destroyAudioBus() {
+   if (b.tx) i2s_del_channel(b.tx);
+   if (b.rx) i2s_del_channel(b.rx);
+   b.tx = b.rx = nullptr;
++}
++
++// Puts the module in mode 1 unless that was done before. Blocks for seconds the first time: callers that want a quick
++// start later call it ahead, from a task.
++inline bool prepareAudio() {
++  auto& b = audioBus();
++  const std::lock_guard<std::recursive_mutex> lock(b.mutex);
++  if (b.modeSelected) return true;
++  if (!prepareBoard()) return false;
++  // Vendor InitializeBTAudio/BtDefaultModeTask: UART2, mode 1 supplies clocks.
++  b.uart.begin(115200, SERIAL_8N1, PIN_UART_RX, PIN_UART_TX);
++  b.modeSelected = selectAudioMode(b.uart);
+   b.uart.end();
++  return b.modeSelected;
+ }
+ 
+ inline bool acquireAudio(const void* owner, bool input) {
+   auto& b = audioBus();
++  const std::lock_guard<std::recursive_mutex> lock(b.mutex);
+   const void*& slot = input ? b.microphone : b.speaker;
+   if (slot) return slot == owner;
+   if (!b.tx) {
+-    if (!ensureBooted() || !setAmplifier(false)) return false;
+-    // Vendor InitializeBTAudio/BtDefaultModeTask: UART2, mode 1 supplies clocks.
+-    b.uart.begin(115200, SERIAL_8N1, 47, 48);
+-    if (b.uart.print("AT+RX=2\r\n") != 9) { b.uart.end(); return false; }
+-    b.uart.flush();
+-    delay(700);
+-    if (b.uart.print("AT+MODE=1\r\n") != 11) { b.uart.end(); return false; }
+-    b.uart.flush();
++    if (!prepareAudio() || !prepareBoard()) return false;
+ 
+     i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_SLAVE);
+     chan.auto_clear = true;
+@@ -61,9 +123,15 @@ inline bool acquireAudio(const void* owner, bool input) {
+     cfg.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(AUDIO_RATE);
+     cfg.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO);
+     cfg.gpio_cfg.mclk = I2S_GPIO_UNUSED;
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++    cfg.gpio_cfg.bclk = static_cast<gpio_num_t>(PIN_BCLK);
++    cfg.gpio_cfg.ws = static_cast<gpio_num_t>(PIN_WS);
++    cfg.gpio_cfg.dout = static_cast<gpio_num_t>(PIN_DOUT);
++#else
+     cfg.gpio_cfg.bclk = static_cast<gpio_num_t>(BoardConfig::ACTIVE.audio.bclk);
+     cfg.gpio_cfg.ws = static_cast<gpio_num_t>(BoardConfig::ACTIVE.audio.lrclk);
+     cfg.gpio_cfg.dout = static_cast<gpio_num_t>(BoardConfig::ACTIVE.audio.dout);
++#endif
+     cfg.gpio_cfg.din = static_cast<gpio_num_t>(BoardConfig::ACTIVE.mic.data);
+     if (i2s_channel_init_std_mode(b.tx, &cfg) != ESP_OK ||
+         i2s_channel_init_std_mode(b.rx, &cfg) != ESP_OK) {
+@@ -77,9 +145,18 @@ inline bool acquireAudio(const void* owner, bool input) {
+ 
+ inline bool startAudio(const void* owner, bool input) {
+   auto& b = audioBus();
++  const std::lock_guard<std::recursive_mutex> lock(b.mutex);
+   if ((input ? b.microphone : b.speaker) != owner) return false;
+   bool& enabled = input ? b.rxEnabled : b.txEnabled;
+   if (enabled) return true;
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  // Receive takes its clocks from transmit in a full-duplex slave pair; the vendor also enables transmit first. It
++  // sends silence (auto_clear).
++  if (input && !b.txEnabled) {
++    if (i2s_channel_enable(b.tx) != ESP_OK) return false;
++    b.txEnabled = true;
++  }
++#endif
+   if (i2s_channel_enable(input ? b.rx : b.tx) != ESP_OK) return false;
+   enabled = true;
+   return true;
+@@ -87,7 +164,11 @@ inline bool startAudio(const void* owner, bool input) {
+ 
+ inline void stopAudio(const void* owner, bool input) {
+   auto& b = audioBus();
++  const std::lock_guard<std::recursive_mutex> lock(b.mutex);
+   if ((input ? b.microphone : b.speaker) != owner) return;
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  if (!input && b.rxEnabled) return;  // the microphone still takes its clocks from transmit
++#endif
+   bool& enabled = input ? b.rxEnabled : b.txEnabled;
+   if (enabled) i2s_channel_disable(input ? b.rx : b.tx);
+   enabled = false;
+@@ -95,10 +176,45 @@ inline void stopAudio(const void* owner, bool input) {
+ 
+ inline void releaseAudio(const void* owner, bool input) {
+   auto& b = audioBus();
++  const std::lock_guard<std::recursive_mutex> lock(b.mutex);
+   const void*& slot = input ? b.microphone : b.speaker;
+   if (slot != owner) return;
+   stopAudio(owner, input);
+   slot = nullptr;
+   if (!b.speaker && !b.microphone) destroyAudioBus();
+ }
++
++// Opens one direction and waits for the module's clock. A module that lost its mode (reset, power) gives none: it is
++// put in mode 1 again, once. When it still gives none the direction stays open, and its owner's own time limit decides.
++inline bool openAudio(const void* owner, bool input) {
++  constexpr uint32_t CLOCK_WAIT_MS = 120;
++  auto& b = audioBus();
++  const std::lock_guard<std::recursive_mutex> lock(b.mutex);
++  const bool selectedBefore = b.modeSelected;
++  for (bool again = false;; again = true) {
++    if (!acquireAudio(owner, input)) return false;
++    if (!startAudio(owner, input)) {
++      releaseAudio(owner, input);
++      return false;
++    }
++    int32_t frame[2];
++    size_t bytes = 0;
++    if (input) {
++      i2s_channel_read(b.rx, frame, sizeof(frame), &bytes, CLOCK_WAIT_MS);
++    } else {
++      // More silence than the DMA buffers hold (6 x 240 frames): the rest only fits once some of it was sent.
++      static const int32_t silence[2 * 48] = {};
++      size_t total = 0;
++      for (int i = 0; i < 31 && total == static_cast<size_t>(i) * sizeof(silence); ++i) {
++        i2s_channel_write(b.tx, silence, sizeof(silence), &bytes, CLOCK_WAIT_MS);
++        total += bytes;
++      }
++      bytes = total == 31 * sizeof(silence) ? total : 0;
++    }
++    const bool busy = input ? b.speaker != nullptr : b.microphone != nullptr;
++    if (bytes > 0 || again || !selectedBefore || busy) return true;
++    releaseAudio(owner, input);
++    b.modeSelected = false;
++  }
++}
+ } }  // namespace freeink::metalio
+diff --git a/libs/hardware/InputManager/include/InputManager.h b/libs/hardware/InputManager/include/InputManager.h
+index 902a15b4..c014a8bb 100644
+--- a/libs/hardware/InputManager/include/InputManager.h
++++ b/libs/hardware/InputManager/include/InputManager.h
+@@ -166,6 +166,12 @@ class InputManager {
+   // movement remains within tap slop. Writes the original touch-down position
+   // and held time.
+   bool isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const;
++  // For typing: each finger as it lands, also while another one is still down.
++  // Takes the oldest contact not taken yet and writes where it landed. A contact
++  // counts from its second report (the controller sends one-report phantoms),
++  // and only if it has not moved off. Only the Metalio E-Ink4-Plus reports any.
++  // Taps, swipes and holds are classified as before.
++  bool takeTouchContact(float& nx, float& ny);
+   // True while a touch is down; writes the CURRENT contact position normalized
+   // to 0..1 in the panel's native frame. Unlike #isTouchTapCandidate there is
+   // no tap-slop gate — the position follows the moving finger, for drag
+@@ -441,6 +447,24 @@ class InputManager {
+   bool plusContactConfirmed = false;
+   bool plusSwipeAwaitingLift = false;
+   uint8_t plusContactId = 0;
++  // takeTouchContact(): the two contacts the FT6336U can report, and those landed but not taken.
++  struct PlusContact {
++    bool active = false;
++    bool waiting = false;  // landed on the screen, second report still to come
++    uint8_t id = 0;
++    uint16_t x = 0;
++    uint16_t y = 0;
++  };
++  struct PlusLanding {
++    uint16_t x = 0;
++    uint16_t y = 0;
++  };
++  static constexpr uint8_t PLUS_LANDINGS_MAX = 4;
++  PlusContact plusContacts[2];
++  PlusLanding plusLandings[PLUS_LANDINGS_MAX];
++  uint8_t plusLandingCount = 0;
++  void trackPlusContacts(const uint8_t* data);
++  void forgetPlusContacts();
+ #endif
+   void beginFt5x06();
+   void pollFt5x06(unsigned long now);
+diff --git a/libs/hardware/InputManager/src/InputManager.cpp b/libs/hardware/InputManager/src/InputManager.cpp
+index 4cf2d23f..e6e0c6bc 100644
+--- a/libs/hardware/InputManager/src/InputManager.cpp
++++ b/libs/hardware/InputManager/src/InputManager.cpp
+@@ -418,6 +418,8 @@ void InputManager::discardBufferedTouch() {
+   bufferedButtonsSettling = false;
+ #if FREEINK_DEVICE_METALIO_EINK4_PLUS
+   plusSwipeAwaitingLift = false;
++  forgetPlusContacts();
++  plusLandingCount = 0;
+ #endif
+   resetMultiTouchGesture();
+ #endif
+@@ -1115,6 +1117,20 @@ bool InputManager::isTouchTapCandidate(float& nx, float& ny, unsigned long& held
+ #endif
+ }
+ 
++bool InputManager::takeTouchContact(float& nx, float& ny) {
++#if FREEINK_TOUCH_CST816S && FREEINK_DEVICE_METALIO_EINK4_PLUS
++  if (plusLandingCount == 0) return false;
++  normalizeTouchPoint(plusLandings[0].x, plusLandings[0].y, nx, ny);
++  --plusLandingCount;
++  for (uint8_t i = 0; i < plusLandingCount; ++i) plusLandings[i] = plusLandings[i + 1];
++  return true;
++#else
++  (void)nx;
++  (void)ny;
++  return false;
++#endif
++}
++
+ bool InputManager::isTouchHeldAt(float& nx, float& ny) const {
+ #if FREEINK_CAP_TOUCH
+   // Live drag tracking: the latest contact sample (touchUpPoint is refreshed on
+@@ -2067,6 +2083,67 @@ void InputManager::pollCst816s(const unsigned long now) {
+   processCst816s(now, data, ok);
+ }
+ 
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++void InputManager::forgetPlusContacts() {
++  for (auto& contact : plusContacts) contact.active = false;
++}
++
++// Follows both contact records of one report for takeTouchContact(). Apart from
++// the tap and gesture state, which gives up on two fingers that overlap.
++void InputManager::trackPlusContacts(const uint8_t* data) {
++  const auto& t = BoardConfig::ACTIVE.touch;
++  const uint8_t count = data[0] & 0x0F;
++  bool seen[2] = {};
++  for (uint8_t record = 0; record < 2 && record < count; ++record) {
++    const uint8_t* const p = data + 1 + record * 6;  // XH XL YH YL, then two unused bytes
++    if ((p[0] >> 6) == 1) continue;                  // a lift
++    const uint8_t id = p[2] >> 4;
++    const uint16_t rawX = ((p[0] & 0x0F) << 8) | p[1];
++    const uint16_t rawY = ((p[2] & 0x0F) << 8) | p[3];
++    const uint16_t sx = t.swapXY ? rawY : rawX;
++    const uint16_t sy = t.swapXY ? rawX : rawY;
++    const bool onScreen = sx >= t.rawMinX && sx <= t.rawMaxX && sy >= t.rawMinY && sy <= t.rawMaxY;
++    uint16_t x = 0;
++    uint16_t y = 0;
++    if (onScreen) {
++      x = mapTouchAxis(sx, t.rawMinX, t.rawMaxX, t.rawMaxX - t.rawMinX);
++      y = mapTouchAxis(sy, t.rawMinY, t.rawMaxY, t.rawMaxY - t.rawMinY);
++      if (t.flipX) x = t.rawMaxX - t.rawMinX - x;
++      if (t.flipY) y = t.rawMaxY - t.rawMinY - y;
++    }
++    int slot = -1;
++    for (int i = 0; i < 2; ++i) {
++      if (plusContacts[i].active && plusContacts[i].id == id && !seen[i]) slot = i;
++    }
++    if (slot >= 0) {
++      seen[slot] = true;
++      PlusContact& contact = plusContacts[slot];
++      if (!contact.waiting) continue;
++      contact.waiting = false;
++      if (!onScreen || absInt(int(x) - int(contact.x)) > TOUCH_TAP_SLOP_PX ||
++          absInt(int(y) - int(contact.y)) > TOUCH_TAP_SLOP_PX) {
++        continue;
++      }
++      if (plusLandingCount == PLUS_LANDINGS_MAX) {  // nobody takes them: keep the newest
++        for (uint8_t i = 1; i < PLUS_LANDINGS_MAX; ++i) plusLandings[i - 1] = plusLandings[i];
++        --plusLandingCount;
++      }
++      plusLandings[plusLandingCount++] = {contact.x, contact.y};
++      continue;
++    }
++    for (int i = 0; i < 2; ++i) {
++      if (plusContacts[i].active) continue;
++      plusContacts[i] = {true, onScreen, id, x, y};
++      seen[i] = true;
++      break;
++    }
++  }
++  for (int i = 0; i < 2; ++i) {
++    if (!seen[i]) plusContacts[i].active = false;
++  }
++}
++#endif
++
+ void InputManager::processCst816s(const unsigned long now, const uint8_t* data, const bool ok) {
+   const auto& t = BoardConfig::ACTIVE.touch;
+   const bool active = touchPressed || touchHomeKeyDown || cstVirtualButtons;
+@@ -2098,6 +2175,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+       if (BoardConfig::isMetalioEInk4Plus()) {
+         float sx, sy, ex, ey;
+         plusSwipeAwaitingLift = wasSwipe(sx, sy, ex, ey);
++        forgetPlusContacts();
+       }
+ #endif
+     }
+@@ -2107,6 +2185,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+   if (!(data[0] & 0x0F)) {
+ #if FREEINK_DEVICE_METALIO_EINK4_PLUS
+     plusSwipeAwaitingLift = false;
++    forgetPlusContacts();
+ #endif
+     release();
+     return;
+@@ -2125,6 +2204,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+     // A lift, fresh DOWN, or different contact starts normal routing again.
+     plusSwipeAwaitingLift = false;
+   }
++  if (BoardConfig::isMetalioEInk4Plus()) trackPlusContacts(data);
+ #endif
+   const auto screenPoint = [&]() -> TouchPoint {
+     const uint16_t x = t.swapXY ? rawY : rawX;
+diff --git a/libs/hardware/Microphone/include/Microphone.h b/libs/hardware/Microphone/include/Microphone.h
+index a78834fb..e845c7c1 100644
+--- a/libs/hardware/Microphone/include/Microphone.h
++++ b/libs/hardware/Microphone/include/Microphone.h
+@@ -27,9 +27,13 @@ class Microphone {
+   // 8 kHz and higher — pass a rate to begin() to override.
+   static constexpr uint32_t kDefaultSampleRate = 16000;
+ 
++  // Does the slow part of begin() ahead of time. On the Metalio boards the audio
++  // module takes seconds to select its mode, once after a start: call this from a
++  // task before begin() is wanted. Nothing on other boards.
++  static void prepare();
++
+   // Powers the mic rail and starts capture at sampleRate. Metalio supports
+-  // 16 kHz only and shares its duplex I2S bus with AudioManager. Serialize
+-  // begin/end with AudioManager lifecycle calls; do not end during read().
++  // 16 kHz only and shares its duplex I2S bus with the speaker; do not end during read().
+   // Returns false if the active board has no mic or bring-up fails.
+   bool begin(uint32_t sampleRate = kDefaultSampleRate);
+ 
+diff --git a/libs/hardware/Microphone/src/Microphone.cpp b/libs/hardware/Microphone/src/Microphone.cpp
+index a086df95..ea8ff533 100644
+--- a/libs/hardware/Microphone/src/Microphone.cpp
++++ b/libs/hardware/Microphone/src/Microphone.cpp
+@@ -8,7 +8,7 @@
+ 
+ #include <driver/gpio.h>
+ #include <driver/i2s_pdm.h>
+-#if FREEINK_DEVICE_METALIO_EINK4
++#if FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
+ #include <MetalioAudio.h>
+ #endif
+ 
+@@ -25,13 +25,9 @@ void setMicPower(const BoardConfig::MicConfig& mic, bool on) {
+ 
+ bool Microphone::begin(uint32_t sampleRate) {
+   if (begun_) return sampleRate_ == sampleRate;
+-#if FREEINK_DEVICE_METALIO_EINK4
++#if FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
+   if (BoardConfig::ACTIVE.mic.input == BoardConfig::MicInput::MetalioModule) {
+-    if (sampleRate != metalio::AUDIO_RATE || !metalio::acquireAudio(this, true)) return false;
+-    if (!metalio::startAudio(this, true)) {
+-      metalio::releaseAudio(this, true);
+-      return false;
+-    }
++    if (sampleRate != metalio::AUDIO_RATE || !metalio::openAudio(this, true)) return false;
+     rxChan_ = metalio::audioBus().rx;
+     sampleRate_ = sampleRate;
+     begun_ = true;
+@@ -77,9 +73,15 @@ bool Microphone::begin(uint32_t sampleRate) {
+   return true;
+ }
+ 
++void Microphone::prepare() {
++#if FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
++  if (BoardConfig::ACTIVE.mic.input == BoardConfig::MicInput::MetalioModule) metalio::prepareAudio();
++#endif
++}
++
+ int Microphone::read(int16_t* dst, size_t maxSamples, uint32_t timeoutMs) {
+   if (!begun_ || !rxChan_ || !dst || maxSamples == 0) return -1;
+-#if FREEINK_DEVICE_METALIO_EINK4
++#if FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
+   if (BoardConfig::ACTIVE.mic.input == BoardConfig::MicInput::MetalioModule) {
+     // Bounded scratch space; callers can pump read() for larger recordings.
+     int32_t slots[64];
+@@ -102,7 +104,7 @@ int Microphone::read(int16_t* dst, size_t maxSamples, uint32_t timeoutMs) {
+ }
+ 
+ void Microphone::end() {
+-#if FREEINK_DEVICE_METALIO_EINK4
++#if FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
+   if (BoardConfig::ACTIVE.mic.input == BoardConfig::MicInput::MetalioModule) {
+     metalio::releaseAudio(this, true);
+     rxChan_ = nullptr;
+@@ -127,6 +129,7 @@ void Microphone::end() {
+ 
+ namespace freeink {
+ bool Microphone::begin(uint32_t) { return false; }
++void Microphone::prepare() {}
+ int Microphone::read(int16_t*, size_t, uint32_t) { return -1; }
+ void Microphone::end() {}
+ }  // namespace freeink
+diff --git a/libs/ui/FreeInkUI/include/FreeInkApp.h b/libs/ui/FreeInkUI/include/FreeInkApp.h
+index 1c31e736..bea32f42 100644
+--- a/libs/ui/FreeInkUI/include/FreeInkApp.h
++++ b/libs/ui/FreeInkUI/include/FreeInkApp.h
+@@ -998,6 +998,14 @@ public:
+     return interactions_.hitPublished(x, y, action, out);
+   }
+ 
++  bool hitPublished(int16_t x, int16_t y, Interaction &out,
++                    bool longPress = false) const {
++    return interactions_.hitPublished(x, y, out, longPress);
++  }
++
++  size_t publishedInteractionCount() const { return interactions_.publishedCount(); }
++  const Interaction *publishedInteractions() const { return interactions_.publishedData(); }
++
+   // Drop a pending tap flash. Call from handlers that navigate to a different
+   // screen: the tapped element no longer exists there, and an element on the
+   // NEW screen with the same action/value would inherit the gray instead
+diff --git a/libs/ui/FreeInkUI/include/FreeInkUICore.h b/libs/ui/FreeInkUI/include/FreeInkUICore.h
+index 7518e20d..55c88c35 100644
+--- a/libs/ui/FreeInkUI/include/FreeInkUICore.h
++++ b/libs/ui/FreeInkUI/include/FreeInkUICore.h
+@@ -1144,6 +1144,15 @@ public:
+     return false;
+   }
+ 
++  bool hitPublished(int16_t x, int16_t y, Interaction &out,
++                    bool longPress = false) const {
++    const uint8_t slot = published_.load(std::memory_order_acquire);
++    const int16_t index = findTouch(slot, x, y, longPress ? InputLongPress : InputTouch);
++    if (index < 0) return false;
++    out = interactions_[slot][index];
++    return true;
++  }
++
+   // Opts a render pass into cross-task double buffering: subsequent
+   // clear()/addInteraction()/route()/etc. build into whichever generation is
+   // NOT currently published, so a concurrent routePublished()/publishedData()

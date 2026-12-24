@@ -1,0 +1,24 @@
+# Crossguide agent guide
+
+Crossguide is firmware for the Metalio E-Ink 4 Plus (ESP32-S31), started as a fork of CrossPoint Reader. The
+repository holds only what the firmware build needs, for this one device, and in `setup/` the scripts that make files for
+the card. Keep it that way.
+
+Read [.agents/rules/crossguide.md](.agents/rules/crossguide.md) before any work. It
+covers the design philosophy, hardware limits, the code map and how to verify. In short:
+
+- If a screen, setting or control does not help someone access content (read, map, etc), it should not
+  be there.
+- Build exactly what is asked. No extra features or settings.
+  Ask the designer when the design is unclear.
+- Sheets turn pages, full-screen lists scroll. Touch targets at least 40
+  design px. Sentence case everywhere. TrueType fonts only. Flat grays, no
+  dither.
+- Work targets the `main` branch. Pushing and opening pull requests is fine; merging to `main` needs the owner's
+  approval.
+- A build is not a finished change: a human tests it on the device.
+
+Build with `pio run -e metalio_eink4_plus`; see [README.md](README.md). The app image must stay under 6,553,600 bytes.
+
+`freeink-sdk/` is a copy with this project's changes in it: see [docs/submodules.md](docs/submodules.md) before editing
+it.
