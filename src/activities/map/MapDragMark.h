@@ -6,10 +6,9 @@
 class GfxRenderer;
 
 // What a drag of the map shows, as the map itself moves only when the finger lifts: a circle where the finger landed, and
-// on release a straight arrow of dots from it to a second circle, around the finger. It
-// stays until the moved map replaces it. On the moved map the circle stays around the end for a moment: the place that
+// on release a straight arrow from it to a second circle, around the finger. It stays until the moved map replaces it. On the moved map the circle stays around the end for a moment: the place that
 // was in the first one is there now. The arrow does not follow the finger, because the quick frames that could keep up
-// cannot put back the grays of the map under it. All of it is the map inverted, without lines around it.
+// cannot put back the grays of the map under it. All of it is gray dots.
 // A pinch has the same circle under each finger. After zooming out, a dotted box shows for a moment what filled the
 // screen before.
 //

@@ -269,6 +269,8 @@ void follow(const GfxRenderer& renderer, const MappedInputManager& input) {
   draw(renderer, /*head=*/false);
 }
 
+bool shown() { return painted.load(std::memory_order_acquire); }
+
 void restorePage(const GfxRenderer& renderer) {
   if (!saved.pixels) return;
   // Outside a gray frame the copy would drop the gray levels of the whole page.

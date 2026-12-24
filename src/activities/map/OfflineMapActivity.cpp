@@ -22,6 +22,7 @@
 #include "UiFontIds.h"
 #include "activities/ActivityManager.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/DragLine.h"
 #include "components/MaskIcon.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
@@ -590,13 +591,20 @@ void OfflineMapActivity::loop() {
     // The map is drawn once, when the finger lifts. Closest is at the right.
     zooming_ = false;
     constexpr int LAST = MapZoom::COUNT - 1;
-    zoomTo(LAST - ((zoomX_ - track.x) * LAST + track.width / 2) / track.width);
+    const int step = std::clamp(LAST - ((zoomX_ - track.x) * LAST + track.width / 2) / track.width, 0, LAST);
+    zoomDragged_ = dragline::shown();
+    if (step != currentView().step) {
+      zoomTo(step);
+    } else if (zoomDragged_) {
+      requestUpdate();  // takes the arrow away
+    }
     return;
   }
   if (mappedInput.wasScreenTouchPressed(x, y) && contains(track, x, y)) {
     haptic_feedback::touchAction();
     zooming_ = true;
     zoomX_ = x;
+    dragline::begin(renderer, x, y);
     return;
   }
   // A short drag that already has its mark is no longer a tap.
@@ -1152,7 +1160,8 @@ void OfflineMapActivity::render(RenderLock&&) {
     }
     const bool marked = mark.drawn();
     const bool mapStays = mark.erase(renderer, /*restore=*/unchanged) && unchanged;
-    if (marked && mapStays && !menu_.isOpen()) {
+    const bool dragged = zoomDragged_.exchange(false) && mapInFrame_ && frameVisit_ == activityManager.visit();
+    if ((marked || dragged) && mapStays && !menu_.isOpen()) {
       renderer.displayBuffer();  // not a quick one: that leaves the grays under the mark white
       return;
     }
@@ -1160,7 +1169,7 @@ void OfflineMapActivity::render(RenderLock&&) {
     const bool zoomed =
         view.step != before.step && mapInFrame_ && frameVisit_ == activityManager.visit() && !menu_.isOpen();
     if (!menu_.pageReady(mapStays)) {
-      if (zoomed) {
+      if (zoomed && !dragged) {  // after a drag, the arrow stays until the map is there
         drawZoomBar(view.step);  // at once, as the map takes longer
         renderer.displayBufferQuick();
       }

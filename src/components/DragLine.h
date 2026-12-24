@@ -14,6 +14,8 @@ namespace dragline {
 void begin(const GfxRenderer& renderer, int x, int y);
 // Loop task, on every pass, before the screen on show handles the input.
 void follow(const GfxRenderer& renderer, const MappedInputManager& input);
+// Loop task: the line is on the panel.
+bool shown();
 // Render task, holding the render lock: takes the line off the framebuffer before a frame is drawn.
 void restorePage(const GfxRenderer& renderer);
 }  // namespace dragline

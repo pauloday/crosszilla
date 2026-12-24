@@ -4,7 +4,7 @@
 
 The firmware reopens the book, map, article, or audio screen that was last active. A tap opens the current screen's menu; the icon strip at its top leads to tools, files, recording, maps, wiki, audio, and the library.
 
-Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag inverts a circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
+Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag draws a dotted circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
 
 The lower-right button performs the screen's primary action, such as adding a book, starting a recording, or searching. Physical buttons can be reassigned under Tools > Controls.
 

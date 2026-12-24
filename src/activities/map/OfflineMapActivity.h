@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -156,6 +157,7 @@ class OfflineMapActivity final : public Activity {
   int dragY_ = 0;
   bool zooming_ = false;  // the finger is on the slider
   int zoomX_ = 0;
+  std::atomic<bool> zoomDragged_{false};  // the arrow of the slider is on the panel
 
   // Render task: the framebuffer holds the map of drawnView_, with nothing over it but the mark of a drag.
   bool mapInFrame_ = false;

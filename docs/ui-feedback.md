@@ -35,7 +35,7 @@ colors were changed after a device test and have to be looked at again.
   header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
   keep their own faster path. Tracks that follow the finger (scrubbing, sliders, maps) are left out, and so
   is the page beside a menu, where a tap closes the menu (`UiAppHost::quietAction`).
-- A slider (light, font size, margins, volume) is drawn once, when the finger lifts. Until then a straight line of gray
+- A slider (light, font size, margins, volume, map zoom) is drawn once, when the finger lifts. Until then a straight line of gray
   dots runs from where the drag began to the finger, and on the lift it gets an arrowhead, which stays until the frame
   with the new value. A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its
   track and asks for a frame when it lifts; `ActivityManager` does the rest.
@@ -61,11 +61,12 @@ colors were changed after a device test and have to be looked at again.
   showed as a black flash, so the quick frame has its own way: one to three pushes from whatever is on the glass straight
   toward the gray. Their number (`kQuickGrayLightPushes`, `kQuickGrayDarkPushes`) is an estimate that only the device can confirm.
 - The map ends above a bar with the zoom slider, in the style of the light sliders (`themeSlider()`). The map is drawn
-  once, when the finger lifts; the knob moves first, in a quick frame of its own.
+  once, when the finger lifts; after a tap on the slider the knob moves first, in a quick
+  frame of its own. After a drag the arrow of the slider stays until the new map is there.
 - A map drag draws a circle where the finger landed. On release a straight arrow goes from it to the finger, with a
   circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
-  moment, over the place that was grabbed. All of it is the map inverted, to black and white only, which a quick
-  frame can draw; the arrow is a line of dots.
+  moment, over the place that was grabbed. All of it is dots, in the darker gray that a
+  quick frame can draw, with white around them against dark parts of the map.
   Nothing follows the finger. Letting go inside the circle leaves the map where it was. A pinch has
   the same circle where each finger landed. After zooming out, in any way, a dotted box shows for a moment what
   filled the screen before. This is `MapDragMark`, separate from the global feedback token.
@@ -114,5 +115,5 @@ standalone firmware the project root" (`test/input_feedback`, `test/freeink_sdk`
 - The grey area remains for pending work and clears after success, failure, cancellation, and navigation.
 - No sequence leaves stuck grey or permanently blocks rendering, including long press, multi-touch, direct control-to-control movement, and late async completion.
 - Targets are large enough, rounded controls look intentional, and both orientations work.
-- Map dragging and scrubbing remain continuous, and the inverted drag circles and arrow are easy to see over the map, and leave no ghost after the map moves (also in night mode).
+- Map dragging and scrubbing remain continuous, and the dotted drag circles and arrow are easy to see over the map, and leave no ghost after the map moves (also in night mode).
 - Real network, library, and download actions clear their feedback only when the work actually finishes.
