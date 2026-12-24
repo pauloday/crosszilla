@@ -94,8 +94,6 @@ class OfflineMapActivity final : public Activity {
   void deleteMarker(int index);
   // Where its square is drawn.
   Rect markerRect(const MapMarker& marker, const View& view) const;
-  // The place under a point of the screen.
-  void mercAt(int x, int y, double& mercX, double& mercY) const;
   double mercPerPx(const View& view) const;  // per logical pixel
   bool loadView();
   void saveView();

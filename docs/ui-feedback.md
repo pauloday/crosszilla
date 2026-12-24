@@ -30,6 +30,7 @@ colors were changed after a device test and have to be looked at again.
   level and takes 11 phases; only level 3 is exact, and takes 17.
 - A frame that found the panel without power is drawn again as it was, not as a clear of the whole screen. The processor
   goes back to full speed before the panel's power comes up (`loop()`): a clock change in between can break the power-up.
+  It stays at full speed while a finger is down, however long, because the panel cannot be fed at the low one.
 - FreeInkUI controls get this from `UiAppHost`. Everything else registers its rect with `inputfeedback::target()` while
   it draws, after drawing the control: the icon strip, header buttons, segments and breadcrumbs, the library, wide list buttons, the keyboard's
   header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
@@ -78,7 +79,7 @@ colors were changed after a device test and have to be looked at again.
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a
   quick frame can draw, with white around them against dark parts of the map.
   Nothing follows the finger. Letting go inside the circle leaves the map where it was. A pinch has
-  the same circle where each finger landed. After zooming out, in any way, a dotted box shows for a moment what
+  the same circle where each finger landed. It begins when a second finger lands, also during a drag, which it ends. After zooming out, in any way, a dotted box shows for a moment what
   filled the screen before. This is `MapDragMark`, separate from the global feedback token.
 
 ### The rules of a press
