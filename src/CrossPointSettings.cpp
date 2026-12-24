@@ -429,8 +429,7 @@ CrossPointSettings::StatusBarSpec CrossPointSettings::statusBarSpec() const {
   spec.clockMode = statusBarClock;
   spec.clock12h = clockFormat == 1;
   spec.progressBarMode = statusBarProgressBar;
-  spec.progressBarHeightPx =
-      statusBarProgressBar != HIDE_PROGRESS ? static_cast<uint8_t>((statusBarProgressBarThickness + 1) * 2) : 0;
+  spec.progressBarHeightPx = static_cast<uint8_t>((statusBarProgressBarThickness + 1) * 2);
   return spec;
 }
 

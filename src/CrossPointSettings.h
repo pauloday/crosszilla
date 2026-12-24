@@ -44,7 +44,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   enum STATUS_BAR_PROGRESS_BAR {
     BOOK_PROGRESS = 0,
     CHAPTER_PROGRESS = 1,
-    HIDE_PROGRESS = 2,
     STATUS_BAR_PROGRESS_BAR_COUNT
   };
   enum STATUS_BAR_PROGRESS_BAR_THICKNESS {
@@ -264,9 +263,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr uint8_t PAGE_NUMBERS_BOOK = 2;
   uint8_t statusBarChapterPageCount = 1;
   uint8_t statusBarBookProgressPercentage = 1;
-  uint8_t statusBarProgressBar = HIDE_PROGRESS;
+  uint8_t statusBarProgressBar = BOOK_PROGRESS;
   uint8_t statusBarProgressBarThickness = PROGRESS_BAR_NORMAL;
-  // Chapter boundary ticks on the book progress bar (1 = on). Kept while the bar is chapter or hidden.
+  // Chapter boundary ticks on the book progress bar (1 = on). Kept while the bar is chapter.
   uint8_t statusBarChapterMarks = 1;
   uint8_t statusBarTitle = CHAPTER_TITLE;
   uint8_t statusBarBattery = 1;
@@ -494,10 +493,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     bool showBattery = false;
     uint8_t clockMode = STATUS_BAR_CLOCK_HIDE;  // STATUS_BAR_CLOCK_MODE
     bool clock12h = false;
-    uint8_t progressBarMode = HIDE_PROGRESS;  // STATUS_BAR_PROGRESS_BAR
-    uint8_t progressBarHeightPx = 0;          // (thickness+1)*2; 0 when the bar is hidden
+    uint8_t progressBarMode = BOOK_PROGRESS;  // STATUS_BAR_PROGRESS_BAR
+    uint8_t progressBarHeightPx = 0;          // (thickness+1)*2
 
-    bool showsProgressBar() const { return progressBarMode != HIDE_PROGRESS; }
     bool showsTitle() const { return titleMode != HIDE_TITLE; }
     bool showsClock() const { return clockMode != STATUS_BAR_CLOCK_HIDE; }
     // Visibility of the text lane. Clock hardware presence is the caller's

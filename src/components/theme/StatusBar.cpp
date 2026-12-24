@@ -28,7 +28,7 @@
 namespace {
 constexpr int PAD = 11;         // 8 Figma px, around the bar
 constexpr int ROW = 24;         // 18
-constexpr int ROW_BAR_GAP = 5;  // 4, text row to progress bar
+constexpr int ROW_BAR_GAP = 8;  // 6, text row to progress bar
 constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
 constexpr int BOLT_GAP = 3;     // 2, bolt to the percentage
@@ -37,8 +37,7 @@ constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
 constexpr int FOOT_LINE_GAP = 5;  // 4
 constexpr int INFO_ITEM_GAP = 24;  // 18, between the items of a menu's info line
 constexpr int INFO_GAP = 8;       // 6, a menu's info line to the title below it
-constexpr int FOOT_BAR_GAP = 8;   // 6
-constexpr int FOOT_BAR = 1;       // thickness, as progressBarHeightPx: 3 Figma px
+constexpr int PAGE_BAR = 1;       // the bar under a page: thickness, as progressBarHeightPx: 3 Figma px
 // A title that is too long for one line goes on below it. No title needs this many lines; it keeps a broken one from
 // filling the screen.
 constexpr int TITLE_LINES = 8;
@@ -210,11 +209,29 @@ int menuSection(const GfxRenderer& r, const int top, const std::string& section,
   return titleBlock(r, footSpan(r), top, FOOT_LINE_GAP, section, EpdFontFamily::REGULAR, draw);
 }
 
+// A position, "3/10", that ends at `right`: its slash is gray, with a little space around it. Returns its left edge.
+int positionLabel(const GfxRenderer& r, const int right, const int rowY, const std::string& text) {
+  const int top = textTop(r, rowY + ROW / 2);
+  const size_t slash = text.find('/');
+  const std::string last = slash == std::string::npos ? text : text.substr(slash + 1);
+  int x = right - textWidth(r, last.c_str());
+  drawText(r, x, top, last.c_str());
+  if (slash == std::string::npos) return x;
+  const int slashW = textWidth(r, "/");
+  x -= SLASH_GAP + slashW;
+  drawText(r, x, top, "/");
+  r.tintGray(x, rowY, slashW, ROW, SLASH_LEVEL);
+  const std::string first = text.substr(0, slash);
+  x -= SLASH_GAP + textWidth(r, first.c_str());
+  drawText(r, x, top, first.c_str());
+  return x;
+}
+
 // The title at the foot of a page, beside the page number. The page is laid out above it before its number is known, so
 // the room for the number is always the same.
 int pageTitle(const GfxRenderer& r, const int top, const std::string& title, const bool draw) {
   FootSpan span = footSpan(r);
-  span.right -= textWidth(r, "000/000") + ITEM_GAP;
+  span.right -= textWidth(r, "000/000") + 2 * SLASH_GAP + ITEM_GAP;
   return titleBlock(r, span, top, 0, title, BOLD, draw);
 }
 }  // namespace
@@ -240,35 +257,37 @@ void menuFoot(const GfxRenderer& r, const int footTop, const std::string& title)
 }
 
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot) {
-  const int text = foot.inMenu ? ROW + menuTitle(r, 0, foot.title, /*draw=*/false) +
-                                     menuSection(r, 0, foot.sub, /*draw=*/false)
-                               : std::max(ROW, pageTitle(r, 0, foot.title, /*draw=*/false));
-  return PAD + text + FOOT_BAR_GAP + barThickness(FOOT_BAR) + PAD;
+  if (foot.inMenu) {
+    return GUI.statusBarReserve(/*textLane=*/true, SETTINGS.statusBarSpec().progressBarHeightPx) +
+           menuTitle(r, 0, foot.title, /*draw=*/false) + menuSection(r, 0, foot.sub, /*draw=*/false);
+  }
+  return PAD + std::max(ROW, pageTitle(r, 0, foot.title, /*draw=*/false)) + ROW_BAR_GAP + barThickness(PAGE_BAR) + PAD;
 }
 
 void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& foot) {
   const FootSpan span = footSpan(r);
-  int y = footTop + PAD;
-  const int top = textTop(r, y + ROW / 2);
-  int right = span.right;
-  const auto atRight = [&](const std::string& text) {
-    const int x = right - textWidth(r, text.c_str());
-    drawText(r, x, top, text.c_str());
-    right = x - INFO_ITEM_GAP;
-  };
-  if (!foot.right.empty()) atRight(foot.right);
+  const int thickness = barThickness(foot.inMenu ? SETTINGS.statusBarSpec().progressBarHeightPx : PAGE_BAR);
+  // The bar has its place from the bottom, as in the book's menu, so its thickness moves only what is above it.
+  const int barY = footTop + titleFootHeight(r, foot) - PAD - thickness;
   if (foot.inMenu) {
-    if (foot.percent >= 0) atRight(std::to_string(foot.percent) + "%");
+    const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
+    const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
+    const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
     batteryLabel(r, span.left, y + ROW / 2, /*draw=*/true);
-    y += ROW;
-    y += menuTitle(r, y, foot.title, /*draw=*/true);
-    y += menuSection(r, y, foot.sub, /*draw=*/true);
+    int right = span.right;
+    if (!foot.right.empty()) right = positionLabel(r, right, y, foot.right) - INFO_ITEM_GAP;
+    if (foot.percent >= 0) {
+      const std::string percent = std::to_string(foot.percent) + "%";
+      drawText(r, right - textWidth(r, percent.c_str()), textTop(r, y + ROW / 2), percent.c_str());
+    }
+    menuTitle(r, y + ROW, foot.title, /*draw=*/true);
+    menuSection(r, y + ROW + titleHeight, foot.sub, /*draw=*/true);
   } else {
-    y += std::max(ROW, pageTitle(r, y, foot.title, /*draw=*/true));
+    if (!foot.right.empty()) positionLabel(r, span.right, footTop + PAD, foot.right);
+    pageTitle(r, footTop + PAD, foot.title, /*draw=*/true);
   }
-  y += FOOT_BAR_GAP;
   const int width = span.right - span.left;
-  progressTrack(r, span.left, y, width, barThickness(FOOT_BAR), width * std::clamp(foot.percent, 0, 100) / 100);
+  progressTrack(r, span.left, barY, width, thickness, width * std::clamp(foot.percent, 0, 100) / 100);
 }
 
 // Folded page corner (Figma "Bookmark", 32 design px), flush with the top-right
@@ -317,14 +336,12 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
                          const StatusBarExtras& extras, const bool draw) const {
   const auto sb = SETTINGS.statusBarSpec();
   const bool clockOn = sb.showsClock() && halClock.isAvailable();
-  const bool bar = sb.showsProgressBar();
-  const int thickness = bar ? barThickness(sb.progressBarHeightPx) : 0;
+  const int thickness = barThickness(sb.progressBarHeightPx);
   const auto [x0, x1] = footSpan(renderer);
   // Measured from the glass edge: the board's bottom inset would lift it above the design's 8 px padding.
   const int barY = renderer.getScreenHeight() - PAD - thickness;
 
   const auto drawProgress = [&]() {
-    if (!bar) return;
     size_t progress;
     if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
       progress = static_cast<size_t>(bookProgress);
@@ -358,7 +375,7 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
 
   // The info line: the battery and clock at the left, the clock, book percentage and page count at the right, laid out
   // right to left. Items that are off leave no gap.
-  const int rowY = (bar ? barY - ROW_BAR_GAP : barY) - titleHeight - ROW;
+  const int rowY = barY - ROW_BAR_GAP - titleHeight - ROW;
   const int top = textTop(renderer, rowY + ROW / 2);
   const auto text = [&](const int x, const char* s) { drawText(renderer, x, top, s); };
   char clock[9];
@@ -381,15 +398,7 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
       snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
       snprintf(total, sizeof(total), "%d", shownCount);
     }
-    const int slashW = textWidth(renderer, "/");
-    const int totalX = right - textWidth(renderer, total);
-    const int slashX = totalX - SLASH_GAP - slashW;
-    const int curX = slashX - SLASH_GAP - textWidth(renderer, cur);
-    text(totalX, total);
-    text(slashX, "/");
-    renderer.tintGray(slashX, rowY, slashW, ROW, SLASH_LEVEL);
-    text(curX, cur);
-    right = curX - INFO_ITEM_GAP;
+    right = positionLabel(renderer, x1, rowY, std::string(cur) + "/" + total) - INFO_ITEM_GAP;
   }
   if (sb.showBookProgressPercent) {
     char percent[8];
