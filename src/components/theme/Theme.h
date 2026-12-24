@@ -14,7 +14,6 @@
 
 class Bitmap;
 class GfxRenderer;
-struct RecentBook;
 namespace freeink {
 namespace ui {
 struct HeaderProps;
@@ -368,8 +367,7 @@ class Theme {
   };
   // From metrics.topPadding, like metrics.headerHeight.
   int libraryHeaderHeight(const GfxRenderer& renderer) const;
-  // `title` may be null and is left out where it does not fit. `divider`: the line under the title row (the lists have
-  // it, Reading not). `here` is the strip icon of this screen.
+  // `title` may be null and is left out where it does not fit. `divider`: the line under the title row. `here` is the strip icon of this screen.
   void drawLibraryHeader(const GfxRenderer& renderer, Rect rect, bool divider, navstrip::Place here,
                          LibraryHeaderLayout& layout) const;
   // Height of the bottom band drawSegmentedFooter fills (the SegmentedHeaderSpec
@@ -377,32 +375,16 @@ class Theme {
   int segmentedFooterHeight(const GfxRenderer& renderer) const;
   void drawSegmentedFooter(const GfxRenderer& renderer, Rect rect, const SegmentedHeaderSpec& spec,
                            SegmentedHeaderLayout& layout) const;
-  // The Reading shelf: the front book's cover with up to two covers peeking out
-  // behind it, its progress bar and a text block, or an empty-state message.
-  struct ReadingShelfSpec {
-    enum class Mode : uint8_t { Stack, NothingReading, Welcome };
-    Mode mode = Mode::Stack;
-    const RecentBook* front = nullptr;
-    // Neighbours in the carousel, nearest first, drawn faded behind the front:
-    // later books peek out on the right, earlier ones on the left.
-    const RecentBook* right[2] = {};
-    int rightCount = 0;
-    const RecentBook* left[2] = {};
-    int leftCount = 0;
-    int progress = -1;                    // front book percent, -1 unknown
-    const char* progressText = nullptr;   // caption under the author, or null
+  // The library above its list: the cover of the selected book or an empty-state message, and
+  // beside it the filters, the order and Add.
+  enum BookOption : uint8_t { BOOK_READING, BOOK_UNREAD, BOOK_FINISHED, BOOK_BY_TITLE, BOOK_BY_AUTHOR, BOOK_ADD };
+  static constexpr int BOOK_OPTIONS = 6;
+  struct BookPanelLayout {
+    Rect cover;
+    Rect option[BOOK_OPTIONS];
+    Rect list;
   };
-  struct ReadingShelfLayout {
-    Rect open;     // the whole shelf: a tap opens the front book...
-    Rect front;    // ...unless it lands left or right of this front cover
-    Rect addLine;  // Welcome mode: "Tap [+] to start adding books"
-  };
-  // Cover thumb height (logical px) the shelf draws; the Library makes thumbs of this size.
-  int readingShelfThumbHeight(const GfxRenderer& renderer) const;
-  // Drops what the shelf keeps in memory, for when cover files may have changed.
-  void releaseReadingShelf() const;
-  void drawReadingShelf(GfxRenderer& renderer, Rect area, const ReadingShelfSpec& spec,
-                        ReadingShelfLayout& layout) const;
+  BookPanelLayout bookPanelLayout(const GfxRenderer& renderer) const;
   // An empty Library tab or a message screen (error, result, empty): a 96 px icon, a title and one line
   // of help (body may be null), centred in `area`. SdCard and later are for message screens; see
   // components/StatusMessage.h. None is "no icon" and only drawStatusMessage looks at it.
@@ -433,6 +415,19 @@ class Theme {
   // y under the text.
   int drawEmptyState(GfxRenderer& renderer, Rect area, EmptyIcon icon, const char* title, const char* body,
                      const char* lead = nullptr, int reserveBelow = 0) const;
+  struct BookPanelSpec {
+    const char* coverPath = nullptr;  // null: a placeholder
+    bool on[BOOK_OPTIONS] = {};       // underlined
+    // In place of a cover, when there is no book.
+    const char* emptyTitle = nullptr;
+    const char* emptyBody = nullptr;
+    EmptyIcon emptyIcon = EmptyIcon::Book;
+  };
+  void drawBookPanel(GfxRenderer& renderer, const BookPanelSpec& spec, const BookPanelLayout& layout) const;
+  // Height to make the cover's thumb at.
+  int bookCoverThumbHeight(const GfxRenderer& renderer) const;
+  // Drops the covers kept in memory, for when their files may have changed.
+  void releaseBookCovers() const;
   // List rows: the theme sizes and
   // draws each row (full width, divider included); UiListActivity keeps the
   // viewport and hit rects.
@@ -458,14 +453,12 @@ class Theme {
     Cover cover = Cover::None;
     const char* coverPath = nullptr;
     bool squareCover = false;  // audio: the art is square
+    bool compact = false;      // less room above and below the text
+    bool current = false;      // a bar at the left edge, in place of the highlight
+    bool inkValue = false;     // the value in black
   };
-  // Height to make list cover thumbs at (as readingShelfThumbHeight); 0 = no covers.
-  int listCoverThumbHeight(const GfxRenderer& renderer) const;
-  int bookGridPageSize(const GfxRenderer& renderer, const Rect& area) const;
-  Rect bookGridCell(const GfxRenderer& renderer, const Rect& area, int slot) const;
-  int bookGridThumbHeight(const GfxRenderer& renderer, const Rect& area) const;
-  void drawBookGridCell(const GfxRenderer& renderer, const Rect& cell, const ListRowSpec& spec, bool highlight) const;
   int rowListMinHeight(const GfxRenderer& renderer) const;
+  int compactRowHeight(const GfxRenderer& renderer) const;
   int rowListHeight(const GfxRenderer& renderer, const ListRowSpec& spec, int width) const;
   // Height of the heading band that rowListHeight adds when `heading` is set.
   int rowListHeadingHeight(const GfxRenderer& renderer) const;

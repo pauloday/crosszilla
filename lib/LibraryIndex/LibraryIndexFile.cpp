@@ -87,6 +87,11 @@ bool LibraryIndexFile::readAt(const uint32_t offset, void* dst, const size_t len
   return true;
 }
 
+bool LibraryIndexFile::readAuthorOrder(const uint16_t k, uint16_t& ordinal) {
+  return opened && k < head.bookCount && readAt(authorOrderOffset(head, k), &ordinal, sizeof(ordinal)) &&
+         ordinal < head.bookCount;
+}
+
 bool LibraryIndexFile::readRecord(const uint16_t ordinal, ClixRecord& out) {
   if (!opened || ordinal >= head.bookCount) return false;
   if (!readAt(recordOffset(head, ordinal), &out, sizeof(out))) return false;
