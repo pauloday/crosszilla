@@ -82,7 +82,7 @@ class ReaderToolbarUi : public UiAppHost {
     // stays visible as a live preview. No dismiss area, no dim, no header band (needs `sub`).
     bool fullScreen = false;
     int bottomReserve = 0;  // any other sheet: paper left at its foot for the status bar
-    std::string foot;       // beside the battery below a main menu, where the book's menu has its status bar
+    std::string foot;       // below the battery, under a main menu, where the book's menu has its status bar
     TitleFoot titleFoot;    // in place of `foot`: a title, the section and a progress bar
     int backId = 0;        // routed when the back chevron is tapped
     std::string title;

@@ -219,8 +219,8 @@ class Theme {
     int bookPage = 0;
     int bookPageCount = 0;  // 0 = unknown
   };
-  // The status bar at the foot of the book's menu, always with the battery. A long title takes more lines. Returns the
-  // height; without `draw` it only measures.
+  // The status bar at the foot of the book's menu, an info line, always with the battery, above the title. A long
+  // title takes more lines. Returns the height; without `draw` it only measures.
   int menuStatusBar(const GfxRenderer& renderer, float bookProgress, int currentPage, int pageCount,
                     const std::string& title, bool pageCountEstimated, const StatusBarExtras& extras, bool draw) const;
   // Height the reader's status bar takes: a text row, a progress bar of
@@ -535,17 +535,18 @@ StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage =
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
 int footLineHeight();  // one line of text at the foot of the screen
-// The battery and `text`, which may be empty, where the book's menu has its status bar. A long text takes more lines.
-int menuFootHeight(const GfxRenderer& r, const std::string& text);
-void menuFoot(const GfxRenderer& r, int top, const std::string& text);
-// The title of a text, `right` at the other end, over a progress bar. `sub` is an indented line between them.
+// The battery above `title`, which may be empty, where the book's menu has its status bar. A long title takes more
+// lines.
+int menuFootHeight(const GfxRenderer& r, const std::string& title);
+void menuFoot(const GfxRenderer& r, int top, const std::string& title);
+// The title of a text, `right` at the other end, over a progress bar. In a menu the battery, `percent` and `right` have
+// a line of their own above the title, and `sub` is indented below it. A long title takes more lines.
 struct TitleFoot {
   std::string title;
   std::string right;
   std::string sub;
-  std::string subRight;
   int percent = -1;     // -1: not known, the bar stays empty
-  bool inMenu = false;  // with the battery, and more lines for a long title; on a page it is cut to one
+  bool inMenu = false;
 };
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot);
 void themeTitleFoot(const GfxRenderer& r, int top, const TitleFoot& foot);

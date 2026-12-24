@@ -33,8 +33,9 @@ constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
 constexpr int BOLT_GAP = 3;     // 2, bolt to the percentage
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
-// Under a text (themeTitleFoot).
+// Under a text (themeTitleFoot) and in the foot of a menu.
 constexpr int FOOT_LINE_GAP = 5;  // 4
+constexpr int INFO_GAP = 8;       // 6, a menu's info line to the title below it
 constexpr int FOOT_BAR_GAP = 8;   // 6
 constexpr int FOOT_BAR = 1;       // thickness, as progressBarHeightPx: 3 Figma px
 // A title that is too long for one line goes on below it. No title needs this many lines; it keeps a broken one from
@@ -175,22 +176,6 @@ int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const boo
   return width + textWidth(r, text);
 }
 
-std::vector<std::string> titleLines(const GfxRenderer& r, const std::string& title, const int width,
-                                    const EpdFontFamily::Style style = BOLD) {
-  if (width <= ITEM_GAP) return {};
-  return r.wrappedText(FONT, title.c_str(), width, TITLE_LINES, style);
-}
-
-// What the lines after the first add to a row.
-int moreLines(const std::vector<std::string>& lines) { return std::max<int>(0, lines.size() - 1) * ROW; }
-
-// Where a line of a title goes in the free part of a row, `from` to `to`: in the middle of the screen if it can be, and
-// in the middle of the free part when the title has more lines.
-int titleLineX(const GfxRenderer& r, const std::vector<std::string>& lines, const int w, const int from, const int to) {
-  if (lines.size() > 1) return from + (to - from - w) / 2;
-  return std::max(from, std::min((r.getScreenWidth() - w) / 2, to - w));
-}
-
 // The content of a foot, between the side edges.
 struct FootSpan {
   int left, right;
@@ -201,35 +186,37 @@ FootSpan footSpan(const GfxRenderer& r) {
   return {insetLeft + HEADER_PAD, r.getScreenWidth() - insetRight - HEADER_PAD};
 }
 
-// Beside the battery of a menu's foot line.
-std::vector<std::string> footLines(const GfxRenderer& r, const std::string& text) {
-  const FootSpan span = footSpan(r);
-  return titleLines(r, text, span.right - span.left - batteryLabel(r, 0, 0, /*draw=*/false) - ITEM_GAP);
+// A title in `span`, `gap` below what is above it. A long one takes more lines. Returns the height, 0 without a title;
+// without `draw` it only measures.
+int titleBlock(const GfxRenderer& r, const FootSpan& span, const int top, const int gap, const std::string& title,
+               const EpdFontFamily::Style style, const bool draw) {
+  int y = top;
+  for (const auto& line : r.wrappedText(FONT, title.c_str(), span.right - span.left, TITLE_LINES, style)) {
+    if (y == top) y += gap;
+    if (draw) r.drawText(FONT, span.left, textTop(r, y + ROW / 2), line.c_str(), true, style);
+    y += ROW;
+  }
+  return y - top;
 }
 
-// The lines of a themeTitleFoot().
-struct TitleFootLines {
-  int titleX = 0;
-  std::vector<std::string> title, sub;
-};
-TitleFootLines titleFootLines(const GfxRenderer& r, const TitleFoot& foot) {
-  const FootSpan span = footSpan(r);
-  const auto fit = [&](const int x, const std::string& text, const std::string& right,
-                       const EpdFontFamily::Style style) -> std::vector<std::string> {
-    const int end = right.empty() ? span.right : span.right - r.getTextWidth(FONT, right.c_str(), style) - ITEM_GAP;
-    if (foot.inMenu) return titleLines(r, text, end - x, style);
-    return {r.truncatedText(FONT, text.c_str(), end - x, style)};
-  };
-  TitleFootLines lines;
-  lines.titleX = span.left + (foot.inMenu ? batteryLabel(r, 0, 0, /*draw=*/false) + ITEM_GAP : 0);
-  lines.title = fit(lines.titleX, foot.title, foot.right, BOLD);
-  if (!foot.sub.empty()) lines.sub = fit(span.left + HEADER_PAD, foot.sub, foot.subRight, EpdFontFamily::REGULAR);
-  return lines;
+// The same for the title below a menu's info line.
+int menuTitle(const GfxRenderer& r, const int top, const std::string& title, const bool draw) {
+  return titleBlock(r, footSpan(r), top, INFO_GAP, title, BOLD, draw);
 }
 
-int titleFootHeight(const TitleFoot& foot, const TitleFootLines& lines) {
-  return PAD + ROW + moreLines(lines.title) + (foot.sub.empty() ? 0 : FOOT_LINE_GAP + ROW + moreLines(lines.sub)) +
-         FOOT_BAR_GAP + barThickness(FOOT_BAR) + PAD;
+// The section below the title.
+int menuSection(const GfxRenderer& r, const int top, const std::string& section, const bool draw) {
+  FootSpan span = footSpan(r);
+  span.left += HEADER_PAD;
+  return titleBlock(r, span, top, FOOT_LINE_GAP, section, EpdFontFamily::REGULAR, draw);
+}
+
+// The title at the foot of a page, beside the page number. The page is laid out above it before its number is known, so
+// the room for the number is always the same.
+int pageTitle(const GfxRenderer& r, const int top, const std::string& title, const bool draw) {
+  FootSpan span = footSpan(r);
+  span.right -= textWidth(r, "000/000") + ITEM_GAP;
+  return titleBlock(r, span, top, 0, title, BOLD, draw);
 }
 }  // namespace
 
@@ -243,52 +230,46 @@ int Theme::statusBarReserve(const bool textLane, const int barPx) const {
 
 int footLineHeight() { return PAD + ROW + PAD; }
 
-int menuFootHeight(const GfxRenderer& r, const std::string& text) {
-  return footLineHeight() + moreLines(footLines(r, text));
+int menuFootHeight(const GfxRenderer& r, const std::string& title) {
+  return footLineHeight() + menuTitle(r, 0, title, /*draw=*/false);
 }
 
-void menuFoot(const GfxRenderer& r, const int footTop, const std::string& text) {
-  const FootSpan span = footSpan(r);
-  int centerY = footTop + PAD + ROW / 2;
-  const int left = span.left + batteryLabel(r, span.left, centerY, /*draw=*/true) + ITEM_GAP;
-  const auto lines = footLines(r, text);
-  for (const auto& line : lines) {
-    drawText(r, titleLineX(r, lines, textWidth(r, line.c_str()), left, span.right), textTop(r, centerY), line.c_str());
-    centerY += ROW;
-  }
+void menuFoot(const GfxRenderer& r, const int footTop, const std::string& title) {
+  const int y = footTop + PAD;
+  batteryLabel(r, footSpan(r).left, y + ROW / 2, /*draw=*/true);
+  menuTitle(r, y + ROW, title, /*draw=*/true);
 }
 
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot) {
-  return titleFootHeight(foot, titleFootLines(r, foot));
+  const int text = foot.inMenu ? ROW + menuTitle(r, 0, foot.title, /*draw=*/false) +
+                                     menuSection(r, 0, foot.sub, /*draw=*/false)
+                               : std::max(ROW, pageTitle(r, 0, foot.title, /*draw=*/false));
+  return PAD + text + FOOT_BAR_GAP + barThickness(FOOT_BAR) + PAD;
 }
 
 void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& foot) {
   const FootSpan span = footSpan(r);
-  const TitleFootLines lines = titleFootLines(r, foot);
-  const int thickness = barThickness(FOOT_BAR);
   int y = footTop + PAD;
-  if (foot.inMenu) batteryLabel(r, span.left, y + ROW / 2, /*draw=*/true);
-  const auto put = [&](const int x, const std::string& s, const EpdFontFamily::Style style) {
-    r.drawText(FONT, x, textTop(r, y + ROW / 2), s.c_str(), true, style);
+  const int top = textTop(r, y + ROW / 2);
+  int right = span.right;
+  const auto atRight = [&](const std::string& text) {
+    const int x = right - textWidth(r, text.c_str());
+    drawText(r, x, top, text.c_str());
+    right = x - ITEM_GAP;
   };
-  // `right` stands at the end of the first line.
-  const auto block = [&](const int x, const std::vector<std::string>& text, const std::string& right,
-                         const EpdFontFamily::Style style) {
-    if (!right.empty()) put(span.right - r.getTextWidth(FONT, right.c_str(), style), right, style);
-    for (size_t i = 0; i < text.size(); ++i) {
-      if (i > 0) y += ROW;
-      put(x, text[i], style);
-    }
+  if (!foot.right.empty()) atRight(foot.right);
+  if (foot.inMenu) {
+    if (foot.percent >= 0) atRight(std::to_string(foot.percent) + "%");
+    batteryLabel(r, span.left, y + ROW / 2, /*draw=*/true);
     y += ROW;
-  };
-  block(lines.titleX, lines.title, foot.right, BOLD);
-  if (!foot.sub.empty()) {
-    y += FOOT_LINE_GAP;
-    block(span.left + HEADER_PAD, lines.sub, foot.subRight, EpdFontFamily::REGULAR);
+    y += menuTitle(r, y, foot.title, /*draw=*/true);
+    y += menuSection(r, y, foot.sub, /*draw=*/true);
+  } else {
+    y += std::max(ROW, pageTitle(r, y, foot.title, /*draw=*/true));
   }
   y += FOOT_BAR_GAP;
   const int width = span.right - span.left;
-  progressTrack(r, span.left, y, width, thickness, width * std::clamp(foot.percent, 0, 100) / 100);
+  progressTrack(r, span.left, y, width, barThickness(FOOT_BAR), width * std::clamp(foot.percent, 0, 100) / 100);
 }
 
 // Folded page corner (Figma "Bookmark", 32 design px), flush with the top-right
@@ -339,10 +320,7 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
   const bool clockOn = sb.showsClock() && halClock.isAvailable();
   const bool bar = sb.showsProgressBar();
   const int thickness = bar ? barThickness(sb.progressBarHeightPx) : 0;
-  int orientedTop, orientedRight, orientedBottom, orientedLeft;
-  renderer.getOrientedViewableTRBL(&orientedTop, &orientedRight, &orientedBottom, &orientedLeft);
-  const int x0 = orientedLeft + PAD;
-  const int x1 = renderer.getScreenWidth() - orientedRight - PAD;
+  const auto [x0, x1] = footSpan(renderer);
   // Measured from the glass edge: the board's bottom inset would lift it above the design's 8 px padding.
   const int barY = renderer.getScreenHeight() - PAD - thickness;
 
@@ -375,74 +353,57 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
     }
   };
 
-  // The battery and clock at the left, the clock, book percentage and page count at the right, laid out right to left.
-  // Items that are off leave no gap. Sets what is left between them for the title.
-  int left = x0;
-  int right = x1;
-  const auto items = [&](const int rowY, const bool put) {
-    const int top = textTop(renderer, rowY + ROW / 2);
-    const auto text = [&](const int x, const char* s) {
-      if (put) drawText(renderer, x, top, s);
-    };
-    char clock[9];
-    const bool showClock = clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h);
-    left = x0 + batteryLabel(renderer, x0, rowY + ROW / 2, put) + ITEM_GAP;
-    if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) {
-      text(left, clock);
-      left += textWidth(renderer, clock) + ITEM_GAP;
-    }
-
-    right = x1;
-    if (sb.showChapterPageCount) {
-      const bool bookPages = sb.bookPageNumbers && extras.bookPageCount > 0;
-      char cur[16];
-      char total[12];
-      if (sb.bookPageNumbers && !bookPages) {
-        // Book estimate not ready yet: show "…/…" rather than hiding the slot.
-        strcpy(cur, "\u2026");
-        strcpy(total, "\u2026");
-      } else {
-        const int shownPage = bookPages ? extras.bookPage : currentPage;
-        const int shownCount = bookPages ? extras.bookPageCount : pageCount;
-        snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
-        snprintf(total, sizeof(total), "%d", shownCount);
-      }
-      const int slashW = textWidth(renderer, "/");
-      const int totalX = right - textWidth(renderer, total);
-      const int slashX = totalX - SLASH_GAP - slashW;
-      const int curX = slashX - SLASH_GAP - textWidth(renderer, cur);
-      text(totalX, total);
-      text(slashX, "/");
-      if (put) renderer.tintGray(slashX, rowY, slashW, ROW, SLASH_LEVEL);
-      text(curX, cur);
-      right = curX - ITEM_GAP;
-    }
-    if (sb.showBookProgressPercent) {
-      char percent[8];
-      snprintf(percent, sizeof(percent), "%.0f%%", bookProgress);
-      const int x = right - textWidth(renderer, percent);
-      text(x, percent);
-      right = x - ITEM_GAP;
-    }
-    if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_RIGHT) {
-      const int x = right - textWidth(renderer, clock);
-      text(x, clock);
-      right = x - ITEM_GAP;
-    }
-  };
-
-  // The items stand beside the first line of the title.
-  items(0, /*put=*/false);
-  const auto lines = titleLines(renderer, title, right - left);
-  const int height = statusBarReserve(/*textLane=*/true, sb.progressBarHeightPx) + moreLines(lines);
+  const int titleHeight = menuTitle(renderer, 0, title, /*draw=*/false);
+  const int height = statusBarReserve(/*textLane=*/true, sb.progressBarHeightPx) + titleHeight;
   if (!draw) return height;
-  int rowY = (bar ? barY - ROW_BAR_GAP : barY) - ROW - moreLines(lines);
-  items(rowY, /*put=*/true);
-  for (const auto& line : lines) {
-    const int x = titleLineX(renderer, lines, textWidth(renderer, line.c_str()), left, right);
-    drawText(renderer, x, textTop(renderer, rowY + ROW / 2), line.c_str());
-    rowY += ROW;
+
+  // The info line: the battery and clock at the left, the clock, book percentage and page count at the right, laid out
+  // right to left. Items that are off leave no gap.
+  const int rowY = (bar ? barY - ROW_BAR_GAP : barY) - titleHeight - ROW;
+  const int top = textTop(renderer, rowY + ROW / 2);
+  const auto text = [&](const int x, const char* s) { drawText(renderer, x, top, s); };
+  char clock[9];
+  const bool showClock = clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h);
+  const int left = x0 + batteryLabel(renderer, x0, rowY + ROW / 2, /*draw=*/true) + ITEM_GAP;
+  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) text(left, clock);
+
+  int right = x1;
+  if (sb.showChapterPageCount) {
+    const bool bookPages = sb.bookPageNumbers && extras.bookPageCount > 0;
+    char cur[16];
+    char total[12];
+    if (sb.bookPageNumbers && !bookPages) {
+      // Book estimate not ready yet: show "…/…" rather than hiding the slot.
+      strcpy(cur, "\u2026");
+      strcpy(total, "\u2026");
+    } else {
+      const int shownPage = bookPages ? extras.bookPage : currentPage;
+      const int shownCount = bookPages ? extras.bookPageCount : pageCount;
+      snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
+      snprintf(total, sizeof(total), "%d", shownCount);
+    }
+    const int slashW = textWidth(renderer, "/");
+    const int totalX = right - textWidth(renderer, total);
+    const int slashX = totalX - SLASH_GAP - slashW;
+    const int curX = slashX - SLASH_GAP - textWidth(renderer, cur);
+    text(totalX, total);
+    text(slashX, "/");
+    renderer.tintGray(slashX, rowY, slashW, ROW, SLASH_LEVEL);
+    text(curX, cur);
+    right = curX - ITEM_GAP;
   }
+  if (sb.showBookProgressPercent) {
+    char percent[8];
+    snprintf(percent, sizeof(percent), "%.0f%%", bookProgress);
+    const int x = right - textWidth(renderer, percent);
+    text(x, percent);
+    right = x - ITEM_GAP;
+  }
+  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_RIGHT) {
+    text(right - textWidth(renderer, clock), clock);
+  }
+
+  menuTitle(renderer, rowY + ROW, title, /*draw=*/true);
   drawProgress();
   return height;
 }

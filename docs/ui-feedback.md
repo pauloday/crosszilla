@@ -43,8 +43,9 @@ colors were changed after a device test and have to be looked at again.
   icon, minus, plus and toggle. On a landscape screen the strip is the same 7 cells and the two sliders stand side by
   side in 12 columns.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the light sliders, the page, its
-  tiles, and battery, title and progress. A title that is too long for its line there goes on below it. The Wi-Fi and
-  invert tiles are on the main settings screen. The text settings sheets, which need the page above them, have no strip.
+  tiles, a line with the battery and progress, and the title below that. A title that is too long for one line goes on
+  below it. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets, which need the page
+  above them, have no strip.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line
   along their edge sets them apart.
