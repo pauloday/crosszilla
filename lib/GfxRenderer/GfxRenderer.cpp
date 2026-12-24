@@ -2767,6 +2767,14 @@ bool GfxRenderer::storedGrays() const {
   return grayInkStored_;
 }
 
+void GfxRenderer::setQuickSettles(const bool settles) const {
+#ifndef SIMULATOR
+  display.setQuickSettles(settles);
+#else
+  (void)settles;
+#endif
+}
+
 void GfxRenderer::powerUpSoon() const {
 #ifndef SIMULATOR
   display.powerUpSoon();
