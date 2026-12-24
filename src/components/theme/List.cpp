@@ -31,6 +31,8 @@ constexpr int ICON_GAP = 12;      // icon to text, title to value
 constexpr int TITLE_BOX = 24;     // title line of a row with a description
 constexpr int DESC_LINE = 20;
 constexpr int DESC_MIN_ROW = 80;
+constexpr int COMPACT_PAD = 5;    // above and below the text of a compact row
+constexpr int CURRENT_BAR = 4;    // width of the bar of the current row
 constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
 constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
 constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "List Item", Cover)
@@ -313,6 +315,11 @@ int descriptionLines(const GfxRenderer& r, const char* text, const int maxW, con
 
 int Theme::rowListMinHeight(const GfxRenderer& r) const { return D(r, ROW) + D(r, 1); }
 
+// The title and one line under it, also when there is nothing to put there.
+int Theme::compactRowHeight(const GfxRenderer& r) const {
+  return D(r, 2 * COMPACT_PAD + TITLE_BOX + DESC_LINE) + D(r, 1);
+}
+
 void Theme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* text, const bool prevEnabled,
                          const bool nextEnabled) const {
   themeDottedHLine(r, rect.x, rect.y, rect.width, D(r, 1));
@@ -325,6 +332,7 @@ int Theme::rowListHeadingHeight(const GfxRenderer& r) const { return D(r, HEADIN
 int Theme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, const int width) const {
   const int heading = spec.heading ? rowListHeadingHeight(r) : 0;
   const int noDivider = spec.divider ? 0 : D(r, 1);
+  if (spec.compact) return heading + compactRowHeight(r) - noDivider;
   const bool cover = spec.cover != ListRowSpec::Cover::None;
   // A cover row keeps the two-line height when the author is missing.
   if (!spec.description && !cover) return heading + rowListMinHeight(r) - noDivider;
@@ -336,10 +344,6 @@ int Theme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, const in
   const int body = D(r, 2 * PAD + TITLE_BOX + DESC_LINE * lines);
   return heading + (cover ? body : std::max(D(r, DESC_MIN_ROW), body)) + D(r, 1) - noDivider;
 }
-
-// As readingShelfThumbHeight: JPEG and PNG thumbs cover a box 0.6 x this
-// height wide, so 5/3 of the box width makes them at least the box's size.
-int Theme::listCoverThumbHeight(const GfxRenderer& r) const { return (D(r, COVER_W) * 5 + 2) / 3; }
 
 // Sync "Progress found" (Figma 484:30359): a block of an icon, a bold title, up to three description
 // lines, then a 274 px secondary button under the text, closed by a divider. Returns the block's height;
@@ -385,6 +389,7 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
   const int divider = D(r, 1);
   const int lineH = r.getLineHeight(FONT);
   const bool twoLine = spec.description != nullptr;
+  const int padY = spec.compact ? D(r, COMPACT_PAD) : pad;
 
   // Heading band: bold label in the value gray, divider below.
   Rect row = full;
@@ -400,6 +405,8 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
   const int body = row.height - (spec.divider ? divider : 0);
 
   if (highlight) themePlate(r, Rect(row.x, row.y, row.width, body), 0, false, false, false);
+
+  if (spec.current) r.fillRect(row.x, row.y + padY, D(r, CURRENT_BAR), body - 2 * padY, true);
 
   // Book cover, centred in the row; it takes the icon's place.
   const bool cover = spec.cover != ListRowSpec::Cover::None;
@@ -457,16 +464,16 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
     const int w = r.getTextWidth(font, shown.c_str(), style);
     const int x = textRight - w;
     // On the title line: the whole row, or the first line of a row with a description.
-    const int y = twoLine ? row.y + pad + (D(r, TITLE_BOX) - valueH) / 2 : row.y + (body - valueH) / 2;
+    const int y = twoLine ? row.y + padY + (D(r, TITLE_BOX) - valueH) / 2 : row.y + (body - valueH) / 2;
     r.drawText(font, x, y, shown.c_str(), true, style);
-    r.tintGray(x, y, w, valueH, VALUE_LEVEL);
+    if (!spec.inkValue) r.tintGray(x, y, w, valueH, VALUE_LEVEL);
     textRight = x - D(r, ICON_GAP);
   }
 
   if (twoLine) {
-    drawFit(r, textX, row.y + pad + (D(r, TITLE_BOX) - lineH) / 2, spec.title, textRight - textX, BOLD);
+    drawFit(r, textX, row.y + padY + (D(r, TITLE_BOX) - lineH) / 2, spec.title, textRight - textX, BOLD);
     const auto lines = r.wrappedText(FONT, spec.description, descriptionRight - textX, spec.descriptionLines);
-    int y = row.y + pad + D(r, TITLE_BOX);
+    int y = row.y + padY + D(r, TITLE_BOX);
     for (const auto& line : lines) {
       r.drawText(FONT, textX, y + (D(r, DESC_LINE) - lineH) / 2, line.c_str());
       y += D(r, DESC_LINE);

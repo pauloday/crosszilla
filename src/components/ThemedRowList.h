@@ -21,6 +21,9 @@ struct ThemedRowOptions {
   bool squareCovers = false;                      // the covers are square (music, podcasts)
   bool lastDivider = true;                        // false: the last row has no line under it
   uint8_t subtitleLines = 2;                      // wrap limit of a row subtitle (1 truncates)
+  bool compact = false;                           // rows of the title and one line, close together
+  bool currentBar = false;                        // the selected row has a bar at its left, by touch and by button
+  bool inkValue = false;                          // values in black
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit
 };
 

@@ -6,11 +6,11 @@ The firmware reopens the book, map, article, or audio screen that was last activ
 
 Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag draws a dotted circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
 
-In the library and the wiki, the lower-right button adds a book or searches. Physical buttons can be reassigned under Tools > Controls. The two keys right of Home are Left and Right there, each with its own tap, double tap, and long press.
+In the wiki, the lower-right button searches. Physical buttons can be reassigned under Tools > Controls. The two keys right of Home are Left and Right there, each with its own tap, double tap, and long press.
 
 ## Books
 
-The library separates Reading, Unread, and Finished books. Tap a book to open it; hold it for details and library actions. While reading, use the screen edges, swipe, or page keys to turn pages. The reader menu contains font, layout, navigation, bookmark, dictionary, and page-turning settings.
+The library lists all books with how much of each is read. Tap a book in the list to see its cover, and the cover to open the book; hold either for details and library actions. Beside the cover, Reading, Unread, and Finished limit the list, and a second tap shows all books again; Title and Author choose the order, authors by surname; Add opens the file transfer. While reading, use the screen edges, swipe, or page keys to turn pages. The reader menu contains font, layout, navigation, bookmark, dictionary, and page-turning settings.
 
 A book with an [X-Ray file](data.md#x-ray-files) has X-Ray under Navigation in the reader menu: its people, places, terms and chapters, as far as you have read. Hold a name on the page and tap Look up to see who it is. Other words go to the dictionary.
 
