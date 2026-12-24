@@ -268,25 +268,23 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
   const int thickness = barThickness(FOOT_BAR);
   int y = footTop + PAD;
   if (foot.inMenu) batteryLabel(r, span.left, y + ROW / 2, /*draw=*/true);
-  const auto put = [&](const int x, const std::string& s, const EpdFontFamily::Style style, const int level) {
-    const int top = textTop(r, y + ROW / 2);
-    r.drawText(FONT, x, top, s.c_str(), true, style);
-    if (level >= 0) r.tintGray(x, top, r.getTextWidth(FONT, s.c_str(), style), r.getLineHeight(FONT), level);
+  const auto put = [&](const int x, const std::string& s, const EpdFontFamily::Style style) {
+    r.drawText(FONT, x, textTop(r, y + ROW / 2), s.c_str(), true, style);
   };
   // `right` stands at the end of the first line.
   const auto block = [&](const int x, const std::vector<std::string>& text, const std::string& right,
-                         const EpdFontFamily::Style style, const int level) {
-    if (!right.empty()) put(span.right - r.getTextWidth(FONT, right.c_str(), style), right, style, level);
+                         const EpdFontFamily::Style style) {
+    if (!right.empty()) put(span.right - r.getTextWidth(FONT, right.c_str(), style), right, style);
     for (size_t i = 0; i < text.size(); ++i) {
       if (i > 0) y += ROW;
-      put(x, text[i], style, level);
+      put(x, text[i], style);
     }
     y += ROW;
   };
-  block(lines.titleX, lines.title, foot.right, BOLD, -1);
+  block(lines.titleX, lines.title, foot.right, BOLD);
   if (!foot.sub.empty()) {
     y += FOOT_LINE_GAP;
-    block(span.left + HEADER_PAD, lines.sub, foot.subRight, EpdFontFamily::REGULAR, Shade::SECONDARY);
+    block(span.left + HEADER_PAD, lines.sub, foot.subRight, EpdFontFamily::REGULAR);
   }
   y += FOOT_BAR_GAP;
   const int width = span.right - span.left;
