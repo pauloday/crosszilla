@@ -168,7 +168,7 @@ void Theme::drawValueHeader(const GfxRenderer& r, Rect rect, const char* title, 
 
 namespace {
 // One row of a grid that fills `band` from edge to edge, a cell for each label, the selected one
-// outlined in gray, a ring in the one with the button cursor.
+// underlined, a ring in the one with the button cursor.
 void drawSegments(const GfxRenderer& r, const Rect& band, const Theme::SegmentedHeaderSpec& spec,
                   Theme::SegmentedHeaderLayout& layout) {
   const int count = std::min(spec.count, Theme::SEGMENTED_HEADER_MAX);
@@ -193,18 +193,20 @@ void drawSegments(const GfxRenderer& r, const Rect& band, const Theme::Segmented
     const int ex = band.x + (byLabel ? before + spare * (i + 1) / count : band.width * (i + 1) / count);
     const Rect rc(sx, band.y, ex - sx, band.height);
     layout.segment[i] = rc;
-    const bool selected = i == spec.selected;
-    themeCell(r, rc, selected);
+    themeCell(r, rc);
     const int textW = rc.width - 2 * D(r, 8);
     const auto lines = r.wrappedText(PILL_FONT, spec.labels[i], textW, 2, BOLD);
     const int lineH = r.getLineHeight(PILL_FONT);
     const int textH = lineH * static_cast<int>(lines.size());
     const int startY = rc.y + (rc.height - textH) / 2;
+    int widest = 0;
     for (size_t j = 0; j < lines.size(); ++j) {
       const int lineW = r.getTextWidth(PILL_FONT, lines[j].c_str(), BOLD);
       r.drawText(PILL_FONT, rc.x + (rc.width - lineW) / 2, startY + static_cast<int>(j) * lineH, lines[j].c_str(), true,
                  BOLD);
+      widest = std::max(widest, lineW);
     }
+    if (i == spec.selected) themeUnderline(r, rc, widest);
     inputfeedback::target(r, rc);
     if (i == spec.focused) {
       r.drawRoundedRect(rc.x + ring, rc.y + ring, rc.width - 2 * ring, rc.height - 2 * ring, 2, D(r, 8), true);

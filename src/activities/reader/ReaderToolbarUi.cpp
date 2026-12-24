@@ -474,9 +474,8 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         readerButton(r, rc, it.icon, it.label.c_str());
         break;
       case Kind::Segment: {
-        const bool first = i == 0 || sheet_.items[i - 1].kind != Kind::Segment;
         const bool last = i + 1 >= sheet_.count || sheet_.items[i + 1].kind != Kind::Segment;
-        readerSegment(r, rc, it.label.c_str(), it.on, first, last, it.icon);
+        readerSegment(r, rc, it.label.c_str(), it.on, it.icon);
         if (full && last) readerRule(r, ::Rect(l, rc.y + rc.height + px(r, SEGMENT_PAD), rowW, line));
         break;
       }

@@ -7,7 +7,6 @@ namespace Shade {
 constexpr int PAPER = 0;         // surface/default
 constexpr int PLACEHOLDER = 1;   // surface/placeholder, #d0cec9
 constexpr int DIVIDER = 3;       // border/subtle, #b8b6b2
-constexpr int SELECTED = 3;      // around a selected item, and the fill of sliders; lighter than INTERACTION_PRESS
 constexpr int TRACK = 4;         // fill/track, #c4c2be
 constexpr int TERTIARY = 6;      // text/tertiary, icon/tertiary, #92908d
 constexpr int INTERACTION_BORDER = 8;

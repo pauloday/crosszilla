@@ -465,7 +465,7 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   const Rect tools(0, 0, first, height);
   row.place[static_cast<int>(Place::Settings)] = tools;
   if (free > 0) {
-    themeCell(r, Rect(first, 0, free, height), false);
+    themeCell(r, Rect(first, 0, free, height));
     row.freeLeft = first + gap;
     row.freeRight = first + free - gap;
   }
@@ -475,14 +475,10 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
     if (place == Place::Settings || !navstrip::available(place)) continue;
     const int x = themeColumnX(r, column++);
     const Rect cell(x, 0, themeColumnX(r, column) - x, height);
-    themeCell(r, cell, false);
+    themeCell(r, cell);
     drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, cell.x + (cell.width - icon) / 2, centerY - icon / 2, icon,
                 true);
-    if (place == here) {
-      const int ul = std::max(1, D(2));
-      const int ulW = icon + D(8);
-      r.fillRect(cell.x + (cell.width - ulW) / 2, cell.y + cell.height - ul - D(2), ulW, ul, true);
-    }
+    if (place == here) themeUnderline(r, cell, icon);
     row.place[i] = cell;
     inputfeedback::target(r, cell);
   }
@@ -493,17 +489,13 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   const char* const message = withMessage ? statusline::text() : nullptr;
   const Rect slot = message ? GUI.statusLineSlot(r) : Rect();
   const bool coversTools = message && slot.x == over.x;
-  themeCell(r, tools, false);
+  themeCell(r, tools);
   if (!coversTools) {
     const int label = batteryLabelRow(r, battery, 0, 0, /*draw=*/false) + D(4);
     const int x = (first - label - icon) / 2;
     batteryLabelRow(r, battery, x, centerY, /*draw=*/true);
     drawMaskArt(r, navstrip::icon(Place::Settings), UI_ICON_SRC, x + label, centerY - icon / 2, icon, true);
-    if (onTools) {
-      const int ul = std::max(1, D(2));
-      const int ulW = icon + D(8);
-      r.fillRect(tools.x + (tools.width - ulW) / 2, tools.y + tools.height - ul - D(2), ulW, ul, true);
-    }
+    if (onTools) themeUnderline(r, tools, label + icon);
   }
   inputfeedback::target(r, tools);
   if (message) {

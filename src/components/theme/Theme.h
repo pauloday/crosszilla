@@ -514,13 +514,15 @@ class Theme {
 void themePlate(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right, bool dark);
 // The same at a panel gray level.
 void plateLevel(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right, int level);
-// One cell of a grid that runs to the edges of the screen (ControlCenter.cpp): paper, with a gray outline when `on`.
-// There are no lines between the cells.
-void themeCell(const GfxRenderer& r, const Rect& rc, bool on);
-// The outline of a selected button along the inside of `rc`, on paper. The second is the paper alone, over a plate that
-// is already gray.
-void themeSelection(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right);
-void themeSelectionInside(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right);
+// One cell of a grid that runs to the edges of the screen (ControlCenter.cpp): paper. There are no lines between the
+// cells.
+void themeCell(const GfxRenderer& r, const Rect& rc);
+// Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
+// icon or text in it (`contentWidth`).
+void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
+// A slider's track (ControlCenter.cpp): a black bar at `permille` (0..1000), over `left` and `right` in ink at the
+// track's ends. The text under the bar is white.
+void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
 // The top row of the screens with the icon strip, in place of the status bar (StatusBar.cpp): a grid with one cell
 // for each place, the first with the battery. On a landscape screen the free cell after it holds the clock and the
 // title.
