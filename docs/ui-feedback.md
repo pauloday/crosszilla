@@ -40,8 +40,8 @@ colors were changed after a device test and have to be looked at again.
   A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its track and
   `dragline::moveTo()` while it is down, and asks for a frame when it lifts; `ActivityManager` does the rest.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
-  (`themeCell()`) without lines between them. So are the bars of tabs at the bottom of the library, audio, wiki
-  and player screens and in the book details. A cell that is on or selected has a black
+  (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
+  screens, and the bars of tabs at the bottom of the library and wiki and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).

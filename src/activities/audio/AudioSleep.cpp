@@ -110,9 +110,9 @@ class AudioSleepActivity final : public Activity {
     audio::Player::get().snapshot(np);
     renderer.clearScreen();
 
-    const int side = d(audioart::PLAYER);
+    const int side = d(audioart::SLEEP);
     char path[128];
-    const auto cover = audioart::find(renderer, np.cover, audioart::PLAYER, covers, path, sizeof(path));
+    const auto cover = audioart::find(renderer, np.cover, audioart::SLEEP, covers, path, sizeof(path));
     int y = d(96);
     audioui::drawCover(renderer, Rect((w - side) / 2, y, side, side), cover, path,
                        audioui::placeholderFor(np.source));
@@ -241,7 +241,7 @@ void wake() {
   if (g.fromReader && !APP_STATE.openEpubPath.empty()) {
     activityManager.goToReader(APP_STATE.openEpubPath);
   } else if (audio::Player::get().active() && (APP_STATE.lastContent == CrossPointState::Content::Audio)) {
-    activityManager.goToAudio(/*openPlayer=*/true);
+    activityManager.goToAudio();
   } else {
     activityManager.goHome();
   }

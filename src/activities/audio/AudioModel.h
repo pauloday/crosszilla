@@ -21,6 +21,9 @@ void refreshOpenBook();
 // The card may have changed (files sent, a download): the lists are read again when they are next shown.
 void invalidate();
 
+// Goes on with what was heard last, when nothing is loaded. False when there is nothing, or its file is gone.
+bool resumeLast();
+
 // Music. Ids of the whole library, mixed.
 bool shuffleLibrary();
 

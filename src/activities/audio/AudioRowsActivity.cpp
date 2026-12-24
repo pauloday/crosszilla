@@ -11,21 +11,16 @@
 #include "AudioUi.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
+#include "activities/ActivityManager.h"
 #include "audio/ListenRules.h"
 #include "components/InputFeedback.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
-#include "components/icons/uiIcons.h"
 #include "components/theme/Theme.h"
-#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
 namespace {
-constexpr int BAR_HEIGHT = 64;  // design px
-constexpr int BAR_COVER = 40;
-constexpr int BAR_PAD = 16;
-
 // What the lists show of the player: another item, or play turned to pause.
 uint32_t faceOf(const audio::NowPlaying& np) {
   uint32_t h = audio::rules::hashText(np.title, 2166136261u + static_cast<uint32_t>(np.state) * 7u);
@@ -42,7 +37,7 @@ void AudioRowsActivity::onEnter() {
   audio::NowPlaying np;
   audio::Player::get().snapshot(np);
   playerFace_ = faceOf(np);
-  barShown_ = hasNowBar() && audio::Player::get().active();
+  footShown_ = audio::Player::get().active();
 }
 
 void AudioRowsActivity::onExit() {
@@ -78,16 +73,35 @@ Theme::ListRowSpec::Cover AudioRowsActivity::rowCover(const int index, const cha
   return r->coverState;
 }
 
-int AudioRowsActivity::nowBarHeight() const { return barShown_ ? designToLogical(renderer, BAR_HEIGHT) : 0; }
-
 int AudioRowsActivity::headerHeight() const { return UITheme::getMetrics().headerHeight; }
 
 Rect AudioRowsActivity::listArea() const {
   const auto& metrics = UITheme::getMetrics();
   const Rect content = UITheme::getContentArea(renderer);
   const int top = metrics.topPadding + headerHeight();
-  int bottom = content.y + content.height - bottomBand() - nowBarHeight();
+  const int bottom =
+      (footShown_ ? renderer.getScreenHeight() - titleFootHeight(renderer, foot_) : content.y + content.height) -
+      bottomBand();
   return Rect{content.x, top, content.width, std::max(0, bottom - top)};
+}
+
+void AudioRowsActivity::readRows(const int first, const int count, const int coverSize) {
+  first_ = first;
+  rows_.assign(static_cast<size_t>(std::max(0, count)), Row{});
+  items_.assign(rows_.size(), fui::ListItem{});
+  for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
+    Row& r = rows_[i];
+    fillRow(first_ + i, r);
+    if (r.picture) {
+      r.coverState = audioart::find(renderer, r.cover, coverSize, covers, r.coverPath, sizeof(r.coverPath));
+    }
+    fui::ListItem& item = items_[i];
+    item.label = r.title.c_str();
+    if (!r.subtitle.empty()) item.subtitle = r.subtitle.c_str();
+    if (!r.value.empty()) item.value = r.value.c_str();
+    if (!r.heading.empty()) item.sectionHeading = r.heading.c_str();
+    item.actionValue = static_cast<int16_t>(first_ + i);
+  }
 }
 
 void AudioRowsActivity::buildScreen(UiScreen& screen) {
@@ -108,74 +122,30 @@ void AudioRowsActivity::buildScreen(UiScreen& screen) {
   syncListViewport(screen, props);
 
   // Only the rows on screen are read (songs come from the card), and one more for the clipped row at the bottom.
-  first_ = props.topIndex;
-  const int cap = std::max<int>(1, nav.visibleRows) + 2;
-  const int shown = std::min(cap, count - first_);
-  rows_.assign(static_cast<size_t>(std::max(0, shown)), Row{});
-  items_.assign(rows_.size(), fui::ListItem{});
-  for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
-    Row& r = rows_[i];
-    fillRow(first_ + i, r);
-    if (r.picture) {
-      r.coverState = audioart::find(renderer, r.cover, audioart::LIST, covers, r.coverPath, sizeof(r.coverPath));
-    }
-    fui::ListItem& item = items_[i];
-    item.label = r.title.c_str();
-    if (!r.subtitle.empty()) item.subtitle = r.subtitle.c_str();
-    if (!r.value.empty()) item.value = r.value.c_str();
-    if (!r.heading.empty()) item.sectionHeading = r.heading.c_str();
-    item.actionValue = static_cast<int16_t>(first_ + i);
-  }
+  const int first = props.topIndex;
+  readRows(first, std::min(std::max<int>(1, nav.visibleRows) + 2, count - first), audioart::LIST);
   props.items = items_.data();
-  props.itemsWindowFirst = static_cast<uint16_t>(first_);
+  props.itemsWindowFirst = static_cast<uint16_t>(first);
   props.itemsWindowCount = static_cast<uint16_t>(items_.size());
   drawRows(screen, props);
 }
 
-void AudioRowsActivity::drawNowBar() {
-  barHit_ = barButton_ = Rect{0, 0, 0, 0};
-  if (!barShown_) return;
-  audio::NowPlaying np;
-  audio::Player::get().snapshot(np);
-  const auto d = [this](const int px) { return designToLogical(renderer, px); };
-  const Rect area = listArea();
-  const Rect bar{area.x, area.y + area.height, area.width, nowBarHeight()};
-  renderer.fillRect(bar.x, bar.y, bar.width, bar.height, false);
-  themeDottedHLine(renderer, bar.x, bar.y, bar.width, d(1));
-
-  const int side = d(BAR_COVER);
-  const int y = bar.y + (bar.height - side) / 2;
-  char path[128];
-  const auto cover = audioart::find(renderer, np.cover, BAR_COVER, covers, path, sizeof(path));
-  audioui::drawCover(renderer, Rect{bar.x + d(BAR_PAD), y, side, side}, cover, path,
-                     audioui::placeholderFor(np.source));
-
-  const int target = d(BAR_HEIGHT);
-  barButton_ = Rect{bar.x + bar.width - target, bar.y, target, bar.height};
-  const int icon = d(24);
-  drawMaskArt(renderer, np.state == audio::PlayState::Playing ? icon_k_pause : icon_k_play, UI_ICON_SRC,
-              bar.x + bar.width - d(BAR_PAD) - icon, bar.y + (bar.height - icon) / 2, icon);
-
-  const int tx = bar.x + d(BAR_PAD) + side + d(12);
-  const int tw = barButton_.x - tx;
-  const int lh = d(20);
-  const char* second = np.artist[0] ? np.artist : np.album;
-  int ty = bar.y + (bar.height - (second[0] ? 2 : 1) * lh) / 2 + (lh - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-  audioui::drawLine(renderer, UI_10_FONT_ID, np.title, tx, ty, tw, true, Shade::INK);
-  if (second[0]) {
-    ty += lh;
-    audioui::drawLine(renderer, UI_10_FONT_ID, second, tx, ty, tw, false, Shade::SECONDARY);
-  }
-  barHit_ = bar;
-  inputfeedback::target(renderer, bar);
-  inputfeedback::target(renderer, barButton_);
+void AudioRowsActivity::drawNowFoot() {
+  footHit_ = Rect{0, 0, 0, 0};
+  if (!footShown_) return;
+  const int height = titleFootHeight(renderer, foot_);
+  const Rect foot{0, renderer.getScreenHeight() - height, renderer.getScreenWidth(), height};
+  renderer.fillRect(foot.x, foot.y, foot.width, foot.height, false);
+  themeTitleFoot(renderer, foot.y, foot_);
+  footHit_ = foot;
+  inputfeedback::target(renderer, foot);
 }
 
 void AudioRowsActivity::drawFooter() {
-  drawNowBar();
-  const Rect content = UITheme::getContentArea(renderer);
+  drawNowFoot();
   if (const int band = bottomBand()) {
-    drawBottomBand(Rect{0, content.y + content.height - band, renderer.getScreenWidth(), band});
+    const Rect list = listArea();
+    drawBottomBand(Rect{0, list.y + list.height, renderer.getScreenWidth(), band});
   }
 }
 
@@ -184,19 +154,12 @@ bool AudioRowsActivity::handleCustomInput() {
   int x = 0;
   int y = 0;
   if (!mappedInput.wasScreenTapped(x, y)) return false;
-  Rect bar;
-  Rect button;
+  Rect foot;
   {
     RenderLock lock(*this);
-    bar = barHit_;
-    button = barButton_;
+    foot = footHit_;
   }
-  if (audioui::contains(button, x, y)) {
-    haptic_feedback::touchAction();
-    audio::Player::get().togglePause();
-    return true;
-  }
-  if (audioui::contains(bar, x, y)) {
+  if (audioui::contains(foot, x, y)) {
     haptic_feedback::touchAction();
     openPlayer();
     return true;
@@ -227,31 +190,45 @@ void AudioRowsActivity::openPlayer() {
   });
 }
 
+void AudioRowsActivity::showPlaying() {
+  app.clearTapFlash();
+  activityManager.goToAudio();
+}
+
 void AudioRowsActivity::loop() {
   work();
   audio::Player& player = audio::Player::get();
-  const bool active = hasNowBar() && player.active();
-  if (player.version() != playerVersion_ || active != barShown_) {
+  const bool active = player.active();
+  if (player.version() != playerVersion_ || active != footShown_) {
     playerVersion_ = player.version();
     audio::NowPlaying np;
     player.snapshot(np);
     const uint32_t face = faceOf(np);
-    if (face != playerFace_ || active != barShown_) {
+    if (face != playerFace_ || active != footShown_) {
       {
         RenderLock lock(*this);
         playerFace_ = face;
-        barShown_ = active;
+        footShown_ = active;
       }
       playerChanged();
       requestUpdate();
     }
   }
+  if (footShown_ && player.playing() && !popup.isActive() && millis() - drawnAt_ >= drawAgainMs_) requestUpdate();
   if (covers.step()) requestUpdate();
   UiListActivity::loop();
 }
 
 void AudioRowsActivity::render(RenderLock&& lock) {
   if (popup.processRender(renderer, mappedInput)) return;
+  if (footShown_) {
+    audio::NowPlaying np;
+    audio::Player::get().snapshot(np);
+    foot_ = audioui::nowFoot(np);
+    // Not more than once a minute: the list is drawn with it.
+    drawAgainMs_ = std::max<uint32_t>(60000, audioui::positionEveryMs(np));
+  }
+  drawnAt_ = millis();
   UiListActivity::render(std::move(lock));
 }
 

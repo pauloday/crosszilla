@@ -33,6 +33,14 @@ void timeLeft(uint32_t ms, char* out, size_t cap);
 // "3 h 10 min"
 void length(uint32_t ms, char* out, size_t cap);
 
+// Why nothing is heard, or nullptr.
+const char* troubleOf(const audio::NowPlaying& np);
+// What plays, for the foot of the audio screens: where it is, the title, who made it (or why nothing is heard) and a
+// bar.
+TitleFoot nowFoot(const audio::NowPlaying& np);
+// How often a screen that shows the position is drawn again while it plays.
+uint32_t positionEveryMs(const audio::NowPlaying& np);
+
 bool contains(const Rect& r, int x, int y);
 
 }  // namespace audioui

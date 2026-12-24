@@ -237,7 +237,7 @@ void AudioListActivity::playFrom(const int index) {
   if (kind_ == Kind::Queue) {
     finish();
   } else {
-    openPlayer();
+    showPlaying();
   }
 }
 
@@ -256,7 +256,7 @@ void AudioListActivity::activateIndex(const int index) {
     if (!podcasts().row(row).downloaded()) {
       download(row);
     } else if (audiomodel::playEpisode(row)) {
-      openPlayer();
+      showPlaying();
     } else {
       note(tr(STR_AUDIO_CANNOT_PLAY));
       requestUpdate();
@@ -327,7 +327,7 @@ void AudioListActivity::episodeSheet(const int row) {
         if (!have) {
           download(row);
         } else if (audiomodel::playEpisode(row)) {
-          openPlayer();
+          showPlaying();
         }
         break;
       case 1: {

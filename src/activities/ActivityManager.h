@@ -104,7 +104,6 @@ class ActivityManager {
   // With `resume`, the article last read over the list.
   void goToWiki(bool resume = false);
   void goToFileBrowser(std::string path = {});
-  void goToRecorder();
   void goToLibrary(bool cleanInitialRefresh = false);
   // The book last read, or the book list.
   void goToBook();
@@ -118,8 +117,8 @@ class ActivityManager {
   // False on a card where nothing has been opened yet.
   bool hasContent() const;
   bool hasBook() const;
-  // The audio home, or with openPlayer the player over it.
-  void goToAudio(bool openPlayer = false);
+  // The audio screen: what plays, recording, and the way to music, audiobooks, podcasts and recordings.
+  void goToAudio();
   void goToBrowser();
   void goToPlugins();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
