@@ -56,7 +56,7 @@ constexpr int PIN_HOLE_Y = 10;
 constexpr int PIN_HOLE = 8;
 constexpr int INFO_ICON = 24;
 constexpr int TOUCH = 40;
-constexpr int DRAG_MIN = 19;  // logical px, 28 on the panel: from here on the finger can no longer be a hold
+constexpr int DRAG_MIN = 19;  // logical px, 28 on the panel: from here on it is a drag
 
 enum Tile { TILE_AREAS, TILE_MARKERS, TILE_ADD_MARKER, TILE_COUNT };
 enum DetailRow { ROW_TEXT, ROW_RENAME, ROW_DELETE };
@@ -554,15 +554,19 @@ void OfflineMapActivity::loop() {
   }
 
   float pinch = 1.0f;
-  if (mappedInput.wasPinch(pinch)) {
-    zoomTo(currentView().step + (pinch > 1.0f ? -1 : 1));
+  if (mappedInput.wasTouchPairReleased(pinch)) {
+    if (pinch != 1.0f) zoomTo(currentView().step + (pinch > 1.0f ? -1 : 1));
     cancelDrag();  // last: the circles go with the old map, not in a frame of their own
     return;
   }
   int fingers[4] = {};
-  if (mappedInput.isPinchHeld(fingers[0], fingers[1], fingers[2], fingers[3])) {
+  if (mappedInput.isTouchPairHeld(fingers[0], fingers[1], fingers[2], fingers[3])) {
     if (!engine_->drag.pinching()) {
-      cancelDrag();
+      if (engine_->drag.following()) {  // the circle of the first finger is there already, and stays where it is
+        fingers[0] = dragStartX_;
+        fingers[1] = dragStartY_;
+      }
+      dragging_ = zooming_ = false;
       engine_->drag.pinch(fingers[0], fingers[1], fingers[2], fingers[3]);
       requestUpdate(true);
     }
@@ -633,18 +637,6 @@ void OfflineMapActivity::loop() {
     }
     return;
   }
-  if (mappedInput.wasScreenLongPress(x, y)) {
-    cancelDrag();
-    if (!contains(mapArea(), x, y)) return;
-    if (selected() && contains(Rect(0, 0, renderer.getScreenWidth(), nameBar().y + nameBar().height), x, y)) return;
-    haptic_feedback::touchAction(true);
-    double mercX = 0.0;
-    double mercY = 0.0;
-    mercAt(x, y, mercX, mercY);
-    addMarker(mercX, mercY);
-    return;
-  }
-
   if (mappedInput.wasScreenTouchPressed(x, y)) {
     dragging_ = contains(mapArea(), x, y);
     if (!dragging_) return;  // on + or -: a box that is still there goes with the next zoom
@@ -708,14 +700,6 @@ double OfflineMapActivity::mercPerPx(const View& view) const {
   double lon = 0.0;
   MapProjection::mercToLonLat(view.mercX, view.mercY, lat, lon);
   return MapZoom::mercPerPx(view.step, lat);
-}
-
-void OfflineMapActivity::mercAt(const int x, const int y, double& mercX, double& mercY) const {
-  const View view = currentView();
-  const Rect area = mapArea();
-  const double scale = mercPerPx(view);
-  mercX = view.mercX + (x - area.x - area.width / 2) * scale;
-  mercY = view.mercY - (y - area.y - area.height / 2) * scale;
 }
 
 void OfflineMapActivity::offsetOf(const double mercX, const double mercY, const View& view, int& x, int& y) const {

@@ -78,10 +78,12 @@ class HalGPIO {
   bool wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const;
   // Two-finger pinch on release: scale < 1 pinched in, > 1 spread apart.
   bool wasPinch(float& scale) const;
-  // Two fingers are down; where they landed.
-  bool isPinchHeld(float& nx1, float& ny1, float& nx2, float& ny2) const {
-    return inputMgr.isMultiTouchPairHeld(nx1, ny1, nx2, ny2);
+  // From when a second finger joins one that is down until either lifts: where they were at first.
+  bool isTouchPairHeld(float& nx1, float& ny1, float& nx2, float& ny2) const {
+    return inputMgr.isTouchPairHeld(nx1, ny1, nx2, ny2);
   }
+  // Then once: scale < 1 closer together, > 1 further apart, 1 as they were.
+  bool wasTouchPairReleased(float& scale) const { return inputMgr.wasTouchPairReleased(scale); }
   bool wasTouchActivity() const;
 
   // Check if USB is connected
