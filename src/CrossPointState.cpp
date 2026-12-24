@@ -47,6 +47,8 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["showBootScreen"] = showBootScreen;
   doc["lastContent"] = static_cast<uint8_t>(lastContent);
   doc["lastRead"] = static_cast<uint8_t>(lastRead);
+  doc["libraryFilter"] = libraryFilter;
+  doc["libraryByAuthor"] = libraryByAuthor;
 }
 
 void CrossPointState::viewing(const Content content) {
@@ -69,6 +71,8 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   readerActivityLoadCount = doc["readerActivityLoadCount"] | static_cast<uint8_t>(0);
   lastSleepFromReader = doc["lastSleepFromReader"] | false;
   showBootScreen = doc["showBootScreen"] | true;
+  libraryFilter = doc["libraryFilter"] | ALL_BOOKS;
+  libraryByAuthor = doc["libraryByAuthor"] | false;
   // State from before these were kept: the open book.
   const auto content = [&doc](const char* key, const Content fallback) {
     const uint8_t value = doc[key] | static_cast<uint8_t>(fallback);
