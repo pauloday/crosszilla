@@ -120,7 +120,7 @@ void Theme::drawOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec
   const Rect& sheet = layout.sheet;
 
   renderer.fillRect(sheet.x, sheet.y, sheet.width, sheet.height, false);
-  themeGrayFill(renderer, sheet.x, sheet.y, sheet.width, std::max(1, D(renderer, 1)), Shade::INTERACTION_BORDER);
+  themeDottedHLine(renderer, sheet.x, sheet.y, sheet.width, std::max(1, D(renderer, 1)));
 
   const int x = l + pad;
   const int width = W - l - rt - 2 * pad;

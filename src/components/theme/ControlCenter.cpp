@@ -42,23 +42,15 @@ void textAt(const GfxRenderer& r, const int x, const Rect& rc, const char* text)
 
 constexpr int DISABLED_ICON_LEVEL = Shade::TERTIARY;  // the warmth row while auto warmth is on
 
-// A flat gray block: black, then tinted (the plate way); a dither where there are no grays.
-void grayBlock(const GfxRenderer& r, const int x, const int y, const int w, const int h, const int level) {
-  if (w <= 0 || h <= 0) return;
-  if (r.isGrayFrame()) {
-    r.fillRect(x, y, w, h, true);
-    r.tintGray(x, y, w, h, level);
-    return;
-  }
-  r.fillRectDither(x, y, w, h, Color::LightGray);
-}
-
-// A light slider: the gray of a selected button up to the value, the label and value in ink over it.
+// A light slider: a vertical black line at the value position, the label and
+// value in ink at the track's ends.
 void lightTrack(const GfxRenderer& r, const Rect& tr, const char* label, const int percent) {
   char value[8];
   snprintf(value, sizeof(value), "%d%%", percent);
   const int pad = D(r, 12);
-  grayBlock(r, tr.x, tr.y, tr.width * std::clamp(percent, 0, 100) / 100, tr.height, Shade::SELECTED);
+  const int lineW = std::max(1, D(r, 2));
+  const int lineX = tr.x + std::min(tr.width - lineW, tr.width * std::clamp(percent, 0, 100) / 100);
+  r.fillRect(lineX, tr.y, lineW, tr.height, true);
   textAt(r, tr.x + pad, tr, label);
   textAt(r, tr.x + tr.width - pad - r.getTextWidth(FONT, value, BOLD), tr, value);
 }

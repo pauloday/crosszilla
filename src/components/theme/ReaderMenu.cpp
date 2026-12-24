@@ -31,14 +31,12 @@ constexpr int ROW_H = 56;
 constexpr int SUB_ROW = 40;  // sub-header first line; the header is this + 8 padding + 1 border
 constexpr int PLATE_RADIUS = 8;
 constexpr int SECONDARY_LEVEL = Shade::SECONDARY;  // text/secondary
-constexpr int DIVIDER_LEVEL = Shade::DIVIDER;      // border/subtle
 constexpr int DISABLED_LEVEL = Shade::TERTIARY;    // text/tertiary
 constexpr int SLIDER_PAD_X = 16;  // Figma 255:41841 / 261:54866: 16 left and right, 12 above and below
 constexpr int SLIDER_PAD_Y = 12;
 constexpr int SLIDER_H = 65;      // 12 + 40 + 12, then the 1 px divider
 constexpr int SLIDER_BUTTON = 40;
 constexpr int SLIDER_GAP = 2;
-constexpr int SLIDER_THUMB_MIN = 33;  // the 0% fill is this wide, so the min label fits
 
 // Text drawn in ink, then lightened to `level` in gray frames (the gray is in
 // the tint, the same way the subtitles are drawn).
@@ -205,7 +203,7 @@ void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, co
     const int w = r.getTextWidth(HEADER_VALUE_FONT, value, BOLD);
     centredY(r, HEADER_VALUE_FONT, text, rc.x + rc.width - readerPx(r, 12) - w, value, SECONDARY_LEVEL, BOLD);
   }
-  themeGrayFill(r, rc.x, rc.y + rc.height - divider, rc.width, divider, DIVIDER_LEVEL);
+  themeDottedHLine(r, rc.x, rc.y + rc.height - divider, rc.width, divider);
 }
 
 int readerSliderHeight(const GfxRenderer& r) { return readerPx(r, SLIDER_H); }
@@ -222,8 +220,8 @@ void readerSliderRects(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& 
   track = Rect(left + btn + gap, top, (right - btn - gap) - (left + btn + gap), btn);
 }
 
-// As the light sliders: the fill is gray and `permille` (0..1000) wide, with the
-// static min label at its left and the max label at the right end, in ink.
+// A sliding vertical black line at the value position, with the static min
+// label at the track's left and the max label at the right end, in ink.
 void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, const char* maxLabel, const int permille,
                   const bool divider) {
   Rect minus, track, plus;
@@ -232,12 +230,11 @@ void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, co
   icon(r, icon_cc_plus, plus, 0);
 
   const int pad = readerPx(r, 12);
-  const int minW = r.getTextWidth(SMALL, minLabel, BOLD);
   const int maxW = r.getTextWidth(SMALL, maxLabel, BOLD);
   const int v = std::clamp(permille, 0, 1000);
-  const int minFill = std::max(readerPx(r, SLIDER_THUMB_MIN), minW + 2 * pad);
-  const int fill = std::min(track.width, std::max(minFill, track.width * v / 1000));
-  themeGrayFill(r, track.x, track.y, fill, track.height, Shade::SELECTED);
+  const int lineW = std::max(1, readerPx(r, 2));
+  const int lineX = track.x + std::min(track.width - lineW, track.width * v / 1000);
+  r.fillRect(lineX, track.y, lineW, track.height, true);
 
   const int ty = track.y + (track.height - r.getLineHeight(SMALL)) / 2;
   r.drawText(SMALL, track.x + pad, ty, minLabel, true, BOLD);
@@ -245,7 +242,7 @@ void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, co
 
   if (divider) {
     const int line = std::max(1, readerPx(r, 1));
-    themeGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, DIVIDER_LEVEL);
+    themeDottedHLine(r, rc.x, rc.y + rc.height - line, rc.width, line);
   }
 }
 
@@ -288,7 +285,7 @@ void readerRow(const GfxRenderer& r, const Rect& rc, const char* label, const ch
     const int w = r.getTextWidth(VALUE_FONT, shown, BOLD);
     centredY(r, VALUE_FONT, text, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
   }
-  if (divider) themeGrayFill(r, rc.x, rc.y + body, rc.width, line, DIVIDER_LEVEL);
+  if (divider) themeDottedHLine(r, rc.x, rc.y + body, rc.width, line);
 }
 
 // Detail rows: a first line (label, value or toggle) and up to three lines of
@@ -347,7 +344,7 @@ void readerDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, co
   detailLines(r, rc, first.y + first.height, detail, toggle, child);
   if (divider) {
     const int line = std::max(1, readerPx(r, 1));
-    themeGrayFill(r, rc.x, rc.y + rc.height - line, rc.width, line, DIVIDER_LEVEL);
+    themeDottedHLine(r, rc.x, rc.y + rc.height - line, rc.width, line);
   }
 }
 
@@ -397,7 +394,7 @@ void readerRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, con
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
   if (hasDetail) detailLines(r, rc, text.y + text.height, detail, false, true);
-  if (divider) themeGrayFill(r, rc.x, rc.y + body, rc.width, line, DIVIDER_LEVEL);
+  if (divider) themeDottedHLine(r, rc.x, rc.y + body, rc.width, line);
 }
 
 namespace {
@@ -459,7 +456,7 @@ void readerCaption(const GfxRenderer& r, const Rect& rc, const char* text) {
 }
 
 void readerRule(const GfxRenderer& r, const Rect& rc) {
-  themeGrayFill(r, rc.x, rc.y, rc.width, rc.height, DIVIDER_LEVEL);
+  themeDottedHLine(r, rc.x, rc.y, rc.width, rc.height);
 }
 
 void readerButton(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label) {
