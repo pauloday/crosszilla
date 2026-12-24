@@ -26,7 +26,6 @@ Theme::ControlCenterSpec QuickSettings::parts(const int menuTop, const bool cool
   spec.slider[HalFrontlight::COOL] = cool;
   spec.slider[HalFrontlight::WARM] = warm;
   spec.radio = radio;
-  if (menuTop < 0) spec.tileCount = Theme::CC_TILES;
   return spec;
 }
 
@@ -89,20 +88,15 @@ void QuickSettings::draw() {
   state.linked = Frontlight.isLinked();
   radioShown_ = what.radio ? use.kind : radiouse::Kind::None;
   state.radio = use;
-  state.tileOn[Theme::CC_TILE_INVERTED] = SETTINGS.screenInverted != 0;
+  state.inverted = SETTINGS.screenInverted != 0;
   GUI.drawControlCenter(renderer_, what, layout, state);
-  inputfeedback::target(renderer_, layout.bulb);
-  inputfeedback::target(renderer_, layout.link);
+  // The buttons with a ring show no press: the light or the screen changes at once.
   for (int i = 0; i < TONES; ++i) {
-    inputfeedback::target(renderer_, layout.toggle[i]);
     if (!what.slider[i]) continue;
     inputfeedback::target(renderer_, layout.minus[i]);
     inputfeedback::target(renderer_, layout.plus[i]);
   }
   if (what.radio) inputfeedback::target(renderer_, layout.radioOff);
-  for (int i = 0; i < what.tileCount; ++i) {
-    inputfeedback::target(renderer_, layout.tile[i]);
-  }
 }
 
 void QuickSettings::setPercent(const int tone, const int percent) {
@@ -175,7 +169,6 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   const Theme::ControlCenterLayout layout = shown();
   if (y >= layout.bottom) return Result::None;
   if (contains(layout.bulb, x, y)) {
-    inputfeedback::show(renderer_, layout.bulb);
     haptic_feedback::touchAction();
     if (Frontlight.isOn()) {
       toggleLight();
@@ -186,8 +179,15 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
     }
     return Result::Redraw;
   }
+  if (contains(layout.invert, x, y)) {
+    haptic_feedback::touchAction();
+    SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
+    // Every pixel changes: the clean waveform leaves no ghost of the old colors.
+    renderer_.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+    SETTINGS.saveToFile();
+    return Result::Redraw;
+  }
   if (contains(layout.link, x, y)) {
-    inputfeedback::show(renderer_, layout.link);
     haptic_feedback::touchAction();
     Frontlight.link(!Frontlight.isLinked());
     autowarmth::pause();
@@ -196,7 +196,6 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   }
   for (int i = 0; i < TONES; ++i) {
     if (contains(layout.toggle[i], x, y)) {
-      inputfeedback::show(renderer_, layout.toggle[i]);
       haptic_feedback::touchAction();
       Frontlight.toggleTone(static_cast<Tone>(i));
       autowarmth::pause();
@@ -217,23 +216,7 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
     radioVersion_ = radiouse::refresh(/*force=*/true);
     return Result::Redraw;
   }
-  for (int i = 0; i < Theme::CC_TILES; ++i) {
-    if (!contains(layout.tile[i], x, y)) continue;
-    inputfeedback::show(renderer_, layout.tile[i]);
-    return runTile(i);
-  }
   return Result::None;
-}
-
-QuickSettings::Result QuickSettings::runTile(const int tile) {
-  haptic_feedback::touchAction();
-  if (tile == Theme::CC_TILE_INVERTED) {
-    SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
-    // Every pixel changes: the clean waveform leaves no ghost of the old colors.
-    renderer_.promoteNextRefresh(HalDisplay::HALF_REFRESH);
-    SETTINGS.saveToFile();
-  }
-  return Result::Redraw;
 }
 
 void QuickSettings::save() {

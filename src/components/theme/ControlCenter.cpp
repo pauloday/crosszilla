@@ -32,7 +32,7 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
   drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, true);
 }
 
-constexpr int LIGHT_CELL = 54;  // of a light, and of the link between the two
+constexpr int LIGHT_CELL = 54;  // of each button in the row of the lights
 constexpr int LIGHT_RING = 38;
 constexpr int LIGHT_RING_DOTS = 16;  // about as far apart as those of a line
 constexpr int RADIO_LINE = 60;
@@ -50,9 +50,8 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
 
 enum class Ring : uint8_t { None, Dotted, Solid };
 
-// The bulb or a light, with a ring around it.
-void lightCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const Ring ring) {
-  themeCell(r, rc);
+// A button in the row of the lights, with a ring around it.
+void ringCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const Ring ring) {
   icon(r, art, rc);
   const int size = D(r, LIGHT_RING);
   if (ring == Ring::Solid) {
@@ -70,10 +69,8 @@ void lightCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const R
   }
 }
 
-// Dots from the link's icon to the rings at both sides while the lights are linked. Drawn after them: the dots begin in
-// their cells.
+// Dots from the link's icon to the rings at both sides while the lights are linked.
 void linkCell(const GfxRenderer& r, const Rect& rc, const bool linked) {
-  themeCell(r, rc);
   icon(r, icon_cc_link, rc);
   if (!linked) return;
   const int dot = D(r, SLIDER_LINE);
@@ -207,16 +204,20 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    // The lights in the middle between the bulb and the battery.
+    // The bulb, the lights with their link, invert and the battery, with the same space between their rings.
     const int edge = D(renderer, EDGE);
     const int cell = D(renderer, LIGHT_CELL);
-    const int bulb = 2 * edge + D(renderer, LIGHT_RING);  // its ring starts at the edge padding
-    const int left = (bulb - edge + width - edge - themeBatteryWidth(renderer) - 3 * cell) / 2;
-    layout.bulb = Rect(0, y, bulb, h);
+    const int beside = (cell - D(renderer, LIGHT_RING)) / 2;  // a ring to the side of its cell
+    const int space = (width - 2 * edge - themeBatteryWidth(renderer) - 5 * cell + 6 * beside) / 3;
+    const int bulb = edge - beside;  // its ring starts at the edge padding
+    const int left = bulb + cell - 2 * beside + space;
+    const int invert = left + 3 * cell - 2 * beside + space;
+    layout.bulb = Rect(0, y, bulb + cell, h);
     layout.toggle[0] = Rect(left, y, cell, h);
     layout.link = Rect(left + cell, y, cell, h);
     layout.toggle[1] = Rect(left + 2 * cell, y, cell, h);
-    layout.battery = Rect(left + 3 * cell, y, width - left - 3 * cell, h);
+    layout.invert = Rect(invert, y, cell, h);
+    layout.battery = Rect(invert + cell, y, width - invert - cell, h);
     y += h;
   }
   const bool paired = renderer.getScreenWidth() > renderer.getScreenHeight() && spec.slider[0] && spec.slider[1];
@@ -233,14 +234,6 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
     layout.radioOff = Rect(width - cell, y, cell, layout.radio.height);
     y += layout.radio.height;
   }
-  if (spec.tileCount > 0) {
-    const int side = D(renderer, CELL_HEIGHT);
-    for (int i = 0; i < spec.tileCount; ++i) {
-      const int left = width * i / spec.tileCount;
-      layout.tile[i] = Rect(left, y, width * (i + 1) / spec.tileCount - left, side);
-    }
-    y += side;
-  }
   layout.bottom = y;
 }
 
@@ -251,11 +244,13 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     // Solid: turned on itself. Dotted: on through the other, the lights through the bulb or the bulb through a light.
     const bool lit = state.on[0] || state.on[1];
     const Ring own = state.linked ? Ring::Dotted : Ring::Solid;
-    lightCell(renderer, layout.bulb, icon_cc_bulb, state.linked ? Ring::Solid : lit ? Ring::Dotted : Ring::None);
-    lightCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0] ? own : Ring::None);
-    lightCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1] ? own : Ring::None);
+    // Also between the cells: the panel opens over another screen.
+    themeCell(renderer, Rect(0, layout.bulb.y, renderer.getScreenWidth(), layout.bulb.height));
+    ringCell(renderer, layout.bulb, icon_cc_bulb, state.linked ? Ring::Solid : lit ? Ring::Dotted : Ring::None);
+    ringCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0] ? own : Ring::None);
+    ringCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1] ? own : Ring::None);
     linkCell(renderer, layout.link, state.linked);
-    themeCell(renderer, layout.battery);
+    ringCell(renderer, layout.invert, icon_cc_inverted, state.inverted ? Ring::Solid : Ring::None);
     themeBattery(renderer, layout.battery.y);
   }
   for (int i = 0; i < 2; ++i) {
@@ -272,10 +267,4 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
   }
 
   if (spec.radio) radioLine(renderer, layout.radio, layout.radioOff, state.radio);
-
-  const char* labels[CC_TILES] = {tr(STR_INVERT)};
-  const MaskArt tileIcon[CC_TILES] = {icon_cc_inverted};
-  for (int i = 0; i < spec.tileCount; ++i) {
-    menuCell(renderer, layout.tile[i], &tileIcon[i], labels[i], state.tileOn[i]);
-  }
 }

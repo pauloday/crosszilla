@@ -11,9 +11,9 @@ class GfxRenderer;
 class MappedInputManager;
 
 // Under the icon strip: a row with the bulb, the cool and the warm light with their link between them,
-// and the battery, then a slider for each light that is on, or one for both when they are linked, and the quick tiles (Wi-Fi, invert,
-// Bluetooth). Part of the main settings, and what a swipe down from the top edge shows over the other screens. Every
-// menu over a book, map or wiki article has it without the tiles.
+// invert and the battery, then a slider for each light that is on, or one for both when they
+// are linked, and a line with what uses the radio while it is on. Part of the main settings, of every menu over a book,
+// map or wiki article, and what a swipe down from the top edge shows over the other screens.
 class QuickSettings {
  public:
   enum class Result : uint8_t {
@@ -29,8 +29,8 @@ class QuickSettings {
   static int bottom(const GfxRenderer& renderer);
   // The same with (`full`) or without all that comes and goes: a slider for each light and the line of the radio.
   static int bottom(const GfxRenderer& renderer, bool full);
-  // In a menu, without the tiles: the height now and with both lights on, and where the next draw() puts it (render
-  // task).
+  // In a menu: the height now and with both lights on, and where the next draw() puts it (render task). The line of the
+  // radio is left out where it does not fit in `room`, and is not in the second.
   static int menuHeight(const GfxRenderer& renderer, int room);
   static int menuMaxHeight(const GfxRenderer& renderer);
   void setMenuPlace(const int top, const int room) {
@@ -50,14 +50,13 @@ class QuickSettings {
   using Tone = HalFrontlight::Tone;
   static constexpr int TONES = HalFrontlight::TONES;
 
-  // `menuTop`: -1 = under the icon strip, with the tiles.
+  // `menuTop`: -1 = under the icon strip.
   static Theme::ControlCenterSpec parts(int menuTop, bool cool, bool warm, bool radio);
   static Theme::ControlCenterSpec partsNow(const GfxRenderer& renderer, int menuTop, int menuRoom);
   // As last drawn: what a finger can touch.
   Theme::ControlCenterLayout shown() const;
   void setPercent(int tone, int percent);
   Result tapped(int x, int y);
-  Result runTile(int tile);
 
   GfxRenderer& renderer_;
   std::atomic<int> menuTop_{-1};

@@ -51,13 +51,14 @@ colors were changed after a device test and have to be looked at again.
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
 - The quick settings are, below the icon strip: a row with a bulb, the cool light (a snowflake), the link (a chain), the
-  warm light (a flame) and the battery, then a slider for each light that is on (`QuickSettings`). The bulb turns both
+  warm light (a flame), invert and the battery, then a slider for each light that is on (`QuickSettings`). The bulb turns both
   lights on, linked, with one slider and a brightness of their own; when any light is on, it turns all off. What was
   tapped has a solid ring and what is on through it a dotted one: with the bulb on, the lights have dotted rings and dots
   join them; with a light on by itself, the bulb has the dotted ring. A tap on a light while they are linked first
   brings back what each was before the link, on or off and how bright, and then turns that light on or off. The link
   links them as the bulb does, or only brings that back. The light button or a double tap on Home turns both off and
-  brings back what was on. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
+  brings back what was on. Invert has a solid ring while the screen is inverted. These buttons show no
+  press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
 - The battery lies on its side with the percentage inside, white over the filled part; a bolt is before it while it
   charges. It has one place, at the right of the row under the icon strip (`themeBattery()`): in the quick settings,
@@ -70,10 +71,10 @@ colors were changed after a device test and have to be looked at again.
 - Texts, switches, the battery, arrows and the minus and plus of a slider start 16 design px from the side of the screen,
   and so do the 24 px boxes of the other icons. An icon that is narrower than its box is moved to fit
   (`themeSliderCells()`, `readerBackRect()`). On a landscape screen two light sliders stand side by side.
-- The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings without tiles, the
+- The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings, the
   page, its tiles, a line with the progress, and the title below that. A title that is too long for one line goes on
   below it. The book and the wiki article always have a progress bar at the very bottom, in the same style: the thickness
-  set in the reader's status bar settings is for both. The invert tile is on the main settings screen. The text settings sheets, which need the page
+  set in the reader's status bar settings is for both. The text settings sheets, which need the page
   above them, have no strip.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line

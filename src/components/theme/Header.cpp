@@ -153,7 +153,7 @@ void Theme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title
   const Band band = drawBand(renderer, rect, 0, true, 4);
   if (battery) themeBattery(renderer, stripHeaderHeight(renderer));
   drawTitleRow(renderer, band, title, subtitle, backButton,
-               battery ? D(renderer, 8) + themeBatteryWidth(renderer) + D(renderer, 12) : 0);
+               battery ? D(renderer, 8) + themeBatteryWidth(renderer) + D(renderer, 24) : 0);
 }
 
 // The reader sub-header's value style (16 SemiBold, secondary gray), ending 16

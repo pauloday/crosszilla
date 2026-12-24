@@ -18,7 +18,7 @@ const MaskArt& icon(const Place place) {
     case Place::Files:
       return icon_k_folderOpen;
     case Place::Map:
-      return icon_k_earth;
+      return icon_k_globe;
     case Place::Wiki:
       return icon_k_wiki;
     case Place::Audio:

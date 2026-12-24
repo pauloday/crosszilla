@@ -4622,7 +4622,13 @@ void EpubReaderActivity::handleOverlayInput() {
   // registered and hands back the id it mapped to.
   const auto routed = toolbarUi->route(mappedInput);
   if (routed.quick != QuickSettings::Result::None) {
-    if (routed.quick == QuickSettings::Result::Redraw) repaintOverlay();
+    if (routed.quick == QuickSettings::Result::Redraw) {
+      if (display.isInverted() != (SETTINGS.screenInverted != 0)) {
+        requestUpdate();  // the page under the menu changes too
+      } else {
+        repaintOverlay();
+      }
+    }
     return;
   }
   if (routed.id == ReaderToolbarUi::kDismiss) {

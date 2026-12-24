@@ -246,8 +246,7 @@ int Theme::statusBarReserve(const bool textLane, const int barPx) const {
 }
 
 int themeBatteryWidth(const GfxRenderer& r) {
-  return iconWidth(icon_bolt) + designToLogical(r, BATTERY_GAP) + designToLogical(r, BATTERY_WIDTH) +
-         designToLogical(r, 3);
+  return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, 3);
 }
 
 void themeBattery(const GfxRenderer& r, const int top) {

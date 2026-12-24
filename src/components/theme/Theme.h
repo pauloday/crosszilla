@@ -233,32 +233,25 @@ class Theme {
   int statusLineFont() const;
   void drawHeaderStatusRow(const GfxRenderer& renderer) const;
 
-  // The battery, light switches and sliders, and quick tiles ("control center"); QuickSettings runs the actions.
-  // Tiles left to right. CC_TILES is the count.
-  enum ControlCenterTile {
-    CC_TILE_INVERTED,
-    CC_TILES
-  };
+  // The battery, light switches and sliders, and what uses the radio ("control center"); QuickSettings runs the actions.
   struct ControlCenterSpec {
     int top = -1;             // where it starts, -1 = under the icon strip
-    bool switches = false;    // row with the bulb, the two lights and the battery
+    bool switches = false;    // row with the bulb, the two lights, invert and the battery
     bool slider[2] = {};      // of the cool and the warm light; linked, the first is for both
     bool radio = false;       // line with what uses the radio now
-    int tileCount = 0;        // 0 = no quick tiles
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
-    Rect bulb, toggle[2], link, battery;  // the link lies between the two lights
+    Rect bulb, toggle[2], link, invert, battery;  // the link lies between the two lights
     Rect minus[2], track[2], plus[2];
     Rect radio, radioOff;  // the line, and the X in it
-    Rect tile[CC_TILES];
   };
   struct ControlCenterState {
     int percent[2] = {0, 0};
     bool on[2] = {false, false};
     bool linked = false;
     radiouse::Use radio;
-    bool tileOn[CC_TILES] = {};
+    bool inverted = false;
   };
   void layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
                            ControlCenterLayout& layout) const;
@@ -547,7 +540,7 @@ void setStatusSlots(const Rect& beside, const Rect& over);
 // The battery with its percentage inside, at the right of the row that starts at `top`: the one under the icon strip, so that it
 // has the same place on every screen.
 void themeBattery(const GfxRenderer& r, int top);
-int themeBatteryWidth(const GfxRenderer& r);  // with the bolt that it has while it charges
+int themeBatteryWidth(const GfxRenderer& r);  // without the bolt that is before it while it charges
 int footLineHeight();  // one line of text at the foot of the screen
 // `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
 int menuFootHeight(const GfxRenderer& r, const std::string& title);
