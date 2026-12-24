@@ -23,6 +23,7 @@
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
+#include "components/DragLine.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/InputFeedback.h"
 #include "components/OptionPopup.h"
@@ -105,6 +106,7 @@ void ActivityManager::renderTaskLoop() {
       const uint32_t renderingVisit = screenVisit;
       // Frames this render shows go out as 16-level images.
       const bool grayFrame = currentActivity->wantsGrayFrame() && renderer.beginGrayFrame();
+      dragline::restorePage(renderer);
       inputfeedback::restorePage(renderer);
       navstrip::setHere(place());
       currentActivity->render(std::move(lock));
@@ -149,7 +151,10 @@ void ActivityManager::loop() {
     return;
   }
 
-  if (currentActivity && mappedInput.hasTouch()) inputfeedback::pressTarget(renderer, mappedInput);
+  if (currentActivity && mappedInput.hasTouch()) {
+    inputfeedback::pressTarget(renderer, mappedInput);
+    dragline::follow(renderer, mappedInput);
+  }
 
   // Radio shutdown can defer a screen change after the outgoing activity has released its resources.
   if (currentActivity && pendingAction == PendingAction::None) {
