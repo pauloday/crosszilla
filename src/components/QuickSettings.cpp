@@ -84,13 +84,11 @@ void QuickSettings::draw() {
   }
   state.linked = Frontlight.isLinked();
   state.tileOn[Theme::CC_TILE_WIFI] = wifiswitch::isOn();
-  state.tileOn[Theme::CC_TILE_INVERTED] = SETTINGS.screenInverted != 0;
+  state.inverted = SETTINGS.screenInverted != 0;
   state.tileOn[Theme::CC_TILE_BLUETOOTH] = SETTINGS.ble.enabled != 0;
   GUI.drawControlCenter(renderer_, what, layout, state);
-  inputfeedback::target(renderer_, layout.bulb);
-  inputfeedback::target(renderer_, layout.link);
+  // The buttons with a ring show no press: the light or the screen changes at once.
   for (int i = 0; i < TONES; ++i) {
-    inputfeedback::target(renderer_, layout.toggle[i]);
     if (!what.slider[i]) continue;
     inputfeedback::target(renderer_, layout.minus[i]);
     inputfeedback::target(renderer_, layout.plus[i]);
@@ -168,7 +166,6 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   const Theme::ControlCenterLayout layout = shown();
   if (y >= layout.bottom) return Result::None;
   if (contains(layout.bulb, x, y)) {
-    inputfeedback::show(renderer_, layout.bulb);
     haptic_feedback::touchAction();
     if (Frontlight.isOn()) {
       toggleLight();
@@ -179,8 +176,15 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
     }
     return Result::Redraw;
   }
+  if (contains(layout.invert, x, y)) {
+    haptic_feedback::touchAction();
+    SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
+    // Every pixel changes: the clean waveform leaves no ghost of the old colors.
+    renderer_.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+    SETTINGS.saveToFile();
+    return Result::Redraw;
+  }
   if (contains(layout.link, x, y)) {
-    inputfeedback::show(renderer_, layout.link);
     haptic_feedback::touchAction();
     Frontlight.link(!Frontlight.isLinked());
     autowarmth::pause();
@@ -189,7 +193,6 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   }
   for (int i = 0; i < TONES; ++i) {
     if (contains(layout.toggle[i], x, y)) {
-      inputfeedback::show(renderer_, layout.toggle[i]);
       haptic_feedback::touchAction();
       Frontlight.toggleTone(static_cast<Tone>(i));
       autowarmth::pause();
@@ -231,11 +234,6 @@ QuickSettings::Result QuickSettings::runTile(const int tile) {
           break;
       }
       return Result::Redraw;
-    case Theme::CC_TILE_INVERTED:
-      SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
-      // Every pixel changes: the clean waveform leaves no ghost of the old colors.
-      renderer_.promoteNextRefresh(HalDisplay::HALF_REFRESH);
-      break;
     default:
       SETTINGS.ble.enabled = SETTINGS.ble.enabled ? 0 : 1;
       if (!SETTINGS.ble.enabled) bleturner::switchOff();

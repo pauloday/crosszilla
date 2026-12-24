@@ -13,7 +13,7 @@ class GfxRenderer;
 class MappedInputManager;
 
 // Under the icon strip: a row with the bulb, the cool and the warm light with their link between them,
-// and the battery, then a slider for each light that is on, or one for both when they are linked, and the quick tiles (Wi-Fi, invert,
+// invert and the battery, then a slider for each light that is on, or one for both when they are linked, and the quick tiles (Wi-Fi and
 // Bluetooth). Part of the main settings, and what a swipe down from the top edge shows over the other screens. Every
 // menu over a book, map or wiki article has it without the tiles.
 class QuickSettings {
