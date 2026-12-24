@@ -218,11 +218,11 @@ class Theme {
     const std::vector<uint16_t>* chapterMarks = nullptr;
     int bookPage = 0;
     int bookPageCount = 0;  // 0 = unknown
-    bool battery = true;  // false: left out, whatever the setting says
   };
-  void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
-                     std::string title, const int paddingBottom = 0, const bool isPageBookmarked = false,
-                     const bool pageCountEstimated = false, const StatusBarExtras* extras = nullptr) const;
+  // The status bar at the foot of the book's menu, an info line, always with the battery, above the title. A long
+  // title takes more lines. Returns the height; without `draw` it only measures.
+  int menuStatusBar(const GfxRenderer& renderer, float bookProgress, int currentPage, int pageCount,
+                    const std::string& title, bool pageCountEstimated, const StatusBarExtras& extras, bool draw) const;
   // Height the reader's status bar takes: a text row, a progress bar of
   // `barPx` (0 = none), or both.
   int statusBarReserve(bool textLane, int barPx) const;
@@ -522,12 +522,11 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
 // knob, like a radio dial. `left` and `right` are in ink at the track's ends, white where the needle covers them.
 void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
 // The top row of the screens with the icon strip, in place of the status bar (StatusBar.cpp): a grid with one cell
-// for each place, the first with the battery.
+// for each place.
 struct StripRow {
   Rect place[navstrip::COUNT];  // by navstrip::Place; empty for a part this build leaves out
 };
-// The columns that the icon strip and the light sliders share on a portrait screen: one for each place, the battery and
-// wrench cell takes two.
+// The columns of the icon strip, one for each place. On a portrait screen the light sliders share them.
 int themeColumns();
 int stripRowTop(const GfxRenderer& r);
 int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
@@ -535,19 +534,21 @@ int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage = true);
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
-// One line of text at `top`, where the book's menu has its status bar.
-int footLineHeight();
-// Centred, or at the left with `right` at the other end.
-void footLine(const GfxRenderer& r, int top, const char* text, const char* right);
-// The title of a text, `right` at the other end, over a progress bar. `sub` is an indented line between them.
+int footLineHeight();  // one line of text at the foot of the screen
+// The battery above `title`, which may be empty, where the book's menu has its status bar. A long title takes more
+// lines.
+int menuFootHeight(const GfxRenderer& r, const std::string& title);
+void menuFoot(const GfxRenderer& r, int top, const std::string& title);
+// The title of a text, `right` at the other end, over a progress bar. In a menu the battery, `percent` and `right` have
+// a line of their own above the title, and `sub` is below it. A long title takes more lines.
 struct TitleFoot {
   std::string title;
   std::string right;
   std::string sub;
-  std::string subRight;
-  int percent = -1;  // -1: not known, the bar stays empty
+  int percent = -1;     // -1: not known, the bar stays empty
+  bool inMenu = false;
 };
-int titleFootHeight(const TitleFoot& foot);
+int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot);
 void themeTitleFoot(const GfxRenderer& r, int top, const TitleFoot& foot);
 // Height of a tile, design px: with space around it, and as a cell of a grid.
 constexpr int UI_TILE_HEIGHT = 64;

@@ -378,9 +378,12 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         break;
     }
   }
-  const int foot = !sheet_.titleFoot.title.empty() ? titleFootHeight(sheet_.titleFoot)
-                   : sheet_.foot.empty()           ? 0
-                                                   : footLineHeight();
+  const bool titleFoot = !sheet_.titleFoot.title.empty();
+  // The book's menu draws its status bar in bottomReserve itself.
+  const bool menuFootShown = !titleFoot && !sub && !overPage && !empty && sheet_.bottomReserve == 0;
+  const int foot = titleFoot       ? titleFootHeight(r, sheet_.titleFoot)
+                   : menuFootShown ? menuFootHeight(r, sheet_.foot)
+                                   : 0;
   const int total = empty ? 0 : y - trailing + endPad + std::max({bottomInset, sheet_.bottomReserve, foot});
   const ::Rect dock = full ? ::Rect(0, 0, W, std::max(0, r.getScreenHeight() - sheet_.bottomReserve))
                            : UITheme::getBottomDock(r, total);
@@ -412,8 +415,8 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
 
   // Sheet.
   readerPaper(r, ::Rect(0, sheetTop, W, r.getScreenHeight() - sheetTop));
-  if (!sheet_.titleFoot.title.empty()) themeTitleFoot(r, r.getScreenHeight() - foot, sheet_.titleFoot);
-  if (!sheet_.foot.empty()) footLine(r, r.getScreenHeight() - foot, sheet_.foot.c_str(), sheet_.footRight.c_str());
+  if (titleFoot) themeTitleFoot(r, r.getScreenHeight() - foot, sheet_.titleFoot);
+  if (menuFootShown) menuFoot(r, r.getScreenHeight() - foot, sheet_.foot);
   if (full) GUI.drawHeaderStatusRow(r);
   // The panel stops above the page's status bar: nothing of the list reaches it.
   const auto savedClip = r.getClipRect();

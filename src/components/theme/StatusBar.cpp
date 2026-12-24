@@ -28,15 +28,19 @@
 namespace {
 constexpr int PAD = 11;         // 8 Figma px, around the bar
 constexpr int ROW = 24;         // 18
-constexpr int ROW_BAR_GAP = 5;  // 4, text row to progress bar
+constexpr int ROW_BAR_GAP = 8;  // 6, text row to progress bar
 constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
 constexpr int BOLT_GAP = 3;     // 2, bolt to the percentage
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
-// Under a text (themeTitleFoot).
+// Under a text (themeTitleFoot) and in the foot of a menu.
 constexpr int FOOT_LINE_GAP = 5;  // 4
-constexpr int FOOT_BAR_GAP = 8;   // 6
-constexpr int FOOT_BAR = 1;       // thickness, as progressBarHeightPx: 3 Figma px
+constexpr int INFO_ITEM_GAP = 24;  // 18, between the items of a menu's info line
+constexpr int INFO_GAP = 8;       // 6, a menu's info line to the title below it
+constexpr int PAGE_BAR = 1;       // the bar under a page: thickness, as progressBarHeightPx: 3 Figma px
+// A title that is too long for one line goes on below it. No title needs this many lines; it keeps a broken one from
+// filling the screen.
+constexpr int TITLE_LINES = 8;
 constexpr int MARK_PX = 2;        // chapter mark: 2 panel px (1 design px)
 constexpr int HEADER_PAD = 21;    // 16, from the side edges
 // The icon strip above a title row (stripHeaderHeight). A header band starts at HEADER_STATUS_TOP, so its strip is
@@ -103,13 +107,13 @@ InkBox inkBox(const MaskArt& art) {
 
 // Draws an icon at its design size with its glyph's left edge on `x`, centred on the text row. Returns the glyph's
 // width.
-int drawIcon(const GfxRenderer& renderer, const MaskArt& art, const int x, const int rowY, const bool ink = true) {
+int drawIcon(const GfxRenderer& renderer, const MaskArt& art, const int x, const int rowY) {
   const InkBox box = inkBox(art);
   const auto scaled = [](const int v) { return (v * ICON_BOX + STATUS_ICON_SRC / 2) / STATUS_ICON_SRC; };
   const int glyphW = scaled(box.right + 1) - scaled(box.left);
   const int iconX = x - scaled(box.left);
   const int iconY = rowY + ROW / 2 - (scaled(box.top) + scaled(box.bottom + 1)) / 2;
-  drawMaskArt(renderer, art, STATUS_ICON_SRC, iconX, iconY, ICON_BOX, ink);
+  drawMaskArt(renderer, art, STATUS_ICON_SRC, iconX, iconY, ICON_BOX, true);
   return glyphW;
 }
 
@@ -130,8 +134,8 @@ int textTop(const GfxRenderer& renderer, const int centerY) {
 int textWidth(const GfxRenderer& renderer, const char* text) { return renderer.getTextWidth(FONT, text, BOLD); }
 
 // Draws `text` at x and returns its width.
-int drawText(const GfxRenderer& renderer, const int x, const int top, const char* text, const bool ink = true) {
-  renderer.drawText(FONT, x, top, text, ink, BOLD);
+int drawText(const GfxRenderer& renderer, const int x, const int top, const char* text) {
+  renderer.drawText(FONT, x, top, text, true, BOLD);
   return textWidth(renderer, text);
 }
 
@@ -142,31 +146,93 @@ int iconWidth(const MaskArt& art) {
   return scaled(box.right + 1) - scaled(box.left);
 }
 
-// How full the battery is: the percentage, after a bolt while it charges.
-struct BatteryLabel {
-  const MaskArt* icon = nullptr;
-  char text[8] = "";
-};
-
-BatteryLabel batteryLabel() {
-  BatteryLabel label;
-  const uint16_t percent = std::min<uint16_t>(powerManager.getBatteryPercentage(), 100);
-  if (gpio.isUsbConnected() && percent < 100) label.icon = &icon_bolt;
-  snprintf(label.text, sizeof(label.text), "%u%%", static_cast<unsigned>(percent));
-  return label;
+// How full the battery is, from `x` and centred on `centerY`: a small battery filled that far, or a bolt while it
+// charges, and the percentage. Tells it from the book's percentage in the same row. Returns the width; without `draw`
+// it only measures.
+int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const bool draw) {
+  const int percent = std::min<int>(powerManager.getBatteryPercentage(), 100);
+  char text[8];
+  snprintf(text, sizeof(text), "%d%%", percent);
+  int width;
+  if (gpio.isUsbConnected() && percent < 100) {
+    if (draw) drawIcon(r, icon_bolt, x, centerY - ROW / 2);
+    width = iconWidth(icon_bolt) + BOLT_GAP;
+  } else {
+    const auto D = [&r](const int px) { return designToLogical(r, px); };
+    const int w = D(20);
+    const int h = D(11);
+    const int cap = D(2);
+    if (draw) {
+      const int line = std::max(1, D(3) / 2);
+      const int y = centerY - h / 2;
+      r.fillRoundedRect(x, y, w, h, D(3), Color::Black);
+      r.fillRoundedRect(x + line, y + line, w - 2 * line, h - 2 * line, D(2), Color::White);
+      r.fillRect(x + w, centerY - D(2), cap, D(4), true);
+      r.fillRect(x + 2 * line, y + 2 * line, (w - 4 * line) * percent / 100, h - 4 * line, true);
+    }
+    width = w + cap + D(4);
+  }
+  if (draw) drawText(r, x + width, textTop(r, centerY), text);
+  return width + textWidth(r, text);
 }
 
-// Draws the label from `x`, centred on `centerY`, or only measures it. Returns its width.
-int batteryLabelRow(const GfxRenderer& renderer, const BatteryLabel& label, const int x, const int centerY,
-                    const bool draw, const bool ink = true) {
-  int width = 0;
-  if (label.icon) {
-    if (draw) drawIcon(renderer, *label.icon, x, centerY - ROW / 2, ink);
-    width = iconWidth(*label.icon);
+// The content of a foot, between the side edges.
+struct FootSpan {
+  int left, right;
+};
+FootSpan footSpan(const GfxRenderer& r) {
+  int t, insetRight, b, insetLeft;
+  r.getOrientedViewableTRBL(&t, &insetRight, &b, &insetLeft);
+  return {insetLeft + HEADER_PAD, r.getScreenWidth() - insetRight - HEADER_PAD};
+}
+
+// A title in `span`, `gap` below what is above it. A long one takes more lines. Returns the height, 0 without a title;
+// without `draw` it only measures.
+int titleBlock(const GfxRenderer& r, const FootSpan& span, const int top, const int gap, const std::string& title,
+               const EpdFontFamily::Style style, const bool draw) {
+  int y = top;
+  for (const auto& line : r.wrappedText(FONT, title.c_str(), span.right - span.left, TITLE_LINES, style)) {
+    if (y == top) y += gap;
+    if (draw) r.drawText(FONT, span.left, textTop(r, y + ROW / 2), line.c_str(), true, style);
+    y += ROW;
   }
-  if (width > 0) width += BOLT_GAP;
-  if (draw) drawText(renderer, x + width, textTop(renderer, centerY), label.text, ink);
-  return width + textWidth(renderer, label.text);
+  return y - top;
+}
+
+// The same for the title below a menu's info line.
+int menuTitle(const GfxRenderer& r, const int top, const std::string& title, const bool draw) {
+  return titleBlock(r, footSpan(r), top, INFO_GAP, title, BOLD, draw);
+}
+
+// The section below the title.
+int menuSection(const GfxRenderer& r, const int top, const std::string& section, const bool draw) {
+  return titleBlock(r, footSpan(r), top, FOOT_LINE_GAP, section, EpdFontFamily::REGULAR, draw);
+}
+
+// A position, "3/10", that ends at `right`: its slash is gray, with a little space around it. Returns its left edge.
+int positionLabel(const GfxRenderer& r, const int right, const int rowY, const std::string& text) {
+  const int top = textTop(r, rowY + ROW / 2);
+  const size_t slash = text.find('/');
+  const std::string last = slash == std::string::npos ? text : text.substr(slash + 1);
+  int x = right - textWidth(r, last.c_str());
+  drawText(r, x, top, last.c_str());
+  if (slash == std::string::npos) return x;
+  const int slashW = textWidth(r, "/");
+  x -= SLASH_GAP + slashW;
+  drawText(r, x, top, "/");
+  r.tintGray(x, rowY, slashW, ROW, SLASH_LEVEL);
+  const std::string first = text.substr(0, slash);
+  x -= SLASH_GAP + textWidth(r, first.c_str());
+  drawText(r, x, top, first.c_str());
+  return x;
+}
+
+// The title at the foot of a page, beside the page number. The page is laid out above it before its number is known, so
+// the room for the number is always the same.
+int pageTitle(const GfxRenderer& r, const int top, const std::string& title, const bool draw) {
+  FootSpan span = footSpan(r);
+  span.right -= textWidth(r, "000/000") + 2 * SLASH_GAP + ITEM_GAP;
+  return titleBlock(r, span, top, 0, title, BOLD, draw);
 }
 }  // namespace
 
@@ -180,57 +246,48 @@ int Theme::statusBarReserve(const bool textLane, const int barPx) const {
 
 int footLineHeight() { return PAD + ROW + PAD; }
 
-void footLine(const GfxRenderer& r, const int lineTop, const char* text, const char* right) {
-  int t, insetRight, b, insetLeft;
-  r.getOrientedViewableTRBL(&t, &insetRight, &b, &insetLeft);
-  const int top = textTop(r, lineTop + PAD + ROW / 2);
-  const int x0 = insetLeft + HEADER_PAD;
-  const int x1 = r.getScreenWidth() - insetRight - HEADER_PAD;
-  if (!right || !*right) {
-    const std::string shown = r.truncatedText(FONT, text, x1 - x0, BOLD);
-    drawText(r, x0 + (x1 - x0 - textWidth(r, shown.c_str())) / 2, top, shown.c_str());
-    return;
-  }
-  const int rightX = x1 - textWidth(r, right);
-  drawText(r, rightX, top, right);
-  drawText(r, x0, top, r.truncatedText(FONT, text, rightX - ITEM_GAP - x0, BOLD).c_str());
+int menuFootHeight(const GfxRenderer& r, const std::string& title) {
+  return footLineHeight() + menuTitle(r, 0, title, /*draw=*/false);
 }
 
-int titleFootHeight(const TitleFoot& foot) {
-  return PAD + ROW + (foot.sub.empty() ? 0 : FOOT_LINE_GAP + ROW) + FOOT_BAR_GAP + barThickness(FOOT_BAR) + PAD;
+void menuFoot(const GfxRenderer& r, const int footTop, const std::string& title) {
+  const int y = footTop + PAD;
+  batteryLabel(r, footSpan(r).left, y + ROW / 2, /*draw=*/true);
+  menuTitle(r, y + ROW, title, /*draw=*/true);
+}
+
+int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot) {
+  if (foot.inMenu) {
+    return GUI.statusBarReserve(/*textLane=*/true, SETTINGS.statusBarSpec().progressBarHeightPx) +
+           menuTitle(r, 0, foot.title, /*draw=*/false) + menuSection(r, 0, foot.sub, /*draw=*/false);
+  }
+  return PAD + std::max(ROW, pageTitle(r, 0, foot.title, /*draw=*/false)) + ROW_BAR_GAP + barThickness(PAGE_BAR) + PAD;
 }
 
 void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& foot) {
-  int t, insetRight, b, insetLeft;
-  r.getOrientedViewableTRBL(&t, &insetRight, &b, &insetLeft);
-  const int x0 = insetLeft + HEADER_PAD;
-  const int x1 = r.getScreenWidth() - insetRight - HEADER_PAD;
-  const int thickness = barThickness(FOOT_BAR);
-  const auto line = [&](const int y, const int left, const std::string& text, const std::string& right,
-                        const EpdFontFamily::Style style, const int level) {
-    const int top = textTop(r, y + ROW / 2);
-    const auto put = [&](const int x, const std::string& s) {
-      r.drawText(FONT, x, top, s.c_str(), true, style);
-      if (level >= 0) r.tintGray(x, top, r.getTextWidth(FONT, s.c_str(), style), r.getLineHeight(FONT), level);
-    };
-    int end = x1;
-    if (!right.empty()) {
-      const int x = x1 - r.getTextWidth(FONT, right.c_str(), style);
-      put(x, right);
-      end = x - ITEM_GAP;
+  const FootSpan span = footSpan(r);
+  const int thickness = barThickness(foot.inMenu ? SETTINGS.statusBarSpec().progressBarHeightPx : PAGE_BAR);
+  // The bar has its place from the bottom, as in the book's menu, so its thickness moves only what is above it.
+  const int barY = footTop + titleFootHeight(r, foot) - PAD - thickness;
+  if (foot.inMenu) {
+    const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
+    const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
+    const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
+    batteryLabel(r, span.left, y + ROW / 2, /*draw=*/true);
+    int right = span.right;
+    if (!foot.right.empty()) right = positionLabel(r, right, y, foot.right) - INFO_ITEM_GAP;
+    if (foot.percent >= 0) {
+      const std::string percent = std::to_string(foot.percent) + "%";
+      drawText(r, right - textWidth(r, percent.c_str()), textTop(r, y + ROW / 2), percent.c_str());
     }
-    put(left, r.truncatedText(FONT, text.c_str(), end - left, style));
-  };
-  int y = footTop + PAD;
-  line(y, x0, foot.title, foot.right, BOLD, -1);
-  y += ROW;
-  if (!foot.sub.empty()) {
-    y += FOOT_LINE_GAP;
-    line(y, x0 + HEADER_PAD, foot.sub, foot.subRight, EpdFontFamily::REGULAR, Shade::SECONDARY);
-    y += ROW;
+    menuTitle(r, y + ROW, foot.title, /*draw=*/true);
+    menuSection(r, y + ROW + titleHeight, foot.sub, /*draw=*/true);
+  } else {
+    if (!foot.right.empty()) positionLabel(r, span.right, footTop + PAD, foot.right);
+    pageTitle(r, footTop + PAD, foot.title, /*draw=*/true);
   }
-  y += FOOT_BAR_GAP;
-  progressTrack(r, x0, y, x1 - x0, thickness, (x1 - x0) * std::clamp(foot.percent, 0, 100) / 100);
+  const int width = span.right - span.left;
+  progressTrack(r, span.left, barY, width, thickness, width * std::clamp(foot.percent, 0, 100) / 100);
 }
 
 // Folded page corner (Figma "Bookmark", 32 design px), flush with the top-right
@@ -274,29 +331,17 @@ void bookmarkCorner(const GfxRenderer& renderer) {
   }
 }
 
-void Theme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
-                          std::string title, const int paddingBottom, const bool, const bool pageCountEstimated,
-                          const StatusBarExtras* extras) const {
+int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, const int currentPage,
+                         const int pageCount, const std::string& title, const bool pageCountEstimated,
+                         const StatusBarExtras& extras, const bool draw) const {
   const auto sb = SETTINGS.statusBarSpec();
   const bool clockOn = sb.showsClock() && halClock.isAvailable();
-  const bool bar = sb.showsProgressBar();
-  const int thickness = bar ? barThickness(sb.progressBarHeightPx) : 0;
-  int orientedTop, orientedRight, orientedBottom, orientedLeft;
-  renderer.getOrientedViewableTRBL(&orientedTop, &orientedRight, &orientedBottom, &orientedLeft);
-  const int x0 = orientedLeft + PAD;
-  const int x1 = renderer.getScreenWidth() - orientedRight - PAD;
-  // The reader's bar (no padding) is measured from the glass edge like the nav
-  // bar: the board's bottom inset would lift it above the design's 8 px
-  // padding. Callers that place it themselves (settings preview)
-  // count from the inset.
-  const int bottom = renderer.getScreenHeight() - paddingBottom - (paddingBottom > 0 ? orientedBottom : 0);
-
-  const int barY = bottom - PAD - thickness;
-  const int rowY = (bar ? barY - ROW_BAR_GAP : bottom - PAD) - ROW;
-  const int top = textTop(renderer, rowY + ROW / 2);
+  const int thickness = barThickness(sb.progressBarHeightPx);
+  const auto [x0, x1] = footSpan(renderer);
+  // Measured from the glass edge: the board's bottom inset would lift it above the design's 8 px padding.
+  const int barY = renderer.getScreenHeight() - PAD - thickness;
 
   const auto drawProgress = [&]() {
-    if (!bar) return;
     size_t progress;
     if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
       progress = static_cast<size_t>(bookProgress);
@@ -306,8 +351,7 @@ void Theme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const
     const int barW = x1 - x0;
     const int fillW = barW * static_cast<int>(std::min<size_t>(progress, 100)) / 100;
     progressTrack(renderer, x0, barY, barW, thickness, fillW);
-    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras &&
-        extras->chapterMarks) {
+    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras.chapterMarks) {
       // No segment narrower than the bar is thick: a short first or last
       // chapter would otherwise cut into the round ends, and close marks into
       // slivers. Marks are drawn in physical pixels so every one is as wide.
@@ -316,7 +360,7 @@ void Theme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const
       const int minSegment = ph;
       const GfxRenderer::PhysicalScope physical(renderer);
       int lastEdge = px;
-      for (const uint16_t mark : *extras->chapterMarks) {
+      for (const uint16_t mark : *extras.chapterMarks) {
         const int gapX = px + pw * mark / 1000 - MARK_PX / 2;
         if (gapX - lastEdge < minSegment || px + pw - (gapX + MARK_PX) < minSegment) continue;
         renderer.fillRect(gapX, py, MARK_PX, ph, false);
@@ -325,76 +369,51 @@ void Theme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const
     }
   };
 
-  // Left: battery, clock. Items that are off leave no gap.
-  int left = x0;
-  if (sb.showBattery && (!extras || extras->battery)) {
-    left += batteryLabelRow(renderer, batteryLabel(), left, rowY + ROW / 2, /*draw=*/true);
-    left += ITEM_GAP;
-  }
-  char clock[9];
-  const bool clockLeft = clockOn && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT &&
-                         halClock.formatTime(clock, sizeof(clock), sb.clock12h);
-  if (clockLeft) left += drawText(renderer, left, top, clock) + ITEM_GAP;
+  const int titleHeight = menuTitle(renderer, 0, title, /*draw=*/false);
+  const int height = statusBarReserve(/*textLane=*/true, sb.progressBarHeightPx) + titleHeight;
+  if (!draw) return height;
 
-  // Right: clock, book percentage, page count, laid out right to left.
-  const bool showPages = sb.showChapterPageCount;
-  const bool bookPages = sb.bookPageNumbers && extras && extras->bookPageCount > 0;
-  // Book estimate not ready yet: show "…/…" rather than hiding the slot.
-  const bool bookPending = sb.bookPageNumbers && extras && extras->bookPageCount <= 0;
+  // The info line: the battery and clock at the left, the clock, book percentage and page count at the right, laid out
+  // right to left. Items that are off leave no gap.
+  const int rowY = barY - ROW_BAR_GAP - titleHeight - ROW;
+  const int top = textTop(renderer, rowY + ROW / 2);
+  const auto text = [&](const int x, const char* s) { drawText(renderer, x, top, s); };
+  char clock[9];
+  const bool showClock = clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h);
+  const int left = x0 + batteryLabel(renderer, x0, rowY + ROW / 2, /*draw=*/true) + INFO_ITEM_GAP;
+  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) text(left, clock);
+
   int right = x1;
-  if (showPages) {
+  if (sb.showChapterPageCount) {
+    const bool bookPages = sb.bookPageNumbers && extras.bookPageCount > 0;
     char cur[16];
     char total[12];
-    if (bookPending) {
+    if (sb.bookPageNumbers && !bookPages) {
+      // Book estimate not ready yet: show "…/…" rather than hiding the slot.
       strcpy(cur, "\u2026");
       strcpy(total, "\u2026");
     } else {
-      const int shownPage = bookPages ? extras->bookPage : currentPage;
-      const int shownCount = bookPages ? extras->bookPageCount : pageCount;
+      const int shownPage = bookPages ? extras.bookPage : currentPage;
+      const int shownCount = bookPages ? extras.bookPageCount : pageCount;
       snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
       snprintf(total, sizeof(total), "%d", shownCount);
     }
-    const int totalW = textWidth(renderer, total);
-    const int slashW = textWidth(renderer, "/");
-    const int curW = textWidth(renderer, cur);
-    drawText(renderer, right - totalW, top, total);
-    const int slashX = right - totalW - SLASH_GAP - slashW;
-    drawText(renderer, slashX, top, "/");
-    renderer.tintGray(slashX, rowY, slashW, ROW, SLASH_LEVEL);
-    drawText(renderer, slashX - SLASH_GAP - curW, top, cur);
-    right = slashX - SLASH_GAP - curW - ITEM_GAP;
+    right = positionLabel(renderer, x1, rowY, std::string(cur) + "/" + total) - INFO_ITEM_GAP;
   }
   if (sb.showBookProgressPercent) {
-    char text[8];
-    snprintf(text, sizeof(text), "%.0f%%", bookProgress);
-    const int w = textWidth(renderer, text);
-    drawText(renderer, right - w, top, text);
-    right -= w + ITEM_GAP;
+    char percent[8];
+    snprintf(percent, sizeof(percent), "%.0f%%", bookProgress);
+    const int x = right - textWidth(renderer, percent);
+    text(x, percent);
+    right = x - INFO_ITEM_GAP;
   }
-  if (clockOn && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_RIGHT &&
-      halClock.formatTime(clock, sizeof(clock), sb.clock12h)) {
-    const int w = textWidth(renderer, clock);
-    drawText(renderer, right - w, top, clock);
-    right -= w + ITEM_GAP;
+  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_RIGHT) {
+    text(right - textWidth(renderer, clock), clock);
   }
 
-  // Title: against an empty side; centred on the bar when both sides match.
-  const int titleWidth = right - left;
-  if (!title.empty() && titleWidth > ITEM_GAP) {
-    const std::string shown = renderer.truncatedText(FONT, title.c_str(), titleWidth, BOLD);
-    const int w = textWidth(renderer, shown.c_str());
-    const bool leftItems = left > x0;
-    const bool rightItems = right < x1;
-    int x = left;
-    if (leftItems == rightItems) {
-      x = std::max(left, std::min((x0 + x1 - w) / 2, right - w));
-    } else if (leftItems) {
-      x = right - w;
-    }
-    if (w <= titleWidth) drawText(renderer, x, top, shown.c_str());  // even "…" may not fit
-  }
-
+  menuTitle(renderer, rowY + ROW, title, /*draw=*/true);
   drawProgress();
+  return height;
 }
 
 namespace {
@@ -436,7 +455,7 @@ int stripPlaces() {
 }
 }  // namespace
 
-int themeColumns() { return 1 + stripPlaces(); }
+int themeColumns() { return stripPlaces(); }
 
 StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool withMessage) {
   using navstrip::Place;
@@ -445,20 +464,11 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   const int height = stripHeaderHeight(r);
   const int centerY = stripRowTop(r) + D(20);
   const int icon = D(24);
-  // Tools shares its cell with the battery. On a portrait screen it needs two columns for that.
-  const bool landscape = r.getScreenWidth() > r.getScreenHeight();
-  const int columns = landscape ? stripPlaces() : themeColumns();
-  const auto columnX = [&](const int column) { return r.getScreenWidth() * column / columns; };
-  const BatteryLabel battery = batteryLabel();
-  int column = landscape ? 1 : 2;
-  const int first = columnX(column);
-
-  const bool onTools = here == Place::Settings;
-  const Rect tools(0, 0, first, height);
-  row.place[static_cast<int>(Place::Settings)] = tools;
+  const auto columnX = [&](const int column) { return r.getScreenWidth() * column / themeColumns(); };
+  int column = 0;
   for (int i = 0; i < navstrip::COUNT; ++i) {
     const auto place = static_cast<Place>(i);
-    if (place == Place::Settings || !navstrip::available(place)) continue;
+    if (!navstrip::available(place)) continue;
     const int x = columnX(column++);
     const Rect cell(x, 0, columnX(column) - x, height);
     themeCell(r, cell);
@@ -470,20 +480,13 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   }
 
   const int slotTop = stripRowTop(r);
-  const Rect over(D(4), slotTop, first - 2 * D(4), D(40));
+  // A message covers the first two icons.
+  const Rect over(D(4), slotTop, columnX(2) - 2 * D(4), D(40));
   setStatusSlots(over, over);
   const char* const message = withMessage ? statusline::text() : nullptr;
   const Rect slot = message ? GUI.statusLineSlot(r) : Rect();
-  themeCell(r, tools);
-  if (!message) {
-    const int label = batteryLabelRow(r, battery, 0, 0, /*draw=*/false) + D(4);
-    const int x = (first - label - icon) / 2;
-    batteryLabelRow(r, battery, x, centerY, /*draw=*/true);
-    drawMaskArt(r, navstrip::icon(Place::Settings), UI_ICON_SRC, x + label, centerY - icon / 2, icon, true);
-    if (onTools) themeUnderline(r, tools, label + icon);
-  }
-  inputfeedback::target(r, tools);
   if (message) {
+    themeCell(r, Rect(0, 0, columnX(2), height));
     statusline::drawText(r, slot, FONT, message, statusline::tone());
     statusline::markDrawn();
   }
