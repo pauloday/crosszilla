@@ -555,6 +555,7 @@ void OfflineMapActivity::loop() {
 
   float pinch = 1.0f;
   if (mappedInput.wasTouchPairReleased(pinch)) {
+    if (pinch > 1.0f) engine_->drag.keepPinch();
     if (pinch != 1.0f) zoomTo(currentView().step + (pinch > 1.0f ? -1 : 1));
     cancelDrag();  // last: the circles go with the old map, not in a frame of their own
     return;
@@ -1191,7 +1192,17 @@ void OfflineMapActivity::render(RenderLock&&) {
     if (zoomed && view.step > before.step) {
       const Rect old = areaOf(before, view);
       mark.frame(old.x, old.y, old.x + old.width, old.y + old.height);
+    } else if (zoomed) {
+      int x = 0;
+      int y = 0;
+      offsetOf(before.mercX, before.mercY, view, x, y);
+      const Rect area = mapArea();
+      const int middleX = area.x + area.width / 2;
+      const int middleY = area.y + area.height / 2;
+      mark.grow(middleX, middleY, middleX + x, middleY + y, static_cast<float>(mercPerPx(before) / mercPerPx(view)),
+                area.y + area.height);
     }
+    mark.forgetPinch();
     if (mapInFrame_) mark.draw(renderer);
     menu_.show();
     return;

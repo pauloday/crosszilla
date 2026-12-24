@@ -109,6 +109,14 @@ Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell) {
   return Rect(cell.x, cell.y + inset, cell.width, cell.height - 2 * inset);
 }
 
+void themeDots(const GfxRenderer& r, const Rect& line) {
+  const int gaps = std::max(1, (line.width - line.height) / D(r, SLIDER_DOT_STEP));
+  for (int i = 0; i <= gaps; ++i) {  // a dot at each end
+    r.fillRoundedRect(line.x + (line.width - line.height) * i / gaps, line.y, line.height, line.height, line.height / 2,
+                      Color::Black);
+  }
+}
+
 Rect themeSliderLine(const GfxRenderer& r, const Rect& track) {
   const int line = D(r, SLIDER_LINE);
   return Rect(track.x, track.y + track.height - D(r, SLIDER_KNOB) / 2 - line / 2, track.width, line);
@@ -135,12 +143,7 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
   const int centerY = track.y + track.height - knob / 2;
   const int top = track.y + D(r, 8);
   const int x = centerX - needle / 2;
-  const Rect line = themeSliderLine(r, track);
-  const int gaps = std::max(1, (line.width - line.height) / D(r, SLIDER_DOT_STEP));
-  for (int i = 0; i <= gaps; ++i) {  // a dot at each end
-    r.fillRoundedRect(line.x + (line.width - line.height) * i / gaps, line.y, line.height, line.height, line.height / 2,
-                      Color::Black);
-  }
+  themeDots(r, themeSliderLine(r, track));
   r.fillRoundedRect(centerX - knob / 2, centerY - knob / 2, knob, knob, knob / 2, Color::Black);
   labels(true);
   r.fillRoundedRect(x, top, needle, centerY - top, needle / 2, Color::Black);

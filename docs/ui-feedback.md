@@ -48,8 +48,8 @@ colors were changed after a device test and have to be looked at again.
   strip a triangle from the top edge of the screen points down at the open place instead (`placePointer()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
-- A switch is a black circle on a thin black line, at the right end when it is on and at the left when it is off
-  (`readerToggle()`).
+- A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
+  is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
 - The quick settings are, below the icon strip: a row with three switches with an icon, link (a chain), cool (a
   snowflake) and warm (a flame), and the battery, then a slider for each light that is on (`QuickSettings`). The two
   lights have their own brightness. Link turns both on, with one slider that sets them alike, and turns both off.
@@ -85,9 +85,12 @@ colors were changed after a device test and have to be looked at again.
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a
   quick frame can draw, with white around them against dark parts of the map.
   Nothing follows the finger, but a small arrow in the first circle turns to point at it. The quick frames that turn it
-  cannot put back grays, so the map in that circle is black and white until the next whole frame. Letting go inside the circle leaves the map where it was. A pinch has
-  the same circle and arrow where each finger landed. It begins when a second finger lands, also during a drag, which it ends. The map zooms when both fingers are up. After zooming out, in any way, a dotted box shows for a moment what
-  filled the screen before. This is `MapDragMark`, separate from the global feedback token.
+  cannot put back grays, so the map in that circle is black and white until the next whole frame. Letting go inside the
+  circle leaves the map where it was. A pinch has the same circle and arrow where each finger landed. It begins when a
+  second finger lands, also during a drag, which it ends. The map zooms when both fingers are up. After zooming out, in
+  any way, a dotted box shows for a moment what filled the screen before. After a pinch that zooms in, its circles stay
+  for a moment over the same places on the map, as much larger as the map. This is `MapDragMark`, separate from the
+  global feedback token.
 
 ### The rules of a press
 
