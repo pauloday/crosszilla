@@ -2723,18 +2723,7 @@ void EpubReaderActivity::renderStatusBar() const {
   statusline::markDrawn();
 }
 
-// Without the battery, which the menu has in its top row.
-int EpubReaderActivity::menuStatusBarHeight() {
-  auto sb = SETTINGS.statusBarSpec();
-  sb.showBattery = false;
-  const bool lane = sb.textLaneVisible(halClock.isAvailable());
-  const int height = GUI.statusBarReserve(lane, sb.progressBarHeightPx);
-  // What is above the text keeps a little clearance.
-  constexpr int LANE_CLEARANCE = 4;
-  return lane ? height + LANE_CLEARANCE : height;
-}
-
-void EpubReaderActivity::drawStatusBar(const char* note) const {
+int EpubReaderActivity::menuStatusBar(const bool draw) const {
   const int currentPage = section ? section->currentPage + 1 : 1;
   const float pageCount = section ? section->estimatedTotalPages() : 1;
   const float sectionChapterProg = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) : 0;
@@ -2743,17 +2732,10 @@ void EpubReaderActivity::drawStatusBar(const char* note) const {
                                        : epub->calculateProgress(currentSpineIndex, sectionChapterProg) * 100;
 
   std::string title;
-  int textYOffset = 0;
   const auto sb = SETTINGS.statusBarSpec();
 
-  if (note) {
-    title = note;
-  } else if (automaticPageTurnActive) {
+  if (automaticPageTurnActive) {
     title = tr(STR_AUTO_TURN_ENABLED) + std::to_string(60 * 1000 / pageTurnDuration);
-    const uint8_t statusBarHeight = UITheme::getStatusBarHeight();
-    if (statusBarHeight == 0 || statusBarHeight == UITheme::getProgressBarHeight()) {
-      textYOffset += UITheme::getMetrics().statusBarVerticalMargin;
-    }
   } else if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
     // The lookup reads book.bin; a page render draws the bar several times.
     if (statusTitleSpine != currentSpineIndex && epub) {
@@ -2767,7 +2749,6 @@ void EpubReaderActivity::drawStatusBar(const char* note) const {
   }
 
   Theme::StatusBarExtras extras;
-  extras.battery = false;
   if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
     if (SETTINGS.statusBarChapterMarks != 0) {
       if (!chapterMarksLoaded) loadChapterMarks();
@@ -2779,8 +2760,10 @@ void EpubReaderActivity::drawStatusBar(const char* note) const {
     extras.bookPage = bookPage;
     extras.bookPageCount = bookPages;
   }
-  GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, false,
-                    section ? section->isBuilding() : false, &extras);
+  // What is above the text keeps a little clearance.
+  constexpr int CLEARANCE = 4;
+  return CLEARANCE + GUI.menuStatusBar(renderer, bookProgress, currentPage, pageCount, title,
+                                       section ? section->isBuilding() : false, extras, draw);
 }
 
 bool EpubReaderActivity::loadSpineEnds() const {
@@ -3630,9 +3613,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   const bool fullScreen = current == Overlay::StatusBar || current == Overlay::StatusBarOption;
   sheet.overPage = isTextSheet(current) && !fullScreen;
   if (fullScreen) {
-    // The panel stops above the menu's status bar, which is its live preview. No status bar at
-    // all: the panel takes the screen.
-    fullReserve = menuStatusBarHeight();
+    // The panel stops above the menu's status bar, which is its live preview.
+    fullReserve = menuStatusBar(/*draw=*/false);
     sheet.fullScreen = true;
     sheet.bottomReserve = fullReserve;
   } else if (!sheet.overPage) {
@@ -3641,7 +3623,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
   switch (current) {
     case Overlay::Toolbar:
-      sheet.bottomReserve = menuStatusBarHeight();
+      sheet.bottomReserve = menuStatusBar(/*draw=*/false);
       tile(ID_NAVIGATION, StrId::STR_NAVIGATION, &icon_k_list);
       tile(ID_TYPOGRAPHY, StrId::STR_FONT, &icon_k_type);
       tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_device);
@@ -4263,7 +4245,7 @@ void EpubReaderActivity::renderOverlay() {
   // A sheet that got shorter (Spacing page flip) must not leave the cursor past its last item.
   if (sheet.cursor >= sheet.count) sheet.cursor = sheet.count - 1;
   toolbarUi->render();
-  if (sheet.bottomReserve > 0) drawStatusBar(nullptr);
+  if (sheet.bottomReserve > 0) menuStatusBar(/*draw=*/true);
 }
 
 // Paints the sheet over the clean page: the page is restored first, so the dim
