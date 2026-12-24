@@ -15,8 +15,8 @@ was changed after a device test and has to be looked at again.
 ### Interaction feedback
 
 - While the finger is on a control, it has a dot in each corner, just inside its touch area. When the finger lifts and the
-  action starts, a right angle is added around each dot, 3 design px thick, its corner on the edge of the dot, and both stay until the action is finished: that
-  means "the input was received and is being worked on". They are black, or white on a black control, and each of the two
+  action starts, a right angle is added around each dot, 3 design px thick, with the dot as far inside it as it can be
+  without white between them, and both stay until the action is finished: that means "the input was received and is being worked on". They are black, or white on a black control, and each of the two
   takes one quick frame. `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it. There is no gray in it:
   large gray areas come out uneven on the panel.
 - A finger that leaves its control, by more than 20 design px, cancels the tap and the long press, also when it comes back
@@ -51,7 +51,7 @@ was changed after a device test and has to be looked at again.
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
-  corners of a pressed control or the ends of a chapter, and large (12) for a handle and the open place. Use one of these
+  open place, the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
   for a new dot. Only the 1 px dots of the lines between rows and the places on the map are not among them.
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
@@ -104,6 +104,7 @@ was changed after a device test and has to be looked at again.
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a
   quick frame can draw, with white around them against dark parts of the map.
   Nothing follows the finger, but an arrow head goes around the outside of the first circle, on the side of the finger.
+  It is the same head as that of the straight arrow.
   The quick frames that turn it cannot put back grays, so the map in the ring that it goes through is black and white
   until the next whole frame. Letting go inside the
   circle leaves the map where it was. A pinch has the same circle and arrow where each finger landed. It begins when a

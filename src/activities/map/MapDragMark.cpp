@@ -19,13 +19,11 @@ constexpr int CIRCLE_RADIUS = 22;  // a finger covers about this much
 constexpr int DOT = DOT_SMALL;
 constexpr int DOT_STEP = 7;  // from the middle of a dot to the next
 constexpr int EDGE = 2;       // white around each dot, against dark parts of the map
-constexpr int ARROW_LENGTH = 18;
-constexpr int ARROW_HALF_WIDTH = 6;
-// The arrow head outside a circle: from the middle of the circle to its back and to its tip.
-constexpr int NEEDLE_BACK = CIRCLE_RADIUS + 3;
-constexpr int NEEDLE_TIP = NEEDLE_BACK + 13;
-constexpr int NEEDLE_HALF_WIDTH = 7;
-constexpr int NEEDLE_NOTCH = 4;  // in its back: without it the three corners look alike
+// The one arrow head, of the dotted arrow and outside a circle.
+constexpr int HEAD_LENGTH = 13;
+constexpr int HEAD_HALF_WIDTH = 7;
+constexpr int HEAD_NOTCH = 4;  // in its back: without it the three corners look alike
+constexpr int NEEDLE_TIP = CIRCLE_RADIUS + 3 + HEAD_LENGTH;  // of the head outside a circle, from the circle's middle
 constexpr int NEEDLE_FROM = 11;  // logical px: a finger this close to the middle has no direction yet
 constexpr float NEEDLE_STEP = 0.14f;  // about 8 degrees: every turn costs a frame
 
@@ -66,7 +64,7 @@ class Pen {
   // In the ring that needle() can draw in.
   void clearGrays(const int x, const int y) const {
     const float outer = needleReach();
-    const float inner = (NEEDLE_BACK - EDGE) * design_;
+    const float inner = (NEEDLE_TIP - HEAD_LENGTH - EDGE) * design_;
     const int reach = static_cast<int>(outer);
     for (int dy = -reach; dy <= reach; ++dy) {
       const int from = std::fabs(dy) < inner ? static_cast<int>(std::sqrt(inner * inner - dy * dy)) : 0;
@@ -79,16 +77,7 @@ class Pen {
   void needle(const int x, const int y, const float angle, const bool ink) const {
     const float ux = std::cos(angle);
     const float uy = std::sin(angle);
-    const float tip = ink ? NEEDLE_TIP * design_ : needleReach();
-    const float back = (NEEDLE_BACK - (ink ? 0 : EDGE)) * design_;
-    const float side = (tip - back) * NEEDLE_HALF_WIDTH / (NEEDLE_TIP - NEEDLE_BACK);
-    const float backX = px(x) + ux * back;
-    const float backY = px(y) + uy * back;
-    const float notch = back + (ink ? NEEDLE_NOTCH * design_ : 0);
-    for (const float half : {-side, side}) {
-      triangle({px(x) + ux * tip, backX - uy * half, px(x) + ux * notch},
-               {px(y) + uy * tip, backY + ux * half, px(y) + uy * notch}, ink);
-    }
+    head(px(x) + ux * NEEDLE_TIP * design_, px(y) + uy * NEEDLE_TIP * design_, ux, uy, ink);
   }
 
   // The square around a circle and its arrow head, in panel pixels.
@@ -111,18 +100,11 @@ class Pen {
     if (length <= radius_) return;
     const float ux = dx / length;
     const float uy = dy / length;
-    // A short arrow has a smaller head, so that it stays out of the circle.
-    const float head = std::min(ARROW_LENGTH * design_, length - radius_);
     const float step = DOT_STEP * design_;
     for (float back = radius_ + step / 2; back <= length - radius_ - step / 2; back += step) {
       dot(x - ux * back, y - uy * back, ink);
     }
-    const float grow = ink ? 0.0f : EDGE * design_;
-    const float side = head * ARROW_HALF_WIDTH / ARROW_LENGTH + grow * 1.5f;
-    const float backX = x - ux * (head + grow);
-    const float backY = y - uy * (head + grow);
-    triangle({x + ux * grow * 1.5f, backX - uy * side, backX + uy * side},
-             {y + uy * grow * 1.5f, backY + ux * side, backY - ux * side}, ink);
+    head(x, y, ux, uy, ink);
   }
 
   void box(const int left, const int top, const int right, const int bottom, const bool ink) const {
@@ -140,10 +122,22 @@ class Pen {
   static int round(const float v) { return static_cast<int>(std::lround(v)); }
   float px(const int logical) const { return logical * scale_; }
 
+  // How far the white around a head goes beyond its tip.
+  float tipEdge() const { return EDGE * std::hypot(HEAD_LENGTH, HEAD_HALF_WIDTH) / HEAD_HALF_WIDTH * design_; }
+
   // From the middle of a circle to the end of the white around the tip of its arrow head.
-  float needleReach() const {
-    constexpr float LENGTH = NEEDLE_TIP - NEEDLE_BACK;
-    return (NEEDLE_TIP + EDGE * std::hypot(LENGTH, NEEDLE_HALF_WIDTH) / NEEDLE_HALF_WIDTH) * design_;
+  float needleReach() const { return NEEDLE_TIP * design_ + tipEdge(); }
+
+  // With its tip at `x`, `y`, pointing along `ux`, `uy`.
+  void head(const float x, const float y, const float ux, const float uy, const bool ink) const {
+    const float tip = ink ? 0.0f : tipEdge();
+    const float back = -(HEAD_LENGTH + (ink ? 0 : EDGE)) * design_;
+    const float notch = ink ? back + HEAD_NOTCH * design_ : back;
+    const float side = (tip - back) * HEAD_HALF_WIDTH / HEAD_LENGTH;
+    for (const float half : {-side, side}) {
+      triangle({x + ux * tip, x + ux * back - uy * half, x + ux * notch},
+               {y + uy * tip, y + uy * back + ux * half, y + uy * notch}, ink);
+    }
   }
 
   void row(const int x, const int y, const int width, const bool ink) const {

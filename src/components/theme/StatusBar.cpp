@@ -462,11 +462,11 @@ int stripPlaces() {
   return places;
 }
 
-// Marks the place that is open: a dot above its icon, like the handle of a slider. A line under the icon looked like one
-// more switch above those of the quick settings.
+// Marks the place that is open: a dot above its icon. A line under the icon looked like one more switch above those of
+// the quick settings.
 void placeDot(const GfxRenderer& r, const int middle) {
-  const int size = designToLogical(r, DOT_LARGE);
-  r.fillRoundedRect(middle - size / 2, designToLogical(r, 2), size, size, size / 2, Color::Black);
+  const int size = designToLogical(r, DOT_MEDIUM);
+  r.fillRoundedRect(middle - size / 2, designToLogical(r, 4), size, size, size / 2, Color::Black);
 }
 }  // namespace
 

@@ -118,11 +118,11 @@ void mark(const GfxRenderer& renderer, const Rect& rect, const bool acting) {
   const int bottom = rect.y + rect.height - inset;
   const int arm = std::min({designToLogical(renderer, ARM), (right - left) / 3, (bottom - top) / 3});
   if (arm > 0) {
-    // The corner of the angle lies on the edge of the dot.
+    // As far inside the angle as it can be with no white between them: its edge goes through the angle's inner corner.
     const int dot = std::min(designToLogical(renderer, DOT_MEDIUM), arm);
-    const int out = static_cast<int>(lroundf(dot * 0.146f));  // (1 - 1 / sqrt(2)) / 2
-    for (const int y : {top - out, bottom + out - dot}) {
-      for (const int x : {left - out, right + out - dot}) {
+    const int in = std::max(0, line - static_cast<int>(std::ceil(dot * 0.146f)));  // (1 - 1 / sqrt(2)) / 2
+    for (const int y : {top + in, bottom - in - dot}) {
+      for (const int x : {left + in, right - in - dot}) {
         renderer.fillRoundedRect(x, y, dot, dot, dot / 2, dark ? Color::White : Color::Black);
       }
     }
