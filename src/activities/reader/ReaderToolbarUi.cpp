@@ -182,9 +182,9 @@ int ReaderToolbarUi::rowBudget(const GfxRenderer& r, const bool withPager) {
 int ReaderToolbarUi::bandRowBudget(const GfxRenderer& r, const bool withPager) {
   int t = 0, rt = 0, b = 0, l = 0;
   r.getOrientedViewableTRBL(&t, &rt, &b, &l);
-  // A landscape screen has no room for the light sliders above a list.
+  // A landscape screen has no room for the quick settings above a list.
   const int band = stripHeaderHeight(r) + std::max(1, px(r, 1)) +
-                   (r.getScreenWidth() > r.getScreenHeight() ? 0 : QuickSettings::menuHeight(r));
+                   (r.getScreenWidth() > r.getScreenHeight() ? 0 : QuickSettings::menuMaxHeight(r));
   const int belowBand =
       r.getScreenHeight() - band - subSheetTop(r) - std::max(0, b) - pagerRowHeight(r, withPager);
   return std::min(belowBand, rowBudget(r, withPager));
@@ -405,9 +405,9 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   if (!overPage && !full) {
     StripTapTarget::clear();  // the strip below is the menu's own
     const int quickTop = stripHeaderHeight(r);
-    const int quickBottom = quickTop + QuickSettings::menuHeight(r);
-    quick = quickBottom + rule <= sheetTop;
-    dimTop = (quick ? quickBottom : quickTop) + rule;
+    // Turning a light on must not push them out.
+    quick = quickTop + QuickSettings::menuMaxHeight(r) + rule <= sheetTop;
+    dimTop = quickTop + (quick ? QuickSettings::menuHeight(r) : 0) + rule;
     readerPaper(r, ::Rect(0, 0, W, dimTop));
     themeDottedHLine(r, 0, dimTop - rule, W, rule);
     const StripRow row = stripRow(r, sheet_.here);

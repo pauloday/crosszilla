@@ -1,5 +1,7 @@
 #pragma once
 
+#include <HalMemory.h>
+
 #include "activities/Activity.h"
 #include "components/QuickSettings.h"
 #include "components/theme/Theme.h"
@@ -12,6 +14,9 @@ class FrontlightPanelActivity final : public Activity {
   QuickSettings quick_{renderer};
   Theme::LibraryHeaderLayout stripHits_;
   bool looped_ = false;
+  // The screen below where the panel can grow to, for when it shrinks again. Render task.
+  Rect below_;
+  HalMemory::PsramBuffer belowPixels_;
 
  public:
   explicit FrontlightPanelActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);

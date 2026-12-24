@@ -45,11 +45,14 @@ colors were changed after a device test and have to be looked at again.
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
-- On a portrait screen the icon strip and the light sliders share their columns (`themeColumns()`): 7, one for every
-  icon, minus, plus and toggle. On a landscape screen the strip is the same 7 cells and the two sliders stand side by
-  side in 12 columns.
-- The menu over a book, map or wiki article has from top to bottom: the icon strip, the light sliders, the page, its
-  tiles, a line with the battery and progress, and the title below that. A title that is too long for one line goes on
+- The quick settings are, below the icon strip: a row with the battery, the "Cool" switch and the "Warm" switch, then a
+  slider for each light that is on (`QuickSettings`). The two lights have their own brightness and there is no other
+  one. The light button, or a double tap on Home, turns both off and brings back what was on. Auto warmth keeps the
+  brightness of the brighter light and sets the other; a switch or slider pauses it until its next step.
+- On a portrait screen the sliders share the columns of the icon strip (`themeColumns()`): minus and plus have one each,
+  the track the rest. On a landscape screen two sliders stand side by side in 12 columns.
+- The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings without tiles, the
+  page, its tiles, a line with the progress, and the title below that. A title that is too long for one line goes on
   below it. The book and the wiki article always have a progress bar at the very bottom, in the same style: the thickness
   set in the reader's status bar settings is for both. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets, which need the page
   above them, have no strip.

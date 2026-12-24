@@ -147,7 +147,7 @@ int iconWidth(const MaskArt& art) {
 }
 
 // How full the battery is, from `x` and centred on `centerY`: a small battery filled that far, or a bolt while it
-// charges, and the percentage. Tells it from the book's percentage in the same row. Returns the width; without `draw`
+// charges, and the percentage. Returns the width; without `draw`
 // it only measures.
 int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const bool draw) {
   const int percent = std::min<int>(powerManager.getBatteryPercentage(), 100);
@@ -244,16 +244,20 @@ int Theme::statusBarReserve(const bool textLane, const int barPx) const {
   return PAD + (textLane ? ROW : 0) + (textLane && barPx > 0 ? ROW_BAR_GAP : 0) + bar + PAD;
 }
 
+void themeBattery(const GfxRenderer& r, const Rect& rc) {
+  const int width = batteryLabel(r, 0, 0, /*draw=*/false);
+  batteryLabel(r, rc.x + (rc.width - width) / 2, rc.y + rc.height / 2, /*draw=*/true);
+}
+
 int footLineHeight() { return PAD + ROW + PAD; }
 
 int menuFootHeight(const GfxRenderer& r, const std::string& title) {
-  return footLineHeight() + menuTitle(r, 0, title, /*draw=*/false);
+  const int height = titleBlock(r, footSpan(r), 0, 0, title, BOLD, /*draw=*/false);
+  return height > 0 ? PAD + height + PAD : 0;
 }
 
 void menuFoot(const GfxRenderer& r, const int footTop, const std::string& title) {
-  const int y = footTop + PAD;
-  batteryLabel(r, footSpan(r).left, y + ROW / 2, /*draw=*/true);
-  menuTitle(r, y + ROW, title, /*draw=*/true);
+  titleBlock(r, footSpan(r), footTop + PAD, 0, title, BOLD, /*draw=*/true);
 }
 
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot) {
@@ -273,7 +277,6 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
     const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
     const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
     const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
-    batteryLabel(r, span.left, y + ROW / 2, /*draw=*/true);
     int right = span.right;
     if (!foot.right.empty()) right = positionLabel(r, right, y, foot.right) - INFO_ITEM_GAP;
     if (foot.percent >= 0) {
@@ -373,15 +376,14 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
   const int height = statusBarReserve(/*textLane=*/true, sb.progressBarHeightPx) + titleHeight;
   if (!draw) return height;
 
-  // The info line: the battery and clock at the left, the clock, book percentage and page count at the right, laid out
+  // The info line: the clock at the left, or the clock, book percentage and page count at the right, laid out
   // right to left. Items that are off leave no gap.
   const int rowY = barY - ROW_BAR_GAP - titleHeight - ROW;
   const int top = textTop(renderer, rowY + ROW / 2);
   const auto text = [&](const int x, const char* s) { drawText(renderer, x, top, s); };
   char clock[9];
   const bool showClock = clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h);
-  const int left = x0 + batteryLabel(renderer, x0, rowY + ROW / 2, /*draw=*/true) + INFO_ITEM_GAP;
-  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) text(left, clock);
+  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) text(x0, clock);
 
   int right = x1;
   if (sb.showChapterPageCount) {
