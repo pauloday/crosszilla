@@ -10,15 +10,15 @@ namespace {
 int brightest(const HalFrontlight::Tones& tones) {
   int top = 0;
   for (int i = 0; i < HalFrontlight::TONES; ++i) {
-    if (tones.on[i]) top = std::max<int>(top, tones.percent[i]);
+    if (tones.on[i]) top = std::max(top, tones.level(static_cast<HalFrontlight::Tone>(i)));
   }
   return top;
 }
 }  // namespace
 
 uint8_t HalFrontlight::Tones::warmth() const {
-  const int cool = on[COOL] ? percent[COOL] : 0;
-  const int warm = on[WARM] ? percent[WARM] : 0;
+  const int cool = on[COOL] ? level(COOL) : 0;
+  const int warm = on[WARM] ? level(WARM) : 0;
   const int top = std::max({cool, warm, 1});
   const int fade = (50 * std::min(cool, warm) + top / 2) / top;
   return static_cast<uint8_t>(warm > cool ? 100 - fade : fade);
@@ -45,31 +45,37 @@ void HalFrontlight::begin(const Tones& tones, const bool on) {
   if (!manager.present()) return;
   lit = on;
   setTones(tones);
-  LOG_INF("LIGHT", "Frontlight up: cool %u%% %d, warm %u%% %d, %s", selected.percent[COOL], selected.on[COOL],
-          selected.percent[WARM], selected.on[WARM], lit ? "on" : "off");
+  LOG_INF("LIGHT", "Frontlight up: cool %d%% %d, warm %d%% %d, %s", selected.level(COOL), selected.on[COOL],
+          selected.level(WARM), selected.on[WARM], lit ? "on" : "off");
 }
 
 void HalFrontlight::setTones(const Tones& tones) {
   selected = tones;
+  if (selected.linked && selected.linkedPercent == 0) {
+    selected.linked = false;
+    selected.linkedPercent = static_cast<uint8_t>(brightest(selected));
+    selected.linked = true;
+  }
   for (uint8_t& percent : selected.percent) percent = std::clamp<uint8_t>(percent, 1, 100);
   if (!selected.on[COOL] && !selected.on[WARM]) selected.on[COOL] = selected.on[WARM] = true;
   if (selected.linked) {
-    selected.percent[COOL] = selected.percent[WARM] = static_cast<uint8_t>(brightest(selected));
+    selected.linkedPercent = std::clamp<uint8_t>(selected.linkedPercent, 1, 100);
     selected.on[COOL] = selected.on[WARM] = true;
   }
   apply();
 }
 
 void HalFrontlight::setPercent(const Tone tone, const int percent) {
-  selected.percent[tone] = static_cast<uint8_t>(std::clamp(percent, 1, 100));
-  if (selected.linked) selected.percent[COOL] = selected.percent[WARM] = selected.percent[tone];
+  (selected.linked ? selected.linkedPercent : selected.percent[tone]) =
+      static_cast<uint8_t>(std::clamp(percent, 1, 100));
   apply();
 }
 
-void HalFrontlight::link() {
+void HalFrontlight::link(const bool linked) {
   lit = true;
   Tones tones = selected;
-  tones.linked = true;
+  tones.linked = linked;
+  if (!linked) tones.on[COOL] = tones.on[WARM] = true;
   setTones(tones);
 }
 
@@ -97,8 +103,8 @@ void HalFrontlight::setOn(const bool on) {
 // The SDK takes the brightness of the brighter light, and a colour: at 50 both have it, and toward either end the other
 // one fades to nothing. A light's duty is its percentage + 1 there, and rounding up keeps a dim one from going out.
 void HalFrontlight::apply() {
-  const int cool = selected.on[COOL] ? selected.percent[COOL] + 1 : 0;
-  const int warm = selected.on[WARM] ? selected.percent[WARM] + 1 : 0;
+  const int cool = selected.on[COOL] ? selected.level(COOL) + 1 : 0;
+  const int warm = selected.on[WARM] ? selected.level(WARM) + 1 : 0;
   const int top = std::max(cool, warm);
   const int fade = (50 * std::min(cool, warm) + top - 1) / top;
   manager.setColorTemperature(static_cast<uint8_t>(warm > cool ? 100 - fade : fade));

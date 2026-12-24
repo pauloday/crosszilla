@@ -242,18 +242,19 @@ class Theme {
   };
   struct ControlCenterSpec {
     int top = -1;             // where it starts, -1 = under the icon strip
-    bool switches = false;    // row with the battery and the switches of the lights
+    bool switches = false;    // row with the switch of the light, the two lights and the battery
     bool slider[2] = {};      // of the cool and the warm light; linked, the first is for both
     int tileCount = 0;        // 0 = no quick tiles
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
-    Rect battery, toggle[2], link;
+    Rect power, toggle[2], link, battery;  // the link lies between the two lights
     Rect minus[2], track[2], plus[2];
     Rect tile[CC_TILES];
   };
   struct ControlCenterState {
     int percent[2] = {0, 0};
+    bool lit = false;
     bool on[2] = {false, false};
     bool linked = false;
     bool tileOn[CC_TILES] = {};

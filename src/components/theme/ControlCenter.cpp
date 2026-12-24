@@ -32,7 +32,8 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
 }
 
 constexpr int SWITCH_WIDTH = 40;
-constexpr int SWITCH_GAP = 6;   // to its icon
+constexpr int LIGHT_CELL = 54;  // of a light, and of the link between the two
+constexpr int LIGHT_RING = 38;
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
 constexpr int SLIDER_LINE = 3;
@@ -45,17 +46,29 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
 }
 
-int switchWidth(const GfxRenderer& r) { return D(r, 24 + SWITCH_GAP + SWITCH_WIDTH); }
-
-// The icon and the switch, in the middle of the cell or, for the first one, after the edge padding.
-void switchCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool on, const bool first) {
+// The icon of a light, with a ring around it when it is on.
+void lightCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool on) {
   themeCell(r, rc);
-  const int width = switchWidth(r);
-  const int x = first ? rc.x + D(r, EDGE) : rc.x + (rc.width - width) / 2;
-  icon(r, art, Rect(x, rc.y, D(r, 24), rc.height));
-  const int height = D(r, 24);
-  readerToggle(r, Rect(x + width - D(r, SWITCH_WIDTH), rc.y + (rc.height - height) / 2, D(r, SWITCH_WIDTH), height),
-               on);
+  icon(r, art, rc);
+  if (!on) return;
+  const int ring = D(r, LIGHT_RING);
+  r.drawRoundedRect(rc.x + (rc.width - ring) / 2, rc.y + (rc.height - ring) / 2, ring, ring, D(r, 5) / 2,
+                    ring / 2, true);
+}
+
+// Dots from the link's icon to the rings at both sides while the lights are linked. Drawn after them: the dots begin in
+// their cells.
+void linkCell(const GfxRenderer& r, const Rect& rc, const bool linked) {
+  themeCell(r, rc);
+  icon(r, icon_cc_link, rc);
+  if (!linked) return;
+  const int dot = D(r, SLIDER_LINE);
+  const int space = D(r, 3);  // to the icon and the ring
+  const int from = D(r, LIGHT_CELL - LIGHT_RING) / 2;  // the ring's edge to this cell
+  const int length = from + (rc.width - D(r, 24)) / 2 - 2 * space;
+  const int y = rc.y + (rc.height - dot) / 2;
+  themeDots(r, Rect(rc.x - from + space, y, length, dot));
+  themeDots(r, Rect(rc.x + rc.width + from - space - length, y, length, dot));
 }
 }  // namespace
 
@@ -162,17 +175,15 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    // The switches and the battery from edge to edge, with the same space between them.
-    Rect* const cells[4] = {&layout.link, &layout.toggle[0], &layout.toggle[1], &layout.battery};
+    // The lights in the middle between the switch and the battery.
     const int edge = D(renderer, EDGE);
-    const int need[4] = {switchWidth(renderer), switchWidth(renderer), switchWidth(renderer),
-                         themeBatteryWidth(renderer)};
-    const int gap = (width - 2 * edge - need[0] - need[1] - need[2] - need[3]) / 3;
-    for (int i = 0, x = 0; i < 4; ++i) {
-      const int right = i == 3 ? width : x + need[i] + gap + (i == 0 ? edge - gap / 2 : 0);
-      *cells[i] = Rect(x, y, right - x, h);
-      x = right;
-    }
+    const int cell = D(renderer, LIGHT_CELL);
+    const int left = (D(renderer, EDGE + SWITCH_WIDTH) + width - edge - themeBatteryWidth(renderer) - 3 * cell) / 2;
+    layout.power = Rect(0, y, left, h);
+    layout.toggle[0] = Rect(left, y, cell, h);
+    layout.link = Rect(left + cell, y, cell, h);
+    layout.toggle[1] = Rect(left + 2 * cell, y, cell, h);
+    layout.battery = Rect(left + 3 * cell, y, width - left - 3 * cell, h);
     y += h;
   }
   const bool paired = renderer.getScreenWidth() > renderer.getScreenHeight() && spec.slider[0] && spec.slider[1];
@@ -199,9 +210,15 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
                               const ControlCenterState& state) const {
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
-    switchCell(renderer, layout.link, icon_cc_link, state.linked, true);
-    switchCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0], false);
-    switchCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1], false);
+    themeCell(renderer, layout.power);
+    const int height = D(renderer, 24);
+    readerToggle(renderer,
+                 Rect(layout.power.x + D(renderer, EDGE), layout.power.y + (layout.power.height - height) / 2,
+                      D(renderer, SWITCH_WIDTH), height),
+                 state.lit);
+    lightCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0]);
+    lightCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1]);
+    linkCell(renderer, layout.link, state.linked);
     themeCell(renderer, layout.battery);
     themeBattery(renderer, layout.battery.y);
   }

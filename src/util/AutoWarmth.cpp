@@ -61,7 +61,7 @@ int levelAt(const int now, const Phase phase) {
 HalFrontlight::Tones saved() {
   return {{SETTINGS.frontlightCool, SETTINGS.frontlightWarm},
           {SETTINGS.frontlightCoolOn != 0, SETTINGS.frontlightWarmOn != 0},
-          SETTINGS.frontlightLinked != 0};
+          SETTINGS.frontlightLinked != 0, SETTINGS.frontlightLinkedPercent};
 }
 }  // namespace
 
