@@ -20,5 +20,8 @@ covers the design philosophy, hardware limits, the code map and how to verify. I
 
 Build with `pio run -e metalio_eink4_plus`; see [README.md](README.md). The app image must stay under 6,553,600 bytes.
 
+When creating a PR check the total repo size. If it's significantly over 20 mb, condense the git history.
+Do this by squashing old commits. Try to keep related commits together but prioritize overall repo size.
+
 `freeink-sdk/` is a submodule, and this project's changes to it are a patch: see
 [docs/submodules.md](docs/submodules.md) before editing it.
