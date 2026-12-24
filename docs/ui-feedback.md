@@ -19,6 +19,8 @@ colors were changed after a device test and have to be looked at again.
   means "the input was received and is being worked on". Each of the two is one quick frame. A white
   control turns light gray (level 5) with its text and icon in black, a black one dark gray (level 10) with them in white.
   `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it.
+  Both have the same gray: the frame that fills the control drives the outline again as well (`redrivePressGray()` in
+  `EpdiyDriver.cpp`), because a gray that is left alone darkens while the panel is scanned.
 - The panel redraws as little as it can (`EpdiyDriver.cpp`). A press changes only the pixels of its control
   (`GfxRenderer::displayPress()`) and does not hold up the action; where the panel cannot draw it alone, there is no
   gray, never a whole frame for it. Grays that replace ink are pushed straight to their level, which takes 16 phases
