@@ -321,9 +321,15 @@ Rect readerToggleRect(const GfxRenderer& r, const Rect& row) {
 }
 
 void readerToggle(const GfxRenderer& r, const Rect& rc, const bool on) {
-  const int line = std::max(1, readerPx(r, 3));  // as the line of a slider
+  const int thick = std::max(1, readerPx(r, 3));  // as the line of a slider
   const int knob = readerPx(r, 18);
-  r.fillRoundedRect(rc.x, rc.y + (rc.height - line) / 2, rc.width, line, line / 2, Color::Black);
+  const Rect line(rc.x, rc.y + (rc.height - thick) / 2, rc.width, thick);
+  if (on) {
+    r.fillRoundedRect(line.x, line.y, line.width, line.height, line.height / 2, Color::Black);
+  } else {
+    const int from = knob + readerPx(r, 4);
+    themeDots(r, Rect(line.x + from, line.y, line.width - from, line.height));
+  }
   r.fillRoundedRect(on ? rc.x + rc.width - knob : rc.x, rc.y + (rc.height - knob) / 2, knob, knob, knob / 2,
                     Color::Black);
 }

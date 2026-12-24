@@ -6,6 +6,7 @@
 #include <I18n.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <cstring>
@@ -31,8 +32,9 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
   drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, true);
 }
 
-constexpr int SWITCH_WIDTH = 40;
-constexpr int SWITCH_GAP = 6;   // to its icon
+constexpr int LIGHT_CELL = 54;  // of each button in the row of the lights
+constexpr int LIGHT_RING = 38;
+constexpr int LIGHT_RING_DOTS = 16;  // about as far apart as those of a line
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
 constexpr int SLIDER_LINE = 3;
@@ -45,17 +47,38 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
 }
 
-int switchWidth(const GfxRenderer& r) { return D(r, 24 + SWITCH_GAP + SWITCH_WIDTH); }
+enum class Ring : uint8_t { None, Dotted, Solid };
 
-// The icon and the switch, in the middle of the cell or, for the first one, after the edge padding.
-void switchCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool on, const bool first) {
-  themeCell(r, rc);
-  const int width = switchWidth(r);
-  const int x = first ? rc.x + D(r, EDGE) : rc.x + (rc.width - width) / 2;
-  icon(r, art, Rect(x, rc.y, D(r, 24), rc.height));
-  const int height = D(r, 24);
-  readerToggle(r, Rect(x + width - D(r, SWITCH_WIDTH), rc.y + (rc.height - height) / 2, D(r, SWITCH_WIDTH), height),
-               on);
+// A button in the row of the lights, with a ring around it.
+void ringCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const Ring ring) {
+  icon(r, art, rc);
+  const int size = D(r, LIGHT_RING);
+  if (ring == Ring::Solid) {
+    r.drawRoundedRect(rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, size, D(r, 5) / 2, size / 2,
+                      true);
+  } else if (ring == Ring::Dotted) {
+    const int dot = D(r, SLIDER_LINE);
+    const float radius = (size - dot) / 2.0f;
+    for (int i = 0; i < LIGHT_RING_DOTS; ++i) {
+      const float angle = 2 * static_cast<float>(M_PI) * i / LIGHT_RING_DOTS;
+      const int x = rc.x + static_cast<int>(lroundf((rc.width - dot) / 2.0f + radius * cosf(angle)));
+      const int y = rc.y + static_cast<int>(lroundf((rc.height - dot) / 2.0f + radius * sinf(angle)));
+      r.fillRoundedRect(x, y, dot, dot, dot / 2, Color::Black);
+    }
+  }
+}
+
+// Dots from the link's icon to the rings at both sides while the lights are linked.
+void linkCell(const GfxRenderer& r, const Rect& rc, const bool linked) {
+  icon(r, icon_cc_link, rc);
+  if (!linked) return;
+  const int dot = D(r, SLIDER_LINE);
+  const int space = D(r, 3);  // to the icon and the ring
+  const int from = D(r, LIGHT_CELL - LIGHT_RING) / 2;  // the ring's edge to this cell
+  const int length = from + (rc.width - D(r, 24)) / 2 - 2 * space;
+  const int y = rc.y + (rc.height - dot) / 2;
+  themeDots(r, Rect(rc.x - from + space, y, length, dot));
+  themeDots(r, Rect(rc.x + rc.width + from - space - length, y, length, dot));
 }
 }  // namespace
 
@@ -109,6 +132,14 @@ Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell) {
   return Rect(cell.x, cell.y + inset, cell.width, cell.height - 2 * inset);
 }
 
+void themeDots(const GfxRenderer& r, const Rect& line) {
+  const int gaps = std::max(1, (line.width - line.height) / D(r, SLIDER_DOT_STEP));
+  for (int i = 0; i <= gaps; ++i) {  // a dot at each end
+    r.fillRoundedRect(line.x + (line.width - line.height) * i / gaps, line.y, line.height, line.height, line.height / 2,
+                      Color::Black);
+  }
+}
+
 Rect themeSliderLine(const GfxRenderer& r, const Rect& track) {
   const int line = D(r, SLIDER_LINE);
   return Rect(track.x, track.y + track.height - D(r, SLIDER_KNOB) / 2 - line / 2, track.width, line);
@@ -135,12 +166,7 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
   const int centerY = track.y + track.height - knob / 2;
   const int top = track.y + D(r, 8);
   const int x = centerX - needle / 2;
-  const Rect line = themeSliderLine(r, track);
-  const int gaps = std::max(1, (line.width - line.height) / D(r, SLIDER_DOT_STEP));
-  for (int i = 0; i <= gaps; ++i) {  // a dot at each end
-    r.fillRoundedRect(line.x + (line.width - line.height) * i / gaps, line.y, line.height, line.height, line.height / 2,
-                      Color::Black);
-  }
+  themeDots(r, themeSliderLine(r, track));
   r.fillRoundedRect(centerX - knob / 2, centerY - knob / 2, knob, knob, knob / 2, Color::Black);
   labels(true);
   r.fillRoundedRect(x, top, needle, centerY - top, needle / 2, Color::Black);
@@ -159,17 +185,20 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    // The switches and the battery from edge to edge, with the same space between them.
-    Rect* const cells[4] = {&layout.link, &layout.toggle[0], &layout.toggle[1], &layout.battery};
+    // The bulb, the lights with their link, invert and the battery, with the same space between their rings.
     const int edge = D(renderer, EDGE);
-    const int need[4] = {switchWidth(renderer), switchWidth(renderer), switchWidth(renderer),
-                         themeBatteryWidth(renderer)};
-    const int gap = (width - 2 * edge - need[0] - need[1] - need[2] - need[3]) / 3;
-    for (int i = 0, x = 0; i < 4; ++i) {
-      const int right = i == 3 ? width : x + need[i] + gap + (i == 0 ? edge - gap / 2 : 0);
-      *cells[i] = Rect(x, y, right - x, h);
-      x = right;
-    }
+    const int cell = D(renderer, LIGHT_CELL);
+    const int beside = (cell - D(renderer, LIGHT_RING)) / 2;  // a ring to the side of its cell
+    const int space = (width - 2 * edge - themeBatteryWidth(renderer) - 5 * cell + 6 * beside) / 3;
+    const int bulb = edge - beside;  // its ring starts at the edge padding
+    const int left = bulb + cell - 2 * beside + space;
+    const int invert = left + 3 * cell - 2 * beside + space;
+    layout.bulb = Rect(0, y, bulb + cell, h);
+    layout.toggle[0] = Rect(left, y, cell, h);
+    layout.link = Rect(left + cell, y, cell, h);
+    layout.toggle[1] = Rect(left + 2 * cell, y, cell, h);
+    layout.invert = Rect(invert, y, cell, h);
+    layout.battery = Rect(invert + cell, y, width - invert - cell, h);
     y += h;
   }
   const bool paired = renderer.getScreenWidth() > renderer.getScreenHeight() && spec.slider[0] && spec.slider[1];
@@ -181,7 +210,7 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
     if (!paired || i == 1) y += h;
   }
   if (spec.tileCount > 0) {
-    // Without Bluetooth the other two stretch to fill the row (Figma comment on the auto warmth panel, 17 Dec).
+    // Without Bluetooth, Wi-Fi fills the row.
     const int side = D(renderer, CELL_HEIGHT);
     for (int i = 0; i < spec.tileCount; ++i) {
       const int left = width * i / spec.tileCount;
@@ -196,10 +225,16 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
                               const ControlCenterState& state) const {
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
-    switchCell(renderer, layout.link, icon_cc_link, state.linked, true);
-    switchCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0], false);
-    switchCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1], false);
-    themeCell(renderer, layout.battery);
+    // Solid: turned on itself. Dotted: on through the other, the lights through the bulb or the bulb through a light.
+    const bool lit = state.on[0] || state.on[1];
+    const Ring own = state.linked ? Ring::Dotted : Ring::Solid;
+    // Also between the cells: the panel opens over another screen.
+    themeCell(renderer, Rect(0, layout.bulb.y, renderer.getScreenWidth(), layout.bulb.height));
+    ringCell(renderer, layout.bulb, icon_cc_bulb, state.linked ? Ring::Solid : lit ? Ring::Dotted : Ring::None);
+    ringCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0] ? own : Ring::None);
+    ringCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1] ? own : Ring::None);
+    linkCell(renderer, layout.link, state.linked);
+    ringCell(renderer, layout.invert, icon_cc_inverted, state.inverted ? Ring::Solid : Ring::None);
     themeBattery(renderer, layout.battery.y);
   }
   for (int i = 0; i < 2; ++i) {
@@ -215,11 +250,11 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     icon(renderer, icon_cc_plus, layout.plus[i]);
   }
 
-  const char* labels[CC_TILES] = {tr(STR_WIFI), tr(STR_INVERT), tr(STR_BLUETOOTH)};
+  const char* labels[CC_TILES] = {tr(STR_WIFI), tr(STR_BLUETOOTH)};
   // A radio that is off is gray, hollow (Wi-Fi) or crossed out (Bluetooth), and its cell has no line.
   const MaskArt wifiOff{icon_wifiOff.gray, nullptr, nullptr};
   const MaskArt bluetoothOff{icon_bluetoothOff.gray, nullptr, nullptr};
-  const MaskArt tileIcon[CC_TILES] = {state.tileOn[CC_TILE_WIFI] ? icon_k_wifi : wifiOff, icon_cc_inverted,
+  const MaskArt tileIcon[CC_TILES] = {state.tileOn[CC_TILE_WIFI] ? icon_k_wifi : wifiOff,
                                       state.tileOn[CC_TILE_BLUETOOTH] ? icon_bluetooth : bluetoothOff};
   for (int i = 0; i < spec.tileCount; ++i) {
     menuCell(renderer, layout.tile[i], &tileIcon[i], labels[i], state.tileOn[i]);

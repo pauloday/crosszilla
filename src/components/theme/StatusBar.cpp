@@ -31,9 +31,8 @@ constexpr int ROW = 24;         // 18
 constexpr int ROW_BAR_GAP = 8;  // 6, text row to progress bar
 constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
-constexpr int BATTERY_WIDTH = 14;  // design px, as the gap to the percentage
-constexpr int BATTERY_GAP = 4;
-constexpr int BOLT_GAP = 3;     // 2, bolt to the percentage
+constexpr int BATTERY_WIDTH = 36;  // design px, as the gap to the bolt
+constexpr int BATTERY_GAP = 3;
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
 // Under a text (themeTitleFoot) and in the foot of a menu.
 constexpr int FOOT_LINE_GAP = 5;  // 4
@@ -148,36 +147,34 @@ int iconWidth(const MaskArt& art) {
   return scaled(box.right + 1) - scaled(box.left);
 }
 
-// How full the battery is, from `x` and centred on `centerY`: an upright battery filled that far, or a bolt while it
-// charges, and the percentage. Returns the width; without `draw` it only measures.
-int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const bool draw) {
-  const int percent = std::min<int>(powerManager.getBatteryPercentage(), 100);
-  char text[8];
-  snprintf(text, sizeof(text), "%d%%", percent);
-  int width;
+// A battery on its side that ends at `right` and is filled as far as it is full, with the percentage inside: white over
+// the filled part. While it charges, a bolt is before it.
+void batteryLabel(const GfxRenderer& r, const int right, const int centerY) {
+  const int percent = std::clamp<int>(powerManager.getBatteryPercentage(), 0, 100);
+  char text[4];
+  snprintf(text, sizeof(text), "%d", percent);
+  const auto D = [&r](const int px) { return designToLogical(r, px); };
+  const int w = D(BATTERY_WIDTH);
+  const int h = D(22);
+  const int cap = D(3);
+  const int line = std::max(1, D(2));
+  const int x = right - cap - w;
+  const int y = centerY - h / 2;
   if (gpio.isUsbConnected() && percent < 100) {
-    if (draw) drawIcon(r, icon_bolt, x, centerY - ROW / 2);
-    width = iconWidth(icon_bolt) + BOLT_GAP;
-  } else {
-    const auto D = [&r](const int px) { return designToLogical(r, px); };
-    const int w = D(BATTERY_WIDTH);
-    const int h = D(22);
-    const int cap = D(3);
-    if (draw) {
-      const int line = std::max(1, D(3) / 2);
-      const int y = centerY - (h + cap) / 2 + cap;
-      const int empty = (h - 2 * line) * (100 - percent) / 100;
-      r.fillRect(x + (w - D(6)) / 2, y - cap, D(6), cap, true);
-      r.fillRoundedRect(x, y, w, h, D(3), Color::Black);
-      if (empty > 0) {
-        const int radius = std::min(D(2), empty / 2);
-        r.fillRoundedRect(x + line, y + line, w - 2 * line, empty, radius, true, true, false, false, Color::White);
-      }
-    }
-    width = w + D(BATTERY_GAP);
+    drawIcon(r, icon_bolt, x - D(BATTERY_GAP) - iconWidth(icon_bolt), centerY - ROW / 2);
   }
-  if (draw) drawText(r, x + width, textTop(r, centerY), text);
-  return width + textWidth(r, text);
+  r.fillRect(x + w, centerY - D(8) / 2, cap, D(8), true);
+  r.drawRoundedRect(x, y, w, h, line, D(5), true);
+  const int textX = x + (w - textWidth(r, text)) / 2;
+  const int top = textTop(r, centerY);
+  r.drawText(FONT, textX, top, text, true, BOLD);
+  const int full = w * percent / 100;
+  if (full <= line) return;
+  const auto clip = r.getClipRect();
+  r.setClipRect(x, y, full, h);
+  r.fillRoundedRect(x, y, w, h, D(5), Color::Black);
+  r.drawText(FONT, textX, top, text, false, BOLD);
+  r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
 
 // The content of a foot, between the side edges.
@@ -249,12 +246,11 @@ int Theme::statusBarReserve(const bool textLane, const int barPx) const {
 }
 
 int themeBatteryWidth(const GfxRenderer& r) {
-  return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, BATTERY_GAP) + textWidth(r, "100%");
+  return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, 3);
 }
 
 void themeBattery(const GfxRenderer& r, const int top) {
-  const int right = r.getScreenWidth() - designToLogical(r, 16);
-  batteryLabel(r, right - batteryLabel(r, 0, 0, /*draw=*/false), top + designToLogical(r, 48) / 2, /*draw=*/true);
+  batteryLabel(r, r.getScreenWidth() - designToLogical(r, 16), top + designToLogical(r, 48) / 2);
 }
 
 int footLineHeight() { return PAD + ROW + PAD; }

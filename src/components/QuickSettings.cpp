@@ -80,16 +80,15 @@ void QuickSettings::draw() {
   for (int i = 0; i < TONES; ++i) {
     sliderShown_[i] = what.slider[i];
     state.on[i] = Frontlight.isToneOn(static_cast<Tone>(i));
-    state.percent[i] = Frontlight.tones().percent[i];
+    state.percent[i] = Frontlight.tones().level(static_cast<Tone>(i));
   }
   state.linked = Frontlight.isLinked();
   state.tileOn[Theme::CC_TILE_WIFI] = wifiswitch::isOn();
-  state.tileOn[Theme::CC_TILE_INVERTED] = SETTINGS.screenInverted != 0;
+  state.inverted = SETTINGS.screenInverted != 0;
   state.tileOn[Theme::CC_TILE_BLUETOOTH] = SETTINGS.ble.enabled != 0;
   GUI.drawControlCenter(renderer_, what, layout, state);
-  inputfeedback::target(renderer_, layout.link);
+  // The buttons with a ring show no press: the light or the screen changes at once.
   for (int i = 0; i < TONES; ++i) {
-    inputfeedback::target(renderer_, layout.toggle[i]);
     if (!what.slider[i]) continue;
     inputfeedback::target(renderer_, layout.minus[i]);
     inputfeedback::target(renderer_, layout.plus[i]);
@@ -111,7 +110,7 @@ void QuickSettings::stepBrightness(const int delta) {
   for (int i = 0; i < TONES; ++i) {
     const auto tone = static_cast<Tone>(i);
     if (!Frontlight.isToneOn(tone)) continue;
-    Frontlight.setPercent(tone, Frontlight.tones().percent[i] + delta);
+    Frontlight.setPercent(tone, Frontlight.tones().level(tone) + delta);
     if (Frontlight.isLinked()) break;  // that was both
   }
   tonesChanged_ = true;
@@ -141,7 +140,7 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
     if (input.isScreenTouchHeld(x, y)) {
       // The light follows the finger; the slider is drawn once, when it lifts.
       if (track.width > 0) setPercent(dragging_, ((x - track.x) * 100 + track.width / 2) / track.width);
-      dragline::moveTo(Frontlight.tones().percent[dragging_] * 10);
+      dragline::moveTo(Frontlight.tones().level(static_cast<Tone>(dragging_)) * 10);
       return Result::Used;
     }
     dragging_ = -1;
@@ -153,7 +152,8 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
       if (!contains(layout.track[i], x, y)) continue;
       dragging_ = i;
       const Rect& track = layout.track[i];
-      dragline::begin(renderer_, themeSliderTrack(renderer_, track), Frontlight.tones().percent[i] * 10);
+      dragline::begin(renderer_, themeSliderTrack(renderer_, track),
+                      Frontlight.tones().level(static_cast<Tone>(i)) * 10);
       setPercent(i, ((x - track.x) * 100 + track.width / 2) / track.width);
       return Result::Used;
     }
@@ -165,24 +165,36 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
 QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   const Theme::ControlCenterLayout layout = shown();
   if (y >= layout.bottom) return Result::None;
-  if (contains(layout.link, x, y)) {
-    inputfeedback::show(renderer_, layout.link);
+  if (contains(layout.bulb, x, y)) {
     haptic_feedback::touchAction();
-    if (Frontlight.isLinked()) {
-      Frontlight.setOn(false);  // both
+    if (Frontlight.isOn()) {
+      toggleLight();
     } else {
-      Frontlight.link();
+      Frontlight.link(true);
+      autowarmth::pause();
+      tonesChanged_ = lightChanged_ = true;
     }
+    return Result::Redraw;
+  }
+  if (contains(layout.invert, x, y)) {
+    haptic_feedback::touchAction();
+    SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
+    // Every pixel changes: the clean waveform leaves no ghost of the old colors.
+    renderer_.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+    SETTINGS.saveToFile();
+    return Result::Redraw;
+  }
+  if (contains(layout.link, x, y)) {
+    haptic_feedback::touchAction();
+    Frontlight.link(!Frontlight.isLinked());
     autowarmth::pause();
     tonesChanged_ = lightChanged_ = true;
     return Result::Redraw;
   }
   for (int i = 0; i < TONES; ++i) {
     if (contains(layout.toggle[i], x, y)) {
-      inputfeedback::show(renderer_, layout.toggle[i]);
       haptic_feedback::touchAction();
-      const auto tone = static_cast<Tone>(i);
-      Frontlight.setToneOn(tone, !Frontlight.isToneOn(tone));
+      Frontlight.toggleTone(static_cast<Tone>(i));
       autowarmth::pause();
       tonesChanged_ = lightChanged_ = true;
       return Result::Redraw;
@@ -191,7 +203,7 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
     if (step == 0) continue;
     inputfeedback::show(renderer_, step < 0 ? layout.minus[i] : layout.plus[i]);
     haptic_feedback::touchAction();
-    setPercent(i, Frontlight.tones().percent[i] + step);
+    setPercent(i, Frontlight.tones().level(static_cast<Tone>(i)) + step);
     return Result::Redraw;
   }
   for (int i = 0; i < Theme::CC_TILES; ++i) {
@@ -222,11 +234,6 @@ QuickSettings::Result QuickSettings::runTile(const int tile) {
           break;
       }
       return Result::Redraw;
-    case Theme::CC_TILE_INVERTED:
-      SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
-      // Every pixel changes: the clean waveform leaves no ghost of the old colors.
-      renderer_.promoteNextRefresh(HalDisplay::HALF_REFRESH);
-      break;
     default:
       SETTINGS.ble.enabled = SETTINGS.ble.enabled ? 0 : 1;
       if (!SETTINGS.ble.enabled) bleturner::switchOff();
@@ -245,6 +252,7 @@ void QuickSettings::save() {
     SETTINGS.frontlightCoolOn = tones.on[HalFrontlight::COOL] ? 1 : 0;
     SETTINGS.frontlightWarmOn = tones.on[HalFrontlight::WARM] ? 1 : 0;
     SETTINGS.frontlightLinked = tones.linked ? 1 : 0;
+    SETTINGS.frontlightLinkedPercent = tones.linkedPercent;
   }
   if (lightChanged_) SETTINGS.frontlightOn = Frontlight.isOn() ? 1 : 0;
   tonesChanged_ = lightChanged_ = false;
