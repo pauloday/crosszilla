@@ -71,7 +71,7 @@ colors were changed after a device test and have to be looked at again.
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a
   quick frame can draw, with white around them against dark parts of the map.
   Nothing follows the finger. Letting go inside the circle leaves the map where it was. A pinch has
-  the same circle where each finger landed. After zooming out, in any way, a dotted box shows for a moment what
+  the same circle where each finger landed. It begins when a second finger lands, also during a drag, which it ends. After zooming out, in any way, a dotted box shows for a moment what
   filled the screen before. This is `MapDragMark`, separate from the global feedback token.
 
 ### The rules of a press

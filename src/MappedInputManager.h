@@ -105,8 +105,11 @@ class MappedInputManager {
   bool wasScreenLongPress(int& x, int& y) const;
   // Two-finger pinch on release (multi-touch boards): scale < 1 in, > 1 out.
   bool wasPinch(float& scale) const { return gpio.wasPinch(scale); }
-  // While two fingers are down that can still become a pinch: where they landed.
-  bool isPinchHeld(int& x1, int& y1, int& x2, int& y2) const;
+  // From when a second finger joins one that is down, also one that was dragging, until either lifts: where they were at
+  // first, the one that was there before first. wasPinch() wants both to land together.
+  bool isTouchPairHeld(int& x1, int& y1, int& x2, int& y2) const;
+  // Then once: scale < 1 closer together, > 1 further apart, 1 as they were.
+  bool wasTouchPairReleased(float& scale) const;
   bool isScreenTouchHeld(int& x, int& y) const;
   // Raw release edge, also true when the contact ended in a swipe or drag-off
   // (which wasScreenTapped never reports). InputSnapshot builders forward it
