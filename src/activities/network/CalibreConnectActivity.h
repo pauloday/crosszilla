@@ -38,6 +38,7 @@ class CalibreConnectActivity final : public Activity {
 
   void onWifiSelectionComplete(bool connected);
   void startWebServer();
+  void leave();
 
  public:
   explicit CalibreConnectActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
