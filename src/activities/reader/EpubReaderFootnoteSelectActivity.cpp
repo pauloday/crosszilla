@@ -56,9 +56,9 @@ void EpubReaderFootnoteSelectActivity::loopThemedTouch() {
   int y = 0;
   if (!mappedInput.wasScreenTapped(x, y)) return;
   const int slop = UITheme::getMetrics().verticalSpacing / 2;
-  const int minWidth = UITheme::getMetrics().minTouchHeight;
+  const int minSize = UITheme::getMetrics().minTouchHeight;
   for (int i = 0; i < static_cast<int>(footnoteLinks.size()); ++i) {
-    if (footnoteLinks[i].link->contains(x - marginLeft, y - marginTop, slop, minWidth)) {
+    if (footnoteLinks[i].link->contains(x - marginLeft, y - marginTop, slop, minSize)) {
       if (i == selected) {
         performJump();
       } else {

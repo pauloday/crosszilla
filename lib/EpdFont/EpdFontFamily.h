@@ -23,6 +23,9 @@ class EpdFontFamily {
     SUB = 32,            // subscript: glyph scaled 50%, lowered ~25% of ascender
     RUBY_CONTINUE = 64,  // Group ruby follower marker (used internally by Epub layout)
     SMALL_CAPS = 128,    // lowercase letters drawn as capitals from a smaller font size
+    // The number of a note, a raised link. Text is never both raised and lowered, so the two bits together mean this:
+    // raised like SUP, but the glyph is scaled 75% to be easy to see and tap.
+    NOTE_MARK = SUP | SUB,
   };
   static constexpr uint8_t TEXT_DECORATION_MASK = static_cast<uint8_t>(UNDERLINE | STRIKETHROUGH);
 

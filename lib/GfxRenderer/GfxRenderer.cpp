@@ -496,7 +496,7 @@ enum class TextRotation { None, Rotated90CW };
 
 // Shared glyph rendering logic for normal and rotated text.
 // Coordinate mapping and cursor advance direction are selected at compile time via the template parameter.
-// Render a glyph scaled by scaleNum/scaleDen: 1/2 for SUP/SUB, 3/4 for small caps.
+// Render a glyph scaled by scaleNum/scaleDen: 1/2 for SUP/SUB, 3/4 for note numbers and small caps.
 //
 // Each destination pixel takes the area-weighted mean of the source pixels it
 // covers as a 2bpp level, so the gray passes anti-alias scaled glyphs like
@@ -1306,17 +1306,17 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
     lastBaseTop = glyph ? glyph->top : 0;
     // 12.4 fixed-point, scaled with a scaled glyph so the cursor moves by the space it occupies.
     prevAdvanceFP =
-        scaledGlyph::advanceFP(shaped.advanceOr(glyph ? glyph->advanceX : 0), isSupSub, isSmallCap, fromSmallFont);
+        scaledGlyph::advanceFP(shaped.advanceOr(glyph ? glyph->advanceX : 0), style, isSmallCap, fromSmallFont);
     int dx = shaped.dx;
     int dy = shaped.dy;
     shaped.reset();
 
     if (isSupSub) {
-      dx /= 2;
-      dy /= 2;
+      const scaledGlyph::Scale scale = scaledGlyph::supSubScale(style);
+      dx = dx * scale.num / scale.den;
+      dy = dy * scale.num / scale.den;
       // yPos already carries the vertical offset applied by TextBlock::render().
-      renderCharScaled(*this, renderMode, font, cp, lastBaseX + dx, yPos + dy, black, style,
-                       scaledGlyph::SUP_SUB_SCALE_NUM, scaledGlyph::SUP_SUB_SCALE_DEN);
+      renderCharScaled(*this, renderMode, font, cp, lastBaseX + dx, yPos + dy, black, style, scale.num, scale.den);
     } else if (isSmallCap && !fromSmallFont) {
       renderCharScaled(*this, renderMode, font, cp, lastBaseX, yPos, black, style, scaledGlyph::SMALL_CAPS_SCALE_NUM,
                        scaledGlyph::SMALL_CAPS_SCALE_DEN);
@@ -3248,7 +3248,7 @@ int GfxRenderer::measureVisualText(const int resolvedFontId, const char* text, c
         if (prevCp != 0) {
           widthPx += fp4::toPixel(prevAdvanceFP) + trackingUnlessShaped(prevCp, cp, tracking, true);
         }
-        prevAdvanceFP = scaledGlyph::advanceFP(advFP, isSupSub, false, false);
+        prevAdvanceFP = scaledGlyph::advanceFP(advFP, style, false, false);
         prevCp = cp;
         continue;
       }
@@ -3280,7 +3280,7 @@ int GfxRenderer::measureVisualText(const int resolvedFontId, const char* text, c
       if (prevCp != 0) {
         widthPx += fp4::toPixel(prevAdvanceFP) + trackingBetween(prevCp, cp, tracking);
       }
-      prevAdvanceFP = scaledGlyph::advanceFP(advFP, isSupSub, isSmallCap, fromSmallFont);
+      prevAdvanceFP = scaledGlyph::advanceFP(advFP, style, isSmallCap, fromSmallFont);
       prevCp = cp;
     }
     widthPx += fp4::toPixel(prevAdvanceFP);  // final glyph's advance
@@ -3337,7 +3337,7 @@ int GfxRenderer::measureVisualText(const int resolvedFontId, const char* text, c
       widthPx += fp4::toPixel(prevAdvanceFP + kernFP) + trackingUnlessShaped(prevCp, cp, tracking, shapedText);
     }
     prevAdvanceFP =
-        scaledGlyph::advanceFP(shaped.advanceOr(glyph ? glyph->advanceX : 0), isSupSub, isSmallCap, fromSmallFont);
+        scaledGlyph::advanceFP(shaped.advanceOr(glyph ? glyph->advanceX : 0), style, isSmallCap, fromSmallFont);
     shaped.reset();
     prevCp = cp;
     prevFromSmallFont = fromSmallFont;
