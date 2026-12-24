@@ -36,7 +36,7 @@ void iconLevel(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const i
                true, level);
 }
 
-constexpr int SLIDER_BAR = 10;  // about one letter
+constexpr int SLIDER_HANDLE = 12;  // about one letter
 constexpr int DISABLED_ICON_LEVEL = Shade::TERTIARY;  // the warmth row while auto warmth is on
 }  // namespace
 
@@ -86,10 +86,20 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
     r.drawText(font, track.x + pad, y, left, ink, BOLD);
     r.drawText(font, track.x + track.width - pad - r.getTextWidth(font, right, BOLD), y, right, ink, BOLD);
   };
-  labels(true);
-  const int width = D(r, SLIDER_BAR);
+  const int width = D(r, SLIDER_HANDLE);
   const int x = track.x + (track.width - width) * std::clamp(permille, 0, 1000) / 1000;
-  r.fillRect(x, track.y, width, track.height, true);
+  // The line that the handle slides along, with a gap around the handle.
+  const int line = std::max(1, D(r, 1));
+  const int lineY = track.y + track.height - D(r, 4);
+  const int gap = D(r, 3);
+  r.fillRect(track.x, lineY, track.width, line, true);
+  r.fillRect(x - gap, lineY, width + 2 * gap, line, false);
+  labels(true);
+  r.fillRoundedRect(x, track.y, width, track.height, width / 2, Color::Black);
+  const int dot = D(r, 4);
+  for (const int dotY : {track.y + dot, track.y + track.height - 2 * dot}) {
+    r.fillRoundedRect(x + (width - dot) / 2, dotY, dot, dot, dot / 2, Color::White);
+  }
   const auto clip = r.getClipRect();
   r.setClipRect(x, track.y, width, track.height);
   labels(false);

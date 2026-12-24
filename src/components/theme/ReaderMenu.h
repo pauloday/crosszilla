@@ -30,7 +30,7 @@ Rect readerBackRect(const GfxRenderer& r, const Rect& header);
 void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, const char* value = nullptr);
 
 // Slider row for Go to %: [-] [track] [+], 32 px padding, 40 px controls, divider below if asked.
-// The track (themeSlider) has a black bar at the value (permille 0..1000); static min and max labels sit in it.
+// The track (themeSlider) has its handle at the value (permille 0..1000); static min and max labels sit in it.
 int readerSliderHeight(const GfxRenderer& r);
 void readerSliderRects(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus);
 void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, const char* maxLabel, int permille,
