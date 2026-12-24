@@ -22,8 +22,8 @@
 #include "activities/Activity.h"
 #include "components/ContentMenu.h"
 
-// OpenStreetMap from the card, north up: drag to move (MapDragMark shows how far), + / - (or the page keys,
-// or a pinch) to zoom. A tap on a place or a marker selects it: it becomes a teardrop, and its name is in a bar at the
+// OpenStreetMap from the card, north up: drag to move (MapDragMark shows how far), the slider below the
+// map (or the page keys, or a pinch) to zoom. A tap on a place or a marker selects it: it becomes a teardrop, and its name is in a bar at the
 // top, with all there is to know about it behind the bar's icon. A tap elsewhere opens the menu: the areas on the card,
 // the markers and the icon strip. Holding a finger on the map marks the place.
 // The drawing engine around this screen is ExplorInk's (licenses/borrowed-code.txt).
@@ -54,7 +54,6 @@ class OfflineMapActivity final : public Activity {
     bool operator==(const View& o) const { return mercX == o.mercX && mercY == o.mercY && step == o.step; }
   };
   enum class MenuSheet { Main, Areas, Markers, Details };
-  enum Button { BUTTON_ZOOM_IN, BUTTON_ZOOM_OUT, BUTTON_COUNT };
 
   // Too big for a task stack, so allocated together while the screen is open.
   struct Engine {
@@ -70,12 +69,12 @@ class OfflineMapActivity final : public Activity {
     MapDragMark drag;
   };
 
-  Rect mapArea() const;  // logical
-  Rect buttonRect(int button) const;
+  Rect mapArea() const;  // logical, above the zoom bar
+  Theme::ControlCenterLayout zoomBar() const;  // laid out as the brightness slider
   Rect toPanel(const Rect& rect) const;
   View currentView() const;
   void moveTo(const View& view);
-  void changeZoom(int delta);
+  void zoomTo(int step);
   void showRegion(int index);
   // The area whose middle is nearest to what the map shows.
   int nearestRegion() const;
@@ -103,7 +102,7 @@ class OfflineMapActivity final : public Activity {
   // Points the projection at `view` and returns the tiles it needs.
   MapViewport::TileRange project(const View& view, MapProjection& projection) const;
   void drawMap(const View& view);
-  void drawButtons() const;
+  void drawZoomBar(int step) const;
   void drawMarkers(const View& view) const;
   Rect pinRect(const View& view) const;
   void drawPin(const View& view) const;
@@ -153,6 +152,8 @@ class OfflineMapActivity final : public Activity {
   int dragStartY_ = 0;
   int dragX_ = 0;
   int dragY_ = 0;
+  bool zooming_ = false;  // the finger is on the slider
+  int zoomX_ = 0;
 
   // Render task: the framebuffer holds the map of drawnView_, with nothing over it but the mark of a drag.
   bool mapInFrame_ = false;

@@ -40,10 +40,8 @@ constexpr MapRideMode MAP_LOOK = MapRideMode::Tourist;
 constexpr double MERC_LIMIT = 20037508.0;
 
 // Design px (see designToLogical).
-constexpr int BUTTON_SIZE = 44;
-constexpr int BUTTON_ICON = 24;
-constexpr int BUTTON_GAP = 8;
-constexpr int DISABLED_LEVEL = 10;  // gray of a sign that has nothing left to do, on black
+constexpr int ZOOM_BAR = 48;
+constexpr int ZOOM_ICON = 24;
 constexpr int EDGE = 16;
 constexpr int SCALE_MAX_WIDTH = 96;
 constexpr uint8_t MAX_STREET_NAMES = 10;
@@ -203,10 +201,10 @@ void OfflineMapActivity::moveTo(const View& target) {
   requestUpdate();
 }
 
-void OfflineMapActivity::changeZoom(const int delta) {
+void OfflineMapActivity::zoomTo(const int step) {
   View view = currentView();
   const int before = view.step;
-  view.step = std::clamp(view.step + delta, 0, MapZoom::COUNT - 1);
+  view.step = std::clamp(step, 0, MapZoom::COUNT - 1);
   if (view.step != before) moveTo(view);
 }
 
@@ -475,6 +473,7 @@ void OfflineMapActivity::askName(const std::string& initial, std::function<void(
 
 void OfflineMapActivity::cancelDrag() {
   dragging_ = false;
+  zooming_ = false;
   if (!engine_ || !engine_->drag.wanted()) return;
   engine_->drag.cancel();
   requestUpdate();
@@ -550,15 +549,15 @@ void OfflineMapActivity::loop() {
   float pinch = 1.0f;
   if (mappedInput.wasPinch(pinch)) {
     cancelDrag();
-    changeZoom(pinch > 1.0f ? -1 : 1);
+    zoomTo(currentView().step + (pinch > 1.0f ? -1 : 1));
     return;
   }
   if (mappedInput.wasPressed(MappedInputManager::Button::NavNext)) {
-    changeZoom(-1);
+    zoomTo(currentView().step - 1);
     return;
   }
   if (mappedInput.wasPressed(MappedInputManager::Button::NavPrevious)) {
-    changeZoom(1);
+    zoomTo(currentView().step + 1);
     return;
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
@@ -568,15 +567,36 @@ void OfflineMapActivity::loop() {
 
   int x = 0;
   int y = 0;
+  const Theme::ControlCenterLayout bar = zoomBar();
+  const Rect& track = bar.track[0];
+  if (zooming_) {
+    if (mappedInput.isScreenTouchHeld(x, y)) {
+      zoomX_ = x;
+      return;
+    }
+    // The map is drawn once, when the finger lifts. Closest is at the right.
+    zooming_ = false;
+    constexpr int LAST = MapZoom::COUNT - 1;
+    zoomTo(LAST - ((zoomX_ - track.x) * LAST + track.width / 2) / track.width);
+    return;
+  }
+  if (mappedInput.wasScreenTouchPressed(x, y) && contains(track, x, y)) {
+    cancelDrag();
+    haptic_feedback::touchAction();
+    zooming_ = true;
+    zoomX_ = x;
+    return;
+  }
   // A short drag that already has its mark is no longer a tap.
   if (!engine_->drag.following() && mappedInput.wasScreenTapped(x, y)) {
     dragging_ = false;
     if (selected() && tapNameBar(x, y)) return;
-    for (int button = 0; button < BUTTON_COUNT; ++button) {
-      if (!contains(buttonRect(button), x, y)) continue;
-      haptic_feedback::touchAction();
-      if (button == BUTTON_ZOOM_IN) changeZoom(-1);
-      if (button == BUTTON_ZOOM_OUT) changeZoom(1);
+    if (!contains(mapArea(), x, y)) {
+      const int delta = contains(bar.plus[0], x, y) ? -1 : contains(bar.minus[0], x, y) ? 1 : 0;
+      if (delta != 0) {
+        haptic_feedback::touchAction();
+        zoomTo(currentView().step + delta);
+      }
       return;
     }
     haptic_feedback::touchAction();
@@ -590,6 +610,7 @@ void OfflineMapActivity::loop() {
   }
   if (mappedInput.wasScreenLongPress(x, y)) {
     cancelDrag();
+    if (!contains(mapArea(), x, y)) return;
     if (selected() && contains(Rect(0, 0, renderer.getScreenWidth(), nameBar().y + nameBar().height), x, y)) return;
     haptic_feedback::touchAction(true);
     double mercX = 0.0;
@@ -636,21 +657,26 @@ std::string OfflineMapActivity::contentTitle() const {
   return region >= 0 ? regions_[region].name : std::string();
 }
 
-Rect OfflineMapActivity::mapArea() const { return Rect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()); }
+Rect OfflineMapActivity::mapArea() const { return Rect(0, 0, renderer.getScreenWidth(), zoomBar().track[0].y); }
 
-Rect OfflineMapActivity::buttonRect(const int button) const {
-  const int size = designToLogical(renderer, BUTTON_SIZE);
-  const int step = size + designToLogical(renderer, BUTTON_GAP);
-  const int edge = designToLogical(renderer, EDGE);
-  const Rect area = mapArea();
-  return Rect(area.x + area.width - edge - size,
-              area.y + area.height - edge - size - (BUTTON_COUNT - 1 - button) * step, size, size);
+Theme::ControlCenterLayout OfflineMapActivity::zoomBar() const {
+  int top = 0, right = 0, bottom = 0, left = 0;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  Theme::ControlCenterSpec spec;
+  spec.brightness = true;
+  spec.warmth = false;
+  spec.lamp = false;
+  spec.tileCount = 0;
+  spec.top = renderer.getScreenHeight() - std::max(0, bottom) - designToLogical(renderer, ZOOM_BAR);
+  Theme::ControlCenterLayout layout;
+  GUI.layoutControlCenter(renderer, spec, layout);
+  return layout;
 }
 
 Rect OfflineMapActivity::scaleRect() const {
   const int pad = designToLogical(renderer, 4);
   const int height = renderer.getLineHeight(UI_CAPTION_FONT_ID) + 3 * pad;
-  return Rect(0, renderer.getScreenHeight() - height, designToLogical(renderer, SCALE_MAX_WIDTH) + 2 * pad, height);
+  return Rect(0, mapArea().height - height, designToLogical(renderer, SCALE_MAX_WIDTH) + 2 * pad, height);
 }
 
 double OfflineMapActivity::mercPerPx(const View& view) const {
@@ -782,7 +808,7 @@ void OfflineMapActivity::showSelection() {
   int y = 0;
   offsetOf(mercX, mercY, view, x, y);
   const Rect bar = nameBar();
-  const int lowest = bar.y + bar.height + designToLogical(renderer, PIN_SIZE + EDGE) - renderer.getScreenHeight() / 2;
+  const int lowest = bar.y + bar.height + designToLogical(renderer, PIN_SIZE + EDGE) - mapArea().height / 2;
   if (y < lowest) {
     view.mercY += (lowest - y) * mercPerPx(view);
     moveTo(view);
@@ -818,7 +844,7 @@ OfflineMapActivity::View OfflineMapActivity::shownView() const {
   const Rect bar = nameBar();
   // The pin stands above its place, so the two together go in the middle.
   const int middle = (bar.y + bar.height + menu_.top() + designToLogical(renderer, PIN_SIZE)) / 2;
-  view.mercY -= (renderer.getScreenHeight() / 2 - middle) * mercPerPx(view);
+  view.mercY -= (mapArea().height / 2 - middle) * mercPerPx(view);
   return view;
 }
 
@@ -892,13 +918,12 @@ void OfflineMapActivity::drawMap(const View& view) {
   if (e.style.roadLabelMax > 0) e.style.roadLabelMax = MAX_STREET_NAMES;
 
   // What is drawn over the map, so that no name ends under it.
-  Rect kept[BUTTON_COUNT + 3];
+  Rect kept[3];
   int keptCount = 0;
   if (detailsOpen()) {
     kept[keptCount++] =
         toPanel(Rect(0, menu_.top(), renderer.getScreenWidth(), renderer.getScreenHeight() - menu_.top()));
   } else {
-    for (int button = 0; button < BUTTON_COUNT; ++button) kept[keptCount++] = toPanel(buttonRect(button));
     kept[keptCount++] = toPanel(scaleRect());
   }
   if (selected()) {
@@ -1050,25 +1075,22 @@ void OfflineMapActivity::drawNameBar() {
               icon);
 }
 
-void OfflineMapActivity::drawButtons() const {
-  const View view = currentView();
-  const int icon = designToLogical(renderer, BUTTON_ICON);
-  const int radius = designToLogical(renderer, 8);
-  const int border = std::max(1, designToLogical(renderer, 1));
-  for (int button = 0; button < BUTTON_COUNT; ++button) {
-    const Rect r = buttonRect(button);
-    // The thin white edge keeps the button apart from dark parts of the map.
-    renderer.fillRoundedRect(r.x, r.y, r.width, r.height, radius, Color::White);
-    renderer.fillRoundedRect(r.x + border, r.y + border, r.width - 2 * border, r.height - 2 * border, radius - border,
-                             Color::Black);
-    const MaskArt& art = button == BUTTON_ZOOM_IN ? icon_cc_plus : icon_cc_minus;
-    const int x = r.x + (r.width - icon) / 2;
-    const int y = r.y + (r.height - icon) / 2;
-    const bool atLimit =
-        (button == BUTTON_ZOOM_IN && view.step == 0) || (button == BUTTON_ZOOM_OUT && view.step == MapZoom::COUNT - 1);
-    drawMaskIcon(renderer, art.ink, UI_ICON_SRC, UI_ICON_SRC, true, x, y, icon, icon, atLimit,
-                 atLimit ? DISABLED_LEVEL : -1);
-  }
+void OfflineMapActivity::drawZoomBar(const int step) const {
+  const Theme::ControlCenterLayout bar = zoomBar();
+  const Rect& track = bar.track[0];
+  const int width = renderer.getScreenWidth();
+  renderer.fillRect(0, track.y, width, renderer.getScreenHeight() - track.y, false);
+  themeDottedHLine(renderer, 0, track.y, width, std::max(1, designToLogical(renderer, 1)));
+  const int icon = designToLogical(renderer, ZOOM_ICON);
+  const auto sign = [&](const MaskArt& art, const Rect& r) {
+    drawMaskArt(renderer, art, CC_ICON_SRC, r.x + (r.width - icon) / 2, r.y + (r.height - icon) / 2, icon);
+  };
+  sign(icon_cc_minus, bar.minus[0]);
+  sign(icon_cc_plus, bar.plus[0]);
+  const int inset = designToLogical(renderer, 2);
+  constexpr int LAST = MapZoom::COUNT - 1;
+  themeSlider(renderer, Rect(track.x, track.y + inset, track.width, track.height - 2 * inset), UI_10_FONT_ID,
+              tr(STR_ZOOM), "", (LAST - step) * 1000 / LAST);
 }
 
 void OfflineMapActivity::drawScale(const View& view) const {
@@ -1110,15 +1132,17 @@ void OfflineMapActivity::render(RenderLock&&) {
       return;
     }
     if (!menu_.pageReady(mapStays)) {
+      if (view.step != drawnView_.step && mapInFrame_ && frameVisit_ == activityManager.visit() && !menu_.isOpen()) {
+        drawZoomBar(view.step);  // at once, as the map takes longer
+        renderer.displayBufferQuick();
+      }
       const unsigned long start = millis();
       renderer.clearScreen();
       drawMap(view);
       drawMarkers(view);
       if (selected()) drawPin(view);
-      if (!detailsOpen()) {
-        drawScale(view);
-        drawButtons();
-      }
+      if (!detailsOpen()) drawScale(view);
+      drawZoomBar(view.step);
       if (selected()) drawNameBar();
       drawnView_ = view;
       contentChanged_ = false;

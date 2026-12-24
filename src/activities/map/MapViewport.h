@@ -103,20 +103,17 @@ inline const ZoomStep& zoomStepAt(int step) {
 // Label overhang, added to the geometry bbox before it is mapped to tiles.
 inline constexpr double kMarginPx = 64.0;
 
-// Worst case is 4x4, at rung 6. A computed count above this is a bug, not a
-// state.
+// A computed count above this is a bug, not a state.
 //
-// It was 9 (3x3) while the ladder stopped at 20 m/px, which is inside what a
-// z11 tile can serve. Rungs 5 and 6 read further than that: measured on the
-// host renderer 2026-08-12 over Malé Karpaty, rung 5 loads 9 tiles and rung 6
-// loads 12 unrotated. A rotated viewport at 45 m/px spans
-// (933 + 2x64) px x 45 / cos(48.4 deg) = 80 km, which is 4.1 z11 tiles, so the
-// range can be 4x4.
+// 4x4 holds ExplorInk's furthest rung, 45 m/px. MapZoom's furthest level shows
+// 1.5 times as much, which is up to 4x6 z11 tiles in most of Europe and the US.
+// Further north OfflineMapActivity::moveTo() stops at a closer level. The tile
+// masks are 32 bits, so this is also the most they can hold.
 //
 // This bounds a stack array of tile metadata, not tile data -- the renderer
 // still reads one tile at a time (docs/map-memory.md). The host preview's RAM
 // probe showed 6,736 B and zero heap allocations at every rung.
-inline constexpr uint32_t kMaxTiles = 16;
+inline constexpr uint32_t kMaxTiles = 32;
 
 // style.device.marker_x_px / marker_y_px, read from the compiled style
 // (MapStyleDefaults.h) rather than repeated here -- editing the style file

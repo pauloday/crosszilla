@@ -53,6 +53,8 @@ colors were changed after a device test and have to be looked at again.
   `EpdiyDriver.cpp` now draws the press gray in it as well. The calibration table reaches that gray through black, which
   showed as a black flash, so the quick frame has its own way: one to three pushes from whatever is on the glass straight
   toward the gray. Their number (`kQuickGrayLightPushes`, `kQuickGrayDarkPushes`) is an estimate that only the device can confirm.
+- The map ends above a bar with the zoom slider, in the style of the light sliders (`themeSlider()`). The map is drawn
+  once, when the finger lifts; the knob moves first, in a quick frame of its own.
 - A map drag draws a circle where the finger landed. On release a straight arrow goes from it to the finger, with a
   circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
   moment, over the place that was grabbed. All of it is dotted and dark gray (level 10), which a quick frame can draw.
@@ -80,7 +82,7 @@ colors were changed after a device test and have to be looked at again.
 
 1. **Device test**, with the checklist below. Hardware is the only place where the gray and its speed show.
 2. **Design review on the device**: the grids, list spacing, gray contrast, both orientations.
-3. **Map buttons**: the zoom buttons and the name bar act on touch but have no press gray. Painting over the map needs
+3. **Map buttons**: the + and − of the zoom slider and the name bar act on touch but have no press gray. Painting over the map needs
    `mapInFrame_` in `OfflineMapActivity` to be cleared, or the next drag starts from a wrong picture.
 4. **Code review and the owner's acceptance.** The four independent reviews of the earlier handoff were not done.
 5. **Vendored modules**: convert them to submodules when the project wants that; see [Vendored module pins](submodules.md).
