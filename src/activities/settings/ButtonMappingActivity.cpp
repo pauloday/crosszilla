@@ -83,20 +83,20 @@ ButtonMappingActivity::ButtonMappingActivity(GfxRenderer& renderer, MappedInputM
 
 int ButtonMappingActivity::buttonCount() { return MAX_ROWS; }
 
-UIIcon ButtonMappingActivity::badge(const Button button) {
+UIIcon ButtonMappingActivity::number(const Button button) {
   switch (button) {
     case Button::Shortcut:
-      return UIIcon::Badge1;
+      return UIIcon::Number1;
     case Button::Volume:
-      return UIIcon::Badge2;
+      return UIIcon::Number2;
     case Button::Power:
-      return UIIcon::Badge3;
+      return UIIcon::Number3;
     case Button::Home:
-      return UIIcon::Badge4;
+      return UIIcon::Number4;
     case Button::Left:
-      return UIIcon::Badge5;
+      return UIIcon::Number5;
     case Button::Right:
-      return UIIcon::Badge6;
+      return UIIcon::Number6;
   }
   return UIIcon::None;
 }
