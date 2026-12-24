@@ -92,7 +92,7 @@ void FrontlightPanelActivity::render(RenderLock&&) {
   }
   const Rect strip{0, top, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)};
   renderer.fillRect(0, 0, strip.width, top + strip.height, false);
-  GUI.drawLibraryHeader(renderer, strip, /*divider=*/false, navstrip::NOWHERE, stripHits_);
+  GUI.drawLibraryHeader(renderer, strip, /*divider=*/false, navstrip::NOWHERE, stripHits_, /*battery=*/true);
   quick_.draw();
   renderer.displayBuffer();
 }

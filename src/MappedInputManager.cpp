@@ -7,15 +7,33 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 
 #include "CrossPointSettings.h"
+#include "HomeButtonSettings.h"
 #include "components/FocusVisibility.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
 
 namespace {
 // Same threshold as the vendor firmware's BOOT key (BOARD_BOOT_LONG_PRESS_MS).
-constexpr unsigned long SHORTCUT_BUTTON_LONG_PRESS_MS = 500;
+constexpr unsigned long KEY_LONG_PRESS_MS = 500;
+
+constexpr uint8_t FRONT_KEYS[] = {HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT};
+
+HomeButtonAction frontAction(const size_t key, const size_t gesture) {
+  return static_cast<HomeButtonAction>(SETTINGS.*front_button::FIELDS[key][gesture]);
+}
+
+bool isPageAction(const HomeButtonAction action) {
+  return action == HomeButtonAction::PreviousPage || action == HomeButtonAction::NextPage;
+}
+
+// A front key that does nothing but turn pages is a plain button: it acts when pressed and repeats while held.
+bool isPlainPageKey(const size_t key) {
+  return isPageAction(frontAction(key, 0)) && frontAction(key, 1) == HomeButtonAction::Ignore &&
+         frontAction(key, 2) == HomeButtonAction::Ignore;
+}
 }  // namespace
 
 namespace fui = freeink::ui;
@@ -28,8 +46,39 @@ void MappedInputManager::discardBufferedTouch() const {
   touchHeldOverrideValid = false;
 }
 
+HomeButtonAction MappedInputManager::updateGestureKey(GestureKey& key, const uint8_t hardwareButton,
+                                                      uint8_t CrossPointSettings::* const* const fields) const {
+  const bool down = gpio.isPressed(hardwareButton);
+  const bool held = down && !key.longFired && gpio.getHeldTime() >= KEY_LONG_PRESS_MS;
+  if (held) key.longFired = true;
+  const bool tapped = gpio.wasReleased(hardwareButton) && !key.longFired;
+  if (!down) key.longFired = false;
+  return key.input.update(millis(), tapped, held, false, gpio.wasPressed(hardwareButton),
+                          static_cast<HomeButtonAction>(SETTINGS.*fields[0]),
+                          static_cast<HomeButtonAction>(SETTINGS.*fields[1]),
+                          static_cast<HomeButtonAction>(SETTINGS.*fields[2]));
+}
+
+MappedInputManager::Button MappedInputManager::frontPageButton(const HomeButtonAction action) const {
+  // On a turned screen Left and Right trade places, which suits a previous/next pair. Two keys that turn
+  // the same way must keep their direction, so theirs is swapped here to undo that.
+  const bool pair = isPageAction(frontAction(0, 0)) && isPageAction(frontAction(1, 0)) &&
+                    frontAction(0, 0) != frontAction(1, 0);
+  const bool swap = isNavDirectionSwapped() && !pair;
+  return (action == HomeButtonAction::NextPage) != swap ? Button::Right : Button::Left;
+}
+
+bool MappedInputManager::isFrontPageClick(const Button button) const {
+  if (!isPageAction(frontPageAction)) return false;
+  const Button click = frontPageButton(frontPageAction);
+  if (button == click) return true;
+  const bool forward = (click == Button::Right) != isNavDirectionSwapped();
+  return button == (forward ? Button::NavNext : Button::NavPrevious);
+}
+
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
   remoteInput.reset();
+  frontPageAction = HomeButtonAction::Ignore;
   gpio.update();
 #ifdef SIMULATOR
   simContactTaken = false;
@@ -64,19 +113,22 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   } else if (homeAction != HomeButtonAction::Ignore) {
     HalHaptics::feedback(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, true, SETTINGS.hapticIntensity);
   }
-  {
-    // The shortcut key runs the actions chosen for it, like the Home key.
-    const bool down = gpio.isPressed(HalGPIO::BTN_CONFIRM);
-    const bool held = down && !shortcutLongFired && gpio.getHeldTime() >= SHORTCUT_BUTTON_LONG_PRESS_MS;
-    if (held) shortcutLongFired = true;
-    const bool tapped = gpio.wasReleased(HalGPIO::BTN_CONFIRM) && !shortcutLongFired;
-    if (!down) shortcutLongFired = false;
-    const auto shortcutAction =
-        shortcutButtonInput.update(millis(), tapped, held, false, gpio.wasPressed(HalGPIO::BTN_CONFIRM),
-                                   static_cast<HomeButtonAction>(SETTINGS.shortcutButtonTapAction),
-                                   static_cast<HomeButtonAction>(SETTINGS.shortcutButtonDoubleTapAction),
-                                   static_cast<HomeButtonAction>(SETTINGS.shortcutButtonLongPressAction));
-    if (homeAction == HomeButtonAction::Ignore) homeAction = shortcutAction;
+  // The shortcut key runs the actions chosen for it, like the Home key.
+  const auto shortcutAction = updateGestureKey(shortcutKey, HalGPIO::BTN_CONFIRM, shortcut_button::FIELDS);
+  if (homeAction == HomeButtonAction::Ignore) homeAction = shortcutAction;
+  // So do the front keys, unless mapButton() reads them as plain page buttons.
+  for (size_t key = 0; key < std::size(FRONT_KEYS); ++key) {
+    if (isPlainPageKey(key)) {
+      frontKeys[key] = {};
+      continue;
+    }
+    const auto action = updateGestureKey(frontKeys[key], FRONT_KEYS[key], front_button::FIELDS[key]);
+    if (isPageAction(action)) {
+      frontPageAction = action;
+      focusvis::setShown(true);
+    } else if (homeAction == HomeButtonAction::Ignore) {
+      homeAction = action;
+    }
   }
   powerSleepFrame = false;
   powerSingleClickFrame = false;
@@ -242,11 +294,13 @@ bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint
       // Logical Confirm maps to user-configured front button.
       return (gpio.*fn)(SETTINGS.frontButtonConfirm);
     case Button::Left:
-      // Logical Left maps to user-configured front button.
-      return (gpio.*fn)(SETTINGS.frontButtonLeft);
     case Button::Right:
-      // Logical Right maps to user-configured front button.
-      return (gpio.*fn)(SETTINGS.frontButtonRight);
+      for (size_t key = 0; key < std::size(FRONT_KEYS); ++key) {
+        if (isPlainPageKey(key) && frontPageButton(frontAction(key, 0)) == button && (gpio.*fn)(FRONT_KEYS[key])) {
+          return true;
+        }
+      }
+      return false;
     case Button::Up:
       // Side buttons remain fixed for Up/Down.
       return (gpio.*fn)(HalGPIO::BTN_UP);
@@ -529,6 +583,7 @@ bool MappedInputManager::wasPressed(const Button button) const {
   if ((button == Button::NavNext || button == Button::Right) && remoteInput.button == RemoteButton::Next) return true;
   if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
     return true;
+  if (isFrontPageClick(button)) return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
   if (button == Button::Back && wasBackGesture()) return true;
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
@@ -544,6 +599,7 @@ bool MappedInputManager::wasReleased(const Button button) const {
   if ((button == Button::NavNext || button == Button::Right) && remoteInput.button == RemoteButton::Next) return true;
   if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
     return true;
+  if (isFrontPageClick(button)) return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
   if (button == Button::Back && wasBackGesture()) return true;
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
@@ -582,7 +638,9 @@ bool MappedInputManager::isPressed(const Button button) const { return mapButton
 
 unsigned long MappedInputManager::getHeldTime() const {
   // A mapped action has its own meaning, independent of the contact duration.
-  if (hasRemoteClick() || homeAction != HomeButtonAction::Ignore) return 0;
+  if (hasRemoteClick() || homeAction != HomeButtonAction::Ignore || frontPageAction != HomeButtonAction::Ignore) {
+    return 0;
+  }
   if (!gpio.wasAnyPressed() && !gpio.wasAnyReleased() && touchHeldOverrideValid &&
       millis() - touchHeldOverrideAt <= TOUCH_HELD_OVERRIDE_WINDOW_MS) {
     return touchHeldOverrideMs;

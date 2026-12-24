@@ -7,6 +7,7 @@
 #include "util/PowerButtonInput.h"
 #include "util/RemoteButtonInput.h"
 
+class CrossPointSettings;
 class GfxRenderer;
 namespace freeink {
 namespace ui {
@@ -144,7 +145,8 @@ class MappedInputManager {
   HomeButtonAction homeButtonAction() const { return homeAction; }
   void resetHomeButtonInput() const {
     homeButtonInput.reset();
-    shortcutButtonInput.reset();
+    shortcutKey.input.reset();
+    for (auto& key : frontKeys) key.input.reset();
     deferredHomeAction = HomeButtonAction::Ignore;
   }
   bool wasMenuGesture() const;
@@ -166,6 +168,16 @@ class MappedInputManager {
   // preference and stays "rotated" even while portrait UI like home/settings is on screen.
   const GfxRenderer& renderer;
 
+  // A key whose tap, double tap and long press each have an action.
+  struct GestureKey {
+    HomeButtonInput input;
+    bool longFired = false;
+  };
+  HomeButtonAction updateGestureKey(GestureKey& key, uint8_t hardwareButton,
+                                    uint8_t CrossPointSettings::* const* fields) const;
+  // Left or Right for a page action of a front key.
+  Button frontPageButton(HomeButtonAction action) const;
+  bool isFrontPageClick(Button button) const;
   Button mapScreenDirection(Button button) const;
   bool areSidePageButtonsSwapped() const;
   bool mapButton(Button button, bool (HalGPIO::*fn)(uint8_t) const) const;
@@ -185,8 +197,10 @@ class MappedInputManager {
   mutable RemoteButtonInput remoteInput;
   mutable HomeButtonInput homeButtonInput;
   // Metalio E-Ink4-Plus side shortcut key (BOOT, read as BTN_CONFIRM).
-  mutable HomeButtonInput shortcutButtonInput;
-  mutable bool shortcutLongFired = false;
+  mutable GestureKey shortcutKey;
+  mutable GestureKey frontKeys[2];  // the keys right of Home, left one first
+  // This frame's page turn by a front key that also has a double tap or a long press.
+  mutable HomeButtonAction frontPageAction = HomeButtonAction::Ignore;
   mutable PowerButtonInput powerButtonInput;
   mutable PowerButtonClickInput powerButtonClickInput;
   mutable bool powerSingleClickFrame = false;

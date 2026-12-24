@@ -51,10 +51,10 @@ struct Band {
 // title row and the bottom padding. `withDivider` false leaves the line out (the
 // Library home); the row keeps its place.
 Band drawBand(const GfxRenderer& r, const Rect& rect, const int belowDesign, const bool withDivider,
-              const int padDesign) {
+              const int padDesign, const bool battery = false) {
   int t, right, b, left;
   r.getOrientedViewableTRBL(&t, &right, &b, &left);
-  GUI.drawHeaderStatusRow(r);
+  GUI.drawHeaderStatusRow(r, battery);
 
   const int bottom = rect.y + rect.height;
   const int divider = D(r, 1);
@@ -150,10 +150,9 @@ void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* tit
 
 void Theme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
                        const bool backButton, const bool battery) const {
-  const Band band = drawBand(renderer, rect, 0, true, 4);
-  if (battery) themeBattery(renderer, stripHeaderHeight(renderer));
+  const Band band = drawBand(renderer, rect, 0, true, 4, battery);
   drawTitleRow(renderer, band, title, subtitle, backButton,
-               battery ? D(renderer, 8) + themeBatteryWidth(renderer) + D(renderer, 24) : 0);
+               battery ? band.x1 - themeBatteryLeft(renderer) + D(renderer, 24) : 0);
 }
 
 // The reader sub-header's value style (16 SemiBold, secondary gray), ending 16
@@ -275,11 +274,11 @@ int Theme::libraryHeaderHeight(const GfxRenderer& r) const {
 
 // The top row of the screens the icon strip leads to. It takes the status bar's place.
 void Theme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const bool divider,
-                              const navstrip::Place here, LibraryHeaderLayout& layout) const {
+                              const navstrip::Place here, LibraryHeaderLayout& layout, const bool battery) const {
   layout = LibraryHeaderLayout();
   HeaderBackTapTarget::clear();
   StripTapTarget::clear();  // these screens take the taps themselves
-  const StripRow row = stripRow(r, here);
+  const StripRow row = stripRow(r, here, /*withMessage=*/true, battery);
   std::copy(std::begin(row.place), std::end(row.place), layout.place);
 }
 

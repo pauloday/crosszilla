@@ -55,15 +55,22 @@ void ButtonOptionsActivity::rebuildDefs() {
                                     &CrossPointSettings::longPressButtonBehavior, kLongPress);
       break;
     case Kind::Shortcut:
-    case Kind::Home: {
-      const bool shortcut = kind == Kind::Shortcut;
+    case Kind::Home:
+    case Kind::FrontLeft:
+    case Kind::FrontRight: {
+      const bool front = kind == Kind::FrontLeft || kind == Kind::FrontRight;
+      const auto* const fields = front                    ? front_button::FIELDS[kind == Kind::FrontRight]
+                                 : kind == Kind::Shortcut ? shortcut_button::FIELDS
+                                                          : home_button::FIELDS;
+      const std::span<const home_button::Choice> choices =
+          front ? std::span<const home_button::Choice>(front_button::CHOICES) : home_button::CHOICES;
       for (int i = 0; i < 3; ++i) {
-        const auto field = shortcut ? shortcut_button::FIELDS[i] : home_button::FIELDS[i];
+        const auto field = fields[i];
         RowDef def;
         def.title = home_button::GESTURE_LABELS[i];
-        def.choices = home_button::choiceLabels();
-        def.get = [field] { return home_button::choiceIndex(field); };
-        def.set = [field](const uint8_t index) { home_button::choose(field, index); };
+        def.choices = home_button::choiceLabels(choices);
+        def.get = [field, choices] { return home_button::choiceIndex(field, choices); };
+        def.set = [field, choices](const uint8_t index) { home_button::choose(field, index, choices); };
         defs_[rowCount_++] = std::move(def);
       }
       break;
@@ -92,6 +99,10 @@ const char* ButtonOptionsActivity::headerTitle() const {
       return tr(STR_SHORTCUT_BUTTON);
     case Kind::Home:
       return tr(STR_BTN_HOME);
+    case Kind::FrontLeft:
+      return tr(STR_BTN_LEFT);
+    case Kind::FrontRight:
+      return tr(STR_BTN_RIGHT);
     case Kind::Volume:
       return tr(STR_VOLUME_BUTTONS);
     case Kind::Power:

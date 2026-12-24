@@ -33,6 +33,7 @@ constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
 constexpr int BATTERY_WIDTH = 36;  // design px, as the gap to the bolt
 constexpr int BATTERY_GAP = 3;
+constexpr int ROW_UNDER_STRIP = 48;  // that of the lights, or a title
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
 // Under a text (themeTitleFoot) and in the foot of a menu.
 constexpr int FOOT_LINE_GAP = 5;  // 4
@@ -176,6 +177,8 @@ void batteryLabel(const GfxRenderer& r, const int right, const int centerY) {
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
 
+int batteryWidth(const GfxRenderer& r) { return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, 3); }
+
 // The content of a foot, between the side edges.
 struct FootSpan {
   int left, right;
@@ -235,14 +238,6 @@ int pageTitle(const GfxRenderer& r, const int top, const std::string& title, con
   return titleBlock(r, span, top, 0, title, BOLD, draw);
 }
 }  // namespace
-
-int themeBatteryWidth(const GfxRenderer& r) {
-  return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, 3);
-}
-
-void themeBattery(const GfxRenderer& r, const int top) {
-  batteryLabel(r, r.getScreenWidth() - designToLogical(r, 16), top + designToLogical(r, 48) / 2);
-}
 
 int footLineHeight() { return PAD + ROW + PAD; }
 
@@ -475,32 +470,43 @@ void placeDot(const GfxRenderer& r, const int middle) {
 }
 }  // namespace
 
-StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool withMessage) {
+int stripIconX(const GfxRenderer& r, const int column) {
+  // Upright each place has the same width. On a wide screen the first and the last icon keep the same distance to the
+  // edge, and the others spread between them.
+  const int first = designToLogical(r, 57) / 2;
+  return first + (r.getScreenWidth() - 2 * first) * column / std::max(1, stripPlaces() - 1);
+}
+
+int stripColumnX(const GfxRenderer& r, const int column) {
+  if (column <= 0) return 0;
+  if (column >= stripPlaces()) return r.getScreenWidth();
+  return (stripIconX(r, column - 1) + stripIconX(r, column)) / 2;
+}
+
+int themeBatteryLeft(const GfxRenderer& r) {
+  return stripIconX(r, stripPlaces() - 1) - batteryWidth(r) / 2;
+}
+
+StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool withMessage, const bool battery) {
   using navstrip::Place;
   const auto D = [&r](const int px) { return designToLogical(r, px); };
   StripRow row;
   const int height = stripHeaderHeight(r);
   const int centerY = stripRowTop(r) + D(20);
   const int icon = D(24);
-  // Upright each place has the same width. On a wide screen the first and the last icon keep the same distance to the
-  // edge, and the others spread between them.
-  const int places = stripPlaces();
-  const int width = r.getScreenWidth();
-  const int first = D(57) / 2;
-  const auto iconX = [&](const int column) { return first + (width - 2 * first) * column / std::max(1, places - 1); };
-  const auto columnX = [&](const int column) {
-    return column <= 0 ? 0 : column >= places ? width : (iconX(column - 1) + iconX(column)) / 2;
-  };
   int column = 0;
   for (int i = 0; i < navstrip::COUNT; ++i) {
     const auto place = static_cast<Place>(i);
     if (!navstrip::available(place)) continue;
-    const int x = columnX(column);
-    const int middle = iconX(column++);
-    const Rect cell(x, 0, columnX(column) - x, height);
+    const int x = stripColumnX(r, column);
+    const int middle = stripIconX(r, column++);
+    // The battery is part of the icon above it.
+    const bool withBattery = battery && column == stripPlaces();
+    const Rect cell(x, 0, stripColumnX(r, column) - x, height + (withBattery ? D(ROW_UNDER_STRIP) : 0));
     themeCell(r, cell);
     drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - icon / 2, centerY - icon / 2, icon,
                 true);
+    if (withBattery) batteryLabel(r, themeBatteryLeft(r) + batteryWidth(r), height + D(ROW_UNDER_STRIP) / 2);
     if (place == here) placeDot(r, middle);
     row.place[i] = cell;
     inputfeedback::target(r, cell);
@@ -508,20 +514,20 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
 
   const int slotTop = stripRowTop(r);
   // A message covers the first two icons.
-  const Rect over(D(4), slotTop, columnX(2) - 2 * D(4), D(40));
+  const Rect over(D(4), slotTop, stripColumnX(r, 2) - 2 * D(4), D(40));
   setStatusSlots(over, over);
   const char* const message = withMessage ? statusline::text() : nullptr;
   const Rect slot = message ? GUI.statusLineSlot(r) : Rect();
   if (message) {
-    themeCell(r, Rect(0, 0, columnX(2), height));
+    themeCell(r, Rect(0, 0, stripColumnX(r, 2), height));
     statusline::drawText(r, slot, FONT, message, statusline::tone());
     statusline::markDrawn();
   }
   return row;
 }
 
-void Theme::drawHeaderStatusRow(const GfxRenderer& renderer) const {
+void Theme::drawHeaderStatusRow(const GfxRenderer& renderer, const bool battery) const {
   // A title row under it has room for a status line message (Header.cpp), so the strip stays whole.
-  const StripRow row = stripRow(renderer, navstrip::here(), /*withMessage=*/false);
+  const StripRow row = stripRow(renderer, navstrip::here(), /*withMessage=*/false, battery);
   StripTapTarget::set(row.place, renderer.inkResetCount());
 }

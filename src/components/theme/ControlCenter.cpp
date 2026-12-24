@@ -31,8 +31,8 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
   drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, true);
 }
 
-constexpr int LIGHT_CELL = 54;  // of each button in the row of the lights
 constexpr int LIGHT_RING = 38;
+constexpr int AND_WIDTH = 14;
 constexpr int RADIO_LINE = 60;
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
@@ -44,25 +44,39 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
 }
 
-// A button in the row of the lights, with a ring around it.
-void ringCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool ring) {
-  icon(r, art, rc);
-  if (!ring) return;
+// The buttons in the row of the lights, under the icons of the strip.
+enum Column { BULB, COOL, BOTH, WARM, INVERT, COLUMNS };
+
+Rect columnRect(const GfxRenderer& r, const int column, const int y, const int height) {
+  const int x = stripColumnX(r, column);
+  return Rect(x, y, stripColumnX(r, column + 1) - x, height);
+}
+
+// The part of `cell` around the icon: a cell at the side of a wide screen reaches further to one side.
+Rect ringRect(const GfxRenderer& r, const int column, const Rect& cell) {
   const int size = D(r, LIGHT_RING);
-  r.drawRoundedRect(rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, size, D(r, 5) / 2, size / 2, true);
+  return Rect(stripIconX(r, column) - size / 2, cell.y + (cell.height - size) / 2, size, size);
+}
+
+void ringCell(const GfxRenderer& r, const int column, const Rect& cell, const MaskArt& art, const bool ring) {
+  const Rect rc = ringRect(r, column, cell);
+  icon(r, art, rc);
+  if (ring) r.drawRoundedRect(rc.x, rc.y, rc.width, rc.height, D(r, 5) / 2, rc.width / 2, true);
 }
 
 // The button for both lights, with dots to their rings while both are on.
-void bothCell(const GfxRenderer& r, const Rect& rc, const bool on) {
+void bothCell(const GfxRenderer& r, const Rect& cell, const bool on) {
+  const Rect rc = ringRect(r, BOTH, cell);
   icon(r, icon_cc_and, rc);
   if (!on) return;
   const int dot = D(r, DOT_SMALL);
   const int space = D(r, 3);  // to the icon and the ring
-  const int from = D(r, LIGHT_CELL - LIGHT_RING) / 2;  // the ring's edge to this cell
-  const int length = from + (rc.width - D(r, 24)) / 2 - 2 * space;
+  const int inner = (rc.width - D(r, AND_WIDTH)) / 2 - space;
   const int y = rc.y + (rc.height - dot) / 2;
-  themeDots(r, Rect(rc.x - from + space, y, length, dot));
-  themeDots(r, Rect(rc.x + rc.width + from - space - length, y, length, dot));
+  const int left = ringRect(r, COOL, cell).x + rc.width + space;
+  const int right = rc.x + rc.width - inner;
+  themeDots(r, Rect(left, y, rc.x + inner - left, dot));
+  themeDots(r, Rect(right, y, ringRect(r, WARM, cell).x - space - right, dot));
 }
 
 // What uses the radio, under it when it goes off, and an X that ends it.
@@ -187,20 +201,12 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    // The bulb, the lights with the button for both, invert and the battery, with the same space between their rings.
-    const int edge = D(renderer, EDGE);
-    const int cell = D(renderer, LIGHT_CELL);
-    const int beside = (cell - D(renderer, LIGHT_RING)) / 2;  // a ring to the side of its cell
-    const int space = (width - 2 * edge - themeBatteryWidth(renderer) - 5 * cell + 6 * beside) / 3;
-    const int bulb = edge - beside;  // its ring starts at the edge padding
-    const int left = bulb + cell - 2 * beside + space;
-    const int invert = left + 3 * cell - 2 * beside + space;
-    layout.bulb = Rect(0, y, bulb + cell, h);
-    layout.toggle[0] = Rect(left, y, cell, h);
-    layout.both = Rect(left + cell, y, cell, h);
-    layout.toggle[1] = Rect(left + 2 * cell, y, cell, h);
-    layout.invert = Rect(invert, y, cell, h);
-    layout.battery = Rect(invert + cell, y, width - invert - cell, h);
+    // The battery is in the last column, which belongs to the strip (stripRow()).
+    layout.bulb = columnRect(renderer, BULB, y, h);
+    layout.toggle[0] = columnRect(renderer, COOL, y, h);
+    layout.both = columnRect(renderer, BOTH, y, h);
+    layout.toggle[1] = columnRect(renderer, WARM, y, h);
+    layout.invert = columnRect(renderer, INVERT, y, h);
     y += h;
   }
   const bool paired = renderer.getScreenWidth() > renderer.getScreenHeight() && spec.slider[0] && spec.slider[1];
@@ -224,14 +230,13 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
                               const ControlCenterState& state) const {
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
-    // Also between the cells: the panel opens over another screen.
-    themeCell(renderer, Rect(0, layout.bulb.y, renderer.getScreenWidth(), layout.bulb.height));
-    ringCell(renderer, layout.bulb, icon_cc_bulb, state.linked);
-    ringCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0] && !state.linked);
-    ringCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1] && !state.linked);
+    // The panel opens over another screen.
+    themeCell(renderer, Rect(0, layout.bulb.y, stripColumnX(renderer, COLUMNS), layout.bulb.height));
+    ringCell(renderer, BULB, layout.bulb, icon_cc_bulb, state.linked);
+    ringCell(renderer, COOL, layout.toggle[0], icon_cc_snowflake, state.on[0] && !state.linked);
+    ringCell(renderer, WARM, layout.toggle[1], icon_cc_flame, state.on[1] && !state.linked);
     bothCell(renderer, layout.both, state.on[0] && state.on[1] && !state.linked);
-    ringCell(renderer, layout.invert, icon_cc_inverted, state.inverted);
-    themeBattery(renderer, layout.battery.y);
+    ringCell(renderer, INVERT, layout.invert, icon_cc_inverted, state.inverted);
   }
   for (int i = 0; i < 2; ++i) {
     if (!spec.slider[i]) continue;

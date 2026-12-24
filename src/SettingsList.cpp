@@ -377,10 +377,13 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_CLOCK_SYNCED, &CrossPointSettings::clockHasBeenSynced, "clockHasBeenSynced",
                            StrId::STR_CUSTOMISE_STATUS_BAR));
   // Button mapping has the rows on the device. Saved by CrossPointSettings, as the lists are shorter than the actions.
-  const auto emitKey = [&emit](const StrId label, uint8_t CrossPointSettings::* const field, const char* const key) {
+  const auto emitKey = [&emit](const StrId label, uint8_t CrossPointSettings::* const field, const char* const key,
+                               const std::span<const home_button::Choice> choices = home_button::CHOICES) {
     emit(SettingInfo::DynamicEnum(
-             label, home_button::choiceLabels(), [field] { return home_button::choiceIndex(field); },
-             [field](const uint8_t index) { home_button::choose(field, index); }, key, StrId::STR_CAT_CONTROLS)
+             label, home_button::choiceLabels(choices),
+             [field, choices] { return home_button::choiceIndex(field, choices); },
+             [field, choices](const uint8_t index) { home_button::choose(field, index, choices); }, key,
+             StrId::STR_CAT_CONTROLS)
              .withDeviceHidden());
   };
   for (unsigned i = 0; i < 3; ++i) {
@@ -388,6 +391,12 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   }
   for (unsigned i = 0; i < 3; ++i) {
     emitKey(shortcut_button::GESTURE_LABELS[i], shortcut_button::FIELDS[i], shortcut_button::KEYS[i]);
+  }
+  for (unsigned key = 0; key < std::size(front_button::FIELDS); ++key) {
+    for (unsigned i = 0; i < 3; ++i) {
+      emitKey(home_button::GESTURE_LABELS[i], front_button::FIELDS[key][i], front_button::KEYS[key][i],
+              front_button::CHOICES);
+    }
   }
 }
 

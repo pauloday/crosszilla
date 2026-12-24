@@ -65,14 +65,15 @@ was changed after a device test and has to be looked at again.
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
 - The battery lies on its side with the percentage inside, white over the filled part; a bolt is before it while it
-  charges. It has one place, at the right of the row under the icon strip (`themeBattery()`): in the quick settings,
-  on the files and audio screens, in their lists and in the player.
+  charges. It has one place, in the row under the icon strip below the book: in the quick settings, on the files,
+  library and audio screens, in their lists and in the player. It is part of the book's cell and opens the book too, so the strip
+  draws it (`stripRow()`). The buttons in the row of the lights are in the other columns of the strip.
 - While the radio is on, the quick settings have a line under the sliders: what uses it (an open screen for Wi-Fi, the
   headphones, or the page turner), when it goes off by itself, and an X that ends it (`RadioUse`). Only one of the three
   runs at a time, so there is one line at most, and none when the radio is off. The X closes the screen that uses Wi-Fi;
   the page turner stays off until a book is opened. A menu over a book, map or article leaves the line out when there
   is no room for it above the sheet.
-- Texts, switches, the battery, arrows and the minus and plus of a slider start 16 design px from the side of the screen,
+- Texts, switches, arrows and the minus and plus of a slider start 16 design px from the side of the screen,
   and so do the 24 px boxes of the other icons. An icon that is narrower than its box is moved to fit
   (`themeSliderCells()`, `readerBackRect()`). On a landscape screen two light sliders stand side by side.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings, the

@@ -8,13 +8,13 @@
 #include "HomeButtonSettings.h"
 #include "activities/UiListActivity.h"
 
-// The options of one button, opened from Button mapping: Shortcut and Home (tap, double tap, long
-// press), Volume (side button layout, orientation, long press) or Power (short click, double click).
+// The options of one button, opened from Button mapping: Shortcut, Home and the two keys right of it
+// (tap, double tap, long press), Volume (side button layout, orientation, long press) or Power (short click, double click).
 // Rows show the current value; a row with choices opens a full-screen radio
 // list, an on/off row flips on tap, and a locked row (what the key does and cannot change) is a note.
 class ButtonOptionsActivity final : public UiListActivity {
  public:
-  enum class Kind : uint8_t { Shortcut, Home, Volume, Power };
+  enum class Kind : uint8_t { Shortcut, Home, FrontLeft, FrontRight, Volume, Power };
   ButtonOptionsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Kind kind);
 
  private:

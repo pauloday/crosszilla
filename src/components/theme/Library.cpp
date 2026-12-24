@@ -339,7 +339,6 @@ void Theme::drawBookPanel(GfxRenderer& r, const BookPanelSpec& spec, const BookP
     }
     inputfeedback::target(r, cell);
   }
-  themeBattery(r, UITheme::getMetrics().topPadding + libraryHeaderHeight(r));
   const int line = D(r, 1);
   themeDottedHLine(r, layout.list.x, layout.list.y - line, layout.list.width, line);
 }
