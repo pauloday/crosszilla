@@ -328,8 +328,6 @@ void AudioHomeActivity::render(RenderLock&&) {
   }
 
   renderer.clearScreen();
-  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, GUI.libraryHeaderHeight(renderer)},
-                        /*divider=*/true, navstrip::Place::Audio, hits_.header);
   const int top = metrics.topPadding + GUI.libraryHeaderHeight(renderer);
 
   const TitleFoot shown = foot(np);
@@ -345,7 +343,10 @@ void AudioHomeActivity::render(RenderLock&&) {
 
   hits_.record = Rect{0, top, width, recordHeight};
   drawRecord(hits_.record);
-  themeBattery(renderer, top);
+  // After the record cell, which goes under the battery.
+  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, GUI.libraryHeaderHeight(renderer)},
+                        /*divider=*/true, navstrip::Place::Audio, hits_.header,
+                        /*battery=*/true);
   int y = top + recordHeight;
   themeDottedHLine(renderer, 0, y, width, line);
   y += line;
