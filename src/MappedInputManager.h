@@ -105,6 +105,8 @@ class MappedInputManager {
   bool wasScreenLongPress(int& x, int& y) const;
   // Two-finger pinch on release (multi-touch boards): scale < 1 in, > 1 out.
   bool wasPinch(float& scale) const { return gpio.wasPinch(scale); }
+  // While two fingers are down that can still become a pinch: where they landed.
+  bool isPinchHeld(int& x1, int& y1, int& x2, int& y2) const;
   bool isScreenTouchHeld(int& x, int& y) const;
   // Raw release edge, also true when the contact ended in a swipe or drag-off
   // (which wasScreenTapped never reports). InputSnapshot builders forward it

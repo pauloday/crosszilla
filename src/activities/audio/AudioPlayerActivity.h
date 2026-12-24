@@ -32,6 +32,7 @@ class AudioPlayerActivity final : public Activity {
   void pickSleep();
   void openList();
   bool handleTouch();
+  bool dragVolume();
   void drawTransport(const audio::NowPlaying& np, int y);
   void drawChoices(const audio::NowPlaying& np, const Rect& band);
   uint32_t redrawEveryMs(const audio::NowPlaying& np) const;
@@ -42,6 +43,7 @@ class AudioPlayerActivity final : public Activity {
   uint32_t version_ = 0;
   uint32_t drawnAt_ = 0;
   uint32_t drawnPositionMs_ = 0;
+  bool draggingVolume_ = false;
   uint32_t volumeAt_ = 0;  // a key changed the volume: drawn once it rests
 
   struct Hits {

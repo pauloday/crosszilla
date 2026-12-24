@@ -17,6 +17,7 @@
 #include "MappedInputManager.h"
 #include "UiFontIds.h"
 #include "audio/ListenRules.h"
+#include "components/DragLine.h"
 #include "components/InputFeedback.h"
 #include "components/UITheme.h"
 #include "components/icons/uiIcons.h"
@@ -249,8 +250,6 @@ bool AudioPlayerActivity::handleTouch() {
     player.volumeStep(-VOLUME_STEP);
   } else if (contains(hits.plus, x, y)) {
     player.volumeStep(VOLUME_STEP);
-  } else if (contains(hits.track, x, y)) {
-    player.setVolume((x - hits.track.x) * 100 / std::max(1, hits.track.width));
   } else if (contains(hits.bar, x, y)) {
     seekTo(x, hits.bar);
   } else {
@@ -263,6 +262,34 @@ bool AudioPlayerActivity::handleTouch() {
   return hit;
 }
 
+// The volume follows the finger; the slider is drawn once, when it lifts.
+bool AudioPlayerActivity::dragVolume() {
+  int x = 0;
+  int y = 0;
+  if (draggingVolume_ && !mappedInput.isScreenTouchHeld(x, y)) {
+    draggingVolume_ = false;
+    requestUpdate();
+    return true;
+  }
+  const bool landed = !draggingVolume_ && mappedInput.wasScreenTouchPressed(x, y);
+  if (!draggingVolume_ && !landed) return false;
+  Rect track;
+  {
+    RenderLock lock(*this);
+    track = hits_.track;
+  }
+  if (landed) {
+    if (!audioui::contains(track, x, y)) return false;
+    draggingVolume_ = true;
+    haptic_feedback::touchAction();
+    dragline::begin(renderer, x, y);
+  }
+  auto& player = audio::Player::get();
+  const int volume = std::clamp((x - track.x) * 100 / std::max(1, track.width), 0, 100);
+  if (volume != player.volume()) player.setVolume(volume);
+  return true;
+}
+
 void AudioPlayerActivity::loop() {
   auto& player = audio::Player::get();
   if (!player.active()) {  // it came to its end, or something else stopped it
@@ -270,6 +297,8 @@ void AudioPlayerActivity::loop() {
     return;
   }
   if (popup_.handleInput(mappedInput, [this] { requestUpdate(); })) return;
+
+  if (dragVolume()) return;
 
   using B = MappedInputManager::Button;
   const uint32_t now = millis();
