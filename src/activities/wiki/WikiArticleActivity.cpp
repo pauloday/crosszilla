@@ -61,7 +61,7 @@ Rect WikiArticleActivity::textArea() const {
   const Rect content = UITheme::getContentArea(renderer);
   const int side = designToLogical(renderer, SIDE);
   const int top = content.y + designToLogical(renderer, ABOVE_TEXT);
-  int bottom = renderer.getScreenHeight() - titleFootHeight({});
+  int bottom = renderer.getScreenHeight() - titleFootHeight(renderer, {});
   return Rect{content.x + side, top, content.width - 2 * side, bottom - top};
 }
 
@@ -261,6 +261,7 @@ void WikiArticleActivity::openMenu() {
     RenderLock lock(*this);
     const auto& headings = pages_.headings();
     sheet.titleFoot = foot();
+    sheet.titleFoot.inMenu = true;
     if (!headings.empty()) {
       sheet.tiles.push_back({&icon_k_list, tr(STR_WIKI_INDEX)});
       const uint8_t top = topLevel();
@@ -492,5 +493,5 @@ void WikiArticleActivity::drawPage() {
     LOG_ERR("WIKI", "Cannot read page %d", page_);
   }
   const TitleFoot shown = foot();
-  themeTitleFoot(renderer, renderer.getScreenHeight() - titleFootHeight(shown), shown);
+  themeTitleFoot(renderer, renderer.getScreenHeight() - titleFootHeight(renderer, shown), shown);
 }
