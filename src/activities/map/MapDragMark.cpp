@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <GfxRenderer.h>
+#include <Logging.h>
 
 #include <algorithm>
 #include <array>
@@ -19,9 +20,21 @@ constexpr int DOT_STEP = 10;  // from the middle of a dot to the next
 constexpr int EDGE = 2;       // white around each dot, against dark parts of the map
 constexpr int ARROW_LENGTH = 18;
 constexpr int ARROW_HALF_WIDTH = 6;
+// The arrow in a circle, from its middle: its tip, the other end, and the back of its head.
+constexpr int NEEDLE_TIP = 15;
+constexpr int NEEDLE_TAIL = -12;
+constexpr int NEEDLE_HEAD = 2;
+constexpr int NEEDLE_HALF_WIDTH = 8;
+constexpr int NEEDLE_SHAFT = 2;  // half of its width
+constexpr int NEEDLE_FROM = 11;  // logical px: a finger this close to the middle has no direction yet
+constexpr float NEEDLE_STEP = 0.14f;  // about 8 degrees: every turn costs a frame
 
 // The darker of the two grays that a quick frame can draw (see Shade.h).
 constexpr int GRAY = Shade::INK - Shade::INTERACTION_PRESS;
+
+// The inside of a circle with an arrow: the map in black and white. The quick frames that turn the arrow could not put
+// back its grays.
+constexpr uint8_t NO_GRAYS[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 15, 15, 15};
 
 // About half a second on the glass: the frame that shows the moved map takes the rest.
 constexpr uint32_t LANDED_MS = 1100;
@@ -45,6 +58,46 @@ class Pen {
       const float angle = TURN * i / dots;
       dot(px(x) + middle * std::cos(angle), px(y) + middle * std::sin(angle), ink);
     }
+  }
+
+  void clearGrays(const int x, const int y) const {
+    const float r = radius_ - DOT * design_ / 2;
+    const int reach = static_cast<int>(r);
+    for (int dy = -reach; dy <= reach; ++dy) {
+      const int half = static_cast<int>(std::sqrt(r * r - dy * dy));
+      renderer_.remapGray(round(px(x)) - half, round(px(y)) + dy, 2 * half + 1, 1, NO_GRAYS);
+    }
+  }
+
+  void needle(const int x, const int y, const float angle, const bool ink) const {
+    const float ux = std::cos(angle);
+    const float uy = std::sin(angle);
+    const float grow = ink ? 0.0f : EDGE * design_;
+    // `along` the arrow, and `side` to its right
+    const auto atX = [&](const float along, const float side) { return px(x) + ux * along - uy * side; };
+    const auto atY = [&](const float along, const float side) { return px(y) + uy * along + ux * side; };
+    const auto part = [&](const float x1, const float s1, const float x2, const float s2, const float x3,
+                          const float s3) {
+      triangle({atX(x1, s1), atX(x2, s2), atX(x3, s3)}, {atY(x1, s1), atY(x2, s2), atY(x3, s3)}, ink);
+    };
+    const float tip = NEEDLE_TIP * design_ + grow;
+    const float head = NEEDLE_HEAD * design_ - grow;
+    const float tail = NEEDLE_TAIL * design_ - grow;
+    const float wide = NEEDLE_HALF_WIDTH * design_ + grow;
+    const float narrow = NEEDLE_SHAFT * design_ + grow;
+    part(tip, 0, head, -wide, head, wide);
+    part(head, -narrow, head, narrow, tail, narrow);
+    part(head, -narrow, tail, -narrow, tail, narrow);
+  }
+
+  // The square around a circle, in panel pixels.
+  Rect square(const int x, const int y) const {
+    const int reach = static_cast<int>(std::ceil(radius_));
+    const int left = std::max(0, round(px(x)) - reach);
+    const int top = std::max(0, round(px(y)) - reach);
+    const int right = std::min(renderer_.getScreenWidth(), round(px(x)) + reach + 1);
+    const int bottom = std::min(renderer_.getScreenHeight(), round(px(y)) + reach + 1);
+    return Rect(left, top, right - left, bottom - top);
   }
 
   // The dots run from circle to circle, and the head is in the one around the end.
@@ -130,6 +183,24 @@ void MapDragMark::begin(const int startX, const int startY) {
   phase_ = Phase::Following;
   if (++drag_ == 0) ++drag_;
   end_ = start_ = {static_cast<int16_t>(startX), static_cast<int16_t>(startY)};
+  aim_[0] = aim_[1] = Aim{};
+}
+
+bool MapDragMark::follow(const int finger, const int x, const int y) {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  const Point& middle = finger == 0 ? start_ : end_;
+  const int dx = x - middle.x;
+  const int dy = y - middle.y;
+  Aim aim;
+  aim.shown = dx * dx + dy * dy >= NEEDLE_FROM * NEEDLE_FROM;
+  if (aim.shown) aim.angle = std::atan2(static_cast<float>(dy), static_cast<float>(dx));
+  Aim& now = aim_[finger];
+  if (aim.shown == now.shown &&
+      std::fabs(std::remainder(aim.angle - now.angle, 6.2831853f)) < NEEDLE_STEP) {
+    return false;
+  }
+  now = aim;
+  return true;
 }
 
 bool MapDragMark::release(const GfxRenderer& renderer, const int x, const int y) {
@@ -146,6 +217,8 @@ bool MapDragMark::release(const GfxRenderer& renderer, const int x, const int y)
 
 void MapDragMark::pinch(const int x1, const int y1, const int x2, const int y2) {
   const std::lock_guard<std::mutex> lock(mutex_);
+  if (phase_ != Phase::Following) aim_[0] = Aim{};
+  aim_[1] = Aim{};
   phase_ = Phase::Pinching;
   if (++drag_ == 0) ++drag_;
   start_ = {static_cast<int16_t>(x1), static_cast<int16_t>(y1)};
@@ -214,6 +287,10 @@ bool MapDragMark::draw(GfxRenderer& renderer) {
   drawnPhase_ = phase_;
 
   const Pen pen(renderer);
+  const bool middles[2] = {phase_ == Phase::Following || phase_ == Phase::Released || phase_ == Phase::Pinching,
+                           phase_ == Phase::Pinching};
+  if (middles[0]) pen.clearGrays(start_.x, start_.y);
+  if (middles[1]) pen.clearGrays(end_.x, end_.y);
   for (const bool ink : {false, true}) {
     if (phase_ == Phase::Framed) {
       pen.box(start_.x, start_.y, end_.x, end_.y, ink);
@@ -223,12 +300,69 @@ bool MapDragMark::draw(GfxRenderer& renderer) {
     if (phase_ != Phase::Following) pen.circle(end_.x, end_.y, ink);
     if (phase_ == Phase::Released) pen.arrow(start_.x, start_.y, end_.x, end_.y, ink);
   }
+  if (phase_ == Phase::Following || phase_ == Phase::Pinching) {
+    // Both before the first arrow: two circles may overlap.
+    for (int i = 0; i < 2; ++i) {
+      if (middles[i]) needles_[i].save(renderer, pen.square(i == 0 ? start_.x : end_.x, i == 0 ? start_.y : end_.y));
+    }
+    drawNeedles(pen);
+  }
   return true;
+}
+
+bool MapDragMark::Needle::save(const GfxRenderer& renderer, const Rect& square) {
+  rect = square;
+  bytes = renderer.getRegionByteSize(rect.x, rect.y, rect.width, rect.height);
+  under = bytes ? HalMemory::allocatePsram(bytes) : nullptr;
+  if (!under) {
+    LOG_ERR("MAP", "No memory for the arrow: %u bytes", static_cast<unsigned>(bytes));
+  } else if (!renderer.copyRegionToBuffer(rect.x, rect.y, rect.width, rect.height, under.get(), bytes)) {
+    under.reset();
+  }
+  return under != nullptr;
+}
+
+template <class P>
+void MapDragMark::drawNeedles(const P& pen) {
+  for (int i = 0; i < 2; ++i) {
+    if (!needles_[i].under) continue;
+    needles_[i].drawn = aim_[i];
+    if (!aim_[i].shown) continue;
+    const Point& middle = i == 0 ? start_ : end_;
+    for (const bool ink : {false, true}) pen.needle(middle.x, middle.y, aim_[i].angle, ink);
+  }
+}
+
+void MapDragMark::turn(GfxRenderer& renderer) {
+  bool turned[2] = {};
+  {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (!drawn_ || drawnDrag_ != drag_ || drawnPhase_ != phase_) return;
+    for (int i = 0; i < 2; ++i) turned[i] = needles_[i].under && !(needles_[i].drawn == aim_[i]);
+    if (!turned[0] && !turned[1]) return;
+    const Pen pen(renderer);
+    for (const Needle& needle : needles_) {
+      if (!needle.under) continue;
+      const Rect& r = needle.rect;
+      renderer.copyBufferToRegion(r.x, r.y, r.width, r.height, needle.under.get(), needle.bytes);
+    }
+    drawNeedles(pen);
+  }
+  // Without the lock, as the loop task would wait for the panel.
+  const GfxRenderer::PhysicalScope scope(renderer);
+  for (int i = 0; i < 2; ++i) {
+    const Rect& r = needles_[i].rect;
+    if (turned[i] && !renderer.displayPress(r.x, r.y, r.width, r.height)) {
+      renderer.displayBufferQuick();
+      return;
+    }
+  }
 }
 
 bool MapDragMark::erase(GfxRenderer& renderer, const bool restore) {
   if (!drawn_) return true;
   drawn_ = false;
+  for (Needle& needle : needles_) needle.under.reset();
   const bool kept = kept_;
   kept_ = false;
   if (!kept) return false;

@@ -349,6 +349,18 @@ bool MappedInputManager::isTouchPairHeld(int& x1, int& y1, int& x2, int& y2) con
 #endif
 }
 
+bool MappedInputManager::touchPairAt(int& x1, int& y1, int& x2, int& y2) const {
+#ifndef SIMULATOR
+  float nx1 = 0.0f, ny1 = 0.0f, nx2 = 0.0f, ny2 = 0.0f;
+  if (!gpio.touchPairAt(nx1, ny1, nx2, ny2)) return false;
+  renderer.tapToLogical(nx1, ny1, x1, y1);
+  renderer.tapToLogical(nx2, ny2, x2, y2);
+  return true;
+#else
+  return false;  // one pointer
+#endif
+}
+
 bool MappedInputManager::wasTouchPairReleased(float& scale) const {
 #ifndef SIMULATOR
   return gpio.wasTouchPairReleased(scale);

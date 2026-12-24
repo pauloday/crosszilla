@@ -570,6 +570,11 @@ void OfflineMapActivity::loop() {
       engine_->drag.pinch(fingers[0], fingers[1], fingers[2], fingers[3]);
       requestUpdate(true);
     }
+    if (mappedInput.touchPairAt(fingers[0], fingers[1], fingers[2], fingers[3])) {
+      const bool first = engine_->drag.follow(0, fingers[0], fingers[1]);
+      const bool second = engine_->drag.follow(1, fingers[2], fingers[3]);
+      if (first || second) requestUpdate(true);
+    }
     return;
   }
   if (engine_->drag.pinching()) cancelDrag();
@@ -653,6 +658,7 @@ void OfflineMapActivity::loop() {
       mark.begin(dragStartX_, dragStartY_);
       requestUpdate(true);
     }
+    if (mark.following() && mark.follow(0, x, y)) requestUpdate(true);
   } else if (dragging_) {
     // The finger is up. When something else took its release, there is no drag either.
     if (!mappedInput.wasScreenTouchReleased() || !engine_->drag.release(renderer, dragX_, dragY_)) {
@@ -1140,7 +1146,11 @@ void OfflineMapActivity::render(RenderLock&&) {
     const uint32_t arrow = mark.releasedDrag();
     const bool unchanged = view == drawnView_ && !contentChanged_;
     if (mark.wanted() && mapInFrame_ && frameVisit_ == activityManager.visit() && !menu_.isOpen()) {
-      if (mark.draw(renderer)) renderer.displayBufferQuick();
+      if (mark.draw(renderer)) {
+        renderer.displayBufferQuick();
+      } else {
+        mark.turn(renderer);
+      }
       if (unchanged) return;
     }
     const bool marked = mark.drawn();
