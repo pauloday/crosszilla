@@ -82,6 +82,10 @@ class HalGPIO {
   bool isTouchPairHeld(float& nx1, float& ny1, float& nx2, float& ny2) const {
     return inputMgr.isTouchPairHeld(nx1, ny1, nx2, ny2);
   }
+  // The same, but where they are now.
+  bool touchPairAt(float& nx1, float& ny1, float& nx2, float& ny2) const {
+    return inputMgr.touchPairAt(nx1, ny1, nx2, ny2);
+  }
   // Then once: scale < 1 closer together, > 1 further apart, 1 as they were.
   bool wasTouchPairReleased(float& scale) const { return inputMgr.wasTouchPairReleased(scale); }
   bool wasTouchActivity() const;

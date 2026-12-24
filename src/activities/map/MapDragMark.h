@@ -1,15 +1,20 @@
 #pragma once
 
+#include <HalMemory.h>
+
 #include <cstdint>
 #include <mutex>
+
+#include "components/theme/Theme.h"
 
 class GfxRenderer;
 
 // What a drag of the map shows, as the map itself moves only when the finger lifts: a circle where the finger landed, and
 // on release a straight arrow from it to a second circle, around the finger. It stays until the moved map replaces it. On the moved map the circle stays around the end for a moment: the place that
-// was in the first one is there now. The arrow does not follow the finger, because the quick frames that could keep up
+// was in the first one is there now. That arrow does not follow the finger, because the quick frames that could keep up
 // cannot put back the grays of the map under it. All of it is gray dots.
-// A pinch has the same circle under each finger. After zooming out, a dotted box shows for a moment what filled the
+// Until then a small arrow in the first circle turns to point at the finger. The map in that circle has no grays.
+// A pinch has the same circle and arrow for each finger. After zooming out, a dotted box shows for a moment what filled the
 // screen before.
 //
 // The loop task moves the finger, the render task draws. Points are logical pixels.
@@ -19,7 +24,10 @@ class MapDragMark {
   void begin(int startX, int startY);
   // False when the finger is back in the circle, where there is no room for an arrow: cancel() follows.
   bool release(const GfxRenderer& renderer, int x, int y);
+  // After begin() the first circle may stay, with its arrow.
   void pinch(int x1, int y1, int x2, int y2);
+  // Where the finger of the first (0) or second (1) circle is. True when its arrow has to turn: ask for a frame.
+  bool follow(int finger, int x, int y);
   void cancel();
   bool following() const;  // the finger is down
   bool pinching() const;
@@ -31,6 +39,8 @@ class MapDragMark {
   // False when the framebuffer has the mark already.
   bool draw(GfxRenderer& renderer);
   bool drawn() const { return drawn_; }
+  // Turns the arrows in the circles that are drawn already, and shows them.
+  void turn(GfxRenderer& renderer);
   // Before the framebuffer is used for something else. With `restore`, the map is back without the mark; false when it
   // has to be drawn again.
   bool erase(GfxRenderer& renderer, bool restore);
@@ -45,13 +55,30 @@ class MapDragMark {
     int16_t x = 0;
     int16_t y = 0;
   };
+  struct Aim {
+    bool shown = false;
+    float angle = 0;  // clockwise from the right
+    bool operator==(const Aim& other) const { return shown == other.shown && angle == other.angle; }
+  };
+  // The arrow in a circle, and what it covers.
+  struct Needle {
+    HalMemory::PsramBuffer under;
+    size_t bytes = 0;
+    Rect rect;  // panel pixels
+    Aim drawn;
+    bool save(const GfxRenderer& renderer, const Rect& square);
+  };
+  template <class P>
+  void drawNeedles(const P& pen);
+
   enum class Phase : uint8_t { None, Following, Released, Landed, Pinching, Framed };
 
-  mutable std::mutex mutex_;  // the next five
+  mutable std::mutex mutex_;  // the next six
   Phase phase_ = Phase::None;
   uint32_t drag_ = 0;
   Point start_;
   Point end_;
+  Aim aim_[2];  // of the circles at start_ and end_
   uint32_t landedAt_ = 0;
 
   // Render task: what the framebuffer holds.
@@ -60,4 +87,5 @@ class MapDragMark {
   uint32_t keptVisit_ = 0;
   uint32_t drawnDrag_ = 0;
   Phase drawnPhase_ = Phase::None;
+  Needle needles_[2];
 };

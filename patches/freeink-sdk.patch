@@ -1241,7 +1241,7 @@ index 901352db..c123b1f7 100644
    return true;
  }
 diff --git a/libs/hardware/InputManager/include/InputManager.h b/libs/hardware/InputManager/include/InputManager.h
-index 5024d470..f5ddc1f2 100644
+index 5024d470..d5c8a7af 100644
 --- a/libs/hardware/InputManager/include/InputManager.h
 +++ b/libs/hardware/InputManager/include/InputManager.h
 @@ -166,6 +166,12 @@ class InputManager {
@@ -1257,7 +1257,7 @@ index 5024d470..f5ddc1f2 100644
    // True while a touch is down; writes the CURRENT contact position normalized
    // to 0..1 in the panel's native frame. Unlike #isTouchTapCandidate there is
    // no tap-slop gate — the position follows the moving finger, for drag
-@@ -196,6 +202,15 @@ class InputManager {
+@@ -196,6 +202,17 @@ class InputManager {
    // normalized to 0..1. Rotations, tiny scale changes, and ambiguous contacts
    // are rejected, and an accepted pinch cannot also become a translation.
    bool wasMultiTouchPinch(float& scale, float& nxCenter, float& nyCenter, unsigned long& durationMs) const;
@@ -1266,6 +1266,8 @@ index 5024d470..f5ddc1f2 100644
 +  // where each was at that moment, the one that was there before first. Apart
 +  // from the gestures above, which want both fingers to land together.
 +  bool isTouchPairHeld(float& nxFirst, float& nyFirst, float& nxSecond, float& nySecond) const;
++  // The same, but where each finger is now.
++  bool touchPairAt(float& nxFirst, float& nyFirst, float& nxSecond, float& nySecond) const;
 +  // One-shot when either finger of that pair lifts. `scale` is their last
 +  // separation divided by the first, or 1 when it changed by less than the
 +  // movement of a tap. Any duration and any turn count.
@@ -1273,7 +1275,7 @@ index 5024d470..f5ddc1f2 100644
    // One-shot long-press: fires WHILE the finger is still down, once a
    // stationary contact (within tap slop) has been held TOUCH_LONG_PRESS_MS.
    // Uses the same position selection and normalization as wasTouchTap. Fires at
-@@ -395,6 +410,11 @@ class InputManager {
+@@ -395,6 +412,11 @@ class InputManager {
    void pollGt911(unsigned long now);    // GT911 polled read
    void beginCst816s();
    void pollCst816s(unsigned long now);
@@ -1285,7 +1287,7 @@ index 5024d470..f5ddc1f2 100644
  #if FREEINK_TOUCH_CST816S && (FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS)
    struct BufferedTouchSample {
      uint32_t atMs;
-@@ -436,6 +456,34 @@ class InputManager {
+@@ -436,6 +458,36 @@ class InputManager {
    bool plusContactConfirmed = false;
    bool plusSwipeAwaitingLift = false;
    uint8_t plusContactId = 0;
@@ -1317,11 +1319,13 @@ index 5024d470..f5ddc1f2 100644
 +  TouchPoint plusPairLast[2] = {};
 +  float plusPairScale = 1.0f;
 +  void updatePlusPair();
++  bool plusPairPoints(const TouchPoint (&points)[2], float& nxFirst, float& nyFirst, float& nxSecond,
++                      float& nySecond) const;
  #endif
    void beginFt5x06();
    void pollFt5x06(unsigned long now);
 diff --git a/libs/hardware/InputManager/src/InputManager.cpp b/libs/hardware/InputManager/src/InputManager.cpp
-index deb4fddc..e9a8e34b 100644
+index deb4fddc..965c07c7 100644
 --- a/libs/hardware/InputManager/src/InputManager.cpp
 +++ b/libs/hardware/InputManager/src/InputManager.cpp
 @@ -427,6 +427,9 @@ void InputManager::discardBufferedTouch() {
@@ -1385,18 +1389,37 @@ index deb4fddc..e9a8e34b 100644
  bool InputManager::isTouchHeldAt(float& nx, float& ny) const {
  #if FREEINK_CAP_TOUCH
    // Live drag tracking: the latest contact sample (touchUpPoint is refreshed on
-@@ -1225,6 +1251,34 @@ bool InputManager::wasMultiTouchRotation(float& degrees, float& nxCenter, float&
+@@ -1225,6 +1251,53 @@ bool InputManager::wasMultiTouchRotation(float& degrees, float& nxCenter, float&
  #endif
  }
  
-+bool InputManager::isTouchPairHeld(float& nxFirst, float& nyFirst, float& nxSecond, float& nySecond) const {
 +#if FREEINK_TOUCH_CST816S && FREEINK_DEVICE_METALIO_EINK4_PLUS
++bool InputManager::plusPairPoints(const TouchPoint (&points)[2], float& nxFirst, float& nyFirst, float& nxSecond,
++                                  float& nySecond) const {
 +  if (!plusPairHeld || touchSuppressed) return false;
-+  const TouchPoint& first = plusPairStart[plusPairFirst];
-+  const TouchPoint& second = plusPairStart[1 - plusPairFirst];
++  const TouchPoint& first = points[plusPairFirst];
++  const TouchPoint& second = points[1 - plusPairFirst];
 +  normalizeTouchPoint(first.x, first.y, nxFirst, nyFirst);
 +  normalizeTouchPoint(second.x, second.y, nxSecond, nySecond);
 +  return true;
++}
++#endif
++
++bool InputManager::isTouchPairHeld(float& nxFirst, float& nyFirst, float& nxSecond, float& nySecond) const {
++#if FREEINK_TOUCH_CST816S && FREEINK_DEVICE_METALIO_EINK4_PLUS
++  return plusPairPoints(plusPairStart, nxFirst, nyFirst, nxSecond, nySecond);
++#else
++  (void)nxFirst;
++  (void)nyFirst;
++  (void)nxSecond;
++  (void)nySecond;
++  return false;
++#endif
++}
++
++bool InputManager::touchPairAt(float& nxFirst, float& nyFirst, float& nxSecond, float& nySecond) const {
++#if FREEINK_TOUCH_CST816S && FREEINK_DEVICE_METALIO_EINK4_PLUS
++  return plusPairPoints(plusPairLast, nxFirst, nyFirst, nxSecond, nySecond);
 +#else
 +  (void)nxFirst;
 +  (void)nyFirst;
@@ -1420,7 +1443,7 @@ index deb4fddc..e9a8e34b 100644
  bool InputManager::wasMultiTouchPinch(float& scale, float& nxCenter, float& nyCenter, unsigned long& durationMs) const {
  #if FREEINK_CAP_TOUCH
    if (!multiTouchPinchEvent || touchSuppressed) return false;
-@@ -2052,8 +2106,8 @@ void InputManager::beginCst816s() {
+@@ -2052,8 +2125,8 @@ void InputManager::beginCst816s() {
    if (!Wire.begin(t.sda, t.scl, 400000)) return;
    Wire.setTimeOut(10);
  #if FREEINK_DEVICE_METALIO_EINK4_PLUS
@@ -1431,7 +1454,7 @@ index deb4fddc..e9a8e34b 100644
  #endif
    cstVirtualButtons = 0;
    cstInterrupt = false;
-@@ -2064,7 +2118,21 @@ void InputManager::beginCst816s() {
+@@ -2064,7 +2137,21 @@ void InputManager::beginCst816s() {
    touchDataEnabled = true;
  }
  
@@ -1453,7 +1476,7 @@ index deb4fddc..e9a8e34b 100644
    if (static_cast<int32_t>(now - touchReadAt) < 0) return;
    touchReadAt = now + TOUCH_SAMPLE_DELAY_MS;
    cstInterrupt = false;
-@@ -2074,6 +2142,95 @@ void InputManager::pollCst816s(const unsigned long now) {
+@@ -2074,6 +2161,95 @@ void InputManager::pollCst816s(const unsigned long now) {
    processCst816s(now, data, ok);
  }
  
@@ -1549,7 +1572,7 @@ index deb4fddc..e9a8e34b 100644
  void InputManager::processCst816s(const unsigned long now, const uint8_t* data, const bool ok) {
    const auto& t = BoardConfig::ACTIVE.touch;
    const bool active = touchPressed || touchHomeKeyDown || cstVirtualButtons;
-@@ -2105,6 +2262,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2105,6 +2281,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
        if (BoardConfig::isMetalioEInk4Plus()) {
          float sx, sy, ex, ey;
          plusSwipeAwaitingLift = wasSwipe(sx, sy, ex, ey);
@@ -1557,7 +1580,7 @@ index deb4fddc..e9a8e34b 100644
        }
  #endif
      }
-@@ -2114,6 +2272,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2114,6 +2291,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
    if (!(data[0] & 0x0F)) {
  #if FREEINK_DEVICE_METALIO_EINK4_PLUS
      plusSwipeAwaitingLift = false;
@@ -1565,7 +1588,7 @@ index deb4fddc..e9a8e34b 100644
  #endif
      release();
      return;
-@@ -2132,6 +2291,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2132,6 +2310,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
      // A lift, fresh DOWN, or different contact starts normal routing again.
      plusSwipeAwaitingLift = false;
    }
