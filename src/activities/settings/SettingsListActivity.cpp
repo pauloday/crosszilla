@@ -256,6 +256,6 @@ void SettingsListActivity::drawChrome() {
   const auto& metrics = UITheme::getMetrics();
   GUI.drawLibraryHeader(renderer,
                         Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)},
-                        /*divider=*/false, navstrip::Place::Settings, headerHits_);
+                        /*divider=*/false, navstrip::Place::Settings, headerHits_, /*battery=*/true);
   quick_.draw();
 }

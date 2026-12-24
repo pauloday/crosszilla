@@ -411,7 +411,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
     dimTop = quickTop + (quick ? QuickSettings::menuHeight(r, room) : 0) + rule;
     readerPaper(r, ::Rect(0, 0, W, dimTop));
     themeDottedHLine(r, 0, dimTop - rule, W, rule);
-    const StripRow row = stripRow(r, sheet_.here);
+    const StripRow row = stripRow(r, sheet_.here, /*withMessage=*/true, /*battery=*/quick);
     if (quick) {
       quick_.setMenuPlace(quickTop, room);
       quick_.draw();

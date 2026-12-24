@@ -224,7 +224,7 @@ class Theme {
   // message replaces the clock, and its font.
   Rect statusLineSlot(const GfxRenderer& renderer) const;
   int statusLineFont() const;
-  void drawHeaderStatusRow(const GfxRenderer& renderer) const;
+  void drawHeaderStatusRow(const GfxRenderer& renderer, bool battery = false) const;
 
   // The battery, light switches and sliders, and what uses the radio ("control center"); QuickSettings runs the actions.
   struct ControlCenterSpec {
@@ -235,7 +235,7 @@ class Theme {
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
-    Rect bulb, toggle[2], both, invert, battery;  // the button for both lies between the two lights
+    Rect bulb, toggle[2], both, invert;  // the button for both lies between the two lights
     Rect minus[2], track[2], plus[2];
     Rect radio, radioOff;  // the line, and the X in it
   };
@@ -369,7 +369,7 @@ class Theme {
   int libraryHeaderHeight(const GfxRenderer& renderer) const;
   // `title` may be null and is left out where it does not fit. `divider`: the line under the title row. `here` is the strip icon of this screen.
   void drawLibraryHeader(const GfxRenderer& renderer, Rect rect, bool divider, navstrip::Place here,
-                         LibraryHeaderLayout& layout) const;
+                         LibraryHeaderLayout& layout, bool battery = false) const;
   // Height of the bottom band drawSegmentedFooter fills (the SegmentedHeaderSpec
   // title is ignored; labels, count, selected and focused are used).
   int segmentedFooterHeight(const GfxRenderer& renderer) const;
@@ -521,13 +521,14 @@ struct StripRow {
 int stripRowTop(const GfxRenderer& r);
 int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 // `withMessage`: draws the status line message, which takes the place of what it covers while it lasts.
-StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage = true);
+// `battery`: with its percentage inside, in the row under the last icon and part of its cell.
+StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage = true, bool battery = false);
+// The middle of an icon of the strip, and the left side of its column. The row of the lights has the same columns.
+int stripIconX(const GfxRenderer& r, int column);
+int stripColumnX(const GfxRenderer& r, int column);
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
-// The battery with its percentage inside, at the right of the row that starts at `top`: the one under the icon strip, so that it
-// has the same place on every screen.
-void themeBattery(const GfxRenderer& r, int top);
-int themeBatteryWidth(const GfxRenderer& r);  // without the bolt that is before it while it charges
+int themeBatteryLeft(const GfxRenderer& r);  // without the bolt that is before it while it charges
 int footLineHeight();  // one line of text at the foot of the screen
 // `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
 int menuFootHeight(const GfxRenderer& r, const std::string& title);
