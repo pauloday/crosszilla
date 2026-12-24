@@ -6,7 +6,7 @@ The firmware reopens the book, map, article, or audio screen that was last activ
 
 Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag draws a dotted circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
 
-In the wiki, the lower-right button searches. Physical buttons can be reassigned under Tools > Controls.
+In the wiki, the lower-right button searches. Physical buttons can be reassigned under Tools > Controls. The two keys right of Home are Left and Right there, each with its own tap, double tap, and long press.
 
 ## Books
 

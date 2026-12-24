@@ -19,6 +19,7 @@ enum class HomeButtonAction : uint8_t {
   FileBrowser,
   PlayPause,
   BookOrPage,  // reading: the next page; anywhere else: open the book
+  PreviousPage,
   Count
 };
 
