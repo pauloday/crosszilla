@@ -219,7 +219,7 @@ class Theme {
     int bookPage = 0;
     int bookPageCount = 0;  // 0 = unknown
   };
-  // The status bar at the foot of the book's menu, an info line, always with the battery, above the title. A long
+  // The status bar at the foot of the book's menu, an info line above the title. A long
   // title takes more lines. Returns the height; without `draw` it only measures.
   int menuStatusBar(const GfxRenderer& renderer, float bookProgress, int currentPage, int pageCount,
                     const std::string& title, bool pageCountEstimated, const StatusBarExtras& extras, bool draw) const;
@@ -232,7 +232,7 @@ class Theme {
   int statusLineFont() const;
   void drawHeaderStatusRow(const GfxRenderer& renderer) const;
 
-  // The light sliders and quick tiles ("control center"); QuickSettings runs the actions.
+  // The battery, light switches and sliders, and quick tiles ("control center"); QuickSettings runs the actions.
   // Tiles left to right; Bluetooth is last and optional. CC_TILES is the count.
   enum ControlCenterTile {
     CC_TILE_WIFI,
@@ -242,20 +242,19 @@ class Theme {
   };
   struct ControlCenterSpec {
     int top = -1;             // where it starts, -1 = under the icon strip
-    bool brightness = false;  // brightness row
-    bool warmth = false;      // warmth row, below brightness
-    bool lamp = false;        // lamp button after the brightness row
+    bool switches = false;    // row with the battery and the switches of the lights
+    bool slider[2] = {};      // of the cool and the warm light
     int tileCount = 0;        // 0 = no quick tiles
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
-    Rect minus[2], track[2], plus[2], toggle[2];
+    Rect battery, toggle[2];
+    Rect minus[2], track[2], plus[2];
     Rect tile[CC_TILES];
   };
   struct ControlCenterState {
     int percent[2] = {0, 0};
-    bool toggleOn[2] = {false, false};
-    bool autoWarmth = false;  // the warmth row follows the schedule: shown disabled, takes no input
+    bool on[2] = {false, false};
     bool tileOn[CC_TILES] = {};
   };
   void layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
@@ -539,12 +538,13 @@ int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage = true);
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
+// The battery icon and percentage, centred in `rc`.
+void themeBattery(const GfxRenderer& r, const Rect& rc);
 int footLineHeight();  // one line of text at the foot of the screen
-// The battery above `title`, which may be empty, where the book's menu has its status bar. A long title takes more
-// lines.
+// `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
 int menuFootHeight(const GfxRenderer& r, const std::string& title);
 void menuFoot(const GfxRenderer& r, int top, const std::string& title);
-// The title of a text, `right` at the other end, over a progress bar. In a menu the battery, `percent` and `right` have
+// The title of a text, `right` at the other end, over a progress bar. In a menu `percent` and `right` have
 // a line of their own above the title, and `sub` is below it. A long title takes more lines.
 struct TitleFoot {
   std::string title;

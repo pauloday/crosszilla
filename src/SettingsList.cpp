@@ -220,10 +220,12 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
 
   // Frontlight quick-panel state: the swipe panel owns it on the device, and
   // its category is a web group only, so the device Settings screen leaves it out.
-  emit(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::frontlightBrightness, {0, 100, 5},
-                          "frontlightBrightness", StrId::STR_FRONTLIGHT));
-  emit(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::frontlightWarmth, {0, 100, 5}, "frontlightWarmth",
+  emit(SettingInfo::Value(StrId::STR_COOL, &CrossPointSettings::frontlightCool, {1, 100, 1}, "frontlightCool",
                           StrId::STR_FRONTLIGHT));
+  emit(SettingInfo::Value(StrId::STR_WARM, &CrossPointSettings::frontlightWarm, {1, 100, 1}, "frontlightWarm",
+                          StrId::STR_FRONTLIGHT));
+  emit(SettingInfo::Toggle(StrId::STR_COOL, &CrossPointSettings::frontlightCoolOn, "frontlightCoolOn"));
+  emit(SettingInfo::Toggle(StrId::STR_WARM, &CrossPointSettings::frontlightWarmOn, "frontlightWarmOn"));
   // Auto warmth: persisted and web-exposed; its device rows live on the Display > Auto warmth screen.
   emit(SettingInfo::Toggle(StrId::STR_AUTO_WARMTH_ENABLE, &CrossPointSettings::autoWarmthEnabled, "autoWarmthEnabled"));
   emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_DAY_LEVEL, &CrossPointSettings::autoWarmthDayLevel, {0, 100, 10},

@@ -690,10 +690,7 @@ Theme::ControlCenterLayout OfflineMapActivity::zoomBar() const {
   int top = 0, right = 0, bottom = 0, left = 0;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   Theme::ControlCenterSpec spec;
-  spec.brightness = true;
-  spec.warmth = false;
-  spec.lamp = false;
-  spec.tileCount = 0;
+  spec.slider[0] = true;
   spec.top = renderer.getScreenHeight() - std::max(0, bottom) - designToLogical(renderer, ZOOM_BAR);
   Theme::ControlCenterLayout layout;
   GUI.layoutControlCenter(renderer, spec, layout);

@@ -281,11 +281,10 @@ inline bool isHiddenOnDevice(const SettingInfo& s) {
     // The frontlight is found by an I2C probe in Frontlight.begin().
     case StrId::STR_RESTORE_LIGHT_ON_WAKE:
       return !Frontlight.present();
-    case StrId::STR_BRIGHTNESS:
+    case StrId::STR_COOL:
+    case StrId::STR_WARM:
     case StrId::STR_FRONTLIGHT:
       return !Frontlight.present();
-    case StrId::STR_WARMTH:
-      return !Frontlight.present() || !Frontlight.hasColorTemperature();
     // Tilt page turn needs an IMU with a gyroscope. A failed probe on one boot
     // must not drop the saved value.
     case StrId::STR_TILT_PAGE_TURN:

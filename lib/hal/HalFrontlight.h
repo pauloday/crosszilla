@@ -2,32 +2,44 @@
 
 #include <FrontlightManager.h>
 
-// Thin firmware HAL over the SDK frontlight manager. It is inert on boards
-// without a frontlight, so callers do not need board-specific conditionals.
+// The two lights of the reader, a cool and a warm one, over the SDK frontlight manager. Each has its own brightness
+// and switch. It is inert on boards without a frontlight, so callers do not need board-specific conditionals.
 class HalFrontlight {
  public:
+  enum Tone : uint8_t { COOL, WARM, TONES };
+  // What shines when the light is on: at least one of the two.
+  struct Tones {
+    uint8_t percent[TONES];  // 1-100, kept for a tone that is off
+    bool on[TONES];
+    // The colour: 0 = cool only, 50 = both alike, 100 = warm only.
+    uint8_t warmth() const;
+    // The same brightness at another colour.
+    Tones atWarmth(uint8_t warmPercent) const;
+  };
+
   static HalFrontlight& getInstance() { return instance; }
 
-  void begin(uint8_t brightness, uint8_t warmth, bool on);
+  void begin(const Tones& tones, bool on);
 
   bool present() const { return manager.present(); }
-  bool hasColorTemperature() const { return manager.hasColorTemperature(); }
 
-  void setBrightness(uint8_t percent);
-  void setWarmth(uint8_t warmPercent);
+  void setTones(const Tones& tones);
+  void setPercent(Tone tone, int percent);
+  // Turning one on turns the light on; turning the last one off turns it off.
+  void setToneOn(Tone tone, bool on);
+  // On brings back what was on before.
   void setOn(bool on);
 
-  uint8_t brightness() const { return lastBrightness; }
-  uint8_t warmth() const { return manager.colorTemperature(); }
+  const Tones& tones() const { return selected; }
+  bool isToneOn(Tone tone) const { return lit && selected.on[tone]; }
   bool isOn() const { return lit; }
 
  private:
   HalFrontlight() = default;
+  void apply();
 
   FrontlightManager manager;
-  // The SDK represents off as brightness 0. Keep the selected brightness so
-  // toggling back on restores it.
-  uint8_t lastBrightness = 60;
+  Tones selected{{30, 60}, {true, true}};
   bool lit = false;
 
   static HalFrontlight instance;
