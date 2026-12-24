@@ -48,6 +48,7 @@ struct Saved {
 constexpr int MAX_TARGETS = 32;
 struct Targets {
   Rect rect[MAX_TARGETS];
+  Rect marked[MAX_TARGETS];  // where the corners go
   int count = 0;
   uint32_t page = 0;
 } targets;
@@ -58,6 +59,14 @@ bool sameRect(const Rect& a, const Rect& b) {
 
 bool contains(const Rect& r, const int x, const int y) {
   return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+}
+
+// Where the corners of the control at `rect` go.
+Rect markedPart(const Rect& rect) {
+  for (int i = 0; i < targets.count; ++i) {
+    if (sameRect(targets.rect[i], rect)) return targets.marked[i];
+  }
+  return rect;
 }
 
 // Freed when it is put back: a press lasts a moment, and a wide control takes up to 100 KB. Without the memory the
@@ -105,7 +114,8 @@ bool isDark(const GfxRenderer& renderer, const Rect& rect) {
 
 // Under the render lock. Saves what the control looks like, then draws a dot inside each of its corners, and right angles
 // around the dots once it is `acting`: black, or white on a black control.
-void mark(const GfxRenderer& renderer, const Rect& rect, const bool acting) {
+void mark(const GfxRenderer& renderer, const Rect& control, const bool acting) {
+  const Rect rect = markedPart(control);
   const auto clip = renderer.getClipRect();
   renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
   savePage(renderer, rect);
@@ -245,15 +255,20 @@ void redrawn(const GfxRenderer& renderer, const Rect& rect) {
   mark(renderer, rect, shownActing);
 }
 
-void target(const GfxRenderer& renderer, const Rect& rect) {
+void target(const GfxRenderer& renderer, const Rect& rect) { target(renderer, rect, rect); }
+
+void target(const GfxRenderer& renderer, const Rect& rect, const Rect& marked) {
   if (rect.width <= 0 || rect.height <= 0) return;
   if (targets.page != renderer.inkResetCount()) clearTargets();
   targets.page = renderer.inkResetCount();
-  redrawn(renderer, rect);
-  for (int i = 0; i < targets.count; ++i) {
-    if (sameRect(targets.rect[i], rect)) return;
+  int i = 0;
+  while (i < targets.count && !sameRect(targets.rect[i], rect)) ++i;
+  if (i < MAX_TARGETS) {
+    targets.rect[i] = rect;
+    targets.marked[i] = marked;
+    targets.count = std::max(targets.count, i + 1);
   }
-  if (targets.count < MAX_TARGETS) targets.rect[targets.count++] = rect;
+  redrawn(renderer, rect);
 }
 
 void clearTargets() { targets.count = 0; }

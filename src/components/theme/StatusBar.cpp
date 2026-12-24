@@ -239,6 +239,13 @@ int pageTitle(const GfxRenderer& r, const int top, const std::string& title, con
 }
 }  // namespace
 
+namespace {
+// Between a title at the bottom of a screen and what is above it.
+void footSeparator(const GfxRenderer& r, const int footTop) {
+  themeDottedHLine(r, 0, footTop, r.getScreenWidth(), designToLogical(r, 1));
+}
+}  // namespace
+
 int footLineHeight() { return PAD + ROW + PAD; }
 
 int menuFootHeight(const GfxRenderer& r, const std::string& title) {
@@ -247,6 +254,8 @@ int menuFootHeight(const GfxRenderer& r, const std::string& title) {
 }
 
 void menuFoot(const GfxRenderer& r, const int footTop, const std::string& title) {
+  if (title.empty()) return;
+  footSeparator(r, footTop);
   titleBlock(r, footSpan(r), footTop + PAD, 0, title, BOLD, /*draw=*/true);
 }
 
@@ -263,6 +272,7 @@ void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& fo
   const int thickness = barThickness(foot.inMenu ? MENU_BAR : PAGE_BAR);
   const int barY = footTop + titleFootHeight(r, foot) - PAD - thickness;
   if (foot.inMenu) {
+    footSeparator(r, footTop);
     const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
     const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
     const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
@@ -391,6 +401,7 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
   const int titleGap = titleHeight > 0 ? FOOT_LINE_GAP : 0;
   const int height = PAD + clockHeight + titleHeight + titleGap + ROW + PAD;
   if (!draw) return height;
+  footSeparator(renderer, renderer.getScreenHeight() - height);
 
   // Measured from the glass edge: the board's bottom inset would lift it above the design's 8 px padding.
   const int rowY = renderer.getScreenHeight() - PAD - ROW;
@@ -509,7 +520,7 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
     if (withBattery) batteryLabel(r, themeBatteryLeft(r) + batteryWidth(r), height + D(ROW_UNDER_STRIP) / 2);
     if (place == here) placeDot(r, middle);
     row.place[i] = cell;
-    inputfeedback::target(r, cell);
+    inputfeedback::target(r, cell, Rect(cell.x, cell.y, cell.width, height));
   }
 
   const int slotTop = stripRowTop(r);
