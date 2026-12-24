@@ -40,6 +40,8 @@ class HalGPIO {
   // hardware (the power key or a button GPIO), without going through the debounced state.
   // Cheap enough to call every few ms.
   bool rawInputActive();
+  // Any finger on the screen, also one whose gestures are ignored.
+  bool isTouchDown() const { return inputMgr.isTouchPressed(); }
   // True once since the last call if the touch controller signalled a report
   // (GT911 INT edge). Lets an idle wait end on a touch as it does on a button.
   bool hasTouch() const;

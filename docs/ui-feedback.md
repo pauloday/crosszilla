@@ -30,6 +30,7 @@ colors were changed after a device test and have to be looked at again.
   level and takes 11 phases; only level 3 is exact, and takes 17.
 - A frame that found the panel without power is drawn again as it was, not as a clear of the whole screen. The processor
   goes back to full speed before the panel's power comes up (`loop()`): a clock change in between can break the power-up.
+  It stays at full speed while a finger is down, however long, because the panel cannot be fed at the low one.
 - FreeInkUI controls get this from `UiAppHost`. Everything else registers its rect with `inputfeedback::target()` while
   it draws, after drawing the control: the icon strip, header buttons, segments and breadcrumbs, the library, wide list buttons, the keyboard's
   header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
