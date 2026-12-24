@@ -518,8 +518,8 @@ void themeCell(const GfxRenderer& r, const Rect& rc);
 // Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
 // icon or text in it (`contentWidth`).
 void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
-// A slider's track (ControlCenter.cpp): a black bar at `permille` (0..1000), over `left` and `right` in ink at the
-// track's ends. The text under the bar is white.
+// A slider's track (ControlCenter.cpp): a line, with a round-ended black handle at `permille` (0..1000) that has a hole
+// near each end. `left` and `right` are in ink at the track's ends, white where the handle covers them.
 void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
 // The top row of the screens with the icon strip, in place of the status bar (StatusBar.cpp): a grid with one cell
 // for each place.

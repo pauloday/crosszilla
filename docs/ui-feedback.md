@@ -14,8 +14,9 @@ colors were changed after a device test and have to be looked at again.
 
 ### Interaction feedback
 
-- The gray means "the input was received and is being worked on", not "the finger is down". A control turns gray in its
-  exact touch area when the finger lands, in one quick frame, and stays gray until its action is finished. A white
+- While the finger is on a control, it has a gray outline, 3 design px wide, along the inside of its exact touch area. When
+  the finger lifts and the action starts, the whole area turns gray and stays gray until the action is finished: that
+  means "the input was received and is being worked on". Each of the two is one quick frame. A white
   control turns light gray (level 5) with its text and icon in black, a black one dark gray (level 10) with them in white.
   `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it.
 - The panel redraws as little as it can (`EpdiyDriver.cpp`). A press changes only the pixels of its control
@@ -36,8 +37,8 @@ colors were changed after a device test and have to be looked at again.
   (`themeCell()`) without lines between them. So are the bars of tabs at the bottom of the library, audio, wiki
   and player screens and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
-  (light, font size, margins, volume) have a black bar, 10 design px wide, at their value; the text under it is white
-  (`themeSlider()`).
+  (light, font size, margins, volume) have a thin line with a black handle at their value, 12 design px wide with round
+  ends and a hole near each; the text under it is white (`themeSlider()`).
 - On a portrait screen the icon strip and the light sliders share their columns (`themeColumns()`): 7, one for every
   icon, minus, plus and toggle. On a landscape screen the strip is the same 7 cells and the two sliders stand side by
   side in 12 columns.

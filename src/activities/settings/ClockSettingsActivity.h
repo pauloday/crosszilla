@@ -7,14 +7,14 @@
 #include "ButtonChoiceActivity.h"
 #include "activities/UiListActivity.h"
 
-// Clock configuration under System settings: timezone, 12/24-hour format,
-// home-header display, and manual NTP sync. Only reachable when
+// Clock configuration under System settings: timezone, 12/24-hour format
+// and manual NTP sync. Only reachable when
 // halClock.isAvailable() — SettingsActivity gates the entry.
 class ClockSettingsActivity final : public UiListActivity {
  public:
   explicit ClockSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
-  static constexpr int ITEM_COUNT = 5;
+  static constexpr int ITEM_COUNT = 4;
 
   void onEnter() override;
 
