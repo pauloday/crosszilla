@@ -61,14 +61,13 @@ class UiListActivity : public Activity, protected UiAppHost {
   static void saveNav(const freeink::ui::ListNav& nav, JsonArray out);
   static void restoreNav(freeink::ui::ListNav& nav, JsonArrayConst in);
   // The selection/viewport state the loop, sync, and row dispatch operate on.
-  // Default is the single `nav` member; UiTabListActivity redirects it to the
-  // active tab's per-tab state.
+  // Default is the single `nav` member; subclasses may redirect it.
   virtual freeink::ui::ListNav& activeNav() { return nav; }
-  // Bounds-checked ACTION_ROW dispatch. Default: selection follows the tapped
-  // row, then long-press/activate. UiTabListActivity remaps row -> ring.
+  // Bounds-checked ACTION_ROW dispatch: selection follows the tapped row,
+  // then long-press/activate.
   virtual void onRowAction(const freeink::ui::ActionEvent& event);
   // The button-navigation tail of loop(): press steps the selection, hold
-  // jumps by page. UiTabListActivity replaces it with the ring walk.
+  // jumps by page. Subclasses may override it.
   virtual void navigateButtons();
   // Rows a vertical swipe of `travel` pixels scrolls: the whole rows the
   // finger moved over, at least one and at most a page.
