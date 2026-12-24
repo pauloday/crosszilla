@@ -128,6 +128,8 @@ class OfflineMapActivity final : public Activity {
   Rect detailsButton() const;
   // Logical px from the middle of the map.
   void offsetOf(double mercX, double mercY, const View& view, int& x, int& y) const;
+  // What the map of `other` shows, on the map of `view`.
+  Rect areaOf(const View& other, const View& view) const;
   Rect scaleRect() const;
 
   std::unique_ptr<Engine> engine_;

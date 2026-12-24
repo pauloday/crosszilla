@@ -62,8 +62,9 @@ colors were changed after a device test and have to be looked at again.
   circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
   moment, over the place that was grabbed. All of it is the map inverted, to black and white only, which a quick
   frame can draw; the arrow is a line of dots.
-  Nothing follows the finger. Letting go inside the circle leaves the map where it was. This is `MapDragMark`, separate
-  from the global feedback token.
+  Nothing follows the finger. Letting go inside the circle leaves the map where it was. A pinch has
+  the same circle where each finger landed. After zooming out, in any way, a dotted box shows for a moment what
+  filled the screen before. This is `MapDragMark`, separate from the global feedback token.
 
 ### The rules of a press
 

@@ -544,14 +544,27 @@ void OfflineMapActivity::loop() {
     return;
   }
 
-  if (engine_->drag.expired()) cancelDrag();
+  if (engine_->drag.expired()) {
+    engine_->drag.cancel();  // and not what the finger is doing by now
+    requestUpdate();
+  }
 
   float pinch = 1.0f;
   if (mappedInput.wasPinch(pinch)) {
-    cancelDrag();
     zoomTo(currentView().step + (pinch > 1.0f ? -1 : 1));
+    cancelDrag();  // last: the circles go with the old map, not in a frame of their own
     return;
   }
+  int fingers[4] = {};
+  if (mappedInput.isPinchHeld(fingers[0], fingers[1], fingers[2], fingers[3])) {
+    if (!engine_->drag.pinching()) {
+      cancelDrag();
+      engine_->drag.pinch(fingers[0], fingers[1], fingers[2], fingers[3]);
+      requestUpdate(true);
+    }
+    return;
+  }
+  if (engine_->drag.pinching()) cancelDrag();
   if (mappedInput.wasPressed(MappedInputManager::Button::NavNext)) {
     zoomTo(currentView().step - 1);
     return;
@@ -581,7 +594,6 @@ void OfflineMapActivity::loop() {
     return;
   }
   if (mappedInput.wasScreenTouchPressed(x, y) && contains(track, x, y)) {
-    cancelDrag();
     haptic_feedback::touchAction();
     zooming_ = true;
     zoomX_ = x;
@@ -621,8 +633,10 @@ void OfflineMapActivity::loop() {
   }
 
   if (mappedInput.wasScreenTouchPressed(x, y)) {
-    cancelDrag();
     dragging_ = contains(mapArea(), x, y);
+    if (!dragging_) return;  // on + or -: a box that is still there goes with the next zoom
+    cancelDrag();
+    dragging_ = true;
     dragStartX_ = dragX_ = x;
     dragStartY_ = dragY_ = y;
   } else if (dragging_ && mappedInput.isScreenTouchHeld(x, y)) {
@@ -700,6 +714,17 @@ void OfflineMapActivity::offsetOf(const double mercX, const double mercY, const 
   const auto px = [scale](const double merc) { return static_cast<int>(std::clamp(merc / scale, -10000.0, 10000.0)); };
   x = px(mercX - view.mercX);
   y = -px(mercY - view.mercY);
+}
+
+Rect OfflineMapActivity::areaOf(const View& other, const View& view) const {
+  int x = 0;
+  int y = 0;
+  offsetOf(other.mercX, other.mercY, view, x, y);
+  const Rect area = mapArea();
+  const double scale = mercPerPx(other) / mercPerPx(view);
+  const int width = static_cast<int>(area.width * scale);
+  const int height = static_cast<int>(area.height * scale);
+  return Rect(area.x + (area.width - width) / 2 + x, area.y + (area.height - height) / 2 + y, width, height);
 }
 
 Rect OfflineMapActivity::markerRect(const MapMarker& marker, const View& view) const {
@@ -1131,8 +1156,11 @@ void OfflineMapActivity::render(RenderLock&&) {
       renderer.displayBuffer();  // not a quick one: that leaves the grays under the mark white
       return;
     }
+    const View before = drawnView_;
+    const bool zoomed =
+        view.step != before.step && mapInFrame_ && frameVisit_ == activityManager.visit() && !menu_.isOpen();
     if (!menu_.pageReady(mapStays)) {
-      if (view.step != drawnView_.step && mapInFrame_ && frameVisit_ == activityManager.visit() && !menu_.isOpen()) {
+      if (zoomed) {
         drawZoomBar(view.step);  // at once, as the map takes longer
         renderer.displayBufferQuick();
       }
@@ -1156,6 +1184,10 @@ void OfflineMapActivity::render(RenderLock&&) {
     frameVisit_ = activityManager.visit();
     // The arrow has done its work, and the circle around its end stays for a moment. A drag that began while the map was drawn goes on over the new one.
     mark.finish(arrow);
+    if (zoomed && view.step > before.step) {
+      const Rect old = areaOf(before, view);
+      mark.frame(old.x, old.y, old.x + old.width, old.y + old.height);
+    }
     if (mapInFrame_) mark.draw(renderer);
     menu_.show();
     return;

@@ -62,6 +62,18 @@ class Pen {
     triangle({tipX, backX - uy * side, backX + uy * side}, {tipY, backY + ux * side, backY - ux * side});
   }
 
+  void box(const int left, const int top, const int right, const int bottom) const {
+    const float r = DOT * design_ / 2;
+    const auto side = [&](const float x1, const float y1, const float x2, const float y2) {
+      const int steps = std::max(1, round(std::hypot(x2 - x1, y2 - y1) / (DOT_STEP * design_)));
+      for (int i = 0; i < steps; ++i) disc(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, r);
+    };
+    side(px(left), px(top), px(right), px(top));
+    side(px(right), px(top), px(right), px(bottom));
+    side(px(right), px(bottom), px(left), px(bottom));
+    side(px(left), px(bottom), px(left), px(top));
+  }
+
  private:
   static int round(const float v) { return static_cast<int>(std::lround(v)); }
   float px(const int logical) const { return logical * scale_; }
@@ -120,6 +132,24 @@ bool MapDragMark::release(const GfxRenderer& renderer, const int x, const int y)
   return true;
 }
 
+void MapDragMark::pinch(const int x1, const int y1, const int x2, const int y2) {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  phase_ = Phase::Pinching;
+  if (++drag_ == 0) ++drag_;
+  start_ = {static_cast<int16_t>(x1), static_cast<int16_t>(y1)};
+  end_ = {static_cast<int16_t>(x2), static_cast<int16_t>(y2)};
+}
+
+void MapDragMark::frame(const int left, const int top, const int right, const int bottom) {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  if (phase_ != Phase::None) return;
+  phase_ = Phase::Framed;
+  if (++drag_ == 0) ++drag_;
+  start_ = {static_cast<int16_t>(left), static_cast<int16_t>(top)};
+  end_ = {static_cast<int16_t>(right), static_cast<int16_t>(bottom)};
+  landedAt_ = millis();
+}
+
 void MapDragMark::cancel() {
   const std::lock_guard<std::mutex> lock(mutex_);
   phase_ = Phase::None;
@@ -128,6 +158,11 @@ void MapDragMark::cancel() {
 bool MapDragMark::following() const {
   const std::lock_guard<std::mutex> lock(mutex_);
   return phase_ == Phase::Following;
+}
+
+bool MapDragMark::pinching() const {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  return phase_ == Phase::Pinching;
 }
 
 bool MapDragMark::wanted() const {
@@ -145,14 +180,14 @@ void MapDragMark::finish(const uint32_t drag) {
   if (phase_ == Phase::Released && drag_ == drag) {
     phase_ = Phase::Landed;
     landedAt_ = millis();
-  } else if (phase_ == Phase::Landed) {
+  } else if (phase_ == Phase::Landed || phase_ == Phase::Framed) {
     phase_ = Phase::None;  // the map changed once more, for another reason
   }
 }
 
 bool MapDragMark::expired() const {
   const std::lock_guard<std::mutex> lock(mutex_);
-  return phase_ == Phase::Landed && millis() - landedAt_ >= LANDED_MS;
+  return (phase_ == Phase::Landed || phase_ == Phase::Framed) && millis() - landedAt_ >= LANDED_MS;
 }
 
 bool MapDragMark::draw(GfxRenderer& renderer) {
@@ -167,6 +202,10 @@ bool MapDragMark::draw(GfxRenderer& renderer) {
   drawnPhase_ = phase_;
 
   const Pen pen(renderer);
+  if (phase_ == Phase::Framed) {
+    pen.box(start_.x, start_.y, end_.x, end_.y);
+    return true;
+  }
   if (phase_ != Phase::Landed) pen.circle(start_.x, start_.y);
   if (phase_ != Phase::Following) pen.circle(end_.x, end_.y);
   if (phase_ == Phase::Released) pen.arrow(start_.x, start_.y, end_.x, end_.y);
