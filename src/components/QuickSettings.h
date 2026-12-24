@@ -52,6 +52,7 @@ class QuickSettings {
   // `menuTop`: -1 = under the icon strip, with the tiles.
   static Theme::ControlCenterSpec parts(int menuTop);
   Theme::ControlCenterSpec spec() const { return parts(menuTop_); }
+  static int percent(int slider);  // as the slider shows it
   void set(int slider, int percent);
   Result tapped(int x, int y);
   Result runTile(int tile);

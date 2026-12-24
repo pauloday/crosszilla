@@ -278,15 +278,18 @@ bool AudioPlayerActivity::dragVolume() {
     RenderLock lock(*this);
     track = hits_.track;
   }
+  auto& player = audio::Player::get();
   if (landed) {
     if (!audioui::contains(track, x, y)) return false;
     draggingVolume_ = true;
     haptic_feedback::touchAction();
-    dragline::begin(renderer, x, y);
+    audio::NowPlaying np;
+    player.snapshot(np);
+    dragline::begin(renderer, track, np.volume * 10);
   }
-  auto& player = audio::Player::get();
   const int volume = std::clamp((x - track.x) * 100 / std::max(1, track.width), 0, 100);
   if (volume != player.volume()) player.setVolume(volume);
+  dragline::moveTo(volume * 10);
   return true;
 }
 

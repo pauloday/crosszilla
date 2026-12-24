@@ -4053,6 +4053,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       slider.label = std::to_string(readerSizeLabel(sizes.front())) + "pt";
       slider.value = std::to_string(readerSizeLabel(sizes.back())) + "pt";
       slider.level = last > 0 ? idx * 1000 / last : 0;
+      slider.steps = last;
       break;
     }
 
@@ -4165,6 +4166,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       slider.value = std::to_string(kMarginMax);
       const int v = std::clamp(static_cast<int>(SETTINGS.screenMargin), kMarginMin, kMarginMax);
       slider.level = (v - kMarginMin) * 1000 / (kMarginMax - kMarginMin);
+      slider.steps = kMarginSteps;
       break;
     }
 

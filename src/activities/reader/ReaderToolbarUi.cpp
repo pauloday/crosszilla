@@ -85,7 +85,14 @@ ReaderToolbarUi::Routed ReaderToolbarUi::route(const MappedInputManager& input) 
   out.id = pendingId_;
   out.permille = pendingPermille_;
   out.released = touch.snap.touchReleased;
-  if (out.permille >= 0 && touch.snap.touchHeld) dragline::begin(gfx_, touch.snap.touchX, touch.snap.touchY);
+  if (out.permille >= 0 && touch.snap.touchHeld) {
+    const Item& slider = sheet_.items[pendingItem_];
+    ::Rect minus, track, plus;
+    readerSliderRects(gfx_, asRect(slider.rect), minus, track, plus);
+    dragline::begin(gfx_, track, slider.level);
+    const int steps = std::max(1, slider.steps);
+    dragline::moveTo((out.permille * steps + 500) / 1000 * 1000 / steps);
+  }
   pendingId_ = 0;
   pendingPermille_ = -1;
   return out;
@@ -143,6 +150,7 @@ void ReaderToolbarUi::onAction(const fui::ActionEvent& event, void* user) {
       if (part == 2) {
         self->pendingId_ = item.id3;
         self->pendingPermille_ = event.dragPermille;
+        self->pendingItem_ = index;
       } else {
         self->pendingId_ = part == 1 ? item.id2 : item.id;
       }
