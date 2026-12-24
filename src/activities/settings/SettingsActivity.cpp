@@ -425,7 +425,7 @@ void SettingsActivity::drawChrome() {
     UiListActivity::drawChrome();
     return;
   }
-  const uint8_t warmth = Frontlight.warmth();
+  const uint8_t warmth = Frontlight.tones().warmth();
   shownWarmth_ = warmth;
   char value[8];
   snprintf(value, sizeof(value), "%u%%", warmth);
@@ -436,7 +436,7 @@ void SettingsActivity::drawChrome() {
 
 bool SettingsActivity::handleCustomInput() {
   if (group == SettingsGroup::AutoWarmth) {
-    const uint8_t warmth = Frontlight.warmth();
+    const uint8_t warmth = Frontlight.tones().warmth();
     if (shownWarmth_.exchange(warmth) != warmth) requestUpdate();
   }
   return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
@@ -980,7 +980,7 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       autowarmth::formatHour(SETTINGS.autoWarmthStartHour, from, sizeof(from));
       autowarmth::formatHour(SETTINGS.autoWarmthPeakHour, to, sizeof(to));
       // The warmth the light is at now, which the schedule moves, not the saved one.
-      snprintf(buf, sizeof(buf), "%s \xe2\x80\x93 %s, %d%%", from, to, Frontlight.warmth());  // en dash
+      snprintf(buf, sizeof(buf), "%s \xe2\x80\x93 %s, %d%%", from, to, Frontlight.tones().warmth());  // en dash
       return buf;
     }
     case SettingAction::Language:

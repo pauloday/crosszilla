@@ -71,7 +71,7 @@ class OfflineMapActivity final : public Activity {
   };
 
   Rect mapArea() const;  // logical, above the zoom bar
-  Theme::ControlCenterLayout zoomBar() const;  // laid out as the brightness slider
+  Theme::ControlCenterLayout zoomBar() const;  // laid out as the slider of a light
   Rect toPanel(const Rect& rect) const;
   View currentView() const;
   void moveTo(const View& view);

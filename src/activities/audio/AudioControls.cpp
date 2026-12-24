@@ -171,14 +171,17 @@ bool VolumeDrag::update(const GfxRenderer& r, const MappedInputManager& input, c
     held_ = false;
     return true;
   }
+  auto& player = audio::Player::get();
   if (!held_) {
     if (!input.wasScreenTouchPressed(x, y) || !audioui::contains(track, x, y)) return false;
     held_ = true;
     haptic_feedback::touchAction();
-    dragline::begin(r, x, y);
+    audio::NowPlaying np;
+    player.snapshot(np);
+    dragline::begin(r, track, np.volume * 10);
   }
-  auto& player = audio::Player::get();
   const int volume = std::clamp((x - track.x) * 100 / std::max(1, track.width), 0, 100);
   if (volume != player.volume()) player.setVolume(volume);
+  dragline::moveTo(volume * 10);
   return true;
 }

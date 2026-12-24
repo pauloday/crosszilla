@@ -421,19 +421,21 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t tapTargets = TAP_TARGETS_COLUMNS;
   // Frontlight quick-panel state. Category-less SettingsList entries persist
   // these without adding them to the regular Settings screen.
-  uint8_t frontlightBrightness = 60;
-  uint8_t frontlightWarmth = 75;  // 0 = cool .. 100 = warm; users found 50 too cool on the Plus
+  uint8_t frontlightCool = 30;  // brightness of the cool light, 1-100
+  uint8_t frontlightWarm = 60;  // and of the warm one
+  uint8_t frontlightCoolOn = 1;  // which of them shine when the light is on
+  uint8_t frontlightWarmOn = 1;
   uint8_t frontlightOn = 0;
   // Auto warmth (Settings > Display > Auto warmth, src/util/AutoWarmth.h): the warmth follows the
-  // clock. Hours are 0-23 local time; levels 0-100 like frontlightWarmth.
+  // clock. Hours are 0-23 local time; levels 0 = cool .. 100 = warm.
   uint8_t autoWarmthEnabled = 0;
   uint8_t autoWarmthDayLevel = 25;    // from the reset time until the transition starts
   uint8_t autoWarmthStartHour = 18;   // the warmth starts rising
   uint8_t autoWarmthPeakHour = 22;    // the peak level is reached
   uint8_t autoWarmthPeakLevel = 100;  // held until the reset time
   uint8_t autoWarmthResetHour = 6;    // back to the day level
-  // Restore the saved on/off state after a normal boot or wake. Brightness and
-  // warmth are always remembered even when this is disabled.
+  // Restore the saved on/off state after a normal boot or wake. The lights' brightness
+  // is always remembered even when this is disabled.
   uint8_t frontlightRestoreOnWake = 1;
   // Language setting (Language enum index, default 0 = EN)
   uint8_t language = 0;

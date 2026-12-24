@@ -61,6 +61,9 @@ constexpr int DRAG_MIN = 19;  // logical px, 28 on the panel: from here on the f
 enum Tile { TILE_AREAS, TILE_MARKERS, TILE_ADD_MARKER, TILE_COUNT };
 enum DetailRow { ROW_TEXT, ROW_RENAME, ROW_DELETE };
 
+// Where the zoom slider has a level: the closest is at the right.
+int zoomPermille(const int step) { return (MapZoom::COUNT - 1 - step) * 1000 / (MapZoom::COUNT - 1); }
+
 bool contains(const Rect& r, const int x, const int y) {
   return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 }
@@ -584,19 +587,21 @@ void OfflineMapActivity::loop() {
   const Theme::ControlCenterLayout bar = zoomBar();
   const Rect& track = bar.track[0];
   if (zooming_) {
-    if (mappedInput.isScreenTouchHeld(x, y)) {
-      zoomX_ = x;
+    const bool held = mappedInput.isScreenTouchHeld(x, y);
+    if (held) zoomX_ = x;
+    constexpr int LAST = MapZoom::COUNT - 1;  // closest is at the right
+    const int step = std::clamp(LAST - ((zoomX_ - track.x) * LAST + track.width / 2) / track.width, 0, LAST);
+    if (held) {
+      dragline::moveTo(zoomPermille(step));
       return;
     }
-    // The map is drawn once, when the finger lifts. Closest is at the right.
+    // The map is drawn once, when the finger lifts.
     zooming_ = false;
-    constexpr int LAST = MapZoom::COUNT - 1;
-    const int step = std::clamp(LAST - ((zoomX_ - track.x) * LAST + track.width / 2) / track.width, 0, LAST);
     zoomDragged_ = dragline::shown();
     if (step != currentView().step) {
       zoomTo(step);
     } else if (zoomDragged_) {
-      requestUpdate();  // takes the arrow away
+      requestUpdate();  // the line is dotted again
     }
     return;
   }
@@ -604,7 +609,7 @@ void OfflineMapActivity::loop() {
     haptic_feedback::touchAction();
     zooming_ = true;
     zoomX_ = x;
-    dragline::begin(renderer, x, y);
+    dragline::begin(renderer, themeSliderTrack(renderer, track), zoomPermille(currentView().step));
     return;
   }
   // A short drag that already has its mark is no longer a tap.
@@ -685,10 +690,7 @@ Theme::ControlCenterLayout OfflineMapActivity::zoomBar() const {
   int top = 0, right = 0, bottom = 0, left = 0;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   Theme::ControlCenterSpec spec;
-  spec.brightness = true;
-  spec.warmth = false;
-  spec.lamp = false;
-  spec.tileCount = 0;
+  spec.slider[0] = true;
   spec.top = renderer.getScreenHeight() - std::max(0, bottom) - designToLogical(renderer, ZOOM_BAR);
   Theme::ControlCenterLayout layout;
   GUI.layoutControlCenter(renderer, spec, layout);
@@ -1120,10 +1122,9 @@ void OfflineMapActivity::drawZoomBar(const int step) const {
   };
   sign(icon_cc_minus, bar.minus[0]);
   sign(icon_cc_plus, bar.plus[0]);
-  const int inset = designToLogical(renderer, 2);
-  constexpr int LAST = MapZoom::COUNT - 1;
-  themeSlider(renderer, Rect(track.x, track.y + inset, track.width, track.height - 2 * inset), UI_10_FONT_ID,
-              tr(STR_ZOOM), "", (LAST - step) * 1000 / LAST);
+  char percent[8];
+  snprintf(percent, sizeof(percent), "%d%%", zoomPermille(step) / 10);
+  themeSlider(renderer, themeSliderTrack(renderer, track), UI_10_FONT_ID, tr(STR_ZOOM), percent, zoomPermille(step));
 }
 
 void OfflineMapActivity::drawScale(const View& view) const {
@@ -1169,7 +1170,7 @@ void OfflineMapActivity::render(RenderLock&&) {
     const bool zoomed =
         view.step != before.step && mapInFrame_ && frameVisit_ == activityManager.visit() && !menu_.isOpen();
     if (!menu_.pageReady(mapStays)) {
-      if (zoomed && !dragged) {  // after a drag, the arrow stays until the map is there
+      if (zoomed && !dragged) {  // after a drag, the filled line stays until the map is there
         drawZoomBar(view.step);  // at once, as the map takes longer
         renderer.displayBufferQuick();
       }

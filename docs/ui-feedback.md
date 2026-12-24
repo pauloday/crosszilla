@@ -35,21 +35,24 @@ colors were changed after a device test and have to be looked at again.
   header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
   keep their own faster path. Tracks that follow the finger (scrubbing, sliders, maps) are left out, and so
   is the page beside a menu, where a tap closes the menu (`UiAppHost::quietAction`).
-- A slider (light, font size, margins, volume, map zoom) is drawn once, when the finger lifts. Until then a straight line of gray
-  dots runs from where the drag began to the finger, and on the lift it gets an arrowhead, which stays until the frame
-  with the new value. A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its
-  track and asks for a frame when it lifts; `ActivityManager` does the rest.
+- A slider (light, font size, margins, volume, map zoom) is drawn once, when the finger lifts. Until then its dotted line
+  fills in from the knob to where the knob will be after the lift, and it stays so until the frame with the new value.
+  A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its track and
+  `dragline::moveTo()` while it is down, and asks for a frame when it lifts; `ActivityManager` does the rest.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
   screens, and the bars of tabs at the bottom of the library and wiki and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
-  (light, font size, margins, volume) are like a radio dial: a line 3 design px thick, with a 12 design px knob on it at
+  (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
-- On a portrait screen the icon strip and the light sliders share their columns (`themeColumns()`): 6, one for every
-  icon, minus, plus and toggle. On a landscape screen the strip is the same 6 cells and the two sliders stand side by
-  side in 12 columns.
-- The menu over a book, map or wiki article has from top to bottom: the icon strip, the light sliders, the page, its
-  tiles, a line with the battery and progress, and the title below that. A title that is too long for one line goes on
+- The quick settings are, below the icon strip: a row with the battery, the "Cool" switch and the "Warm" switch, then a
+  slider for each light that is on (`QuickSettings`). The two lights have their own brightness and there is no other
+  one. The light button, or a double tap on Home, turns both off and brings back what was on. Auto warmth keeps the
+  brightness of the brighter light and sets the other; a switch or slider pauses it until its next step.
+- On a portrait screen the sliders share the columns of the icon strip (`themeColumns()`): minus and plus have one each,
+  the track the rest. On a landscape screen two sliders stand side by side in 12 columns.
+- The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings without tiles, the
+  page, its tiles, a line with the progress, and the title below that. A title that is too long for one line goes on
   below it. The book and the wiki article always have a progress bar at the very bottom, in the same style: the thickness
   set in the reader's status bar settings is for both. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets, which need the page
   above them, have no strip.
@@ -62,7 +65,7 @@ colors were changed after a device test and have to be looked at again.
   toward the gray. Their number (`kQuickGrayLightPushes`, `kQuickGrayDarkPushes`) is an estimate that only the device can confirm.
 - The map ends above a bar with the zoom slider, in the style of the light sliders (`themeSlider()`). The map is drawn
   once, when the finger lifts; after a tap on the slider the knob moves first, in a quick
-  frame of its own. After a drag the arrow of the slider stays until the new map is there.
+  frame of its own. After a drag the filled line of the slider stays until the new map is there.
 - A map drag draws a circle where the finger landed. On release a straight arrow goes from it to the finger, with a
   circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a

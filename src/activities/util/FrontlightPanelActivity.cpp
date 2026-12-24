@@ -2,6 +2,7 @@
 
 #include <GfxRenderer.h>
 #include <HalFrontlight.h>
+#include <Logging.h>
 
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
@@ -86,6 +87,20 @@ void FrontlightPanelActivity::loop() {
 
 void FrontlightPanelActivity::render(RenderLock&&) {
   const int top = UITheme::getMetrics().topPadding;
+  if (!belowPixels_) {
+    const int from = QuickSettings::bottom(renderer, /*lightsOn=*/false);
+    below_ = Rect(0, from, renderer.getScreenWidth(), QuickSettings::bottom(renderer, /*lightsOn=*/true) - from);
+    const size_t bytes = renderer.getRegionByteSize(below_.x, below_.y, below_.width, below_.height);
+    belowPixels_ = HalMemory::allocatePsram(bytes);
+    if (belowPixels_) {
+      renderer.copyRegionToBuffer(below_.x, below_.y, below_.width, below_.height, belowPixels_.get(), bytes);
+    } else {
+      LOG_ERR("LIGHT", "OOM: %u bytes", static_cast<unsigned>(bytes));
+    }
+  } else {
+    renderer.copyBufferToRegion(below_.x, below_.y, below_.width, below_.height, belowPixels_.get(),
+                                renderer.getRegionByteSize(below_.x, below_.y, below_.width, below_.height));
+  }
   const Rect strip{0, top, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)};
   renderer.fillRect(0, 0, strip.width, top + strip.height, false);
   GUI.drawLibraryHeader(renderer, strip, /*divider=*/false, navstrip::NOWHERE, stripHits_);

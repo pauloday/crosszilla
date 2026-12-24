@@ -925,7 +925,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   drawRows(screen, props);
 }
 
-// The top folder says where it is with the battery, at the foot, as the menus do. In the other folders the bar with the
+// The top folder says where it is at the foot, as the menus do. In the other folders the bar with the
 // path is also the way back up.
 int FileBrowserActivity::footTop() const {
   if (hasStrip()) return renderer.getScreenHeight() - menuFootHeight(renderer, tr(STR_SD_CARD));

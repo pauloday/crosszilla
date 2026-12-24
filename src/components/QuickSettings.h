@@ -1,5 +1,7 @@
 #pragma once
 
+#include <HalFrontlight.h>
+
 #include <atomic>
 #include <functional>
 
@@ -10,16 +12,15 @@
 class GfxRenderer;
 class MappedInputManager;
 
-// The light sliders and the quick tiles (Wi-Fi, invert, Bluetooth) under the icon strip: part of the main settings, and
-// what a swipe down from the top edge shows over the other screens. Every menu over a book, map or wiki article has the
-// sliders alone, above the icon strip at the bottom of the screen.
+// Under the icon strip: a row with the battery and the switches of the cool and the warm light, a slider for each light
+// that is on, and the quick tiles (Wi-Fi, invert, Bluetooth). Part of the main settings, and what a swipe down from the
+// top edge shows over the other screens. Every menu over a book, map or wiki article has it without the tiles.
 class QuickSettings {
  public:
   enum class Result : uint8_t {
     None,  // the input was not for this
     Used,  // nothing to redraw
     Redraw,
-    Warmth,    // auto warmth owns the warmth: the host opens its settings (openScreen)
     Networks,  // Wi-Fi has no saved network: the host opens the list (openScreen)
   };
 
@@ -28,11 +29,15 @@ class QuickSettings {
 
   // Logical y where it ends when it starts under the icon strip.
   static int bottom(const GfxRenderer& renderer);
-  // In a menu there are only the sliders: their height, and where the next draw() puts them (render task).
+  // The same with both lights on, or with both off.
+  static int bottom(const GfxRenderer& renderer, bool lightsOn);
+  // In a menu, without the tiles: the height now and with both lights on, and where the next draw() puts it (render
+  // task).
   static int menuHeight(const GfxRenderer& renderer);
+  static int menuMaxHeight(const GfxRenderer& renderer);
   void setMenuTop(const int top) { menuTop_ = top; }
   // Render task.
-  void draw() const;
+  void draw();
   // Loop task, once per frame while it is on screen.
   Result handleInput(const MappedInputManager& input);
   void stepBrightness(int delta);
@@ -40,27 +45,30 @@ class QuickSettings {
   // Saves what was changed here. Also done when this goes away.
   void save();
 
-  static bool opensScreen(Result result) { return result == Result::Warmth || result == Result::Networks; }
-  // The screen of Result::Warmth or Networks, over `host`. The framebuffer is the screen's from here on; `closed` runs
+  static bool opensScreen(Result result) { return result == Result::Networks; }
+  // The screen of Result::Networks, over `host`. The framebuffer is the screen's from here on; `closed` runs
   // once it is gone.
   static void openScreen(Activity& host, Result which, GfxRenderer& renderer, MappedInputManager& input,
                          std::function<void()> closed = {});
 
  private:
-  enum Slider { BRIGHTNESS, WARMTH, SLIDERS };
+  using Tone = HalFrontlight::Tone;
+  static constexpr int TONES = HalFrontlight::TONES;
 
   // `menuTop`: -1 = under the icon strip, with the tiles.
-  static Theme::ControlCenterSpec parts(int menuTop);
-  Theme::ControlCenterSpec spec() const { return parts(menuTop_); }
-  void set(int slider, int percent);
+  static Theme::ControlCenterSpec parts(int menuTop, bool cool, bool warm);
+  static Theme::ControlCenterSpec partsNow(int menuTop);
+  // As last drawn: what a finger can touch.
+  Theme::ControlCenterLayout shown() const;
+  void setPercent(int tone, int percent);
   Result tapped(int x, int y);
   Result runTile(int tile);
 
   GfxRenderer& renderer_;
   std::atomic<int> menuTop_{-1};
-  int dragging_ = -1;                 // a Slider
+  std::atomic<bool> sliderShown_[TONES] = {};
+  int dragging_ = -1;                 // the Tone of a slider
   inputfeedback::Token joining_ = 0;  // the press of the Wi-Fi tile while the network is being joined
-  bool brightnessChanged_ = false;
-  bool warmthChanged_ = false;  // auto warmth moves it too, which is not saved
-  bool lightChanged_ = false;   // the light may be off while the saved choice is on
+  bool tonesChanged_ = false;  // auto warmth moves them too, which is not saved
+  bool lightChanged_ = false;  // the light may be off while the saved choice is on
 };

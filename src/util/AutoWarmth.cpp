@@ -2,7 +2,6 @@
 
 #include <Arduino.h>
 #include <HalClock.h>
-#include <HalFrontlight.h>
 #include <Logging.h>
 
 #include <I18n.h>
@@ -58,6 +57,11 @@ int levelAt(const int now, const Phase phase) {
   if (span <= 0) return peakLevel;
   return day + (peakLevel - day) * forward(start, now) / span;
 }
+
+HalFrontlight::Tones saved() {
+  return {{SETTINGS.frontlightCool, SETTINGS.frontlightWarm},
+          {SETTINGS.frontlightCoolOn != 0, SETTINGS.frontlightWarmOn != 0}};
+}
 }  // namespace
 
 bool available() {
@@ -71,11 +75,17 @@ int target() {
   return level < 0 ? 0 : (level > 100 ? 100 : level);
 }
 
-uint8_t bootWarmth(const uint8_t saved) {
+HalFrontlight::Tones bootTones() {
   const int t = target();
-  if (t < 0) return saved;
+  if (t < 0) return saved();
   lastApplied = t;
-  return static_cast<uint8_t>(t);
+  return saved().atWarmth(static_cast<uint8_t>(t));
+}
+
+void pause() {
+  int now = 0;
+  if (!available() || !SETTINGS.autoWarmthEnabled || !nowMinutes(now)) return;
+  overridden = phaseAt(now);
 }
 
 void reset() {
@@ -86,7 +96,7 @@ void reset() {
 
 void onSettingsChanged() {
   reset();
-  if (!SETTINGS.autoWarmthEnabled && Frontlight.present()) Frontlight.setWarmth(SETTINGS.frontlightWarmth);
+  if (!SETTINGS.autoWarmthEnabled && Frontlight.present()) Frontlight.setTones(saved());
   tick();  // apply now, so the next frame shows the new warmth
 }
 
@@ -102,19 +112,14 @@ void tick() {
     return;
   }
   const Phase phase = phaseAt(now);
-  const int live = Frontlight.warmth();
-  // The warmth moved away from what the schedule set: the user changed it. Leave it until the phase changes.
-  if (overridden == NONE && lastApplied >= 0 && live != lastApplied) {
-    overridden = phase;
-    LOG_DBG("AWM", "manual warmth %d, schedule paused until the next phase", live);
-  }
   if (overridden != NONE) {
     if (phase == overridden) return;
     overridden = NONE;
+    lastApplied = -1;
   }
   int level = levelAt(now, phase);
   level = level < 0 ? 0 : (level > 100 ? 100 : level);
-  if (level != live) Frontlight.setWarmth(static_cast<uint8_t>(level));
+  if (level != lastApplied) Frontlight.setTones(Frontlight.tones().atWarmth(static_cast<uint8_t>(level)));
   lastApplied = level;
 }
 
