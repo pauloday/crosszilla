@@ -35,6 +35,10 @@ colors were changed after a device test and have to be looked at again.
   header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
   keep their own faster path. Tracks that follow the finger (scrubbing, sliders, maps) are left out, and so
   is the page beside a menu, where a tap closes the menu (`UiAppHost::quietAction`).
+- A slider (light, font size, margins, volume) is drawn once, when the finger lifts. Until then a straight line of gray
+  dots runs from where the drag began to the finger, and on the lift it gets an arrowhead, which stays until the frame
+  with the new value. A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its
+  track and asks for a frame when it lifts; `ActivityManager` does the rest.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the bars of tabs at the bottom of the library, audio, wiki
   and player screens and in the book details. A cell that is on or selected has a black

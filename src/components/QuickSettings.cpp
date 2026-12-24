@@ -15,6 +15,7 @@
 #include "MappedInputManager.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/settings/SettingsActivity.h"
+#include "components/DragLine.h"
 #include "components/InputFeedback.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
@@ -139,6 +140,7 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
     for (int i = 0; i < SLIDERS; ++i) {
       if (!contains(layout.track[i], x, y) || (i == WARMTH && warmthFollowsSchedule())) continue;
       dragging_ = i;
+      dragline::begin(renderer_, x, y);
       const Rect& track = layout.track[i];
       set(i, ((x - track.x) * 100 + track.width / 2) / track.width);
       return Result::Used;
