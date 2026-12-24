@@ -7,6 +7,8 @@
 class HalFrontlight {
  public:
   enum Tone : uint8_t { COOL, WARM, TONES };
+  // What is on: one, both each at its own brightness, or both linked at the same one.
+  enum class Mode : uint8_t { Off, Cool, Warm, Both, Linked };
   // What shines when the light is on.
   struct Tones {
     // Each on its own. Kept while they are linked.
@@ -33,16 +35,14 @@ class HalFrontlight {
   void setTones(const Tones& tones);
   // Linked, it sets both.
   void setPercent(Tone tone, int percent);
-  // Turns both on, linked; or back to what each was on its own, which is both on when neither was.
-  void link(bool linked);
-  // Turns one on or off on its own. Linked, both first go back to what they were before the link. From off, it is the
-  // only one on; without any on, the light is off.
-  void toggleTone(Tone tone);
+  // Changes to that mode, or turns the light off when it is in it.
+  void toggle(Mode mode);
   // On brings back what was on before, or both linked when neither was.
   void setOn(bool on);
 
   const Tones& tones() const { return selected; }
   bool isToneOn(Tone tone) const { return lit && selected.shines(tone); }
+  Mode mode() const;
   bool isLinked() const { return lit && selected.linked; }
   bool isOn() const { return lit; }
 
