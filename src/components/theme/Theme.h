@@ -185,9 +185,7 @@ class Theme {
   static void drawCoverPlaceholder(const GfxRenderer& renderer, Rect rect);
   static constexpr int PROGRESS_LABEL_GAP = 15;
   static void drawProgressBar(const GfxRenderer& renderer, Rect rect, size_t current, size_t total);
-  // Also draws the wall clock opposite the battery when the user enabled
-  // SETTINGS.clockShowInHeader and an RTC is present. A
-  // tappable back button leads the band (see HeaderBackTapTarget); root
+  // A tappable back button leads the band (see HeaderBackTapTarget); root
   // screens that own their stack bottom pass backButton = false.
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
                   bool backButton = true) const;
@@ -383,7 +381,7 @@ class Theme {
   int libraryHeaderHeight(const GfxRenderer& renderer) const;
   // `title` may be null and is left out where it does not fit. `divider`: the line under the title row (the lists have
   // it, Reading not). `here` is the strip icon of this screen.
-  void drawLibraryHeader(const GfxRenderer& renderer, Rect rect, const char* title, bool divider, navstrip::Place here,
+  void drawLibraryHeader(const GfxRenderer& renderer, Rect rect, bool divider, navstrip::Place here,
                          LibraryHeaderLayout& layout) const;
   // Height of the bottom band drawSegmentedFooter fills (the SegmentedHeaderSpec
   // title is ignored; labels, count, selected and focused are used).
@@ -524,16 +522,13 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
 // track's ends. The text under the bar is white.
 void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
 // The top row of the screens with the icon strip, in place of the status bar (StatusBar.cpp): a grid with one cell
-// for each place, the first with the battery. On a landscape screen the free cell after it holds the clock and the
-// title.
+// for each place, the first with the battery.
 struct StripRow {
-  Rect place[navstrip::COUNT];      // by navstrip::Place; empty for a part this build leaves out
-  int freeLeft = 0, freeRight = 0;  // what is left of the free cell
+  Rect place[navstrip::COUNT];  // by navstrip::Place; empty for a part this build leaves out
 };
-// The columns that the icon strip and the light sliders share: one for each place, the battery and wrench cell takes
-// two. A landscape screen has more, for the free cell.
-int themeColumns(const GfxRenderer& r);
-int themeColumnX(const GfxRenderer& r, int column);  // its left edge; themeColumns() = the screen's right edge
+// The columns that the icon strip and the light sliders share on a portrait screen: one for each place, the battery and
+// wrench cell takes two.
+int themeColumns();
 int stripRowTop(const GfxRenderer& r);
 int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 // `withMessage`: draws the status line message, which takes the place of what it covers while it lasts.

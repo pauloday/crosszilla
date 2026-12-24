@@ -271,18 +271,13 @@ int Theme::libraryHeaderHeight(const GfxRenderer& r) const {
 }
 
 // The top row of the screens the icon strip leads to. It takes the status bar's place.
-void Theme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* title, const bool divider,
+void Theme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const bool divider,
                               const navstrip::Place here, LibraryHeaderLayout& layout) const {
   layout = LibraryHeaderLayout();
   HeaderBackTapTarget::clear();
   StripTapTarget::clear();  // these screens take the taps themselves
-  const Band band{0, 0, stripRowTop(r), D(r, CONTENT)};
   const StripRow row = stripRow(r, here);
   std::copy(std::begin(row.place), std::end(row.place), layout.place);
-  // Left out where it is too long: better than a word cut to a letter.
-  if (title && row.freeLeft + D(r, 16) + r.getTextWidth(TITLE_FONT, title, BOLD) <= row.freeRight) {
-    r.drawText(TITLE_FONT, row.freeLeft + D(r, 16), band.textTop(r, TITLE_FONT), title, true, BOLD);
-  }
 }
 
 // Bottom band of the Library, in the tab bar's place: a grid as high as the icon strip. Only the segments are drawn; the

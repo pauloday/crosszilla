@@ -871,7 +871,7 @@ void FileBrowserActivity::drawChrome() {
   // indicator; the rest of the screen renders through the app.
   stripHits = Theme::LibraryHeaderLayout();
   if (hasStrip()) {
-    GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, pageWidth, headerHeight()}, nullptr, /*divider=*/true,
+    GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, pageWidth, headerHeight()}, /*divider=*/true,
                           navstrip::Place::Files, stripHits);
   } else {
     GUI.drawHeader(renderer, band, folderName.c_str());

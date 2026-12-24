@@ -39,8 +39,9 @@ colors were changed after a device test and have to be looked at again.
   (light, font size, margins, volume) have a black bar, 10 design px wide, at their value; the text under it is white
   (`themeSlider()`). The first cell of the strip holds the battery
   and the wrench.
-- The icon strip and the light sliders share their columns (`themeColumns()`): 8, of which the battery and wrench take
-  two and every other icon, minus, plus and toggle one. A landscape screen has 12, four of them for the title.
+- On a portrait screen the icon strip and the light sliders share their columns (`themeColumns()`): 8, of which the
+  battery and wrench take two and every other icon, minus, plus and toggle one. On a landscape screen the strip is 7
+  equal cells, with nothing but the icons and the battery, and the two sliders stand side by side in 12 columns.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the light sliders, the page, its
   tiles, and title and progress. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets,
   which need the page above them, have no strip. A sleeping reader that keeps the page has its title and "Off" in

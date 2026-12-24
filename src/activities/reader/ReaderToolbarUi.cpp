@@ -22,7 +22,6 @@ constexpr fui::ActionId ACTION_ITEM = 2;     // value = item index * 4 + part (s
 constexpr fui::ActionId ACTION_KEY = 3;      // value = item index * 16 + key (grid order, see readerKeypad)
 
 constexpr int STRIP_GAP = 4;    // icon strip to the title row of a full-screen sheet
-constexpr int TITLE_MIN = 120;      // less than this and the title is left out
 constexpr int PAD = 16;
 constexpr int GAP = 8;
 constexpr int BUTTON_H = 48;
@@ -32,7 +31,6 @@ constexpr int SEGMENT_H = 40;
 constexpr int SEGMENT_GAP = 2;
 constexpr int CAPTION_GAP = 16;
 constexpr int CAPTION_H = 20;
-constexpr int TITLE_FONT = UI_12_FONT_ID;
 
 int px(const GfxRenderer& r, const int design) { return readerPx(r, design); }
 
@@ -390,7 +388,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
 
   int dimTop = overPage ? 0 : stripHeaderHeight(r);
   bool quick = false;
-  // Top row: the icon strip, and the title where there is room for it.
+  // Top row: the icon strip.
   if (!overPage && !full) {
     StripTapTarget::clear();  // the strip below is the menu's own
     const int quickTop = stripHeaderHeight(r);
@@ -409,13 +407,6 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
       if (it.kind != Kind::Header) continue;
       const ::Rect& rc = row.place[static_cast<int>(it.place)];
       it.rect = box(rc.x, rc.y, rc.width, rc.height);
-    }
-    const int titleX = row.freeLeft + pad;
-    const int maxW = row.freeRight - gap - titleX;
-    if (!sheet_.headerTitle.empty() && maxW >= px(r, TITLE_MIN)) {
-      const int titleY = stripRowTop(r) + (px(r, 40) - r.getLineHeight(TITLE_FONT)) / 2;
-      const std::string shown = r.truncatedText(TITLE_FONT, sheet_.headerTitle.c_str(), maxW, EpdFontFamily::BOLD);
-      r.drawText(TITLE_FONT, titleX, titleY, shown.c_str(), true, EpdFontFamily::BOLD);
     }
   }
 

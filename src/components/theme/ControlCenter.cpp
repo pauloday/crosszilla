@@ -104,7 +104,8 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   const bool landscape = renderer.getScreenWidth() > renderer.getScreenHeight();  // the two sliders side by side
-  const int columns = themeColumns(renderer);  // the buttons take one each, the track the rest
+  // The buttons take a column each, the track the rest. Upright they stand under the icons of the strip.
+  const int columns = landscape ? 12 : themeColumns();
   const int rowColumns = landscape && spec.brightness && spec.warmth ? columns / 2 : columns;
   int first = 0;
   const bool want[2] = {spec.brightness, spec.warmth};
@@ -112,8 +113,8 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
     if (!want[i]) continue;
     const bool toggle = i == 1 || spec.lamp;
     const auto cell = [&](const int from, const int to) {
-      const int x = themeColumnX(renderer, from);
-      return Rect(x, y, themeColumnX(renderer, to) - x, h);
+      const int x = width * from / columns;
+      return Rect(x, y, width * to / columns - x, h);
     };
     const bool beside = i == 0 && rowColumns < columns;
     const int end = beside ? rowColumns : columns;

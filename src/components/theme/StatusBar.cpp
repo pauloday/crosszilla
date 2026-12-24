@@ -424,13 +424,6 @@ Rect Theme::statusLineSlot(const GfxRenderer& renderer) const {
 
 int Theme::statusLineFont() const { return FONT; }
 
-namespace {
-bool headerClock(char* text, const size_t size) {
-  return SETTINGS.clockShowInHeader && halClock.isAvailable() &&
-         halClock.formatTime(text, size, SETTINGS.clockFormat == 1);
-}
-}  // namespace
-
 int stripRowTop(const GfxRenderer& r) { return designToLogical(r, 8); }
 
 int stripHeaderHeight(const GfxRenderer& r) { return designToLogical(r, 57); }
@@ -443,9 +436,7 @@ int stripPlaces() {
 }
 }  // namespace
 
-int themeColumns(const GfxRenderer& r) { return r.getScreenWidth() > r.getScreenHeight() ? 12 : 1 + stripPlaces(); }
-
-int themeColumnX(const GfxRenderer& r, const int column) { return r.getScreenWidth() * column / themeColumns(r); }
+int themeColumns() { return 1 + stripPlaces(); }
 
 StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool withMessage) {
   using navstrip::Place;
@@ -454,27 +445,22 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   const int height = stripHeaderHeight(r);
   const int centerY = stripRowTop(r) + D(20);
   const int icon = D(24);
-  const int gap = D(8);
-  // Tools shares its cell with the battery.
+  // Tools shares its cell with the battery. On a portrait screen it needs two columns for that.
+  const bool landscape = r.getScreenWidth() > r.getScreenHeight();
+  const int columns = landscape ? stripPlaces() : themeColumns();
+  const auto columnX = [&](const int column) { return r.getScreenWidth() * column / columns; };
   const BatteryLabel battery = batteryLabel();
-  const int firstPlace = themeColumns(r) - (stripPlaces() - 1);  // the others are at the right
-  const int first = themeColumnX(r, 2);
-  const int free = themeColumnX(r, firstPlace) - first;
+  int column = landscape ? 1 : 2;
+  const int first = columnX(column);
 
   const bool onTools = here == Place::Settings;
   const Rect tools(0, 0, first, height);
   row.place[static_cast<int>(Place::Settings)] = tools;
-  if (free > 0) {
-    themeCell(r, Rect(first, 0, free, height));
-    row.freeLeft = first + gap;
-    row.freeRight = first + free - gap;
-  }
-  int column = firstPlace;
   for (int i = 0; i < navstrip::COUNT; ++i) {
     const auto place = static_cast<Place>(i);
     if (place == Place::Settings || !navstrip::available(place)) continue;
-    const int x = themeColumnX(r, column++);
-    const Rect cell(x, 0, themeColumnX(r, column) - x, height);
+    const int x = columnX(column++);
+    const Rect cell(x, 0, columnX(column) - x, height);
     themeCell(r, cell);
     drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, cell.x + (cell.width - icon) / 2, centerY - icon / 2, icon,
                 true);
@@ -484,13 +470,12 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   }
 
   const int slotTop = stripRowTop(r);
-  const Rect over(D(4), slotTop, first + free - 2 * D(4), D(40));
-  setStatusSlots(free > 0 ? Rect(row.freeLeft, slotTop, row.freeRight - row.freeLeft, D(40)) : over, over);
+  const Rect over(D(4), slotTop, first - 2 * D(4), D(40));
+  setStatusSlots(over, over);
   const char* const message = withMessage ? statusline::text() : nullptr;
   const Rect slot = message ? GUI.statusLineSlot(r) : Rect();
-  const bool coversTools = message && slot.x == over.x;
   themeCell(r, tools);
-  if (!coversTools) {
+  if (!message) {
     const int label = batteryLabelRow(r, battery, 0, 0, /*draw=*/false) + D(4);
     const int x = (first - label - icon) / 2;
     batteryLabelRow(r, battery, x, centerY, /*draw=*/true);
@@ -501,19 +486,6 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   if (message) {
     statusline::drawText(r, slot, FONT, message, statusline::tone());
     statusline::markDrawn();
-    row.freeRight = row.freeLeft;
-    return row;
-  }
-  if (SETTINGS.screenInverted && row.freeLeft + iconWidth(icon_cc_moon) + gap <= row.freeRight) {
-    row.freeLeft += drawIcon(r, icon_cc_moon, row.freeLeft, centerY - ROW / 2) + gap;
-  }
-  char clock[10];
-  if (headerClock(clock, sizeof(clock))) {
-    const int w = textWidth(r, clock);
-    if (row.freeRight - row.freeLeft >= w + gap) {
-      drawText(r, row.freeLeft, textTop(r, centerY), clock);
-      row.freeLeft += w + gap;
-    }
   }
   return row;
 }

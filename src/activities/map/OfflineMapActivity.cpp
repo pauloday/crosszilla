@@ -1036,7 +1036,7 @@ void OfflineMapActivity::drawNameBar() {
   const Rect bar = nameBar();
   const Rect info = detailsButton();
   renderer.fillRect(0, 0, bar.width, bar.y + bar.height, false);
-  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, bar.width, GUI.libraryHeaderHeight(renderer)}, nullptr,
+  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, bar.width, GUI.libraryHeaderHeight(renderer)},
                         /*divider=*/false, navstrip::Place::Map, stripHits_);
   const Rect back = readerBackRect(renderer, bar);
   const int gap = designToLogical(renderer, 12);
@@ -1141,7 +1141,7 @@ void OfflineMapActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getMetrics();
   GUI.drawLibraryHeader(renderer,
                         Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)},
-                        nullptr, /*divider=*/true, navstrip::Place::Map, stripHits_);
+                        /*divider=*/true, navstrip::Place::Map, stripHits_);
   if (regions_.empty()) {
     drawMessageScreen(renderer, MessageIcon::SdCard, tr(STR_MAPS_EMPTY), tr(STR_MAPS_EMPTY_BODY), nullptr, true);
   } else {

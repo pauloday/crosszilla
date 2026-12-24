@@ -4259,7 +4259,6 @@ void EpubReaderActivity::renderOverlay() {
   }
   ReaderToolbarUi::Sheet& sheet = toolbarUi->sheet();
   sheet.clear();
-  sheet.headerTitle = epub->getTitle();
   buildMenuSheet(sheet, bookPercentFor(chapterPosition()));
   // A sheet that got shorter (Spacing page flip) must not leave the cursor past its last item.
   if (sheet.cursor >= sheet.count) sheet.cursor = sheet.count - 1;

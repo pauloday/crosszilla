@@ -344,7 +344,7 @@ bool AudioHomeActivity::handleHomeGesture() {
 
 void AudioHomeActivity::drawChrome() {
   const auto& metrics = UITheme::getMetrics();
-  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), headerHeight()}, nullptr,
+  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), headerHeight()},
                         /*divider=*/true, navstrip::Place::Audio, headerHits_);
 }
 
