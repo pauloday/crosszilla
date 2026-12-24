@@ -103,8 +103,9 @@ was changed after a device test and has to be looked at again.
   circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a
   quick frame can draw, with white around them against dark parts of the map.
-  Nothing follows the finger, but a small arrow in the first circle turns to point at it. The quick frames that turn it
-  cannot put back grays, so the map in that circle is black and white until the next whole frame. Letting go inside the
+  Nothing follows the finger, but an arrow head goes around the outside of the first circle, on the side of the finger.
+  The quick frames that turn it cannot put back grays, so the map in the ring that it goes through is black and white
+  until the next whole frame. Letting go inside the
   circle leaves the map where it was. A pinch has the same circle and arrow where each finger landed. It begins when a
   second finger lands, also during a drag, which it ends. The map zooms when both fingers are up. After zooming out, in
   any way, a dotted box shows for a moment what filled the screen before. After a pinch that zooms in, its circles stay
