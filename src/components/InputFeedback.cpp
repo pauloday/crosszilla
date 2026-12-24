@@ -10,15 +10,17 @@
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
 #include "activities/RenderLock.h"
-#include "components/theme/Shade.h"
 
 namespace inputfeedback {
 namespace {
 FeedbackState state;
 const GfxRenderer* shownRenderer = nullptr;
 Rect shownRect{};
-bool shownFull = false;     // all of it, not the outline
-constexpr int OUTLINE = 3;  // design px
+// Design px. A black control has round corners, so the angles sit further in.
+constexpr int LINE = 3;
+constexpr int ARM = 12;
+constexpr int INSET = 4;
+constexpr int DARK_INSET = 8;
 
 // What the press covered. Under the render lock.
 struct Saved {
@@ -45,19 +47,8 @@ bool contains(const Rect& r, const int x, const int y) {
   return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 }
 
-void fillTone(const GfxRenderer& renderer, const int x, const int y, const int width, const int height,
-              const int level) {
-  if (width <= 0 || height <= 0) return;
-  if (renderer.isGrayFrame()) {
-    renderer.fillRect(x, y, width, height, true);
-    renderer.tintGray(x, y, width, height, level);
-    return;
-  }
-  renderer.fillRectDither(x, y, width, height, level >= 8 ? Color::DarkGray : Color::LightGray);
-}
-
 // Freed when it is put back: a press lasts a moment, and a wide control takes up to 100 KB. Without the memory the
-// gray stays until the next full frame.
+// angles stay until the next full frame.
 void savePage(const GfxRenderer& renderer, const Rect& rect) {
   const size_t bytes = renderer.getRegionByteSize(rect.x, rect.y, rect.width, rect.height);
   if (bytes == 0) return;
@@ -99,60 +90,44 @@ bool isDark(const GfxRenderer& renderer, const Rect& rect) {
   return dark >= 3;
 }
 
-// Under the render lock. Saves what the control looks like, then grays it, or with `full` false only its edge: the
-// background turns to the press gray, and text and icon stay black, or white on a black control.
-void tint(const GfxRenderer& renderer, const Rect& rect, const bool full) {
-  const int line = std::min({designToLogical(renderer, OUTLINE), rect.width / 2, rect.height / 2});
-  const Rect edges[] = {
-      Rect(rect.x, rect.y, rect.width, line), Rect(rect.x, rect.y + rect.height - line, rect.width, line),
-      Rect(rect.x, rect.y + line, line, rect.height - 2 * line),
-      Rect(rect.x + rect.width - line, rect.y + line, line, rect.height - 2 * line)};
-  const auto eachPart = [&](const auto& gray) {
-    if (full) {
-      gray(rect);
-    } else {
-      for (const Rect& edge : edges) {
-        if (edge.width > 0 && edge.height > 0) gray(edge);
-      }
-    }
-  };
+// Under the render lock. Saves what the control looks like, then draws a right angle inside each of its corners: black,
+// or white on a black control.
+void mark(const GfxRenderer& renderer, const Rect& rect) {
   const auto clip = renderer.getClipRect();
   renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
   savePage(renderer, rect);
-  if (renderer.isGrayFrame()) {
-    const bool dark = isDark(renderer, rect);
-    uint8_t lut[16];
-    for (int level = 0; level < 16; ++level) {
-      // A black control takes the same gray counted from black, against which its white icon stands out.
-      if (dark) {
-        lut[level] = static_cast<uint8_t>(std::min(level, Shade::INK - Shade::INTERACTION_PRESS));
-      } else {  // gray text would vanish into the press gray
-        lut[level] =
-            static_cast<uint8_t>(level >= Shade::SECONDARY ? Shade::INK : std::max(level, Shade::INTERACTION_PRESS));
-      }
+  const bool dark = isDark(renderer, rect);
+  const int inset = designToLogical(renderer, dark ? DARK_INSET : INSET);
+  const int line = designToLogical(renderer, LINE);
+  const int left = rect.x + inset;
+  const int top = rect.y + inset;
+  const int right = rect.x + rect.width - inset;
+  const int bottom = rect.y + rect.height - inset;
+  const int arm = std::min({designToLogical(renderer, ARM), (right - left) / 3, (bottom - top) / 3});
+  if (arm > 0) {
+    for (const int y : {top, bottom - line}) {
+      renderer.fillRect(left, y, arm, line, !dark);
+      renderer.fillRect(right - arm, y, arm, line, !dark);
     }
-    eachPart([&](const Rect& r) { renderer.remapGray(r.x, r.y, r.width, r.height, lut); });
-  } else {
-    eachPart([&](const Rect& r) {
-      renderer.fillRectDither(r.x, r.y, r.width, r.height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);
-    });
+    for (const int x : {left, right - line}) {
+      renderer.fillRect(x, top, line, arm, !dark);
+      renderer.fillRect(x, bottom - arm, line, arm, !dark);
+    }
   }
   state.painted();
   renderer.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
 }  // namespace
 
-Token show(const GfxRenderer& renderer, const Rect& rect, const bool acting) {
+Token show(const GfxRenderer& renderer, const Rect& rect) {
   if (rect.width <= 0 || rect.height <= 0) return 0;
-  const bool full = acting || !state.touching();
   const Token current = state.current();
   const bool same = current != 0 && !state.held() && shownRenderer == &renderer && sameRect(shownRect, rect);
-  if (same && (shownFull || !full)) return current;
+  if (same && state.visible()) return current;  // still on the screen
   renderer.powerUpSoon();
   RenderLock lock;
   shownRenderer = &renderer;
   shownRect = rect;
-  shownFull = full;
   const Token token = same ? current : state.begin();
   const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.beginGrayFrame();
   Rect changed = rect;
@@ -164,10 +139,9 @@ Token show(const GfxRenderer& renderer, const Rect& rect, const bool acting) {
     changed.height = std::max(rect.y + rect.height, old.y + old.height) - changed.y;
   }
   putBack(renderer);
-  tint(renderer, rect, full);
-  // The panel draws it while the action already runs. Where it cannot, no whole frame is drawn for the gray alone. An
-  // outline that is on the panel already still needs the frame that takes it off.
-  if (!renderer.displayPress(changed.x, changed.y, changed.width, changed.height) && !same) {
+  mark(renderer, rect);
+  // The panel draws it while the action already runs. Where it cannot, no whole frame is drawn for the press alone.
+  if (!renderer.displayPress(changed.x, changed.y, changed.width, changed.height)) {
     putBack(renderer);
     state.drawn();
   }
@@ -211,7 +185,7 @@ void restorePage(const GfxRenderer& renderer) {
 void redrawn(const GfxRenderer& renderer, const Rect& rect) {
   // Once in a frame: restorePage() has emptied `saved`.
   if (state.current() == 0 || saved.pixels || shownRenderer != &renderer || !sameRect(shownRect, rect)) return;
-  tint(renderer, rect, shownFull);
+  mark(renderer, rect);
 }
 
 void target(const GfxRenderer& renderer, const Rect& rect) {
@@ -236,10 +210,10 @@ void pressTarget(const GfxRenderer& renderer, const MappedInputManager& input) {
     fingerDown = false;
     if (state.held() || state.current() == 0) return;
     if (input.wasScreenTapped(x, y) && contains(shownRect, x, y)) {
-      show(renderer, shownRect, /*acting=*/true);
+      show(renderer, shownRect);  // again, if the panel could not draw it before
       return;
     }
-    // Lifted somewhere else: nothing was asked for. In a loop that blocks a pass, the gray would stay on.
+    // Lifted somewhere else: nothing was asked for. In a loop that blocks a pass, the press would stay on.
     cancel();
     return;
   }

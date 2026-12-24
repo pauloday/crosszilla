@@ -5,13 +5,13 @@
 
 // Which control is shown pressed, and until when. No drawing: InputFeedback.cpp does that.
 //
-// - A gray outline says that the finger is on the control, the control all in gray that its action is being worked on. The
-//   gray ends with the work, not with the touch.
+// - The mark of a press says that the touch was received and is being worked on. It ends with the work, not with the
+//   touch.
 // - One press is shown at a time. A newer press takes its place, and the older token then ends nothing.
 // - A press ends at the end of the loop pass in which the finger is gone: whatever the tap started has run by then. Its
 //   owner holds it for work that goes on after that pass, and completes it with the work.
 // - While the finger is down, frames wait. A frame that had to wait is always drawn afterwards.
-// - Ending a press asks for a frame only when the gray is still on the screen.
+// - Ending a press asks for a frame only when the mark is still on the screen.
 //
 // The loop task drives it. complete() may come from any task, and framesWait() and working() from the render task.
 namespace inputfeedback {
@@ -50,6 +50,7 @@ class FeedbackState {
   // Both under the render lock: the press is on the screen; a frame is being drawn without it.
   void painted() { painted_.store(true, std::memory_order_release); }
   void drawn() { painted_.store(false, std::memory_order_release); }
+  bool visible() const { return painted_.load(std::memory_order_acquire); }
 
   // For a new screen, which is drawn anyway.
   void reset() {
