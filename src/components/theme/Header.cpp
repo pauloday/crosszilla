@@ -196,9 +196,16 @@ void drawSegments(const GfxRenderer& r, const Rect& band, const Theme::Segmented
     layout.segment[i] = rc;
     const bool selected = i == spec.selected;
     themeCell(r, rc, selected);
-    const std::string text = r.truncatedText(PILL_FONT, spec.labels[i], rc.width - 2 * D(r, 8), BOLD);
-    r.drawText(PILL_FONT, rc.x + (rc.width - r.getTextWidth(PILL_FONT, text.c_str(), BOLD)) / 2,
-               rc.y + (rc.height - r.getLineHeight(PILL_FONT)) / 2, text.c_str(), true, BOLD);
+    const int textW = rc.width - 2 * D(r, 8);
+    const auto lines = r.wrappedText(PILL_FONT, spec.labels[i], textW, 2, BOLD);
+    const int lineH = r.getLineHeight(PILL_FONT);
+    const int textH = lineH * static_cast<int>(lines.size());
+    const int startY = rc.y + (rc.height - textH) / 2;
+    for (size_t j = 0; j < lines.size(); ++j) {
+      const int lineW = r.getTextWidth(PILL_FONT, lines[j].c_str(), BOLD);
+      r.drawText(PILL_FONT, rc.x + (rc.width - lineW) / 2, startY + static_cast<int>(j) * lineH, lines[j].c_str(), true,
+                 BOLD);
+    }
     inputfeedback::target(r, rc);
     if (i == spec.focused) {
       r.drawRoundedRect(rc.x + ring, rc.y + ring, rc.width - 2 * ring, rc.height - 2 * ring, 2, D(r, 8), true);

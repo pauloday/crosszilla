@@ -257,6 +257,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sleepScreenCoverMode = FIT;
   // Sleep screen cover filter
   uint8_t sleepScreenCoverFilter = NO_FILTER;
+  // Return to the reader screen on wake/poweroff instead of restoring the last-viewed screen (0 = off, 1 = on)
+  uint8_t returnToReaderOnWake = 0;
   // Status bar settings
   // Page numbers in the status bar: 0 hidden, 1 chapter, PAGE_NUMBERS_BOOK book.
   static constexpr uint8_t PAGE_NUMBERS_BOOK = 2;

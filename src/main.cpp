@@ -744,11 +744,14 @@ void setup() {
     // through to the sleep-wake "resume reader" logic, which fires on stale
     // openEpubPath + lastSleepFromReader from a prior session.
     activityManager.goHome();
-  } else if (!toLibrary && activityManager.restoreScreens(allowFastInitialReaderRefresh)) {
+  } else if (!toLibrary && !SETTINGS.returnToReaderOnWake &&
+             activityManager.restoreScreens(allowFastInitialReaderRefresh)) {
     // On the screen it was turned off on, with everything that was open.
-  } else if (APP_STATE.openEpubPath.empty() || APP_STATE.lastContent != CrossPointState::Content::Book || toLibrary) {
+  } else if (APP_STATE.openEpubPath.empty() ||
+             (!SETTINGS.returnToReaderOnWake && APP_STATE.lastContent != CrossPointState::Content::Book) || toLibrary) {
     // Boot to home screen if no book is open, last sleep was not from reader (with the icon strip: something else was
-    // viewed last), back button is held, or reader activity crashed (indicated by readerActivityLoadCount > 0)
+    // viewed last), back button is held, or reader activity crashed (indicated by readerActivityLoadCount > 0).
+    // Return to reader on wake skips the last-content check: a book in progress always reopens.
     if (toLibrary) {
       activityManager.goToLibrary(cleanInitialHome);
     } else {
