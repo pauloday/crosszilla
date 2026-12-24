@@ -123,6 +123,14 @@ void QuickSettings::toggleLight() {
   lightChanged_ = true;
 }
 
+QuickSettings::Result QuickSettings::setLight(const HalFrontlight::Mode mode) {
+  haptic_feedback::touchAction();
+  Frontlight.toggle(mode);
+  autowarmth::pause();
+  tonesChanged_ = lightChanged_ = true;
+  return Result::Redraw;
+}
+
 QuickSettings::QuickSettings(GfxRenderer& renderer)
     : renderer_(renderer), radioVersion_(radiouse::refresh(/*force=*/true)) {}
 
@@ -168,17 +176,7 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
 QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   const Theme::ControlCenterLayout layout = shown();
   if (y >= layout.bottom) return Result::None;
-  if (contains(layout.bulb, x, y)) {
-    haptic_feedback::touchAction();
-    if (Frontlight.isOn()) {
-      toggleLight();
-    } else {
-      Frontlight.link(true);
-      autowarmth::pause();
-      tonesChanged_ = lightChanged_ = true;
-    }
-    return Result::Redraw;
-  }
+  if (contains(layout.bulb, x, y)) return setLight(HalFrontlight::Mode::Linked);
   if (contains(layout.invert, x, y)) {
     haptic_feedback::touchAction();
     SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
@@ -187,20 +185,10 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
     SETTINGS.saveToFile();
     return Result::Redraw;
   }
-  if (contains(layout.link, x, y)) {
-    haptic_feedback::touchAction();
-    Frontlight.link(!Frontlight.isLinked());
-    autowarmth::pause();
-    tonesChanged_ = lightChanged_ = true;
-    return Result::Redraw;
-  }
+  if (contains(layout.both, x, y)) return setLight(HalFrontlight::Mode::Both);
   for (int i = 0; i < TONES; ++i) {
     if (contains(layout.toggle[i], x, y)) {
-      haptic_feedback::touchAction();
-      Frontlight.toggleTone(static_cast<Tone>(i));
-      autowarmth::pause();
-      tonesChanged_ = lightChanged_ = true;
-      return Result::Redraw;
+      return setLight(i == HalFrontlight::COOL ? HalFrontlight::Mode::Cool : HalFrontlight::Mode::Warm);
     }
     const int step = contains(layout.minus[i], x, y) ? -1 : contains(layout.plus[i], x, y) ? 1 : 0;
     if (step == 0) continue;
