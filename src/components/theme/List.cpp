@@ -78,6 +78,10 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_badge3;
     case UIIcon::Badge4:
       return &icon_k_badge4;
+    case UIIcon::Badge5:
+      return &icon_k_badge5;
+    case UIIcon::Badge6:
+      return &icon_k_badge6;
     case UIIcon::Bookmark:
       return &icon_k_bookmarks;
     case UIIcon::ClippingRow:
@@ -147,8 +151,9 @@ const MaskArt* iconArt(const UIIcon icon) {
 bool ownColors(const UIIcon icon) {
   return icon == UIIcon::WifiSignal100 || icon == UIIcon::WifiSignal66 || icon == UIIcon::WifiSignal33 ||
          icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::Badge1 || icon == UIIcon::Badge2 ||
-         icon == UIIcon::Badge3 || icon == UIIcon::Badge4 || icon == UIIcon::RadioChecked ||
-         icon == UIIcon::RadioUnchecked || icon == UIIcon::BookInSeries || icon == UIIcon::Here;
+         icon == UIIcon::Badge3 || icon == UIIcon::Badge4 || icon == UIIcon::Badge5 ||
+         icon == UIIcon::Badge6 || icon == UIIcon::RadioChecked || icon == UIIcon::RadioUnchecked ||
+         icon == UIIcon::BookInSeries || icon == UIIcon::Here;
 }
 
 void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y, const int size,
@@ -494,32 +499,38 @@ void Theme::drawStrongButton(const GfxRenderer& r, const Rect& rect, const char*
 }
 
 namespace {
-// One badge by a button: on the art's right or left, its centre at a fraction of the art's height.
+// One badge by a button: on the art's right or left, its centre at a fraction of the art's height, or below the art,
+// its centre at a fraction of the art's width.
 struct DeviceBadge {
+  enum class Side : uint8_t { Left, Right, Below };
   const MaskArt* art;
-  bool right;
+  Side side;
   float fraction;
 };
-// Figma "Button mapping": the device drawing at its natural size in design px, its gap to the area
-// edge, the badge gaps to the art, and the badges.
+// Figma "Button mapping": the device drawing at its natural size in design px, its gaps to the area
+// edges, the badge gaps to the art, and the badges.
 struct DeviceArt {
   const PackedMask* mask;
   float artW, artH;
-  float padY;
+  float padTop, padBottom;  // the lower one holds the badges below the art
   float leftGap, rightGap;
-  DeviceBadge badges[4];
+  DeviceBadge badges[6];
 };
-// 293:9696: 1 shortcut, 2 volume, 3 power (right side), 4 home (left of the button).
+// 293:9696: 1 shortcut, 2 volume, 3 power (right side), 4 home (left of the button), 5 and 6 the keys right of it (below,
+// a little further apart than the keys so they do not touch).
 constexpr DeviceArt kDeviceArt = {&kButtonDeviceMask,
                                   123.4f,
                                   205.6f,
-                                  41.7f,
+                                  12.0f,
+                                  38.0f,
                                   9.5f,
                                   7.1f,
-                                  {{&icon_k_deviceBadge1, true, 0.235f},
-                                   {&icon_k_deviceBadge2, true, 0.459f},
-                                   {&icon_k_deviceBadge3, true, 0.658f},
-                                   {&icon_k_deviceBadge4, false, 0.930f}}};
+                                  {{&icon_k_deviceBadge1, DeviceBadge::Side::Right, 0.235f},
+                                   {&icon_k_deviceBadge2, DeviceBadge::Side::Right, 0.459f},
+                                   {&icon_k_deviceBadge3, DeviceBadge::Side::Right, 0.658f},
+                                   {&icon_k_deviceBadge4, DeviceBadge::Side::Left, 0.930f},
+                                   {&icon_k_deviceBadge5, DeviceBadge::Side::Below, 0.500f},
+                                   {&icon_k_deviceBadge6, DeviceBadge::Side::Below, 0.870f}}};
 }  // namespace
 
 // Button mapping: the device drawing with a badge by each button, centred in `area`, then the 1 design
@@ -536,7 +547,7 @@ void Theme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
   const float rightExtra = d.rightGap + BADGE;
   themeDottedHLine(r, area.x, area.y + area.height - D(r, 1), area.width, D(r, 1));
   const float availH = static_cast<float>(area.height - D(r, 1));
-  float f = (availH / k - 2 * d.padY) / d.artH;
+  float f = (availH / k - d.padTop - d.padBottom) / d.artH;
   const float fWidth = (static_cast<float>(area.width) / k - 2 * SIDE_PAD - leftExtra - rightExtra) / d.artW;
   if (fWidth < f) f = fWidth;
   if (f <= 0.2f) return;
@@ -544,12 +555,16 @@ void Theme::drawButtonDevice(const GfxRenderer& r, const Rect& area) const {
   const int artH = L(d.artH * f);
   const int blockW = artW + L(leftExtra + rightExtra);
   const int artX = area.x + (area.width - blockW) / 2 + L(leftExtra);
-  const int artY = area.y + (static_cast<int>(availH) - artH) / 2;
+  const int artY = area.y + L(d.padTop) + (static_cast<int>(availH) - L(d.padTop + d.padBottom) - artH) / 2;
   drawPackedMask(r, *d.mask, artX, artY, artW, artH);
   const int size = D(r, ICON);
   for (const DeviceBadge& b : d.badges) {
-    const int x = b.right ? artX + artW + L(d.rightGap) : artX - L(d.leftGap) - size;
-    const int y = artY + static_cast<int>(lroundf(b.fraction * artH)) - size / 2;
+    const bool below = b.side == DeviceBadge::Side::Below;
+    const int along = static_cast<int>(lroundf(b.fraction * (below ? artW : artH))) - size / 2;
+    const int x = below                                ? artX + along
+                  : b.side == DeviceBadge::Side::Right ? artX + artW + L(d.rightGap)
+                                                       : artX - L(d.leftGap) - size;
+    const int y = below ? artY + artH + L(d.rightGap) : artY + along;
     drawMaskArt(r, *b.art, UI_ICON_SRC, x, y, size);
   }
 }

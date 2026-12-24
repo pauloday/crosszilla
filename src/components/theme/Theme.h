@@ -104,6 +104,8 @@ enum UIIcon {
   Badge2,
   Badge3,
   Badge4,
+  Badge5,
+  Badge6,
   RadioChecked,  // option rows of a full-screen choice list
   RadioUnchecked,
   SettingsPlugins,

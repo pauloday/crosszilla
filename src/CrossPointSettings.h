@@ -292,6 +292,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t shortcutButtonTapAction = static_cast<uint8_t>(HomeButtonAction::BookOrPage);
   uint8_t shortcutButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
   uint8_t shortcutButtonLongPressAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
+  // The two keys right of Home under the glass.
+  uint8_t frontLeftTapAction = static_cast<uint8_t>(HomeButtonAction::PreviousPage);
+  uint8_t frontLeftDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
+  uint8_t frontLeftLongPressAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
+  uint8_t frontRightTapAction = static_cast<uint8_t>(HomeButtonAction::NextPage);
+  uint8_t frontRightDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
+  uint8_t frontRightLongPressAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
   // EPUB reading orientation settings
   // 0 = portrait (default), 1 = landscape clockwise, 2 = inverted, 3 = landscape counter-clockwise
   uint8_t orientation = PORTRAIT;

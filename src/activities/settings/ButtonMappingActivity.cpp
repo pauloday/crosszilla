@@ -29,10 +29,11 @@ void addAction(std::string& list, const char* label) {
 }
 
 // Every gesture of a Home-style key that has an action, in order tap, double tap, long press.
-std::string gestureActions(uint8_t CrossPointSettings::* const* fields) {
+std::string gestureActions(uint8_t CrossPointSettings::* const* fields,
+                           const std::span<const home_button::Choice> choices = home_button::CHOICES) {
   std::string list;
   for (int i = 0; i < 3; ++i) {
-    const auto& choice = home_button::CHOICES[home_button::choiceIndex(fields[i])];
+    const auto& choice = choices[home_button::choiceIndex(fields[i], choices)];
     if (choice.action != HomeButtonAction::Ignore) addAction(list, I18N.get(choice.label));
   }
   return list.empty() ? std::string(I18N.get(StrId::STR_NONE_OPT)) : list;
@@ -67,59 +68,35 @@ StrId volumeValue() {
       return StrId::STR_VOLUME_PREV_NEXT;
   }
 }
-
-// One side key of the pair: its page turn in the
-// reader for the current layout, then its direction in menus.
-StrId sideKeyValue(const bool upper) {
-  bool next;
-  switch (SETTINGS.sideButtonLayout) {
-    case CrossPointSettings::SIDE_BUTTONS_DISABLED:
-      return upper ? StrId::STR_SIDE_KEY_UP : StrId::STR_SIDE_KEY_DOWN;
-    case CrossPointSettings::NEXT_PREV:
-      next = upper;
-      break;
-    case CrossPointSettings::NEXT_NEXT:
-      next = true;
-      break;
-    case CrossPointSettings::PREV_PREV:
-      next = false;
-      break;
-    default:
-      next = !upper;
-      break;
-  }
-  if (upper) return next ? StrId::STR_SIDE_KEY_NEXT_UP : StrId::STR_SIDE_KEY_PREV_UP;
-  return next ? StrId::STR_SIDE_KEY_NEXT_DOWN : StrId::STR_SIDE_KEY_PREV_DOWN;
-}
 }  // namespace
 
 ButtonMappingActivity::ButtonMappingActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("ButtonMapping", renderer, mappedInput) {
-  // The numbers follow the device drawing: 1 shortcut, 2 volume, 3 power, 4 home.
+  // The numbers follow the device drawing: 1 shortcut, 2 volume, 3 power, 4 home, 5 and 6 the keys right of it.
   buttons_[rowCount_++] = Button::Shortcut;
   buttons_[rowCount_++] = Button::Volume;
   buttons_[rowCount_++] = Button::Power;
   buttons_[rowCount_++] = Button::Home;
+  buttons_[rowCount_++] = Button::Left;
+  buttons_[rowCount_++] = Button::Right;
 }
 
-int ButtonMappingActivity::buttonCount() {
-  const int keys = 1 + 2;
-  return keys + 1;
-}
+int ButtonMappingActivity::buttonCount() { return MAX_ROWS; }
 
 UIIcon ButtonMappingActivity::badge(const Button button) {
   switch (button) {
     case Button::Shortcut:
       return UIIcon::Badge1;
     case Button::Volume:
-    case Button::Left:
       return UIIcon::Badge2;
     case Button::Power:
       return UIIcon::Badge3;
-    case Button::Right:
-      return UIIcon::Badge3;
     case Button::Home:
       return UIIcon::Badge4;
+    case Button::Left:
+      return UIIcon::Badge5;
+    case Button::Right:
+      return UIIcon::Badge6;
   }
   return UIIcon::None;
 }
@@ -149,11 +126,11 @@ void ButtonMappingActivity::rebuildRows() {
         break;
       case Button::Left:
         item.label = tr(STR_BTN_LEFT);
-        values_[i] = I18N.get(sideKeyValue(true));
+        values_[i] = gestureActions(front_button::FIELDS[0], front_button::CHOICES);
         break;
       case Button::Right:
         item.label = tr(STR_BTN_RIGHT);
-        values_[i] = I18N.get(sideKeyValue(false));
+        values_[i] = gestureActions(front_button::FIELDS[1], front_button::CHOICES);
         break;
     }
     item.value = values_[i].c_str();
@@ -172,9 +149,14 @@ void ButtonMappingActivity::activateIndex(const int index) {
     case Button::Home:
       activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Home);
       break;
-    case Button::Volume:
     case Button::Left:
+      activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::FrontLeft);
+      break;
     case Button::Right:
+      activity =
+          makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::FrontRight);
+      break;
+    case Button::Volume:
       activity = makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, ButtonOptionsActivity::Kind::Volume);
       break;
     case Button::Power:

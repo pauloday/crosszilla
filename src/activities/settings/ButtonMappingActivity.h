@@ -14,9 +14,9 @@ class ButtonMappingActivity final : public UiListActivity {
   static int buttonCount();
 
  private:
-  // Left and Right are the two side keys: one setting, shown per key.
+  // Left and Right are the two keys right of Home, under the glass.
   enum class Button : uint8_t { Shortcut, Volume, Power, Home, Left, Right };
-  static constexpr int MAX_ROWS = 4;
+  static constexpr int MAX_ROWS = 6;
 
   freeink::ui::ListItem rows_[MAX_ROWS]{};
   std::string values_[MAX_ROWS];
