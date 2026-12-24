@@ -47,8 +47,7 @@ bool ScaledFont::init(const GfxRenderer& renderer, const EpdFontData& source, co
   glyphs_ = std::make_unique<EpdGlyph[]>(glyphCount_);
   bitmaps_ = std::make_unique<uint8_t*[]>(glyphCount_);
   for (uint32_t i = 0; i < glyphCount_; ++i) {
-    EpdGlyph decoded;
-    const EpdGlyph& src = source.glyphAt(i, decoded);  // built-ins keep a compact table
+    const EpdGlyph& src = source.glyph[i];
     EpdGlyph& dst = glyphs_[i];
     dst.width = static_cast<uint8_t>(std::min(255, scaleUp(src.width, scale256_)));
     dst.height = static_cast<uint8_t>(std::min(255, scaleUp(src.height, scale256_)));
@@ -65,14 +64,10 @@ bool ScaledFont::init(const GfxRenderer& renderer, const EpdFontData& source, co
   data_ = source;
   data_.bitmap = nullptr;
   data_.glyph = glyphs_.get();
-  data_.builtinGlyphs = nullptr;  // glyphAt() must read the scaled table
   data_.advanceY = static_cast<uint8_t>(std::min(255, scaleRounded(source.advanceY, scale256_)));
   data_.ascender = scaleRounded(source.ascender, scale256_);
   data_.descender = scaleRounded(source.descender, scale256_);
   data_.is2Bit = true;
-  data_.groups = nullptr;
-  data_.groupCount = 0;
-  data_.glyphToGroup = nullptr;
   data_.glyphMissCtx = this;
   data_.vectorBitmapHandler = &ScaledFont::bitmapFor;
   data_.kernHandler = &ScaledFont::kerningFor;
@@ -95,8 +90,7 @@ int8_t ScaledFont::kerningFor(void* ctx, const uint32_t leftCp, const uint32_t r
 }
 
 const uint8_t* ScaledFont::scaleGlyph(const uint32_t index) {
-  EpdGlyph decoded;
-  const EpdGlyph& src = source_->glyphAt(index, decoded);
+  const EpdGlyph& src = source_->glyph[index];
   const EpdGlyph& dst = glyphs_[index];
   if (dst.width == 0 || dst.height == 0) return nullptr;
   const uint8_t* bitmap = renderer_->getGlyphBitmap(GlyphBitmapSource{source_, index}, &src);
