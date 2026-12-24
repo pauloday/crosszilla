@@ -48,6 +48,27 @@ struct Saved {
 } saved;
 std::atomic<bool> painted{false};
 
+// Where the sliders of the page on show have their knobs. Under the render lock.
+struct Knobs {
+  static constexpr int MAX = 4;
+  Rect track[MAX];
+  int permille[MAX] = {};
+  int count = 0;
+  uint32_t page = 0;  // GfxRenderer::inkResetCount() when they were drawn
+} knobs;
+
+bool sameRect(const Rect& a, const Rect& b) {
+  return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+}
+
+int drawnKnob(const GfxRenderer& renderer, const Rect& sliderTrack, const int otherwise) {
+  if (knobs.page != renderer.inkResetCount()) return otherwise;
+  for (int i = 0; i < knobs.count; ++i) {
+    if (sameRect(knobs.track[i], sliderTrack)) return knobs.permille[i];
+  }
+  return otherwise;
+}
+
 // In a gray frame.
 void putBack(const GfxRenderer& renderer) {
   painted.store(false, std::memory_order_release);
@@ -80,10 +101,8 @@ bool save(const GfxRenderer& renderer, const Rect& rect) {
   return true;
 }
 
+// Under the render lock.
 void draw(const GfxRenderer& renderer) {
-  // A frame in progress takes the fill off anyway, and the next pass draws it again.
-  RenderLock lock(RenderLock::Mode::Try);
-  if (!lock.ownsLock()) return;
   const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.beginGrayFrame();
   if (!renderer.isGrayFrame()) {
     refused = true;
@@ -151,9 +170,26 @@ void follow(const GfxRenderer& renderer, const MappedInputManager& input) {
     const int dy = y - startY;
     if (dx * dx + dy * dy >= least * least) phase = Phase::Dragging;
   }
-  const bool behind = phase == Phase::Dragging && !refused && (shown() ? to != drawnTo : to != from);
+  const bool due = phase == Phase::Dragging && !refused && (!held || millis() - shownAt >= FRAME_MS);
   if (!held) phase = Phase::Lifted;
-  if (behind && (!held || millis() - shownAt >= FRAME_MS)) draw(renderer);
+  if (!due) return;
+  // A frame in progress takes the fill off anyway, and the next pass draws it again.
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  // A frame drawn since the finger landed, such as the one of the drag before, has moved the knob.
+  from = drawnKnob(renderer, track, from);
+  if (shown() ? to != drawnTo : to != from) draw(renderer);
+}
+
+void knobDrawn(const GfxRenderer& renderer, const Rect& sliderTrack, const int permille) {
+  if (knobs.page != renderer.inkResetCount()) knobs.count = 0;
+  knobs.page = renderer.inkResetCount();
+  int i = 0;
+  while (i < knobs.count && !sameRect(knobs.track[i], sliderTrack)) ++i;
+  if (i == Knobs::MAX) return;
+  if (i == knobs.count) ++knobs.count;
+  knobs.track[i] = sliderTrack;
+  knobs.permille[i] = permille;
 }
 
 void restorePage(const GfxRenderer& renderer) {

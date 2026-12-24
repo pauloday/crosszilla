@@ -17,6 +17,9 @@ void begin(const GfxRenderer& renderer, const Rect& track, int permille);
 void moveTo(int permille);
 // Loop task, on every pass, before the screen on show handles the input.
 void follow(const GfxRenderer& renderer, const MappedInputManager& input);
+// Holding the render lock: themeSlider() has drawn the knob there. The line fills in from the knob on the glass, which a
+// frame during the drag can move.
+void knobDrawn(const GfxRenderer& renderer, const Rect& track, int permille);
 // The line is filled in on the glass, and no frame has been drawn since.
 bool shown();
 // Render task, holding the render lock: takes the fill off the framebuffer before a frame is drawn.

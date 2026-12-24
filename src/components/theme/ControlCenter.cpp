@@ -12,6 +12,7 @@
 
 #include "CrossPointSettings.h"
 #include "UiFontIds.h"
+#include "components/DragLine.h"
 #include "components/MaskIcon.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/statusBarIcons.h"
@@ -147,6 +148,7 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
   r.setClipRect(x, track.y, needle, track.height);
   labels(false);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
+  dragline::knobDrawn(r, track, permille);
 }
 
 void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,

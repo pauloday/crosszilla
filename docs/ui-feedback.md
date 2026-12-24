@@ -40,6 +40,7 @@ colors were changed after a device test and have to be looked at again.
   fills in from the knob to where the knob will be after the lift, and it stays so until the frame with the new value.
   A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its track and
   `dragline::moveTo()` while it is down, and asks for a frame when it lifts; `ActivityManager` does the rest.
+  A frame can still be drawn during a drag, and it moves the knob: `themeSlider()` reports where, and the line starts there.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
   screens, and the bars of tabs at the bottom of the library and wiki and in the book details. A cell that is on or selected has a black
