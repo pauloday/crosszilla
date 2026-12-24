@@ -3,7 +3,6 @@
 #include <BoardConfig.h>
 #include <Epub.h>
 #include <FontCacheManager.h>
-#include <FontDecompressor.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
@@ -18,16 +17,7 @@
 #include <Logging.h>
 #include <SPI.h>
 #include <TrustedTime.h>
-#include <VectorFontSupport.h>
 #include <WiFi.h>
-#include <XteinkDetect.h>
-#ifdef CROSSPOINT_PACKED_BUILTIN_FONTS
-#include <BuiltinFontsShared.generated.h>
-#else
-// Builds and runs, but without the shared tables and compact glyph records.
-#warning "share_builtin_tables.py did not run; built-in fonts are unpacked and use more flash"
-#include <builtinFonts/all.h>
-#endif
 #include <esp_heap_caps.h>
 #include <esp_wifi.h>
 #include <time.h>
@@ -59,11 +49,11 @@
 #include "activities/audio/AudioSleep.h"
 #include "activities/boot_sleep/SleepPage.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
-#if CROSSFADE_AUDIO_LE
-#include "leaudio/LeAudioRadio.h"
+#ifndef SIMULATOR
+#include "btaudio/BluetoothRadio.h"
 #endif
 #include "audio/AudioPlayer.h"
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
 #include <HalWiredAudioPort.h>
 #endif
 #include "components/StatusLine.h"
@@ -78,15 +68,12 @@
 #include "util/AutoWarmth.h"
 #include "util/BackgroundService.h"
 #include "util/ButtonNavigator.h"
-#include "util/Gray16Tuning.h"
 #include "util/PluginEvents.h"
 #include "util/ScreenInsets.h"
 #include "util/ScreenshotUtil.h"
-#include "util/SlideSwitch.h"
 #include "util/TaskWatchdog.h"
 #include "util/Timezones.h"
 
-#if CROSSPOINT_VECTOR_FONTS
 // Rendering (incl. FreeType TTF rasterization) runs on the Arduino loop task.
 // The default 8 KB stack overflows inside FreeType's FT_Open_Face / variable-font
 // parsing. This runtime override applies even with the prebuilt (dio_opi) core,
@@ -94,12 +81,10 @@
 // Vector-font boards only: without TTF the stock loop stack has always sufficed,
 // and non-PSRAM boards need the 16KB back in DRAM.
 SET_LOOP_TASK_STACK_SIZE(24 * 1024)
-#endif
 
 GfxRenderer renderer(display);
 MappedInputManager mappedInputManager(gpio, renderer);
 ActivityManager activityManager(renderer, mappedInputManager);
-FontDecompressor fontDecompressor;
 SdCardFontSystem sdFontSystem;
 FontCacheManager fontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts(), renderer.getTtfFonts());
 static unsigned long allowSleepAt = 0;
@@ -115,53 +100,6 @@ static unsigned long debugWifiStartedAt = 0;
 static constexpr unsigned long kWifiDebugConnectTimeoutMs = 30000;
 static std::unique_ptr<CrossPointWebServer> debugWebServer;
 
-// Fonts
-#if !CROSSPOINT_ALLO_ONLY_UI
-EpdFont notosans14RegularFont(&notosans_14_regular);
-EpdFont notosans14BoldFont(&notosans_14_bold);
-EpdFont notosans14ItalicFont(&notosans_14_italic);
-EpdFont notosans14BoldItalicFont(&notosans_14_bolditalic);
-EpdFontFamily notosans14FontFamily(14, &notosans14RegularFont, &notosans14BoldFont, &notosans14ItalicFont,
-                                   &notosans14BoldItalicFont);
-#endif
-#ifndef OMIT_FONTS
-EpdFont notosans12RegularFont(&notosans_12_regular);
-EpdFont notosans12BoldFont(&notosans_12_bold);
-EpdFont notosans12ItalicFont(&notosans_12_italic);
-EpdFont notosans12BoldItalicFont(&notosans_12_bolditalic);
-EpdFontFamily notosans12FontFamily(12, &notosans12RegularFont, &notosans12BoldFont, &notosans12ItalicFont,
-                                   &notosans12BoldItalicFont);
-EpdFont notosans16RegularFont(&notosans_16_regular);
-EpdFont notosans16BoldFont(&notosans_16_bold);
-EpdFont notosans16ItalicFont(&notosans_16_italic);
-EpdFont notosans16BoldItalicFont(&notosans_16_bolditalic);
-EpdFontFamily notosans16FontFamily(16, &notosans16RegularFont, &notosans16BoldFont, &notosans16ItalicFont,
-                                   &notosans16BoldItalicFont);
-EpdFont notosans18RegularFont(&notosans_18_regular);
-EpdFont notosans18BoldFont(&notosans_18_bold);
-EpdFont notosans18ItalicFont(&notosans_18_italic);
-EpdFont notosans18BoldItalicFont(&notosans_18_bolditalic);
-EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFont, &notosans18ItalicFont,
-                                   &notosans18BoldItalicFont);
-
-#endif  // OMIT_FONTS
-
-// Other boards draw UI text in these 1-bit faces. The Metalio E-Ink 4 Plus
-// (uiScale 1.5) has no raster UI faces: its UI ids are bound to Allo, the
-// bundled TTF in flash, by sdFontSystem.begin().
-#if !CROSSPOINT_ALLO_ONLY_UI
-EpdFont smallFont(&ubuntu_8_regular);
-EpdFontFamily smallFontFamily(8, &smallFont);
-
-EpdFont ui10RegularFont(&ubuntu_10_regular);
-EpdFont ui10BoldFont(&ubuntu_10_bold);
-EpdFontFamily ui10FontFamily(10, &ui10RegularFont, &ui10BoldFont);
-
-EpdFont ui12RegularFont(&ubuntu_12_regular);
-EpdFont ui12BoldFont(&ubuntu_12_bold);
-EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
-#endif
-
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
 RTC_NOINIT_ATTR uint32_t silentRebootMagic;
 RTC_NOINIT_ATTR uint32_t silentRebootTarget;
@@ -170,7 +108,6 @@ constexpr uint32_t SILENT_REBOOT_MAGIC = 0xC1EAB007;
 constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
 constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
 constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS = 2;
-constexpr uint32_t SILENT_REBOOT_TARGET_JOIN_NETWORK = 3;
 constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS_LIST = 4;
 constexpr uint32_t SILENT_REBOOT_TARGET_USB_DRIVE = 5;
 constexpr uint32_t SILENT_REBOOT_TARGET_AUDIO = 6;
@@ -199,11 +136,8 @@ static unsigned long lastInputTime = 0;
 
 // Screens that block auto-sleep can hold one static image for as long as they
 // run. Once input stops, power the panel down as sleep does; the next paint wakes it.
-// The EEGO A4 does this on every screen, as its stock firmware does: its panel
-// fuzzes and shows earlier screens when left powered. Its driver times the
-// power-off itself, 500 ms after the last refresh, whatever the input does.
 static void idleDisplayWhileAwake() {
-  if (!BoardConfig::isEegoA4() && (!activityManager.preventAutoSleep() || millis() - lastInputTime < 30000)) return;
+  if (!activityManager.preventAutoSleep() || millis() - lastInputTime < 30000) return;
   RenderLock lock(RenderLock::Mode::Try);
   if (lock.ownsLock()) display.controllerIdle();
 }
@@ -263,21 +197,6 @@ void silentRestartToUsbDrive() { silentRestartTo(SILENT_REBOOT_TARGET_USB_DRIVE,
 
 void silentRestartToAudio() { silentRestartTo(SILENT_REBOOT_TARGET_AUDIO, "audio"); }
 
-void silentRestartToJoinNetwork() {
-  if (deepSleepInProgress) return;
-#if FREEINK_CAP_TOUCH
-  // A software reset would cycle touch/frontlight rails; those boards proceed
-  // into Join Network without the fresh-heap reboot (return, don't stop WiFi —
-  // this runs on the way *in*, unlike the exit-time silentRestart()).
-  if (BoardConfig::hasTouch()) return;
-#endif
-  armSilentReboot(SILENT_REBOOT_TARGET_JOIN_NETWORK);
-  LOG_DBG("MAIN", "Silent restart (target=join-network)");
-  showRestartNote();
-  delay(50);
-  ESP.restart();
-}
-
 void restartToHomeAfterStorageHandoff(const bool showNote) {
   if (deepSleepInProgress) return;  // sleeping supersedes the storage handoff reboot
   armSilentReboot(SILENT_REBOOT_TARGET_HOME);
@@ -295,41 +214,6 @@ void toggleFrontlight() {
   SETTINGS.frontlightOn = lightOn ? 1 : 0;
   SETTINGS.saveToFile();
   LOG_INF("LIGHT", "Frontlight toggled %s", lightOn ? "on" : "off");
-}
-
-// Applies the slide switch's position to the bound function at boot, on each
-// change, and when its binding changes; the physical position stays the source
-// of truth, as on stock.
-void handleSlideSwitch() {
-  static int appliedAction = -1;
-  static int appliedOn = -1;
-  if (!gpio.hasToggleSwitch()) return;
-  // Compare the position, not the change edge: transfer loops poll input and
-  // clear the edge before this runs.
-  const bool on = gpio.isToggleSwitchOn();
-  if (appliedAction == SETTINGS.slideSwitchAction && appliedOn == static_cast<int>(on)) return;
-  appliedAction = SETTINGS.slideSwitchAction;
-  appliedOn = on;
-  switch (SETTINGS.slideSwitchAction) {
-    case CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE:
-      if ((SETTINGS.screenInverted != 0) == on) return;
-      SETTINGS.screenInverted = on ? 1 : 0;
-      break;
-    case CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS:
-      if ((SETTINGS.touchReaderControls != CrossPointSettings::TOUCH_READER_OFF) == on) return;
-      SETTINGS.touchReaderControls = on ? CrossPointSettings::TOUCH_READER_ON : CrossPointSettings::TOUCH_READER_OFF;
-      break;
-    default:
-      // Also compare the saved state: setup() lit the light from the switch
-      // without updating it.
-      if (!Frontlight.present() || (Frontlight.isOn() == on && (SETTINGS.frontlightOn != 0) == on)) return;
-      Frontlight.setOn(on);
-      SETTINGS.frontlightOn = on ? 1 : 0;
-      break;
-  }
-  SETTINGS.saveToFile();
-  activityManager.requestUpdate();
-  LOG_INF("SWITCH", "Slide switch %s", on ? "on" : "off");
 }
 
 // Bluetooth page turner (lib/BlePageTurner): what the module may ask of this firmware. The module
@@ -552,79 +436,26 @@ static void syncBookOnSleep(const bool allowNetwork) {
     LOG_INF("SLP", "Sync on sleep skipped: network not allowed");
     return;
   }
-#if FREEINK_DEVICE_PICCO
-  // The USB charge strip redraws from the framebuffer, which the sync borrows.
-  if (gpio.isUsbConnected()) {
-    LOG_INF("SLP", "Sync on sleep skipped on USB power");
-    return;
-  }
-#endif
   if (!joinWifiForSleep()) return;
   {
     RenderLock lock;
     GfxRenderer::FrameBufferLoan loan(renderer);
     if (!syncEngine::prepareSleepSync()) return;
   }
-  // Other boards run the network without the render lock, as the manual sync does.
-#if defined(CONFIG_IDF_TARGET_ESP32C3) && CONFIG_IDF_TARGET_ESP32C3
-  RenderLock lock;
-  GfxRenderer::FrameBufferLoan loan(renderer);
-#endif
+  // The network runs without the render lock, as in the manual sync.
   syncEngine::syncOnSleep();
 }
-
-#if FREEINK_DEVICE_PICCO
-// Charge strip along the bottom of the retained sleep screen.
-static void drawSleepChargeStrip(const bool charging, const uint16_t percent) {
-  RenderLock lock;
-  const int h = renderer.getLineHeight(SMALL_FONT_ID) + 12;
-  const int y = renderer.getScreenHeight() - h;
-  renderer.fillRect(0, y, renderer.getScreenWidth(), h, false);
-  char text[48];
-  snprintf(text, sizeof(text), "%s  %u%%", charging ? tr(STR_CHARGING) : tr(STR_CHARGED), percent);
-  renderer.drawCenteredText(SMALL_FONT_ID, y + 6, text);
-  if (!renderer.displayRetainedGrayscaleOverlay(0, y, renderer.getScreenWidth(), h)) {
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-  }
-}
-
-// Shows the charge strip while the power HAL holds sleep on USB power, and
-// removes it again if USB goes away. Returns true when the power button ended
-// the hold.
-static bool holdSleepWhileUsbPowered() {
-  if (!gpio.isUsbConnected()) return false;
-  // Keep the sleep frame so unplugging can remove the strip. 48 KB of PSRAM,
-  // freed when the hold ends.
-  const size_t frameSize = renderer.getBufferSize();
-  auto* const sleepFrame = static_cast<uint8_t*>(heap_caps_malloc(frameSize, MALLOC_CAP_SPIRAM));
-  if (sleepFrame) memcpy(sleepFrame, renderer.getFrameBuffer(), frameSize);
-  const bool buttonPressed = powerManager.holdWhileUsbPowered(gpio, drawSleepChargeStrip);
-  if (!buttonPressed) {
-    RenderLock lock;
-    if (sleepFrame) memcpy(renderer.getFrameBuffer(), sleepFrame, frameSize);
-    const int h = renderer.getLineHeight(SMALL_FONT_ID) + 12;
-    const int y = renderer.getScreenHeight() - h;
-    if (!renderer.displayRetainedGrayscaleOverlay(0, y, renderer.getScreenWidth(), h, true) && sleepFrame) {
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-    }
-  }
-  heap_caps_free(sleepFrame);
-  return buttonPressed;
-}
-#endif
 
 // Set by the frontlight panel's sleep tile; loop() then sleeps.
 // Enter deep sleep mode
 // `audioDone`: the screen sleep with sound on is over (activities/audio/AudioSleep.h) and has already saved what it
 // interrupted.
 void enterDeepSleep(bool fromTimeout = false, const bool audioDone = false) {
-#if CROSSFADE_AUDIO
   // Sound playing: the screen sleeps and the sound goes on. It hands over to this full sleep once the sound stops.
   if (!audioDone && audiosleep::wanted()) {
     audiosleep::enter(fromTimeout);
     return;
   }
-#endif
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   background::shutdown();
   if (!audioDone) APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
@@ -669,34 +500,16 @@ void enterDeepSleep(bool fromTimeout = false, const bool audioDone = false) {
     WiFi.mode(WIFI_OFF);
   }
 
-#if FREEINK_DEVICE_PICCO
-  const bool wakeOnHeldButton = holdSleepWhileUsbPowered();
-#else
-  const bool wakeOnHeldButton = false;
-#endif
 
   halTiltSensor.deepSleep();
   display.deepSleep();
   Storage.prepareForDeepSleep();
   LOG_DBG("MAIN", "Entering deep sleep");
 
-  powerManager.startDeepSleep(gpio, wakeOnHeldButton);
+  powerManager.startDeepSleep(gpio);
 }
 
 void setupDisplayAndFonts(bool seamless = false) {
-#if !FREEINK_MCU_C3
-  // C3 resolves its controller in HalGPIO::begin() before SPI claims the
-  // display pins. X4 Pro skips that C3-only path, so probe here before
-  // display.begin() selects and initializes its panel driver.
-  static bool controllerResolved = false;
-  if (!controllerResolved) {
-    controllerResolved = true;
-    if (freeink::applyXteinkDisplayController()) {
-      LOG_DBG("MAIN", "Panel controller: UltraChip UC81xx variant detected");
-    }
-  }
-#endif
-
   display.begin(seamless);
   {
     uint8_t levels[4];
@@ -707,69 +520,25 @@ void setupDisplayAndFonts(bool seamless = false) {
   activityManager.begin();
   LOG_DBG("MAIN", "Display initialized");
 
-  // Initialize font decompressor for compressed reader fonts
-  if (!fontDecompressor.init()) {
-    LOG_ERR("MAIN", "Font decompressor init failed");
-  }
-  fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
-#if !CROSSPOINT_ALLO_ONLY_UI
-  // Metalio has no Noto Sans: its built-in reader font is Allo, bound by sdFontSystem.begin().
-  renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
-#ifndef OMIT_FONTS
-  renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily);
-  renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily);
-  renderer.insertFont(NOTOSANS_18_FONT_ID, notosans18FontFamily);
-#else
-  // Only the 14 pt face is built in: the other sizes' ids (reader font sizes,
-  // dialog titles) still need a font, so they draw it too.
-  renderer.insertFont(NOTOSANS_12_FONT_ID, notosans14FontFamily);
-  renderer.insertFont(NOTOSANS_16_FONT_ID, notosans14FontFamily);
-  renderer.insertFont(NOTOSANS_18_FONT_ID, notosans14FontFamily);
-#endif  // OMIT_FONTS
-#endif  // !CROSSPOINT_ALLO_ONLY_UI
-#if CROSSPOINT_HIRES_UI_ICONS
   renderer.setHiResIcons(kHiResIcons, sizeof(kHiResIcons) / sizeof(kHiResIcons[0]));
-#endif
-#if CROSSPOINT_ALLO_ONLY_UI
-  // No raster UI faces: begin() binds Allo to the UI ids before anything draws.
-  sdFontSystem.begin(renderer, nullptr, nullptr, nullptr);
-#else
-  renderer.insertUiFont(UI_10_FONT_ID, ui10FontFamily);
-  renderer.insertUiFont(UI_CAPTION_FONT_ID, smallFontFamily);
-  renderer.insertUiFont(UI_KEY_FONT_ID, ui12FontFamily);
-  renderer.insertUiFont(UI_SMALL_FONT_ID, smallFontFamily);
-  renderer.insertUiFont(UI_VALUE_FONT_ID, ui10FontFamily);
-  renderer.insertUiFont(UI_HEADING_FONT_ID, ui10FontFamily);
-  renderer.insertUiFont(UI_TILE_FONT_ID, smallFontFamily);
-  renderer.insertUiFont(UI_12_FONT_ID, ui12FontFamily);
-  renderer.insertUiFont(SMALL_FONT_ID, smallFontFamily);
-
-  sdFontSystem.begin(renderer, &smallFontFamily, &ui10FontFamily, &ui12FontFamily);
-#endif
+  // begin() binds Allo to the UI ids before anything draws.
+  sdFontSystem.begin(renderer);
 
   LOG_DBG("MAIN", "Fonts setup");
 }
 
 void setup() {
   BoardConfig::holdPowerRails();
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // A deep-sleep wake is the power-off fallback (the Plus's only deep sleep),
   // woken by the expander's INT, which any key or the accelerometer can pull.
   // Unless the power key is held, sleep again now: before the rest of setup, so
   // a short press is still down, and without repeating the power-off pulses.
-  if (BoardConfig::isMetalioEInk4Plus() && esp_reset_reason() == ESP_RST_DEEPSLEEP &&
-      !freeink::metalioplus::powerKeyHeld()) {
+  if (esp_reset_reason() == ESP_RST_DEEPSLEEP && !freeink::metalioplus::powerKeyHeld()) {
     powerManager.sleepOnExpanderKey();
   }
-#endif
 
 #ifdef ENABLE_SERIAL_LOG
-#ifdef CROSSPOINT_WAIT_FOR_USB_SERIAL
-  // Development builds preserve reliable early CDC logs; release builds let
-  // enumeration proceed asynchronously so users do not pay this startup cost.
-  delay(250);
-#endif
   Serial.begin(115200);
 #if LOG_SERIAL_HAS_TX_TIMEOUT
   logSerial.setTxTimeoutMs(1);  // This is a load-bearing 1. Do not modify.
@@ -793,7 +562,7 @@ void setup() {
   silentRebootPayload = 0;
 
   gpio.begin();
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
   wiredport::recoverAtBoot();
 #endif
   powerManager.begin();
@@ -808,7 +577,6 @@ void setup() {
     WiFi.onEvent(applyTxCap, ARDUINO_EVENT_WIFI_STA_START);
     WiFi.onEvent(applyTxCap, ARDUINO_EVENT_WIFI_AP_START);
   }
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
   useS31PsramForTls();
   // The AP dropped the S31 for missing ACKs (802.11 reason 34) seconds after
   // joining and NTP replies went missing. Alongside the profile's 15 dBm TX cap:
@@ -823,36 +591,17 @@ void setup() {
         if (err != ESP_OK) LOG_ERR("WIFI", "Limiting to 802.11b/g/n failed: %d", err);
       },
       ARDUINO_EVENT_WIFI_STA_START);
-#endif
 
   const auto wakeupReason = gpio.getWakeupReason();
-  // Sample the wake hold now — a click wake is released within milliseconds of
-  // boot — but defer the sleep-or-boot decision until SETTINGS is loaded below:
-  // click-to-wake is a setting, and an X4 battery power-off cuts all power, so
-  // only SD state survives to the next boot.
-  constexpr unsigned long WAKE_HOLD_MS = PowerButtonInput::LONG_PRESS_MS;
-  const bool wakeHoldVerified =
-      wakeupReason != HalGPIO::WakeupReason::PowerButton || gpio.verifyPowerButtonWakeup(WAKE_HOLD_MS);
-
-  // X4 Pro and X4 Classic both map BTN_UP to GPIO0 — an ESP32-S3 boot strap — so
-  // gate recovery on the non-strap Down key (GPIO7) to avoid a stuck-in-recovery loop.
-  const auto recoveryButton = (BoardConfig::isX4Pro() || BoardConfig::isX4Classic()) ? MappedInputManager::Button::Down
-                                                                                     : MappedInputManager::Button::Up;
-  // The Picco has no second app slot to flash into (partitions_picco.csv).
-  const bool recoveryFirmwareMode = wakeupReason == HalGPIO::WakeupReason::PowerButton && !BoardConfig::isPaperMono() &&
-                                    !BoardConfig::isPicco() && mappedInputManager.isPressed(recoveryButton);
+  const bool recoveryFirmwareMode = wakeupReason == HalGPIO::WakeupReason::PowerButton &&
+                                    mappedInputManager.isPressed(MappedInputManager::Button::Up);
 
   halTiltSensor.begin();
   halClock.begin();
 
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
-  LOG_INF("MAIN", "Hardware detect: %s", gpio.deviceIsX3() ? "X3" : "X4");
-#else
   LOG_INF("MAIN", "Device: %s", BoardConfig::ACTIVE.name);
-#endif
 
   // Before any screen draws, including the SD card error below.
-  UITheme::getInstance().reload();
 
   // SD Card Initialization
   // We need 6 open files concurrently when parsing a new chapter
@@ -864,21 +613,18 @@ void setup() {
   }
 
   HalSystem::checkPanic();
-#if CROSSFADE_AUDIO
   audioservice::makeFolders();
-#endif
 
   APP_STATE.loadFromFile();
   const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton;
   const bool isPersistedSleepWake = isSleepWake && !APP_STATE.showBootScreen;
 
   if (recoveryFirmwareMode) {
-    LOG_INF("MAIN", "Recovery firmware mode (%s + POWER held at boot)",
-            (BoardConfig::isX4Pro() || BoardConfig::isX4Classic()) ? "DOWN" : "UP");
+    LOG_INF("MAIN", "Recovery firmware mode (UP + POWER held at boot)");
   }
 
   SETTINGS.loadFromFile();
-  if (UITheme::getInstance().isKaft()) SETTINGS.useKaftSleepScreens();
+  SETTINGS.keepOfferedSleepScreen();
   screeninsets::applyFromSettings();
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
@@ -909,55 +655,12 @@ void setup() {
   trustedtime::init();
   bleturner::begin(pageturner::host, SETTINGS.ble);
 
-  switch (wakeupReason) {
-    case HalGPIO::WakeupReason::PowerButton:
-      // With Short Power Button Press = Sleep, a single click wakes on any
-      // device; otherwise the button must remain held for a long press.
-      // Picco: plugging in USB pulses the wake line; power on, as stock does.
-      if (!wakeHoldVerified && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP &&
-          !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
-        LOG_DBG("MAIN", "Power-button wake not held for %lu ms, sleeping", WAKE_HOLD_MS);
-        Storage.prepareForDeepSleep();
-        powerManager.startDeepSleep(gpio);
-      }
-      break;
-    case HalGPIO::WakeupReason::AfterUSBPower:
-      // Most devices return to sleep after a USB-powered cold boot.
-      LOG_DBG("MAIN", "Wakeup reason: After USB Power");
-#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_EEGO_A4 || \
-    FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_PICCO || FREEINK_DEVICE_WS397
-      // X4 Pro must stay awake so USB Serial/JTAG remains available after leaving
-      // USB Drive and reconnecting the cable. Paper Mono has no armable GPIO wake
-      // (its button is behind the PMIC). Metalio also needs native USB available
-      // after a USB-powered boot, as does the Picco. EEGO A4's post-flash reset reads as
-      // POWERON (native-USB), so a flash would otherwise be misclassified as a
-      // USB-power cold boot and sleep. The Waveshare 3.97 reads the same way (its
-      // USB detect is a PMIC register, and charge termination reads as "no USB").
-      // Sleeping any of these here would strand the device in a USB-replug boot
-      // loop (or sleep right after a flash).
-      break;
-#else
-      Storage.prepareForDeepSleep();
-      powerManager.startDeepSleep(gpio);
-      break;
-#endif
-    case HalGPIO::WakeupReason::AfterFlash:
-      // After flashing, just proceed to boot
-    case HalGPIO::WakeupReason::Other:
-    default:
-      break;
-  }
-
-  // Restore the light only after accepting the wake, so rejected wakes stay dark.
   // Brightness and warmth are always restored. A normal wake starts with the
   // light off unless Restore Light on Wake is enabled; silent maintenance
   // reboots replay the live state captured at restart, so they neither go dark
-  // nor light up against the user's wake preference. A slide switch bound to
-  // the light decides it from its position instead.
-  const bool restoreLightOn = isSilentReboot ? silentRebootLightOn
-                              : slideSwitchOwnsLight()
-                                  ? gpio.isToggleSwitchOn()
-                                  : (SETTINGS.frontlightOn != 0 && SETTINGS.frontlightRestoreOnWake != 0);
+  // nor light up against the user's wake preference.
+  const bool restoreLightOn =
+      isSilentReboot ? silentRebootLightOn : (SETTINGS.frontlightOn != 0 && SETTINGS.frontlightRestoreOnWake != 0);
   // Auto warmth starts the light at the scheduled warmth, so a wake shows no jump.
   Frontlight.begin(SETTINGS.frontlightBrightness, autowarmth::bootWarmth(SETTINGS.frontlightWarmth), restoreLightOn);
   // No light to toggle: drop the action so single clicks do not wait for a double click.
@@ -967,13 +670,8 @@ void setup() {
 
   LOG_DBG("MAIN", "Starting CrossPoint version " CROSSPOINT_VERSION);
 
-  // Apply a switch moved during sleep before the first paint, so the wake
-  // screen does not draw in the old night mode and then repaint.
-  handleSlideSwitch();
-
   // Resolve the single boot-presentation decision. Skipping the splash also
-  // skips the panel-clearing pass and the X3 initial-full-sync arming (see
-  // HalDisplay::begin), so the first paint is FAST_REFRESH (~500ms) over the
+  // skips the panel-clearing pass (see HalDisplay::begin), so the first paint is FAST_REFRESH (~500ms) over the
   // retained frame and input dispatches against a visible UI.
   // Only a verified deep-sleep wake may use the one-shot persisted flag.
   // Otherwise a stale flag could suppress the splash on a cold boot.
@@ -997,36 +695,27 @@ void setup() {
       APP_STATE.showBootScreen = true;
       APP_STATE.saveToFile();
       if (RenderLock lock; sleeppage::restore(renderer)) {
-        // begin() clears the X3 controller RAM, so restore the saved frame as
-        // the baseline for the first reader paint without refreshing the panel.
-        if (gpio.deviceIsX3()) renderer.cleanupGrayscaleWithFrameBuffer();
+        // The saved frame is the baseline for the first reader paint, without refreshing the panel.
         // The page stays and only its header changes; the first screen then draws over it without a clean pass.
         sleeppage::showState(renderer, sleeppage::State::Loading, /*wait=*/false);
         renderer.setOrientation(GfxRenderer::Orientation::Portrait);  // as on any start
         allowFastInitialReaderRefresh = true;
         sleeppage::discard();
       } else {
-        // With the fading fix the X3 wake refresh is not promoted to HALF, and
-        // controller RAM is white; clean the retained sleep image on the first Home paint.
+        // Clean the retained sleep image on the first Home paint.
         cleanInitialHome = true;
       }
       break;
     case BootResume::Splash:
       activityManager.goToBoot();
-#if FREEINK_DEVICE_EEGO_A4
-      // The A4 splash logo otherwise shows through the first Home selection.
-      cleanInitialHome = BoardConfig::isEegoA4();
-#endif
       break;
   }
 
   // Output polarity is resolved per render by ActivityManager (night mode
   // inverts only the reading surfaces), so nothing to restore here.
 
-  const bool isSharedBackPower = (BoardConfig::ACTIVE.input.back == BoardConfig::ACTIVE.input.power &&
-                                  BoardConfig::ACTIVE.input.back != BoardConfig::PIN_UNASSIGNED);
-  const bool toLibrary = APP_STATE.readerActivityLoadCount > 0 ||
-                         (!isSharedBackPower && mappedInputManager.isPressed(MappedInputManager::Button::Back));
+  const bool toLibrary =
+      APP_STATE.readerActivityLoadCount > 0 || mappedInputManager.isPressed(MappedInputManager::Button::Back);
   // The screens kept by a sleep are for the start right after it, and only for an ordinary one.
   if (recoveryFirmwareMode || rebootedFromPanic || resume == BootResume::Silent || toLibrary) screenstate::discard();
   if (recoveryFirmwareMode) {
@@ -1039,10 +728,6 @@ void setup() {
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_READER &&
              !APP_STATE.openEpubPath.empty()) {
     activityManager.goToReader(APP_STATE.openEpubPath);
-  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_JOIN_NETWORK) {
-    // Rebooted on the way *into* File Transfer > Join Network for a fresh heap;
-    // resume that flow directly instead of landing on home.
-    activityManager.goToJoinNetwork();
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_SETTINGS) {
     // Back out of the WiFi rows and the user is where they left off, not on Home.
     activityManager.goToSettings(SettingsSection::Network);
@@ -1061,10 +746,7 @@ void setup() {
     activityManager.goHome();
   } else if (!toLibrary && activityManager.restoreScreens(allowFastInitialReaderRefresh)) {
     // On the screen it was turned off on, with everything that was open.
-  } else if (APP_STATE.openEpubPath.empty() ||
-             (GUI.hasLibraryHeader() ? APP_STATE.lastContent != CrossPointState::Content::Book
-                                     : !APP_STATE.lastSleepFromReader) ||
-             toLibrary) {
+  } else if (APP_STATE.openEpubPath.empty() || APP_STATE.lastContent != CrossPointState::Content::Book || toLibrary) {
     // Boot to home screen if no book is open, last sleep was not from reader (with the icon strip: something else was
     // viewed last), back button is held, or reader activity crashed (indicated by readerActivityLoadCount > 0)
     if (toLibrary) {
@@ -1099,21 +781,11 @@ void setup() {
   allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
 }
 
-#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
-static bool parseSerialNumber(const char* start, const char* end, long& value) {
-  char* next;
-  errno = 0;
-  value = strtol(start, &next, 10);
-  return next != start && next == end && errno != ERANGE && value >= 0;
-}
-#endif
-
 void loop() {
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
 
-  gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
   mappedInputManager.update();
   if (gpio.wasAnyPressed() || gpio.wasAnyReleased() || gpio.wasTouchActivity()) {
     // Full speed first: a clock change while the panel powers up can break its I2C transfers, and the frame fails.
@@ -1134,10 +806,10 @@ void loop() {
   scene.pageShown = homeShown || remoteContext;
   scene.storageBusy = activityManager.requiresExclusiveStorageLoop();
   scene.wifiOn = WiFi.getMode() != WIFI_MODE_NULL;
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
   // One radio, two users: while Bluetooth audio holds or wants it, the page turner is off (told the card is busy,
   // which stops its radio and keeps it from starting), and the link hears when it is down.
-  const bool audioHoldsRadio = leaudio::radioClaimed();
+  const bool audioHoldsRadio = btaudio::radioClaimed();
   if (audioHoldsRadio) scene.storageBusy = true;
 #endif
   bool remoteActed = bleturner::tick(scene);
@@ -1145,10 +817,10 @@ void loop() {
     powerManager.setPowerSaving(false);
     renderer.powerUpSoon();
   }
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
   if (audioHoldsRadio) {
     const auto turner = bleturner::status();
-    leaudio::pageTurnerDown(!turner.running && !turner.starting && !turner.stopping);
+    btaudio::pageTurnerDown(!turner.running && !turner.starting && !turner.stopping);
   }
 #endif
 
@@ -1175,7 +847,6 @@ void loop() {
   // After the exclusive-storage return: services may use the SD card.
   background::tick();
   static bool audioJustWoke = false;
-#if CROSSFADE_AUDIO
   // While the screen sleeps with sound on, its own loop runs instead of the rest (input, sleep, navigation).
   switch (audiosleep::loop()) {
     case audiosleep::Pass::Asleep:
@@ -1190,10 +861,8 @@ void loop() {
     case audiosleep::Pass::Off:
       break;
   }
-#endif
 
   // After the exclusive-storage return: it saves settings to the SD card.
-  handleSlideSwitch();
   halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.orientation, activityManager.isReaderActivity());
 
   // Under the render lock, so a step never overlaps the themes' gauge reads.
@@ -1203,18 +872,15 @@ void loop() {
     if (lock.ownsLock()) gaugeCapacityPending = BatteryMonitor::loadDesignCapacity();
   }
 
-  renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());
 
   // The ROM console does not depend on Arduino USB CDC's connection state.
   if ((Serial || FREEINK_LOG_TRANSPORT == FREEINK_LOG_TRANSPORT_ROM_PRINTF) && millis() - lastMemPrint >= 10000) {
     const auto heap = HalMemory::getInternalHeap();
     LOG_INF("MEM", "Free: %zu bytes, Total: %zu bytes, Min Free: %zu bytes, MaxAlloc: %zu bytes", heap.freeBytes,
             heap.totalBytes, heap.minFreeBytes, heap.largestBlockBytes);
-#ifdef BOARD_HAS_PSRAM
     const auto psram = HalMemory::getPsramHeap();
     LOG_INF("MEM", "PSRAM: Free: %zu bytes, Total: %zu bytes, Min Free: %zu bytes, MaxAlloc: %zu bytes",
             psram.freeBytes, psram.totalBytes, psram.minFreeBytes, psram.largestBlockBytes);
-#endif
     lastMemPrint = millis();
   }
 
@@ -1231,90 +897,7 @@ void loop() {
         uint8_t* buf = display.getFrameBuffer();
         logSerial.write(buf, bufferSize);
         logSerial.printf("SCREENSHOT_END\n");
-#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
-      } else if (cmd.startsWith("KEY ")) {
-        // CMD:KEY CONFIRM|BACK|HOME|NEXT|PREV: one click, as from a page turner.
-        String key = cmd.substring(4);
-        key.trim();
-        key.toUpperCase();
-        const RemoteButton button = key == "CONFIRM" ? RemoteButton::Confirm
-                                    : key == "BACK"  ? RemoteButton::Back
-                                    : key == "HOME"  ? RemoteButton::Home
-                                    : key == "NEXT"  ? RemoteButton::Next
-                                    : key == "PREV"  ? RemoteButton::Previous
-                                                     : RemoteButton::None;
-        const bool accepted = mappedInputManager.injectRemoteClick(button);
-        remoteActed |= accepted;
-        logSerial.print(accepted ? "KEY_OK\n" : "KEY_ERR\n");
-      } else if (cmd == "LIGHT" || cmd.startsWith("LIGHT ")) {
-        // CMD:LIGHT percent: frontlight brightness, 0 = off. Not saved.
-        long percent;
-        if (Frontlight.present() && parseSerialNumber(cmd.c_str() + 5, cmd.c_str() + cmd.length(), percent) &&
-            percent <= 100) {
-          if (percent > 0) Frontlight.setBrightness(static_cast<uint8_t>(percent));
-          Frontlight.setOn(percent > 0);
-          logSerial.print("LIGHT_OK\n");
-        } else {
-          logSerial.print("LIGHT_ERR\n");
-        }
-      } else if (cmd == "TAP" || cmd.startsWith("TAP ")) {
-        // CMD:TAP fx fy [ms]: touch at a fraction (0..1) of the screen as it is shown, from the
-        // top left, held ms milliseconds (default: lifted on the next loop pass).
-        float fx = -1.0f;
-        float fy = -1.0f;
-        long holdMs = 0;
-        int afterX = 0, afterY = 0;
-        const char* args = cmd.c_str() + 3;
-        const char* end = cmd.c_str() + cmd.length();
-        if (sscanf(args, "%f%n %f%n", &fx, &afterX, &fy, &afterY) == 2 &&
-            isspace(static_cast<unsigned char>(args[afterX])) && fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1 &&
-            (args + afterY == end ||
-             (isspace(static_cast<unsigned char>(args[afterY])) && parseSerialNumber(args + afterY, end, holdMs)))) {
-          // Inverse of GfxRenderer::tapToLogical's orientation mapping.
-          float nx = fx;
-          float ny = fy;
-          switch (renderer.getOrientation()) {
-            case GfxRenderer::Portrait:
-              nx = fy;
-              ny = 1.0f - fx;
-              break;
-            case GfxRenderer::PortraitInverted:
-              nx = 1.0f - fy;
-              ny = fx;
-              break;
-            case GfxRenderer::LandscapeClockwise:
-              nx = 1.0f - fx;
-              ny = 1.0f - fy;
-              break;
-            default:
-              break;
-          }
-          logSerial.print(gpio.injectTap(nx, ny, holdMs) ? "TAP_OK\n" : "TAP_ERR\n");
-        } else {
-          logSerial.print("TAP_ERR\n");
-        }
-      } else if (cmd.startsWith("WIFI:")) {
-        const String rest = cmd.substring(5);
-        const int sep = rest.indexOf(':');
-        if (sep < 0) {
-          LOG_ERR("DEBUGHOOK", "Usage: CMD:WIFI:<ssid>:<password>");
-        } else {
-          const String ssid = rest.substring(0, sep);
-          const String password = rest.substring(sep + 1);
-          LOG_INF("DEBUGHOOK", "Connecting to WiFi SSID '%s'", ssid.c_str());
-          powerManager.setPowerSaving(false);  // avoid WiFi init during clock-scaled low-power mode
-          WiFi.mode(WIFI_STA);
-          WiFi.begin(ssid.c_str(), password.c_str());
-          debugWifiConnecting = true;
-          debugWifiStartedAt = millis();
-        }
-#endif
       }
-#if CROSSPOINT_GRAY16_TUNING
-      else {
-        handleGray16Command(cmd);
-      }
-#endif
     }
   }
 
@@ -1400,25 +983,15 @@ void loop() {
     if (!mappedInputManager.powerSleepRequested()) return;
   }
 
-  if (loopStartTime < allowSleepAt && BoardConfig::isPaperMono()) {
-    // The PMIC wake click can arrive after setup. Drop it before it can outlast the sleep guard.
-    mappedInputManager.resetPowerButtonInput();
-  } else if (mappedInputManager.powerSleepClick()) {
+  if (mappedInputManager.powerSleepClick()) {
     enterDeepSleep();
     return;
   }
-  const bool powerDoubleClickEnabled =
-      CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
+  const bool powerDoubleClickEnabled = SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
 
-#if defined(CROSSPOINT_NO_AUTO_SLEEP) && CROSSPOINT_NO_AUTO_SLEEP
-  // CROSSPOINT_NO_AUTO_SLEEP=1 keeps the device awake on a test bench; the power key still sleeps it.
-  const unsigned long sleepTimeoutMs = 0;
-#else
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
-#endif
   autowarmth::tick();  // about once a minute
 
-#if CROSSFADE_AUDIO
   // Sound playing keeps the device up, so auto-sleep would never come. No input for the auto-sleep time starts the
   // screen sleep instead, but not over a screen that keeps the device up for its own work (a transfer, the keyboard).
   if (sleepTimeoutMs > 0 && millis() - lastInputTime >= sleepTimeoutMs && audiosleep::wanted() &&
@@ -1431,7 +1004,6 @@ void loop() {
     enterDeepSleep(true);
     return;
   }
-#endif
   if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
     enterDeepSleep(true);
@@ -1460,24 +1032,10 @@ void loop() {
   // A completed long hold stays consumed even when sleep is temporarily blocked.
   if (mappedInputManager.wasPowerReleaseConsumed()) return;
 
-#if FREEINK_DEVICE_PAPERMONO
-  // Paper Mono reports the PMIC power button as a one-tick click, so the held
-  // path above cannot fire. With the default Ignore action, retain the normal
-  // power-button meaning and shut down; explicit alternate bindings still win.
-  if ((SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP ||
-       SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::IGNORE) &&
-      loopStartTime >= allowSleepAt && mappedInputManager.wasPowerSingleClick()) {
-    enterDeepSleep();
-    return;
-  }
-#endif
-
   // Refresh screen when power button is short-pressed with FORCE_REFRESH setting.
-#if CROSSFADE_AUDIO
   if (mappedInputManager.homeButtonAction() == HomeButtonAction::PlayPause && audio::Player::get().active()) {
     audio::Player::get().togglePause();
   }
-#endif
   if (mappedInputManager.homeButtonAction() == HomeButtonAction::ToggleFrontlight) {
     toggleFrontlight();
   }
@@ -1540,9 +1098,9 @@ void loop() {
     powerManager.setPowerSaving(false);  // Make sure we're at full performance when skipLoopDelay is requested
     yield();                             // Give FreeRTOS a chance to run tasks, but return immediately
   } else {
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
     // Bluetooth audio keeps the full clock while its radio is up, as the page turner's does.
-    const bool radioHoldsCpu = pageturner::holdsCpu.load() || leaudio::radioClaimed();
+    const bool radioHoldsCpu = pageturner::holdsCpu.load() || btaudio::radioClaimed();
     if (radioHoldsCpu) powerManager.setPowerSaving(false);
 #else
     const bool radioHoldsCpu = pageturner::holdsCpu.load();
@@ -1557,7 +1115,7 @@ void loop() {
       const unsigned long idleStart = millis();
       while (millis() - idleStart < 50) {
         delay(10);
-        if (gpio.rawInputActive() || gpio.consumeTouchEdge()) break;
+        if (gpio.rawInputActive()) break;
       }
     } else {
       // Short delay to prevent tight loop while still being responsive

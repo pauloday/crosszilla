@@ -22,15 +22,8 @@ freeink::BleKeyboardHost& hid() { return radioHost; }
 // Outlives ESP.restart: the one heap restart already spent since the radio last came up.
 RTC_NOINIT_ATTR Memo memo;
 
-#ifdef BLE_PAGE_TURNER_STACK_PROBE
-std::atomic<uint32_t> startStackMinimum{0};
-#endif
-
 void startTaskEntry(void*) {
   detail::startTask();
-#ifdef BLE_PAGE_TURNER_STACK_PROBE
-  startStackMinimum.store(uxTaskGetStackHighWaterMark(nullptr), std::memory_order_release);
-#endif
   vTaskDelete(nullptr);
 }
 
@@ -39,15 +32,11 @@ Peer peerOf(const char* addr, const char* name) { return Peer{addr, name}; }
 }  // namespace
 
 bool compiledIn() { return true; }
-#if CROSSFADE_AUDIO_LE
 }  // namespace bleturner::port
 // One radio, two users: true while Bluetooth audio (src/btaudio) holds or wants it. The page turner does not start then.
-extern "C" bool crossfadeLeRadioClaimed(void);
+extern "C" bool bluetoothAudioClaimsRadio(void);
 namespace bleturner::port {
-bool begin() { return !crossfadeLeRadioClaimed() && hid().begin("FreeInk"); }
-#else
-bool begin() { return hid().begin("FreeInk"); }
-#endif
+bool begin() { return !bluetoothAudioClaimsRadio() && hid().begin("FreeInk"); }
 bool end(const uint32_t timeoutMs) { return hid().end(timeoutMs); }
 bool running() { return hid().isRunning(); }
 bool stopping() { return hid().isStopping(); }
@@ -109,14 +98,6 @@ bool spawnStart() { return xTaskCreate(startTaskEntry, "ble-start", 3072, nullpt
 uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000ULL); }
 void sleepMs(const uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms)); }
 Memo& restartMemo() { return memo; }
-
-#ifdef BLE_PAGE_TURNER_PROBE
-void inject(const uint8_t* frame, const size_t len) { hid().onReportIngest(frame, len); }
-unsigned rawOverflows() { return hid().rawOverflows(); }
-#endif
-#ifdef BLE_PAGE_TURNER_STACK_PROBE
-uint32_t startStackLeft() { return startStackMinimum.load(std::memory_order_acquire); }
-#endif
 
 }  // namespace bleturner::port
 

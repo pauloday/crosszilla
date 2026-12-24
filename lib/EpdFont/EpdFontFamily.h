@@ -1,11 +1,8 @@
 #pragma once
-#include <VectorFontSupport.h>
 
 #include <optional>
 
-#if CROSSPOINT_VECTOR_FONTS
 #include <atomic>
-#endif
 
 #include "EpdFont.h"
 
@@ -49,9 +46,7 @@ class EpdFontFamily {
     glyphFallback = fallback;
     omitMissingGlyphs = omitMissing;
   }
-#if CROSSPOINT_VECTOR_FONTS
   void setGlyphLoadFailureFlag(const std::atomic<bool>* failure) { glyphLoadFailed = failure; }
-#endif
   bool hasGlyphFallback() const { return glyphFallback != nullptr; }
   /// Returns true if the resolved style's font can render `cp` directly
   /// (interval coverage only — see EpdFont::hasCodepoint).
@@ -70,9 +65,7 @@ class EpdFontFamily {
   float sizeInPixels;
   const EpdFontFamily* glyphFallback = nullptr;
   bool omitMissingGlyphs = true;
-#if CROSSPOINT_VECTOR_FONTS
   const std::atomic<bool>* glyphLoadFailed = nullptr;
-#endif
 
   const EpdGlyph* lookup(uint32_t cp, EpdGlyph& scratch, Style style, GlyphBitmapSource* source, bool allowSolid) const;
   bool useFallbackOnly() const;

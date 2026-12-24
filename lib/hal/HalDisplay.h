@@ -3,69 +3,10 @@
 #include <BoardConfig.h>
 #include <EInkDisplay.h>
 
-// Gray UI: screens that ask for it are drawn as a 16-level image, with
-// anti-aliased text, icons and corners, on panels that take
-// one. Compiled only where the board has one and the SDK provides the call.
-// The X4 Pro shows the same frames in its four tones (see displayGray4Frame).
-#ifndef CROSSPOINT_GRAY_UI
-#if defined(FREEINK_HAS_GRAY16) && (FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO)
-#define CROSSPOINT_GRAY_UI 1
-#else
-#define CROSSPOINT_GRAY_UI 0
-#endif
-#endif
-
-// What a gray UI frame carries. 0 (the default): only two edge levels, on
-// glyph, icon and corner edges, with dithered fills and 1-bit covers. This is
-// the mode that has been judged on the Metalio E-Ink4-Plus. 1: all 16 levels,
-// with flat gray fills and gray cover thumbnails. Its table gives an even,
-// smooth ramp, but a smooth gray is reached by way of black, and with whole
-// areas doing that the screen changes looked bad on the device.
-#ifndef CROSSPOINT_GRAY_UI_FULL_TONE
-#define CROSSPOINT_GRAY_UI_FULL_TONE 0
-#endif
-#if !CROSSPOINT_GRAY_UI
-#undef CROSSPOINT_GRAY_UI_FULL_TONE
-#define CROSSPOINT_GRAY_UI_FULL_TONE 0
-#endif
-
-// The panel shows four tones (white, light, dark, black), not 16 levels:
-// gray frames are rounded to them (displayGray4Frame) and Kaft's shades use
-// their four-tone values.
-#ifndef CROSSPOINT_GRAY_UI_4TONE
-#if CROSSPOINT_GRAY_UI && FREEINK_DEVICE_X4PRO
-#define CROSSPOINT_GRAY_UI_4TONE 1
-#else
-#define CROSSPOINT_GRAY_UI_4TONE 0
-#endif
-#endif
-
-// Hi-res UI icons: a board with a UI scale draws an icon from artwork made at
-// twice its drawn size instead of enlarging the 1x icon. Compiled only for
-// the boards that ship that artwork (src/components/icons/hiResIcons.h): the
-// 4 Plus and the X4 Pro, whose 1.1 scale would blur an enlarged 1x icon.
-#ifndef CROSSPOINT_HIRES_UI_ICONS
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_X4PRO
-#define CROSSPOINT_HIRES_UI_ICONS 1
-#else
-#define CROSSPOINT_HIRES_UI_ICONS 0
-#endif
-#endif
-
-// Serial commands for calibrating 16-level drawing on the glass
-// (src/util/Gray16Tuning.h). A development tool: off unless the build asks.
-#ifndef CROSSPOINT_GRAY16_TUNING
-#define CROSSPOINT_GRAY16_TUNING 0
-#endif
-#if !CROSSPOINT_GRAY_UI
-#undef CROSSPOINT_GRAY16_TUNING
-#define CROSSPOINT_GRAY16_TUNING 0
-#endif
+// Gray UI: screens that ask for it are drawn as a 16-level image, with anti-aliased text, icons and corners.
 
 class HalDisplay {
  public:
-  using Controller = BoardConfig::DisplayController;
-  Controller getController() const;
 
   using GrayscaleMode = freeink::GrayscaleMode;
   using GrayscaleCapabilities = freeink::GrayscaleCapabilities;
@@ -74,17 +15,10 @@ class HalDisplay {
 
   // When checking stripUploads, pass the grayscale mode used for the planes.
   GrayscaleCapabilities grayscaleCapabilities(GrayscaleMode mode = GrayscaleMode::Overlay) const;
-  // Controller of the driver chosen at boot (null if the driver does not say).
-  const char* controllerName() const { return einkDisplay.getControllerName(); }
-  // Part number of the panel the boot probe identified (null if unknown).
-  const char* panelName() const { return einkDisplay.getPanelName(); }
   // True while book pages are presented; panels with a reading waveform use it.
   void setReaderRefresh(bool reading) { einkDisplay.setReaderRefresh(reading); }
   // True asks text-overlay gray passes for every gray level (image pages).
   void setOverlayFullTone(bool fullTone) { einkDisplay.setOverlayFullTone(fullTone); }
-  bool displayRetainedGrayscaleOverlay(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool restore) {
-    return einkDisplay.displayRetainedGrayscaleOverlay(x, y, w, h, restore);
-  }
 
   // Constructor with pin configuration
   HalDisplay();
@@ -102,13 +36,10 @@ class HalDisplay {
   // Pass seamless=true on any path where the panel already shows the
   // content it should after begin() returns (silent reboot's popup,
   // sleep-wake with a restored buffer). Skips the wakeup-gated
-  // requestResync() and defuses the SDK's X3 _x3InitialFullSyncsRemaining
-  // counter; otherwise the first two paints get promoted to FULL
-  // (~770ms each on X3).
+  // requestResync(), which would make the first paints full refreshes.
   void begin(bool seamless = false);
 
-  // CrossPoint uses physical pixels on every board except the Plus.
-  static constexpr float UI_SCALE = FREEINK_DEVICE_METALIO_EINK4_PLUS ? BoardConfig::DEFAULT_DEVICE.uiScale : 1.0f;
+  static constexpr float UI_SCALE = BoardConfig::DEFAULT_DEVICE.uiScale;
 
   // Display dimensions
   static constexpr uint16_t DISPLAY_WIDTH = EInkDisplay::DISPLAY_WIDTH;
@@ -118,11 +49,8 @@ class HalDisplay {
 
   // Frame buffer operations
   void clearScreen(uint8_t color = 0xFF) const;
-  void drawImage(const uint8_t* imageData, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
-                 bool fromProgmem = false) const;
 
-  void displayBuffer(RefreshMode mode = RefreshMode::FAST_REFRESH, bool turnOffScreen = false);
-  void displayWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool turnOffScreen);
+  void displayBuffer(RefreshMode mode = RefreshMode::FAST_REFRESH);
   // Non-blocking refresh (shadow-free): starts the panel waveform and returns
   // while the panel refreshes on its own. The framebuffer must stay untouched
   // until waitRefreshComplete(), and the caller must rebuild the differential
@@ -144,12 +72,6 @@ class HalDisplay {
   void deepSleep();
   // How light the panel's four image gray levels look (black, dark, light, white; 0-255).
   void imageGrayLevels(uint8_t levels[4]) const { einkDisplay.imageGrayLevels(levels); }
-  // Measures and records VCOM_DC where the panel supports it (EEGO A4). Takes
-  // several seconds and disturbs the image on screen: redraw afterwards.
-  void refreshVcom() { einkDisplay.refreshVcom(); }
-#if FREEINK_DEVICE_EEGO_A4
-  uint8_t calibrateVcom() { return einkDisplay.calibrateVcom(); }
-#endif
   // Power the panel down between frames, keeping its image; the next paint wakes it.
   void controllerIdle();
 
@@ -164,31 +86,20 @@ class HalDisplay {
   uint8_t* lendFrameBufferStorage(uint32_t* sizeOut);
   void returnFrameBufferStorage();
 
-  // X3 grayscale preconditioning (OEM "AA-pre-BW(mid)" settle pass), windowed
-  // to the gray region in physical panel coordinates (no-arg = full frame).
-  // Call after the BW base frame is displayed and before the grayscale planes
-  // are written; no-op on X4. See EInkDisplay::preconditionGrayscale.
-  void preconditionGrayscale();
-  void preconditionGrayscale(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
-
   // Display the framebuffer as the base frame for a grayscale overlay that
-  // follows. On X3, HALF fallback first requests a resync to match
-  // displayBuffer(HALF); FAST fallback keeps the OEM differential base waveform
-  // ("AA-pre-BW(mid)"). Other panels display normally with `fallback` mode.
-  void displayGrayscaleBase(RefreshMode fallback = HALF_REFRESH, bool turnOffScreen = false);
-  bool displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback = HALF_REFRESH, bool turnOffScreen = false);
+  // follows.
+  void displayGrayscaleBase(RefreshMode fallback = HALF_REFRESH);
+  bool displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback = HALF_REFRESH);
 
   void copyGrayscaleLsbBuffers(const uint8_t* lsbBuffer);
   void copyGrayscaleMsbBuffers(const uint8_t* msbBuffer);
   void cleanupGrayscaleBuffers(const uint8_t* bwBuffer);
   // The glass shows this frame; drivers that track it draw the next frame from it.
   void setGlassFrame(const uint8_t* bwBuffer);
-#if CROSSPOINT_GRAY_UI
   // The same for a 16-level image, as displayGray16Image() takes it.
   void setGlassGray16(const uint8_t* levels) { einkDisplay.setGlassGray16(levels); }
-#endif
 
-  void displayGrayBuffer(bool turnOffScreen = false);
+  void displayGrayBuffer();
 
   // Tiled grayscale: stream one band of a plane (lsbPlane selects LSB/MSB RAM)
   // straight to the controller. Check grayscaleCapabilities(mode).stripUploads
@@ -198,11 +109,9 @@ class HalDisplay {
   // A frame is on its way: power the panel in the background meanwhile. Never blocks.
   void powerUpSoon() { einkDisplay.powerUpSoon(); }
 
-#if CROSSPOINT_GRAY_UI
   // 16-level image: 4 bpp, 0 = white .. 15 = darkest, left pixel in the high
   // nibble, getDisplayWidth() / 2 bytes per panel row. fast drives only the
   // pixels that change.
-  bool supportsGray16Image() const { return einkDisplay.supportsGray16Image(); }
   bool displayGray16Image(const uint8_t* levels, bool fast) {
     return einkDisplay.displayGray16Image(levels, true, fast);
   }
@@ -218,14 +127,11 @@ class HalDisplay {
   bool displayGray16ImageAsync(const uint8_t* levels, bool fast) {
     return einkDisplay.displayGray16ImageAsync(levels, true, fast);
   }
-#endif
-#if CROSSPOINT_GRAY_UI
   // Three numbers per level (0 = white .. 15 = darkest) that say how the panel
   // drives it; nullptr returns to the built-in levels. See the SDK's driver
   // for their meaning.
   bool setGray16Levels(const uint8_t (*paths)[3]) { return einkDisplay.setGray16Levels(paths); }
   bool getGray16Levels(uint8_t (*paths)[3]) const { return einkDisplay.getGray16Levels(paths); }
-#endif
 
   // Runtime geometry passthrough
   uint16_t getDisplayWidth() const;

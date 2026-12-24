@@ -1,18 +1,11 @@
-# Hi-res artwork for the SDK keyboard's Lucide icons (Delete, Shift, Lang).
+# Hi-res artwork for the delete key of the "Go to %" keypad, which draws the SDK's Lucide icon.
 # Regenerate from the repository root with:
 #   python3 freeink-sdk/libs/assets/Icons/tools/gen_icons.py \
 #     --manifest src/components/icons/keyboardIcons.manifest \
 #     --svgdir freeink-sdk/libs/assets/Icons/lucide/icons \
-#     --sizes 28,24 --out src/components/icons/keyboardIcons.h
-# and the hi-res artwork with --sizes 42,36 --out src/components/icons/keyboardIcons2x.h
-# (the keyboard draws these icons at 1.5x their nominal size on this board,
-# e.g. the 28 px delete key icon at 42 physical px, so the panel draw is 1:1).
-# GfxRenderer::hiResIcon matches by content, not symbol. The delete and shift
-# 1x arrays are the lookup keys and must stay byte-identical to the SDK's
-# lucideDeleteIcon28/lucideArrowBigUpIcon24 inline arrays. The globe is the
-# exception: the SDK's inline raster predates a lucide globe.svg refresh, so
-# its key is kSdkGlobe24Bits in hiResIcons.h (the SDK's verbatim bytes) and
-# the generated keyboard_globe_24 here is unused.
+#     --sizes 28 --out src/components/icons/keyboardIcons.h
+# and the hi-res artwork with --sizes 42 --out src/components/icons/keyboardIcons2x.h
+# (the 28 px icon is drawn at 42 physical px on this board, so the panel draw is 1:1).
+# GfxRenderer::hiResIcon matches by content, not symbol. The 28 px array is the lookup key
+# and must stay byte-identical to the SDK's lucideDeleteIcon28 inline array.
 keyboard_delete = delete
-keyboard_shift = arrow-big-up
-keyboard_globe = globe

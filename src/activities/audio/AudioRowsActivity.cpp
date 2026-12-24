@@ -1,7 +1,5 @@
 #include "AudioRowsActivity.h"
 
-#if CROSSFADE_AUDIO
-
 #include <GfxRenderer.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -17,8 +15,8 @@
 #include "components/InputFeedback.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
-#include "components/icons/kaftIcons.h"
-#include "components/themes/kaft/KaftTheme.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/Theme.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -73,23 +71,22 @@ bool AudioRowsActivity::rowMuted(const int index) const {
   return r && r->muted;
 }
 
-BaseTheme::ListRowSpec::Cover AudioRowsActivity::rowCover(const int index, const char*& path) const {
+Theme::ListRowSpec::Cover AudioRowsActivity::rowCover(const int index, const char*& path) const {
   const Row* r = row(index);
-  if (!r || !r->picture) return BaseTheme::ListRowSpec::Cover::None;
+  if (!r || !r->picture) return Theme::ListRowSpec::Cover::None;
   path = r->coverPath;
   return r->coverState;
 }
 
 int AudioRowsActivity::nowBarHeight() const { return barShown_ ? designToLogical(renderer, BAR_HEIGHT) : 0; }
 
-int AudioRowsActivity::headerHeight() const { return UITheme::getInstance().getMetrics().headerHeight; }
+int AudioRowsActivity::headerHeight() const { return UITheme::getMetrics().headerHeight; }
 
 Rect AudioRowsActivity::listArea() const {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const Rect content = UITheme::getContentArea(renderer);
   const int top = metrics.topPadding + headerHeight();
   int bottom = content.y + content.height - bottomBand() - nowBarHeight();
-  if (!mappedInput.hasTouch()) bottom -= metrics.buttonHintsHeight;
   return Rect{content.x, top, content.width, std::max(0, bottom - top)};
 }
 
@@ -107,7 +104,7 @@ void AudioRowsActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(std::min(count, 32000));
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
-  const bool themed = prepareThemedRows(props);
+  prepareThemedRows(props);
   syncListViewport(screen, props);
 
   // Only the rows on screen are read (songs come from the card), and one more for the clipped row at the bottom.
@@ -132,7 +129,7 @@ void AudioRowsActivity::buildScreen(UiScreen& screen) {
   props.items = items_.data();
   props.itemsWindowFirst = static_cast<uint16_t>(first_);
   props.itemsWindowCount = static_cast<uint16_t>(items_.size());
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }
 
 void AudioRowsActivity::drawNowBar() {
@@ -144,7 +141,7 @@ void AudioRowsActivity::drawNowBar() {
   const Rect area = listArea();
   const Rect bar{area.x, area.y + area.height, area.width, nowBarHeight()};
   renderer.fillRect(bar.x, bar.y, bar.width, bar.height, false);
-  kaftGrayFill(renderer, bar.x, bar.y, bar.width, d(1), KaftShade::DIVIDER);
+  themeGrayFill(renderer, bar.x, bar.y, bar.width, d(1), Shade::DIVIDER);
 
   const int side = d(BAR_COVER);
   const int y = bar.y + (bar.height - side) / 2;
@@ -156,7 +153,7 @@ void AudioRowsActivity::drawNowBar() {
   const int target = d(BAR_HEIGHT);
   barButton_ = Rect{bar.x + bar.width - target, bar.y, target, bar.height};
   const int icon = d(24);
-  drawMaskArt(renderer, np.state == audio::PlayState::Playing ? icon_k_pause : icon_k_play, KAFT_ICON_SRC,
+  drawMaskArt(renderer, np.state == audio::PlayState::Playing ? icon_k_pause : icon_k_play, UI_ICON_SRC,
               bar.x + bar.width - d(BAR_PAD) - icon, bar.y + (bar.height - icon) / 2, icon);
 
   const int tx = bar.x + d(BAR_PAD) + side + d(12);
@@ -164,10 +161,10 @@ void AudioRowsActivity::drawNowBar() {
   const int lh = d(20);
   const char* second = np.artist[0] ? np.artist : np.album;
   int ty = bar.y + (bar.height - (second[0] ? 2 : 1) * lh) / 2 + (lh - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-  audioui::drawLine(renderer, UI_10_FONT_ID, np.title, tx, ty, tw, true, KaftShade::INK);
+  audioui::drawLine(renderer, UI_10_FONT_ID, np.title, tx, ty, tw, true, Shade::INK);
   if (second[0]) {
     ty += lh;
-    audioui::drawLine(renderer, UI_10_FONT_ID, second, tx, ty, tw, false, KaftShade::SECONDARY);
+    audioui::drawLine(renderer, UI_10_FONT_ID, second, tx, ty, tw, false, Shade::SECONDARY);
   }
   barHit_ = bar;
   inputfeedback::target(renderer, bar);
@@ -178,10 +175,8 @@ void AudioRowsActivity::drawFooter() {
   drawNowBar();
   const Rect content = UITheme::getContentArea(renderer);
   if (const int band = bottomBand()) {
-    const int hints = mappedInput.hasTouch() ? 0 : UITheme::getInstance().getMetrics().buttonHintsHeight;
-    drawBottomBand(Rect{0, content.y + content.height - hints - band, renderer.getScreenWidth(), band});
+    drawBottomBand(Rect{0, content.y + content.height - band, renderer.getScreenWidth(), band});
   }
-  UiListActivity::drawFooter();
 }
 
 bool AudioRowsActivity::handleCustomInput() {
@@ -260,4 +255,3 @@ void AudioRowsActivity::render(RenderLock&& lock) {
   UiListActivity::render(std::move(lock));
 }
 
-#endif  // CROSSFADE_AUDIO

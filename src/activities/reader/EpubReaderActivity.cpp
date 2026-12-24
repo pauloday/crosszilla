@@ -22,7 +22,7 @@
 #include "HomeButtonSettings.h"
 #include "components/InputFeedback.h"
 #include "components/icons/controlCenterIcons.h"
-#include "components/icons/kaftIcons.h"
+#include "components/icons/uiIcons.h"
 #include "util/PluginEvents.h"
 #ifdef SIMULATOR
 #include <esp_heap_caps.h>  // the device gets it through other headers
@@ -77,7 +77,7 @@
 #include "components/StatusMessage.h"
 #include "components/StripTapTarget.h"
 #include "components/UITheme.h"
-#include "components/themes/kaft/KaftTheme.h"
+#include "components/theme/Theme.h"
 #include "fontIds.h"
 #include "sync/SyncEngine.h"
 #include "util/BookmarkUtil.h"
@@ -85,14 +85,6 @@
 #include "util/ScreenshotUtil.h"
 
 namespace {
-// The X4 Pro and X4 Classic carry the X4's panel but sit outside isXteinkDevice()
-// (that helper also gates power management). Overlay refresh choices are per-panel:
-// this family runs the grayscale anti-aliasing pass, so chrome painted over a
-// fresh page needs the HALF ghost-cleanup and closing re-renders the page.
-bool xteinkClassPanel() {
-  return gpio.isXteinkDevice() || BoardConfig::isX4Pro() || BoardConfig::isX4Classic() || BoardConfig::isEegoA4();
-}
-
 constexpr int PAGE_TURN_RATES[] = {1, 1, 3, 6, 12};
 using MenuAction = EpubReaderMenuActivity::MenuAction;
 // Beside the menu's actions, for repeat(): the definition of a word chosen on the page.
@@ -247,8 +239,8 @@ void moveFinishedBookToReadFolder(const std::string& srcPath, const std::string&
   }
 }
 
-// A button contact is closed right now. Reads the Xteink ADC ladder, power pin, and T5S3 expander
-// key only; on other boards a press stops the build once the loop has debounced it.
+// A button contact is closed right now. While false, a press stops
+// the build once the loop has debounced it.
 bool buttonContactClosed() { return gpio.rawInputActive(); }
 
 // Only single-page selections can be restored: the reader moves to the end page
@@ -288,9 +280,7 @@ EpubReaderActivity::~EpubReaderActivity() {
 
   section.reset();
   CLIPPINGS.unload();
-#if CROSSPOINT_VECTOR_FONTS
   bookFontSystem.close();  // holds a reference to epub
-#endif
   if (pendingReadFolderMove && epub) {
     const std::string srcPath = epub->getPath();
     const std::string oldCachePath = epub->getCachePath();
@@ -334,9 +324,7 @@ bool EpubReaderActivity::loadBook() {
   vocabularyMetadata.reset();
   xrayFile.reset();
   xrayPath = xray::XRayFile::find(epub->getPath());
-#if CROSSPOINT_VECTOR_FONTS
   bookFontSystem.open(epub, renderer);
-#endif
 
   ImageBlock::clearRenderFailures();
   ImageBlock::setExtractor(epub.get(), [](void* ctx, const char* src, const char* dest) {
@@ -427,8 +415,7 @@ void EpubReaderActivity::openReaderMenu(const Overlay target) {
 
 // Runs on the render task, under its lock, right before every chapter build. The page turner's
 // radio holds about 50 KB while it runs, and no heap figure taken before a build tells whether the
-// build fits next to it (X3: with the radio up, 55 KB free and a 47 KB block, a 6 KB chapter ran
-// out of memory). So the radio stops for every build and starts again once the chapter is built
+// build fits next to it. So the radio stops for every build and starts again once the chapter is built
 // and its page is shown. A radio that did not stop within the module's 3 s, or a start still
 // settling, usually lets go soon after: the build waits up to BUILD_ROOM_WAIT_MS more, then is
 // refused rather than run next to it. The stop finishes on the main loop (the module's tick) and
@@ -472,11 +459,6 @@ bool EpubReaderActivity::buildTickHeapGate() {
 void EpubReaderActivity::showBuildPopup() {
   if (!buildPopupPending || !renderer.hasFrameBuffer()) return;
   buildPopupPending = false;
-  if (!UITheme::getInstance().isKaft()) {
-    GUI.drawPopup(renderer, tr(STR_INDEXING));
-    pagesUntilFullRefresh = 1;  // other themes wipe the pill with a full refresh, as before
-    return;
-  }
   if (!buildPageSnapshot) return;
   memcpy(renderer.getFrameBuffer(), buildPageSnapshot, renderer.getBufferSize());
   dropBuildPageSnapshot();
@@ -485,7 +467,7 @@ void EpubReaderActivity::showBuildPopup() {
 
 void EpubReaderActivity::takeBuildPageSnapshot() {
   dropBuildPageSnapshot();
-  if (!UITheme::getInstance().isKaft() || !renderer.hasFrameBuffer()) return;
+  if (!renderer.hasFrameBuffer()) return;
   // 104 KB on the E-Ink 4 Plus, in PSRAM: the build needs the internal heap.
   buildPageSnapshot = static_cast<uint8_t*>(heap_caps_malloc(renderer.getBufferSize(), MALLOC_CAP_SPIRAM));
   if (buildPageSnapshot) {
@@ -731,7 +713,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
   if (activity && restoreSelection.valid) activity->setInitialSelection(restoreSelection);
   if (activity && !xrayPath.empty()) activity->allowNameLookup();
   // Themed selection: the page's corner and note show when the toolbar moves to the top.
-  if (activity && UITheme::getInstance().isKaft()) activity->setStatusBar([this] { renderStatusBar(); });
+  if (activity) activity->setStatusBar([this] { renderStatusBar(); });
   if (!activity) {
     LOG_ERR("CLIP", "Failed to allocate clipping selection activity");
     requestUpdate();
@@ -859,7 +841,7 @@ void EpubReaderActivity::openFootnoteSelect(const bool reopenMenuOnCancel) {
     LOG_ERR("ERA", "OOM: EpubReaderFootnoteSelectActivity");
     return;
   }
-  if (UITheme::getInstance().isKaft()) selector->setStatusBar([this] { renderStatusBar(); });
+  selector->setStatusBar([this] { renderStatusBar(); });
   noteStep(
       {screenstate::Step::Kind::Action, static_cast<int32_t>(MenuAction::FOOTNOTES), reopenMenuOnCancel ? "menu" : ""});
   startActivityForResult(std::move(selector), [this, reopenMenuOnCancel](const ActivityResult& result) {
@@ -949,8 +931,8 @@ xray::Position EpubReaderActivity::xrayPosition() const {
 void EpubReaderActivity::openXRay() {
   if (!loadXRay()) return;
   const auto at = xrayPosition();
-  auto list = makeUniqueNoThrow<XRayActivity>(renderer, mappedInput, tr(STR_XRAY), xrayFile, at,
-                                              xrayFile->book.visible(at));
+  auto list =
+      makeUniqueNoThrow<XRayActivity>(renderer, mappedInput, tr(STR_XRAY), xrayFile, at, xrayFile->book.visible(at));
   if (!list) {
     LOG_ERR("XRAY", "OOM: list");
     return;
@@ -1241,10 +1223,8 @@ void EpubReaderActivity::loop() {
   }
 
   // Two-finger pinch steps the font size: spread apart = larger, pinch in = smaller.
-  // Metalio E-Ink4-Plus only until the other multi-touch boards are tested.
   float pinchScale = 1.0f;
-  if (!atEndOfBook && SETTINGS.touchReaderControls && BoardConfig::isMetalioEInk4Plus() &&
-      mappedInput.wasPinch(pinchScale)) {
+  if (!atEndOfBook && SETTINGS.touchReaderControls && mappedInput.wasPinch(pinchScale)) {
     stepFontSize(pinchScale > 1.0f ? 1 : -1);
     return;
   }
@@ -1667,20 +1647,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
 
 unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
   // The setting is hidden on these boards, so a stale stored value must not act.
-  if (BoardConfig::hasTouch()) return 0;
-  switch (SETTINGS.longPressMenuFunction) {
-    case CrossPointSettings::LP_MENU_BOOKMARK:
-    case CrossPointSettings::LP_MENU_DICTIONARY:
-    case CrossPointSettings::LP_MENU_CREATE_CLIPPING:
-    case CrossPointSettings::LP_MENU_FOOTNOTES:
-      return ReaderUtils::BOOKMARK_HOLD_MS;
-    case CrossPointSettings::LP_MENU_KOSYNC:
-      return KOREADER_STORE.hasCredentials() ? ReaderUtils::GO_HOME_MS : 0;
-    case CrossPointSettings::LP_MENU_READER_MENU:
-    case CrossPointSettings::LP_MENU_DISABLED:
-    default:
-      return 0;
-  }
+  return 0;
 }
 
 bool EpubReaderActivity::launchKOReaderSync(const bool fromMenu) {
@@ -1740,9 +1707,7 @@ bool EpubReaderActivity::launchKOReaderSync(const bool fromMenu) {
     // The destructor can no longer save the back-stack once epub is gone.
     if (footnoteDepth > 0) saveLinkStack();
     rememberBookOnceRendered();
-#if CROSSPOINT_VECTOR_FONTS
     bookFontSystem.close();
-#endif
     epub.reset();
   }
   LOG_DBG("KOSync", "Epub released (heap after: %u)", (unsigned)ESP.getFreeHeap());
@@ -1794,18 +1759,7 @@ void EpubReaderActivity::toggleAutoPageTurn(const uint8_t selectedPageTurnOption
   automaticPageTurnActive = true;
 
   // Room for the note about it, which Crossguide shows in the menu only.
-  const uint8_t statusBarHeight = UITheme::getInstance().getStatusBarHeight();
-  if (!UITheme::getInstance().isKaft() &&
-      (statusBarHeight == 0 || statusBarHeight == UITheme::getInstance().getProgressBarHeight())) {
-    RenderLock lock;
-    if (section) {
-      rememberCurrentContentOffset();
-      cachedSpineIndex = currentSpineIndex;
-      cachedChapterTotalPageCount = section->pageCount;
-      nextPageNumber = section->currentPage;
-    }
-    section.reset();
-  }
+  const uint8_t statusBarHeight = UITheme::getStatusBarHeight();
 }
 
 bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
@@ -1993,7 +1947,7 @@ void EpubReaderActivity::renderBook() {
   // the page frame and the sheet push must agree on whether a sheet is open.
   const bool sheetOpen = overlay != Overlay::None;
   // A radio start in flight takes ~50 KB while the stack comes up: the page waits for it rather than
-  // take the heap beside it (X3: abort() in a page restore at free 22,676 B). About 20 ms, once a visit.
+  // take the heap beside it. About 20 ms, once a visit.
   bleturner::settleStart();
   // Runs under the render task's RenderLock; catches every requestUpdate()
   // exit from the overlay while its deferred chrome refresh is still pending.
@@ -2011,18 +1965,12 @@ void EpubReaderActivity::renderBook() {
 
   const auto showBuildError = [this](const char* message = nullptr) {
     renderer.clearScreen();
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     clearBuildMessage();
     dropBuildPageSnapshot();
-    if (UITheme::getInstance().isKaft()) {
-      // Figma 484:32202: no header; "Failed to index" with "Invalid book" under it (a custom message is the title).
-      drawMessageScreen(renderer, MessageIcon::Error, message ? message : tr(STR_FAILED_TO_INDEX),
-                        message ? nullptr : tr(STR_INVALID_BOOK));
-      renderer.displayBuffer();
-    } else {
-      GUI.drawPopup(renderer, message ? message : tr(STR_INDEX_FAILED));
-    }
+    // Figma 484:32202: no header; "Failed to index" with "Invalid book" under it (a custom message is the title).
+    drawMessageScreen(renderer, MessageIcon::Error, message ? message : tr(STR_FAILED_TO_INDEX),
+                      message ? nullptr : tr(STR_INVALID_BOOK));
+    renderer.displayBuffer();
     automaticPageTurnActive = false;
   };
 
@@ -2041,25 +1989,7 @@ void EpubReaderActivity::renderBook() {
   orientedMarginRight += SETTINGS.screenMargin;
 
   // Crossguide's page is text only: its status bar is in the menu (renderMenuStatusBar).
-  const bool textOnly = UITheme::getInstance().isKaft();
-  const uint8_t statusBarHeight = textOnly ? 0 : UITheme::getReaderStatusBarHeight();
-
-  if (automaticPageTurnActive && !textOnly &&
-      (statusBarHeight == 0 || statusBarHeight == UITheme::getInstance().getProgressBarHeight())) {
-    orientedMarginBottom +=
-        SETTINGS.screenMargin + statusBarHeight + UITheme::getInstance().getMetrics().statusBarVerticalMargin;
-  } else if (statusBarHeight > 0) {
-    // The status bar is measured from the glass edge (KaftStatusBar), not from the
-    // bezel inset, so the inset isn't counted again; the text stops the design's
-    // 12 px above the bar's own padding. statusBarOffsetY lowers the status line
-    // toward the edge; the text follows it down.
-    const int statusLane = SETTINGS.statusBarSpec().textLaneVisible(true)
-                               ? std::max(0, statusBarHeight - std::min(UITheme::getStatusBarOffsetY(renderer), 11))
-                               : statusBarHeight;
-    orientedMarginBottom = statusLane + designToLogical(renderer, 12);
-  } else {
-    orientedMarginBottom += SETTINGS.screenMargin;  // no status bar: the same margin as the top
-  }
+  orientedMarginBottom += SETTINGS.screenMargin;
 
   const uint16_t viewportWidth = renderer.getScreenWidth() - orientedMarginLeft - orientedMarginRight;
   const uint16_t viewportHeight = renderer.getScreenHeight() - orientedMarginTop - orientedMarginBottom;
@@ -2099,7 +2029,6 @@ void EpubReaderActivity::renderBook() {
       if (needsFullBuild) {
         statusline::show(renderer, tr(STR_STATUS_PREPARING_CHAPTER), statusline::Tone::Working,
                          statusline::Where::Reader);
-        if (!UITheme::getInstance().isKaft()) pagesUntilFullRefresh = 1;
         // Nothing to repaint mid-build: the framebuffer comes back white from each loan.
         const auto popupFn = []() {};
         if (!makeRoomForChapterBuild()) {
@@ -2140,7 +2069,6 @@ void EpubReaderActivity::renderBook() {
           if (showPopup) {
             statusline::show(renderer, tr(STR_STATUS_PREPARING_CHAPTER), statusline::Tone::Working,
                              statusline::Where::Reader);
-            if (!UITheme::getInstance().isKaft()) pagesUntilFullRefresh = 1;
           }
           buildPopupPending = !showPopup;
           if (buildPopupPending) takeBuildPageSnapshot();
@@ -2183,9 +2111,6 @@ void EpubReaderActivity::renderBook() {
             if (buildPopupPending && millis() - buildStartMs >= BUILD_POPUP_DEADLINE_MS) {
               showBuildPopup();
             }
-            // The render lock is held for the whole build, so the main loop
-            // cannot power the EEGO A4 panel down; left powered it fuzzes.
-            if (BoardConfig::isEegoA4()) display.controllerIdle();
             if (!section->buildSomeMore(BUILD_PAGES_PER_CHUNK)) {
               LOG_ERR("ERS", "Failed during incremental section build");
               section.reset();
@@ -2247,7 +2172,6 @@ void EpubReaderActivity::renderBook() {
   }
   if (section->isPartial() && section->currentPage >= static_cast<int>(section->pageCount)) {
     statusline::show(renderer, tr(STR_STATUS_PREPARING_CHAPTER), statusline::Tone::Working, statusline::Where::Reader);
-    if (!UITheme::getInstance().isKaft()) pagesUntilFullRefresh = 1;
   }
   while (section->isPartial() && section->currentPage >= static_cast<int>(section->pageCount)) {
     if (!section->isBuilding() && !section->startBuild(renderSpec)) {
@@ -2519,58 +2443,23 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   const bool cleanImageBasePending = manualRefreshPending || pagesUntilFullRefresh <= 1;
   const bool needsTextGrayscale = SETTINGS.textAntiAliasing;
   const bool needsAnyGrayscale = needsTextGrayscale || pageHasImages;
-  const bool absoluteImageGrayscale =
-      pageHasImages && !gpio.deviceIsX3() &&
-      (display.getController() == HalDisplay::Controller::UC8279 || BoardConfig::isPicco()) &&
-      renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute).supported();
-  const auto grayscale = renderer.grayscaleCapabilities(absoluteImageGrayscale ? HalDisplay::GrayscaleMode::Absolute
-                                                                               : HalDisplay::GrayscaleMode::Overlay);
-  pageShownWithGrays = needsAnyGrayscale && grayscale.supported();
-  const bool tiledGrayscale = needsAnyGrayscale && grayscale.stripUploads;
-  // Paper Mono only (no other panel combines): defer the B/W base activation so
-  // the gray planes join it in a single waveform. Displaying the base
-  // separately makes the gray pass re-drive the whole text body — a visible
-  // flash on every AA page. The EEGO A4 combines image pages too: its driver
-  // then shows base and grays itself instead of repainting a displayed base.
-  const bool combinedGrayscaleBase = tiledGrayscale && (!pageHasImages || BoardConfig::isEegoA4()) &&
-                                     grayscale.base == HalDisplay::GrayscaleBase::Combined;
-  const bool overlapRefresh = tiledGrayscale && grayscale.asyncBase && !pageHasImages;
-  auto renderGrayscalePass = [&]() {
-    // A4 gray planes replace the full page, including its clipping highlights.
-    if (BoardConfig::isEegoA4()) drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
-    if (absoluteImageGrayscale || needsTextGrayscale) {
-      page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
-    } else {
-      page->renderImages(renderer, fontId, orientedMarginLeft, orientedMarginTop);
-    }
-    // A4 replaces the whole frame with its gray planes, including the status bar.
-    if (absoluteImageGrayscale || BoardConfig::isEegoA4()) renderStatusBar();
-  };
+  pageShownWithGrays = needsAnyGrayscale;
 
-#if CROSSPOINT_GRAY_UI
   // A page goes out as one gray frame, as the menus do, so its edges and the
   // status bar get the UI's gray levels instead of the B/W base plus overlay
   // below. Images add their two grayscale planes to the same frame. In night
   // mode pages with images keep the overlay path.
-  // Four-tone panels (X4 Pro) keep their own faster text path below and use a
-  // gray frame only under an open sheet: the sheet's gray frame then shows page
-  // and sheet together, and the bare page never flashes up.
-  const size_t imagePlaneBytes =
-      static_cast<size_t>(renderer.getDisplayWidthBytes()) * static_cast<size_t>(renderer.getDisplayHeight());
-  bool grayPage = renderer.hasGray16Panel() ? needsTextGrayscale && (!page->hasImages() || !display.isInverted())
-                                            : sheetOpen && !page->hasImages();
+  const int planeRows = renderer.getDisplayHeight();
+  const int planeRowBytes = renderer.getDisplayWidthBytes();
+  const size_t planeBytes = static_cast<size_t>(planeRowBytes) * static_cast<size_t>(planeRows);
+  // Both planes in one block, kept for the next page.
+  const auto reserveGrayPlanes = [&] {
+    if (!grayPlanes) grayPlanes = HalMemory::allocatePsram(2 * planeBytes);
+    return static_cast<bool>(grayPlanes);
+  };
+  bool grayPage = needsTextGrayscale && (!page->hasImages() || !display.isInverted());
   if (grayPage && pageHasImages) {
-#ifdef BOARD_HAS_PSRAM
-    if (!grayPlanes || grayPlaneCapacity < imagePlaneBytes) {
-      grayPlanes.reset();
-      grayPlaneCapacity = 0;
-      grayPlanes = HalMemory::allocatePsram(2 * imagePlaneBytes);
-      if (grayPlanes) grayPlaneCapacity = imagePlaneBytes;
-    }
-    grayPage = static_cast<bool>(grayPlanes);
-#else
-    grayPage = false;
-#endif
+    grayPage = reserveGrayPlanes();
   }
   if (grayPage && renderer.beginGrayFrame()) {
     pageShownWithGrays = true;
@@ -2583,13 +2472,12 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
     page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
     renderStatusBar();
-#ifdef BOARD_HAS_PSRAM
     if (pageHasImages) {
       uint8_t* const lsb = grayPlanes.get();
-      uint8_t* const msb = lsb + imagePlaneBytes;
+      uint8_t* const msb = lsb + planeBytes;
       for (const bool lsbPlane : {true, false}) {
         renderer.setRenderMode(lsbPlane ? GfxRenderer::GRAYSCALE_LSB : GfxRenderer::GRAYSCALE_MSB);
-        renderer.beginStripTarget(lsbPlane ? lsb : msb, 0, renderer.getDisplayHeight());
+        renderer.beginStripTarget(lsbPlane ? lsb : msb, 0, planeRows);
         renderer.clearScreen(0x00);
         page->renderImages(renderer, fontId, orientedMarginLeft, orientedMarginTop);
         renderer.endStripTarget();
@@ -2597,7 +2485,6 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
       renderer.setRenderMode(GfxRenderer::BW);
       renderer.recordGrayPlanes(lsb, msb);
     }
-#endif
     // A menu sheet is open: renderBook() paints it over this page and pushes
     // the one frame, so the bare page is never shown. endGrayFrame keeps the
     // recorded levels for the sheet's own gray frame to build on.
@@ -2608,7 +2495,6 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     LOG_DBG("ERS", "Page render (gray frame): images=%d total=%lums", pageHasImages ? 1 : 0, millis() - t0);
     return;
   }
-#endif
 
   if (pageHasImagesNeedingDecode) {
     page->renderWithImagePlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop);
@@ -2623,236 +2509,91 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   renderStatusBar();
   const auto tBwRender = millis();
 
-  if (absoluteImageGrayscale) {
-    const auto baseMode = cleanImageBasePending ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
-    if (!renderer.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, baseMode)) {
-      LOG_ERR("ERS", "Could not start absolute image page; displaying B/W");
-      ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
-      return;
-    }
-    LOG_DBG("ERS", "Image page: absolute grayscale waveform");
-    pagesUntilFullRefresh = 1;
-  } else if (pageHasImages && !combinedGrayscaleBase) {
+  if (pageHasImages) {
     // Image pages use one base refresh before the grayscale pass. FAST leaves
     // the panel receptive to the gray waveform; pending cleanup still honors
     // the scheduled/manual HALF refresh.
     renderer.displayBuffer(cleanImageBasePending ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
     pagesUntilFullRefresh = 1;
-  } else if (combinedGrayscaleBase) {
+  } else if (needsAnyGrayscale) {
     // Stash the base without activating; displayGrayBuffer() below commits
     // base + grays as one waveform.
     ReaderUtils::displayBaseWithRefreshCycle(renderer, pagesUntilFullRefresh);
-  } else if (needsAnyGrayscale) {
-    if (pagesUntilFullRefresh <= 1) {
-      // A cleanup refresh settles X3 correctly only when its grayscale
-      // preconditioning waveform runs before the gray planes are written.
-      renderer.displayBuffer(HalDisplay::HALF_REFRESH);
-      renderer.preconditionGrayscale();
-      pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
-    } else if (overlapRefresh) {
-      ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh, /*async=*/true);
-    } else {
-      renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
-      pagesUntilFullRefresh--;
-    }
   } else {
     ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
   }
   const auto tDisplay = millis();
 
-  if (tiledGrayscale) {
-    constexpr int STRIP_ROWS = 80;
-    const int gh = renderer.getDisplayHeight();
-    const int gwBytes = renderer.getDisplayWidthBytes();
-    const size_t planeBytes = static_cast<size_t>(gwBytes) * gh;
+  if (!needsAnyGrayscale) {
+    LOG_DBG("ERS", "Page render: prewarm=%lums bw_render=%lums display=%lums total=%lums", tPrewarm - t0,
+            tBwRender - tPrewarm, tDisplay - tBwRender, tDisplay - t0);
+    return;
+  }
 
-#ifdef BOARD_HAS_PSRAM
-    if (!grayPlanes || grayPlaneCapacity < planeBytes) {
-      grayPlanes.reset();
-      grayPlaneCapacity = 0;
-      grayPlanes = HalMemory::allocatePsram(2 * planeBytes);
-      if (grayPlanes) grayPlaneCapacity = planeBytes;
-    }
-#endif
-    const int stripRows =
-#ifdef BOARD_HAS_PSRAM
-        grayPlanes ? gh :
-#endif
-                   STRIP_ROWS;
-
-    auto renderPlaneToBuffer = [&](const bool lsbPlane, uint8_t* buf) {
-      renderer.setRenderMode(lsbPlane ? GfxRenderer::GRAYSCALE_LSB : GfxRenderer::GRAYSCALE_MSB);
-      for (int y = 0; y < gh; y += stripRows) {
-        const int rows = (gh - y < stripRows) ? (gh - y) : stripRows;
-        renderer.beginStripTarget(buf + static_cast<size_t>(y) * gwBytes, y, rows);
-        renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
-        renderGrayscalePass();
-        renderer.endStripTarget();
-      }
-    };
-
-    constexpr size_t PLANE_BUF_HEADROOM = 60000;
-    constexpr size_t PLANE_BUF_MAX_ALLOC_RESERVE = 16 * 1024;
-    const auto planeBufFits = [planeBytes] {
-      return ESP.getFreeHeap() >= planeBytes + PLANE_BUF_HEADROOM &&
-             ESP.getMaxAllocHeap() >= planeBytes + PLANE_BUF_MAX_ALLOC_RESERVE;
-    };
-    uint8_t* lsbPlaneBuf = nullptr;
-    uint8_t* msbPlaneBuf = nullptr;
-#ifdef BOARD_HAS_PSRAM
-    if (grayPlanes) {
-      lsbPlaneBuf = grayPlanes.get();
-      msbPlaneBuf = grayPlanes.get() + planeBytes;
-    }
-#endif
-    auto internalLsb =
-        (!lsbPlaneBuf && overlapRefresh && planeBufFits()) ? makeUniqueNoThrow<uint8_t[]>(planeBytes) : nullptr;
-    auto internalMsb = (internalLsb && planeBufFits()) ? makeUniqueNoThrow<uint8_t[]>(planeBytes) : nullptr;
-    if (internalLsb) {
-      lsbPlaneBuf = internalLsb.get();
-      msbPlaneBuf = internalMsb.get();
-    }
-
-    if (lsbPlaneBuf) {
-#ifdef BOARD_HAS_PSRAM
-      // Images and EEGO A4 clipping highlights need separate plane passes.
-      if (grayPlanes && !page->hasImages() && (!drewClippingHighlights || !BoardConfig::isEegoA4())) {
-        renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
-        renderer.beginGrayPairTarget(lsbPlaneBuf, msbPlaneBuf, gh);
-        renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
-        renderGrayscalePass();
-        renderer.endStripTarget();
-      } else
-#endif
-      {
-        renderPlaneToBuffer(true, lsbPlaneBuf);
-        if (msbPlaneBuf) renderPlaneToBuffer(false, msbPlaneBuf);
-      }
-      const auto tGrayRender = millis();
-
-      renderer.waitRefreshComplete();
-      const auto tWait = millis();
-
-      renderer.writeGrayscalePlaneStrip(true, lsbPlaneBuf, 0, gh);
-      if (msbPlaneBuf) {
-        renderer.writeGrayscalePlaneStrip(false, msbPlaneBuf, 0, gh);
-      } else {
-        renderPlaneToBuffer(false, lsbPlaneBuf);
-        renderer.writeGrayscalePlaneStrip(false, lsbPlaneBuf, 0, gh);
-      }
-      const auto tGrayWrite = millis();
-
-      renderer.displayGrayBuffer();
-      renderer.setRenderMode(GfxRenderer::BW);
-      const auto tGrayDisplay = millis();
-
-      renderer.cleanupGrayscaleWithFrameBuffer();
-      const auto tEnd = millis();
-
-      LOG_DBG("ERS",
-              "Page render (tiled async): prewarm=%lums bw_render=%lums display=%lums gray_render=%lums "
-              "wait=%lums gray_write=%lums gray_display=%lums cleanup=%lums total=%lums (planes buffered: %d)",
-              tPrewarm - t0, tBwRender - tPrewarm, tDisplay - tBwRender, tGrayRender - tDisplay, tWait - tGrayRender,
-              tGrayWrite - tWait, tGrayDisplay - tGrayWrite, tEnd - tGrayDisplay, tEnd - t0, msbPlaneBuf ? 2 : 1);
+  const auto renderGrayscalePass = [&] {
+    if (needsTextGrayscale) {
+      page->render(renderer, fontId, orientedMarginLeft, orientedMarginTop);
     } else {
-      auto scratch = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(gwBytes) * STRIP_ROWS);
-      renderer.waitRefreshComplete();
-      if (!scratch) {
-        LOG_ERR("ERS", "OOM: grayscale strip scratch (%d bytes); skipping AA this page", gwBytes * STRIP_ROWS);
-        if (overlapRefresh || combinedGrayscaleBase) {
-          // The BW refresh ran the shadow-free async path, so controller RAM's
-          // differential baseline was never rebuilt. Even with AA skipped it must
-          // be re-synced from the intact BW framebuffer, or the next differential
-          // update diffs against stale contents. On the combined-base path the
-          // base activation is still deferred; this cleanup commits it so the
-          // page reaches the panel even without its grays.
-          renderer.cleanupGrayscaleWithFrameBuffer();
-        }
-        if (absoluteImageGrayscale) {
-          // The absolute base may not have shown the page; cancel it and show B/W.
-          renderer.setRenderMode(GfxRenderer::BW);
-          ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
-        }
-      } else {
-        renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
-        for (int y = 0; y < gh; y += STRIP_ROWS) {
-          const int rows = (gh - y < STRIP_ROWS) ? (gh - y) : STRIP_ROWS;
-          renderer.beginStripTarget(scratch.get(), y, rows);
-          renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
-          renderGrayscalePass();
-          renderer.endStripTarget();
-          renderer.writeGrayscalePlaneStrip(true, scratch.get(), y, rows);
-        }
-        const auto tGrayLsb = millis();
-
-        renderer.setRenderMode(GfxRenderer::GRAYSCALE_MSB);
-        for (int y = 0; y < gh; y += STRIP_ROWS) {
-          const int rows = (gh - y < STRIP_ROWS) ? (gh - y) : STRIP_ROWS;
-          renderer.beginStripTarget(scratch.get(), y, rows);
-          renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
-          renderGrayscalePass();
-          renderer.endStripTarget();
-          renderer.writeGrayscalePlaneStrip(false, scratch.get(), y, rows);
-        }
-        const auto tGrayMsb = millis();
-
-        renderer.displayGrayBuffer();
-        renderer.setRenderMode(GfxRenderer::BW);
-        const auto tGrayDisplay = millis();
-
-        renderer.cleanupGrayscaleWithFrameBuffer();
-        const auto tCleanup = millis();
-
-        const auto tEnd = millis();
-        LOG_DBG("ERS",
-                "Page render (tiled): prewarm=%lums bw_render=%lums display=%lums gray_lsb=%lums "
-                "gray_msb=%lums gray_display=%lums cleanup=%lums total=%lums",
-                tPrewarm - t0, tBwRender - tPrewarm, tDisplay - tBwRender, tGrayLsb - tDisplay, tGrayMsb - tGrayLsb,
-                tGrayDisplay - tGrayMsb, tCleanup - tGrayDisplay, tEnd - t0);
-      }
+      page->renderImages(renderer, fontId, orientedMarginLeft, orientedMarginTop);
     }
-  } else {
-    if (needsAnyGrayscale) {
-      if (!renderer.storeBwBuffer()) {
-        LOG_ERR("ERS", "Failed to store BW buffer for grayscale render; skipping grayscale this page");
-        if (absoluteImageGrayscale) {
-          renderer.setRenderMode(GfxRenderer::BW);
-          ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
-        }
-        return;
-      }
-      const auto tBwStore = millis();
+  };
 
-      renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
+  if (reserveGrayPlanes()) {
+    uint8_t* const lsb = grayPlanes.get();
+    uint8_t* const msb = lsb + planeBytes;
+    if (!page->hasImages()) {
       renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
+      renderer.beginGrayPairTarget(lsb, msb, planeRows);
+      renderer.clearScreen(0x00);
       renderGrayscalePass();
-      renderer.copyGrayscaleLsbBuffers();
-      const auto tGrayLsb = millis();
-
-      renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
-      renderer.setRenderMode(GfxRenderer::GRAYSCALE_MSB);
-      renderGrayscalePass();
-      renderer.copyGrayscaleMsbBuffers();
-      const auto tGrayMsb = millis();
-
-      renderer.displayGrayBuffer();
-      const auto tGrayDisplay = millis();
-      renderer.setRenderMode(GfxRenderer::BW);
-      renderer.restoreBwBuffer();
-      const auto tBwRestore = millis();
-
-      const auto tEnd = millis();
-      LOG_DBG("ERS",
-              "Page render: prewarm=%lums bw_render=%lums display=%lums bw_store=%lums "
-              "gray_lsb=%lums gray_msb=%lums gray_display=%lums bw_restore=%lums total=%lums",
-              tPrewarm - t0, tBwRender - tPrewarm, tDisplay - tBwRender, tBwStore - tDisplay, tGrayLsb - tBwStore,
-              tGrayMsb - tGrayLsb, tGrayDisplay - tGrayMsb, tBwRestore - tGrayDisplay, tEnd - t0);
+      renderer.endStripTarget();
     } else {
-      const auto tEnd = millis();
-      LOG_DBG("ERS", "Page render: prewarm=%lums bw_render=%lums display=%lums total=%lums", tPrewarm - t0,
-              tBwRender - tPrewarm, tDisplay - tBwRender, tEnd - t0);
+      // Images need a pass for each plane.
+      for (const bool lsbPlane : {true, false}) {
+        renderer.setRenderMode(lsbPlane ? GfxRenderer::GRAYSCALE_LSB : GfxRenderer::GRAYSCALE_MSB);
+        renderer.beginStripTarget(lsbPlane ? lsb : msb, 0, planeRows);
+        renderer.clearScreen(0x00);
+        renderGrayscalePass();
+        renderer.endStripTarget();
+      }
+    }
+    renderer.waitRefreshComplete();
+    renderer.writeGrayscalePlaneStrip(true, lsb, 0, planeRows);
+    renderer.writeGrayscalePlaneStrip(false, msb, 0, planeRows);
+  } else {
+    // No room for whole planes: render them in strips.
+    constexpr int STRIP_ROWS = 80;
+    const auto scratch = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(planeRowBytes) * STRIP_ROWS);
+    renderer.waitRefreshComplete();
+    if (!scratch) {
+      LOG_ERR("ERS", "OOM: grayscale strip scratch (%d bytes); skipping AA this page", planeRowBytes * STRIP_ROWS);
+      // The base activation is still deferred; this cleanup commits it so the
+      // page reaches the panel even without its grays.
+      if (!pageHasImages) renderer.cleanupGrayscaleWithFrameBuffer();
+      return;
+    }
+    for (const bool lsbPlane : {true, false}) {
+      renderer.setRenderMode(lsbPlane ? GfxRenderer::GRAYSCALE_LSB : GfxRenderer::GRAYSCALE_MSB);
+      for (int y = 0; y < planeRows; y += STRIP_ROWS) {
+        const int rows = std::min(planeRows - y, STRIP_ROWS);
+        renderer.beginStripTarget(scratch.get(), y, rows);
+        renderer.clearScreen(0x00);
+        renderGrayscalePass();
+        renderer.endStripTarget();
+        renderer.writeGrayscalePlaneStrip(lsbPlane, scratch.get(), y, rows);
+      }
     }
   }
+  const auto tGrayRender = millis();
+
+  renderer.displayGrayBuffer();
+  renderer.setRenderMode(GfxRenderer::BW);
+  renderer.cleanupGrayscaleWithFrameBuffer();
+  const auto tEnd = millis();
+  LOG_DBG("ERS",
+          "Page render: prewarm=%lums bw_render=%lums display=%lums gray_render=%lums gray_display=%lums total=%lums",
+          tPrewarm - t0, tBwRender - tPrewarm, tDisplay - tBwRender, tGrayRender - tDisplay, tEnd - tGrayRender,
+          tEnd - t0);
 }
 
 int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int y) const {
@@ -2907,7 +2648,7 @@ bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
   const uint32_t layoutSignature =
       readerRenderSpecSignature(SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight));
   const auto isHighlighted = [&](const uint16_t wordIndex, const TextBlock::SourceRange range) {
-    // ponytail: scan at most 256 C3 / 1024 S3 clippings per word; index by chapter if this becomes slow.
+    // Scans every clipping for each word; index them by chapter if this becomes slow.
     for (size_t index = 0; index < CLIPPINGS.clippingCount(); ++index) {
       const Clipping& clipping = *CLIPPINGS.clippingAt(index);
       if (clippingContainsWord(clipping, static_cast<uint16_t>(currentSpineIndex), currentPage, section->pageCount,
@@ -2918,16 +2659,7 @@ bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
   };
 
   const auto fillHighlight = [&](const int x, const int y, const int width, const int height) {
-    if (BoardConfig::isEegoA4() && renderer.getRenderMode() != GfxRenderer::BW) {
-      // Gray planes start at zero and use set bits for ink, opposite to B/W.
-      // MSB plane only: light gray.
-      if (renderer.getRenderMode() != GfxRenderer::GRAYSCALE_MSB) return;
-      for (int py = y + (y & 1); py < y + height; py += 2) {
-        for (int px = x + (x & 1); px < x + width; px += 2) renderer.drawPixel(px, py, false);
-      }
-    } else {
-      renderer.fillRectDither(x, y, width, height, Color::LightGray);
-    }
+    renderer.fillRectDither(x, y, width, height, Color::LightGray);
   };
 
   uint16_t pageWordIndex = 0;
@@ -2983,11 +2715,7 @@ void EpubReaderActivity::renderStatusBar() const {
   // The status line message: build, note, Bluetooth link.
   statusline::Tone noteTone;
   const char* note = readerNote(linkNoteTitle.draw(true, bleturner::linkNote()), noteTone);
-  if (!UITheme::getInstance().isKaft()) {
-    drawStatusBar(note);  // other themes: the note stands in for the title, as the Bluetooth note did
-    return;
-  }
-  if (currentPageBookmarked) kaftBookmarkCorner(renderer);
+  if (currentPageBookmarked) bookmarkCorner(renderer);
   if (!note) return;
   const statusline::Slot& slot = statusline::readerSlot();  // set by updateStatusLineSlot
   renderer.fillRect(slot.rect.x, slot.rect.y, slot.rect.width, slot.rect.height, false);
@@ -3001,11 +2729,9 @@ int EpubReaderActivity::menuStatusBarHeight() {
   sb.showBattery = false;
   const bool lane = sb.textLaneVisible(halClock.isAvailable());
   const int height = GUI.statusBarReserve(lane, sb.progressBarHeightPx);
-  // The text sits lower by the board's offset, clamped as KaftStatusBar clamps it (to its 11 px padding);
-  // what is above it keeps a little clearance.
+  // What is above the text keeps a little clearance.
   constexpr int LANE_CLEARANCE = 4;
-  const int offset = std::min<int>(BoardConfig::ACTIVE.statusBarOffsetY, 11);
-  return lane ? std::max(height, height + LANE_CLEARANCE - offset) : height;
+  return lane ? height + LANE_CLEARANCE : height;
 }
 
 void EpubReaderActivity::drawStatusBar(const char* note) const {
@@ -3019,14 +2745,14 @@ void EpubReaderActivity::drawStatusBar(const char* note) const {
   std::string title;
   int textYOffset = 0;
   const auto sb = SETTINGS.statusBarSpec();
-  const bool kaft = UITheme::getInstance().isKaft();
+
   if (note) {
     title = note;
   } else if (automaticPageTurnActive) {
     title = tr(STR_AUTO_TURN_ENABLED) + std::to_string(60 * 1000 / pageTurnDuration);
-    const uint8_t statusBarHeight = UITheme::getInstance().getStatusBarHeight();
-    if (statusBarHeight == 0 || statusBarHeight == UITheme::getInstance().getProgressBarHeight()) {
-      textYOffset += UITheme::getInstance().getMetrics().statusBarVerticalMargin;
+    const uint8_t statusBarHeight = UITheme::getStatusBarHeight();
+    if (statusBarHeight == 0 || statusBarHeight == UITheme::getProgressBarHeight()) {
+      textYOffset += UITheme::getMetrics().statusBarVerticalMargin;
     }
   } else if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
     // The lookup reads book.bin; a page render draws the bar several times.
@@ -3040,8 +2766,8 @@ void EpubReaderActivity::drawStatusBar(const char* note) const {
     title = epub ? epub->getTitle() : "";
   }
 
-  BaseTheme::StatusBarExtras extras;
-  extras.battery = !kaft;
+  Theme::StatusBarExtras extras;
+  extras.battery = false;
   if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
     if (SETTINGS.statusBarChapterMarks != 0) {
       if (!chapterMarksLoaded) loadChapterMarks();
@@ -3053,8 +2779,8 @@ void EpubReaderActivity::drawStatusBar(const char* note) const {
     extras.bookPage = bookPage;
     extras.bookPageCount = bookPages;
   }
-  GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true,
-                    !kaft && currentPageBookmarked, section ? section->isBuilding() : false, &extras);
+  GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, false,
+                    section ? section->isBuilding() : false, &extras);
 }
 
 bool EpubReaderActivity::loadSpineEnds() const {
@@ -3341,12 +3067,10 @@ constexpr OptionSheet kStatusBarOptions[] = {
 };
 static_assert(std::size(kStatusBarOptions) < ID_AUTO_OPTION - ID_STATUS_BAR_OPTION, "status bar option ids run over");
 
-#if CROSSPOINT_VECTOR_FONTS
 constexpr StrId kWeightIds[] = {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2,
                                 StrId::STR_WEIGHT_3};
 constexpr StrId kPublisherIds[] = {StrId::STR_STATE_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS,
                                    StrId::STR_PUBLISHER_FONTS_ALL};
-#endif
 static_assert(std::size(kAlignIds) == CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT, "alignment labels");
 constexpr const char* kLineHeightLabels[] = {"0", "10", "20", "30", "45", "60", "75"};
 static_assert(std::size(kLineHeightLabels) == CrossPointSettings::LINE_COMPRESSION_COUNT, "line height labels");
@@ -3375,7 +3099,7 @@ bool syncAvailable() {
 // The Bluetooth row shows once a page turner is paired and the radio is built in.
 }  // namespace
 
-// Kaft rule: a sheet whose changes you need to see on the page shows the live,
+// A sheet whose changes you need to see on the page shows the live,
 // undimmed book (no header); every other sheet gets the header band and the dim.
 // So the pickers that change how the page looks are live, and so are the Font,
 // Spacing & layout and Advanced sheets (their toggles change the page).
@@ -3439,15 +3163,6 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
     default:
       return Overlay::Toolbar;
   }
-}
-
-std::string EpubReaderActivity::currentChapterTitle() const {
-  if (!epub) return "";
-  const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
-  if (tocIndex != -1) {
-    return epub->getTocItem(tocIndex).title;
-  }
-  return tr(STR_UNNAMED);
 }
 
 std::string EpubReaderActivity::fontFamilyLabel() const {
@@ -3537,14 +3252,12 @@ void EpubReaderActivity::selectSheetOption(const int option) {
       repaintOverlay();  // the bar is in the menu only
       return;
     }
-#if CROSSPOINT_VECTOR_FONTS
     case Overlay::FontWeight:
       set(SETTINGS.readerTextWeight, option);
       return;
     case Overlay::Publisher:
       set(SETTINGS.publisherFonts, option);
       return;
-#endif
     default:
       return;
   }
@@ -3607,9 +3320,7 @@ void EpubReaderActivity::pushOverlayRefresh() {
 }
 
 void EpubReaderActivity::endOverlayGrayFrame() {
-#if CROSSPOINT_GRAY_UI
   if (overlayGrayFrame) renderer.endGrayFrame();
-#endif
   overlayGrayFrame = false;
 }
 
@@ -3634,8 +3345,7 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   const uint32_t paintsBefore = overlayPaintsAfterRender.load();
   if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);
   if (previous == Overlay::None) toolbarUi->begin();
-  // Button boards show the cursor frame from the start; the item cursor (-1)
-  // stays unset until a button moves it. Touch boards show neither until then.
+  // The cursor frame and the item cursor (-1) stay hidden until a button moves them.
   panelCursorShown = !mappedInput.hasTouch();
   toolbarUi->sheet().cursor = -1;
   sliderDirty = false;  // a drag never carries into another sheet
@@ -3681,8 +3391,7 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   //
   // Refresh mode: FAST for every overlay paint, first open included. The AA
   // pass only grays glyph edges, and residue a FAST differential leaves under
-  // the sheet has not shown in practice; it also self-heals on the
-  // Xteink-class panels, whose close path re-renders the page. If text or
+  // the sheet has not shown in practice. If text or
   // images ever visibly ghost through the chrome, restore a HALF cleanup on
   // the first open (see #2190 for the mechanism).
   if (section && !pageBufferStale) {
@@ -3723,8 +3432,7 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   }
 }
 
-// Xteink-class panels, and any page whose grays are not in the snapshot, re-render
-// to restore them; otherwise the snapshot is restored.
+// A page whose grays are not in the snapshot is rendered again; otherwise the snapshot is restored.
 void EpubReaderActivity::closeOverlayToPage() {
   StripTapTarget::clear();  // the page has no icon strip
   mappedInput.resetHomeButtonInput();
@@ -3735,11 +3443,10 @@ void EpubReaderActivity::closeOverlayToPage() {
     releaseDictionaries();
   }
   toolbarUi.reset();  // ~1 KB of interaction table + props, only needed while open
-  if (BoardConfig::isEegoA4()) pagesUntilFullRefresh = 1;
   // A page whose grays are not in the snapshot (images drawn over the B/W page) is
   // re-rendered to get them back.
   const bool grays = renderer.storedGrays();
-  if (!xteinkClassPanel() && overlayPageStored && !pageBufferStale && (!pageShownWithGrays || grays)) {
+  if (overlayPageStored && !pageBufferStale && (!pageShownWithGrays || grays)) {
     RenderLock lock;  // the render task shares the framebuffer
     settleOverlayRefresh();
     inputfeedback::settle();
@@ -3772,21 +3479,17 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     rows[n++] = ID_STATUS_BAR;
     rows[n++] = ID_PAGE_TURNING;
     rows[n++] = ID_EMBEDDED;
-#if CROSSPOINT_VECTOR_FONTS
     // Publisher fonts only apply with the book's styles on; the saved value is kept while hidden.
     if (SETTINGS.embeddedStyle != 0) rows[n++] = ID_PUBLISHER;
-#endif
     rows[n++] = ID_IMAGE_DISPLAY;
     rows[n++] = ID_DICTIONARY;
     return n;
   };
   const auto pageTurningRows = [](int (&rows)[5]) {
     int n = 0;
-    if (BoardConfig::hasTouch()) {  // the touch rows are left off other boards
-      rows[n++] = ID_TAP_TARGETS;
-      rows[n++] = ID_PAGE_TURN_OPTION + 0;
-      rows[n++] = ID_PAGE_TURN_OPTION + 1;
-    }
+    rows[n++] = ID_TAP_TARGETS;
+    rows[n++] = ID_PAGE_TURN_OPTION;
+    rows[n++] = ID_PAGE_TURN_OPTION + 1;
     // Page turn long press stays here: it acts on held page buttons and held taps alike.
     rows[n++] = ID_PAGE_TURN_OPTION + 2;
     rows[n++] = ID_AUTO_TURN;
@@ -3988,9 +3691,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       back(StrId::STR_FONT);
       // Rows in order; Font weight only with vector fonts.
       static constexpr int kIds[] = {ID_FONT, ID_SIZE,
-#if CROSSPOINT_VECTOR_FONTS
                                      ID_WEIGHT,
-#endif
                                      ID_TEXT_AA, ID_FOCUS};
       pagedRows(static_cast<int>(std::size(kIds)), settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (kIds[i]) {
@@ -3998,16 +3699,14 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             setRow(it, Kind::Row, ID_FONT, StrId::STR_READER_FONT_FAMILY, fontFamilyLabel());
             break;
           case ID_SIZE:
-            // The same label as the size sheet (real points on Kaft).
+            // The same label as the size sheet (real points).
             setRow(it, Kind::Row, ID_SIZE, StrId::STR_READER_MENU_FONT_SIZE,
-                   std::to_string(readerSizeLabel(SETTINGS.fontPointSize)) + (readerSizesInRealPoints() ? "pt" : ""));
+                   std::to_string(readerSizeLabel(SETTINGS.fontPointSize)) + "pt");
             break;
-#if CROSSPOINT_VECTOR_FONTS
           case ID_WEIGHT:
             setRow(it, Kind::Row, ID_WEIGHT, StrId::STR_READER_MENU_FONT_WEIGHT,
                    I18N.get(kWeightIds[SETTINGS.readerTextWeight % std::size(kWeightIds)]));
             break;
-#endif
           case ID_TEXT_AA:
             setRow(it, Kind::Toggle, ID_TEXT_AA, StrId::STR_TEXT_AA, {}, SETTINGS.textAntiAliasing,
                    I18N.get(StrId::STR_TEXT_AA_DETAIL));
@@ -4072,14 +3771,12 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             setRow(it, Kind::Toggle, ID_EMBEDDED, StrId::STR_EMBEDDED_STYLE, {}, SETTINGS.embeddedStyle,
                    I18N.get(StrId::STR_EMBEDDED_STYLE_DETAIL));
             break;
-#if CROSSPOINT_VECTOR_FONTS
           case ID_PUBLISHER:
             setRow(it, Kind::Row, ID_PUBLISHER, StrId::STR_PUBLISHER_FONTS,
                    I18N.get(kPublisherIds[SETTINGS.publisherFonts % std::size(kPublisherIds)]), false,
                    I18N.get(StrId::STR_PUBLISHER_FONTS_DETAIL));
             it.child = true;  // a property of Embedded style
             break;
-#endif
           case ID_IMAGE_DISPLAY:
             setRow(it, Kind::Row, ID_IMAGE_DISPLAY, StrId::STR_IMAGE_DISPLAY,
                    I18N.get(kImageIds[SETTINGS.imageRendering % CrossPointSettings::IMAGE_RENDERING_COUNT]));
@@ -4138,7 +3835,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       // Rows in order; the clock needs an RTC. Hidden rows keep their saved values.
       int rows[5];
       int n = 0;
-      rows[n++] = ID_STATUS_BAR_OPTION + 0;
+      rows[n++] = ID_STATUS_BAR_OPTION;
       rows[n++] = ID_STATUS_BOOK_PERCENT;
       rows[n++] = ID_STATUS_BAR_OPTION + 1;
       rows[n++] = ID_STATUS_BAR_OPTION + 2;
@@ -4368,7 +4065,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::FontSize: {
       back(StrId::STR_READER_MENU_FONT_SIZE);
-      // Kaft labels real points; the stored size keeps its 150 DPI unit.
+      // The label is in real points; the stored size keeps its 150 DPI unit.
       const auto sizes = readerSizeSteps(readerFontPointSizes(&sdFontSystem.registry(), SETTINGS.sdFontFamilyName));
       if (sizes.empty()) break;
       const int last = static_cast<int>(sizes.size()) - 1;
@@ -4383,7 +4080,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       break;
     }
 
-#if CROSSPOINT_VECTOR_FONTS
     case Overlay::FontWeight: {
       back(StrId::STR_READER_MENU_FONT_WEIGHT);
       const int cur = SETTINGS.readerTextWeight % static_cast<int>(std::size(kWeightIds));
@@ -4405,11 +4101,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
           true);
       break;
     }
-#else
-    case Overlay::FontWeight:
-    case Overlay::Publisher:
-      break;
-#endif
 
     case Overlay::Orientation: {
       back(StrId::STR_ORIENTATION);
@@ -4561,13 +4252,11 @@ void EpubReaderActivity::selectFont(const int index) {
 
 void EpubReaderActivity::renderOverlay() {
   if (!epub || !section || !toolbarUi) return;
-#if CROSSPOINT_GRAY_UI
   // The page under the sheet stays as the framebuffer has it; only what is
   // drawn from here on has its levels recorded.
   if (!overlayGrayFrame) {
     overlayGrayFrame = renderer.beginGrayFrame();
   }
-#endif
   ReaderToolbarUi::Sheet& sheet = toolbarUi->sheet();
   sheet.clear();
   sheet.headerTitle = epub->getTitle();
@@ -4671,12 +4360,11 @@ void EpubReaderActivity::openQuickSettingsScreen(const QuickSettings::Result whi
 }
 
 bool EpubReaderActivity::handleLightPanelGesture() {
-  if (!GUI.hasLibraryHeader() || isAtEndOfBook()) return false;
+  if (isAtEndOfBook()) return false;
   return overlay != Overlay::None || handleHomeGesture();
 }
 
 bool EpubReaderActivity::handleHomeGesture() {
-  if (!GUI.hasLibraryHeader()) return false;
   if (overlay != Overlay::None) {
     closeOverlayToPage();
   } else if (isAtEndOfBook()) {
@@ -4831,14 +4519,12 @@ void EpubReaderActivity::activateMenuId(const int id) {
     case ID_MARGIN:
       openOverlay(Overlay::Margin);
       return;
-#if CROSSPOINT_VECTOR_FONTS
     case ID_WEIGHT:
       openOverlay(Overlay::FontWeight);
       return;
     case ID_PUBLISHER:
       openOverlay(Overlay::Publisher);
       return;
-#endif
     case ID_FOCUS:
       SETTINGS.focusReadingEnabled = SETTINGS.focusReadingEnabled ? 0 : 1;
       applyTextSettingLive();

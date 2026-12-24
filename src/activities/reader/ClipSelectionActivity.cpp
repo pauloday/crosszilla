@@ -19,8 +19,8 @@
 #include "activities/ActivityResult.h"
 #include "clippings/ClippingText.h"
 #include "clippings/SelectionGeometry.h"
-#include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "fontIds.h"
 #include "util/DictionaryRegistry.h"
 #include "util/WordSelectionInput.h"
 
@@ -74,9 +74,8 @@ ClipSelectionActivity::ClipSelectionActivity(GfxRenderer& renderer, MappedInputM
 void ClipSelectionActivity::onEnter() {
   Activity::onEnter();
   std::string dictionaryPath;
-  lookupAvailable =
-      nameLookup || mode == Mode::DefinitionLookup ||
-      DictionaryRegistry::resolveBasePath(SETTINGS.dictionaryName, dictionaryPath);
+  lookupAvailable = nameLookup || mode == Mode::DefinitionLookup ||
+                    DictionaryRegistry::resolveBasePath(SETTINGS.dictionaryName, dictionaryPath);
   fontId = SETTINGS.getReaderFontId();
   lineHeight = renderer.getLineHeight(fontId);
   const bool extracted = extractWords();
@@ -355,7 +354,7 @@ int ClipSelectionActivity::nextPageStartIndexForTouchDrag() const {
 
 bool ClipSelectionActivity::isWithinCurrentPageEndDwellSlop(const int x, const int y) const {
   if (selected < 0 || selected >= static_cast<int>(wordCount)) return false;
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   if (selectionGeometry::atBottomEdge(safe, lineHeight, x, y)) return true;
   if (selected + 1 < static_cast<int>(wordCount) && words[selected + 1].pageOffset == currentPageOffset) return false;
   const WordBox& word = words[selected];
@@ -685,23 +684,16 @@ bool ClipSelectionActivity::handleButtons(const uint8_t buttons) {
 
 Rect ClipSelectionActivity::handleRect(const int index, const bool start) const {
   const WordBox& word = words[index];
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  if (themedToolbar()) {
-    // Figma: a 40 px teardrop whose square corner touches the word: the start handle above-left, the end
-    // handle below-right (mirrored for right-to-left text).
-    const int size = GUI.selectionHandleSize(renderer);
-    const bool left = start != word.isRtl;
-    const int side = std::max(0, marginLeft - safe.x);
-    const int x = left ? word.x - size : word.x + word.width;
-    const int y = word.y + textOffset() + (start ? -size : word.height);
-    return Rect{std::clamp(x, safe.x + side, std::max(safe.x + side, safe.x + safe.width - side - size)),
-                std::clamp(y, safe.y, std::max(safe.y, safe.y + safe.height - size)), size, size};
-  }
-  const int size = std::max(24, UITheme::getInstance().getMetrics().verticalSpacing * 2);
+  const Rect safe = UITheme::getContentArea(renderer);
+  // Figma: a 40 px teardrop whose square corner touches the word: the start handle above-left, the end
+  // handle below-right (mirrored for right-to-left text).
+  const int size = GUI.selectionHandleSize(renderer);
   const bool left = start != word.isRtl;
-  const int edge = left ? word.x : word.x + word.width;
-  return Rect{std::clamp(edge - (left ? size : 0), safe.x, safe.x + safe.width - size),
-              std::clamp(word.y + textOffset() + word.height, safe.y, safe.y + safe.height - size), size, size};
+  const int side = std::max(0, marginLeft - safe.x);
+  const int x = left ? word.x - size : word.x + word.width;
+  const int y = word.y + textOffset() + (start ? -size : word.height);
+  return Rect{std::clamp(x, safe.x + side, std::max(safe.x + side, safe.x + safe.width - side - size)),
+              std::clamp(y, safe.y, std::max(safe.y, safe.y + safe.height - size)), size, size};
 }
 
 int ClipSelectionActivity::selectionTop() const {
@@ -725,8 +717,6 @@ int ClipSelectionActivity::selectionBottom() const {
   return bottom;
 }
 
-bool ClipSelectionActivity::themedToolbar() const { return GUI.hasSelectionToolbar(); }
-
 bool ClipSelectionActivity::toolbarAtTop() const {
   // Under the selection by default; over the page's top when the selection reaches down to the bar.
   const int barHeight = GUI.selectionToolbarHeight(renderer);
@@ -737,67 +727,29 @@ bool ClipSelectionActivity::toolbarAtTop() const {
 }
 
 bool ClipSelectionActivity::toolbarContains(const int x, const int y) const {
-  if (!themedToolbar()) return false;
   const int barHeight = GUI.selectionToolbarHeight(renderer);
   return toolbarAtTop() ? y < barHeight : y >= renderer.getScreenHeight() - barHeight;
 }
 
 bool ClipSelectionActivity::toolEnabled(const int index) const {
-  if (!themedToolbar()) return true;
   // Look up needs a dictionary and one word, or the book's X-Ray; a definition only looks words up.
   if (index == 0) return lookupAvailable && rangeStart >= 0 && (nameLookup || rangeStart == selected);
   return mode != Mode::DefinitionLookup;
 }
 
-ClippingResult::Action ClipSelectionActivity::actionFor(const int index) const {
-  return SELECTION_ACTIONS[themedToolbar() ? index : firstAction() + index];
-}
+ClippingResult::Action ClipSelectionActivity::actionFor(const int index) const { return SELECTION_ACTIONS[index]; }
 
 int ClipSelectionActivity::actionAt(const int x, const int y) const {
-  if (themedToolbar()) {
-    const bool atTop = toolbarAtTop();
-    for (int i = 0; i < 3; ++i) {
-      if (selectionGeometry::contains(GUI.selectionToolbarTile(renderer, atTop, i, 3), x, y)) return i;
-    }
-    return -1;
+  const bool atTop = toolbarAtTop();
+  for (int i = 0; i < 3; ++i) {
+    if (selectionGeometry::contains(GUI.selectionToolbarTile(renderer, atTop, i, 3), x, y)) return i;
   }
-  return selectionGeometry::actionAt(actionRect(), UITheme::getInstance().getMetrics().menuSpacing, x, y,
-                                     actionCount());
-}
-
-Rect ClipSelectionActivity::actionRect() const {
-  Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  int top, right, bottom, left;
-  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
-  const int rightEdge = std::min(safe.x + safe.width, renderer.getScreenWidth() - right);
-  const int bottomEdge = std::min(safe.y + safe.height, renderer.getScreenHeight() - bottom);
-  safe.x = std::max(safe.x, left);
-  safe.y = std::max(safe.y, top) + std::max(metrics.topPadding, metrics.verticalSpacing);
-  safe.width = rightEdge - safe.x;
-  safe.height = bottomEdge - safe.y;
-  const int font = uiScaleSpec().smallFontId;
-  const int labelWidth =
-      std::max({renderer.getTextWidth(font, tr(STR_LOOKUP)), renderer.getTextWidth(font, tr(STR_CLIP)),
-                renderer.getTextWidth(font, tr(STR_BOOKMARK_OPTION))});
-  const int padding = metrics.menuSpacing;
-  const int count = actionCount();
-  const int width = std::min(safe.width, count * (labelWidth + padding * 2) + padding * (count + 1));
-  const int lines = labelWidth > (width - padding * (count + 1)) / count ? 2 : 1;
-  const int height = std::max(36, renderer.getLineHeight(font) * lines + padding * 2);
-  int first = std::min(rangeStart, selected);
-  const int last = std::max(rangeStart, selected);
-  while (first < last && words[first].pageOffset < currentPageOffset) ++first;
-  const int wordHeight = words[first].height > 0 ? words[first].height : lineHeight;
-  const int handleSize = std::max(24, metrics.verticalSpacing * 2);
-  return selectionGeometry::actions(safe, selectionTop(), height + padding * 2, metrics.verticalSpacing, width,
-                                    words[first].x - padding, selectionBottom(), wordHeight, handleSize,
-                                    words[first].y);
+  return -1;
 }
 
 int ClipSelectionActivity::textOffset() const {
   if (!mappedInput.hasTouch() && wordCount) {
-    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+    const Rect safe = UITheme::getContentArea(renderer);
     const WordBox& cursor = words[selected];
     return selectionGeometry::keepVisible(cursor.y, cursor.height, safe.y, safe.height);
   }
@@ -806,20 +758,9 @@ int ClipSelectionActivity::textOffset() const {
 
 int ClipSelectionActivity::textXOffset() const {
   if (mappedInput.hasTouch() || !wordCount) return 0;
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   const WordBox& cursor = words[selected];
   return selectionGeometry::keepVisible(cursor.x, cursor.width, safe.x, safe.width);
-}
-
-void ClipSelectionActivity::ditherGapBetween(const WordBox& a, const WordBox& b, const int offsetX,
-                                             const int offset) const {
-  if (a.row != b.row || a.pageOffset != b.pageOffset) return;
-  const int leftRight = std::min(a.x + a.width, b.x + b.width);
-  const int rightLeft = std::max(a.x, b.x);
-  if (leftRight < rightLeft) {
-    renderer.fillRectDither(leftRight + offsetX, a.y + offset, rightLeft - leftRight, a.height, Color::LightGray,
-                            GfxRenderer::DitherMode::PreserveInk);
-  }
 }
 
 bool ClipSelectionActivity::renderIncremental() {
@@ -867,7 +808,7 @@ bool ClipSelectionActivity::renderIncremental() {
     }
   }
   const auto clip = renderer.getClipRect();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   left = std::max({left, clip[0], safe.x});
   top = std::max({top, clip[1], safe.y});
   right = std::min({right, clip[0] + clip[2], safe.x + safe.width});
@@ -882,10 +823,6 @@ bool ClipSelectionActivity::renderIncremental() {
     drawSelection();
     renderer.setClipRect(clip[0], clip[1], clip[2], clip[3]);
   }
-  const auto labels = mappedInput.mapLabels(
-      tr(STR_BACK), rangeStart < 0 ? tr(STR_SELECT) : (isLookup() ? tr(STR_LOOKUP) : tr(STR_DONE)), tr(STR_DIR_LEFT),
-      tr(STR_DIR_RIGHT));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   lastRenderedSelected = selected;
   lastRenderedRangeStart = rangeStart;
@@ -929,11 +866,11 @@ void ClipSelectionActivity::drawHighlight(const int first, const int last, const
 }
 
 void ClipSelectionActivity::drawToolbar() const {
-  if (!themedToolbar() || wordCount == 0 || rangeStart < 0 || !mappedInput.hasTouch() || touchDragSelecting) return;
-  const BaseTheme::SelectionTool tools[3] = {
-      {tr(STR_LOOKUP), BaseTheme::SelectionIcon::Lookup, toolEnabled(0)},
-      {tr(STR_CLIP), BaseTheme::SelectionIcon::Clip, toolEnabled(1)},
-      {tr(STR_BOOKMARK_OPTION), BaseTheme::SelectionIcon::Bookmark, toolEnabled(2)},
+  if (wordCount == 0 || rangeStart < 0 || !mappedInput.hasTouch() || touchDragSelecting) return;
+  const Theme::SelectionTool tools[3] = {
+      {tr(STR_LOOKUP), Theme::SelectionIcon::Lookup, toolEnabled(0)},
+      {tr(STR_CLIP), Theme::SelectionIcon::Clip, toolEnabled(1)},
+      {tr(STR_BOOKMARK_OPTION), Theme::SelectionIcon::Bookmark, toolEnabled(2)},
   };
   GUI.drawSelectionToolbar(renderer, toolbarAtTop(), tools, 3);
 }
@@ -943,43 +880,21 @@ void ClipSelectionActivity::drawSelection() const {
   const int offsetX = textXOffset();
   const int first = rangeStart < 0 ? selected : std::min(rangeStart, selected);
   const int last = rangeStart < 0 ? selected : std::max(rangeStart, selected);
-  if (themedToolbar()) {
-    // Flat highlight, no outline for the button cursor; handles once a range exists. The toolbar is drawn
-    // by drawToolbar(), outside the page clip.
-    drawHighlight(first, last, offsetX, offset);
-    if (rangeStart >= 0 && mappedInput.hasTouch()) {
-      if (words[first].pageOffset == currentPageOffset) {
-        GUI.drawSelectionTeardrop(renderer, handleRect(first, true), true, !words[first].isRtl);
-      }
-      if (words[last].pageOffset == currentPageOffset) {
-        GUI.drawSelectionTeardrop(renderer, handleRect(last, false), false, words[last].isRtl);
-      }
-    }
-    return;
-  }
-  const WordBox* previous = nullptr;
-  for (int i = first; i <= last; ++i) {
-    const WordBox& word = words[i];
-    if (word.pageOffset != currentPageOffset) continue;
-    if (previous) ditherGapBetween(*previous, word, offsetX, offset);
-    renderer.fillRectDither(word.x + offsetX, word.y + offset, word.width, word.height, Color::LightGray,
-                            GfxRenderer::DitherMode::PreserveInk);
-    previous = &word;
-  }
+  // Flat highlight, no outline for the button cursor; handles once a range exists. The toolbar is drawn
+  // by drawToolbar(), outside the page clip.
+  drawHighlight(first, last, offsetX, offset);
   if (rangeStart >= 0 && mappedInput.hasTouch()) {
-    if (words[first].pageOffset == currentPageOffset)
-      GUI.drawSelectionHandle(renderer, handleRect(first, true), !words[first].isRtl);
-    if (words[last].pageOffset == currentPageOffset)
-      GUI.drawSelectionHandle(renderer, handleRect(last, false), words[last].isRtl);
-    if (!touchDragSelecting) GUI.drawSelectionActions(renderer, actionRect(), actionCount(), firstAction());
-  } else {
-    const WordBox& cursor = words[selected];
-    renderer.drawRect(cursor.x + offsetX, cursor.y + offset, cursor.width, cursor.height, true);
+    if (words[first].pageOffset == currentPageOffset) {
+      GUI.drawSelectionTeardrop(renderer, handleRect(first, true), true, !words[first].isRtl);
+    }
+    if (words[last].pageOffset == currentPageOffset) {
+      GUI.drawSelectionTeardrop(renderer, handleRect(last, false), false, words[last].isRtl);
+    }
   }
 }
 
 bool ClipSelectionActivity::wantsGrayFrame() const {
-  if (!themedToolbar() || wordCount == 0 || pageCount() == 0) return false;
+  if (wordCount == 0 || pageCount() == 0) return false;
   return !pageAt(currentPageOffset).hasImages();
 }
 
@@ -996,21 +911,14 @@ void ClipSelectionActivity::render(RenderLock&&) {
   const int offset = textOffset();
   const int offsetX = textXOffset();
   renderer.clearScreen();
-  if (themedToolbar() && mode == Mode::DefinitionLookup && !header.empty()) {
+  if (mode == Mode::DefinitionLookup && !header.empty()) {
     // The definition screen's header stays above the body (Figma "Dictionary: hold a word in a definition").
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    const auto orientation = renderer.getOrientation();
-    const bool landscapeCw = orientation == GfxRenderer::Orientation::LandscapeClockwise;
-    const bool landscape = landscapeCw || orientation == GfxRenderer::Orientation::LandscapeCounterClockwise;
-    const int gutter = landscape ? metrics.sideButtonHintsWidth : 0;
-    const int headerY = orientation == GfxRenderer::Orientation::PortraitInverted ? metrics.buttonHintsHeight : 0;
-    GUI.drawHeader(renderer,
-                   Rect{landscapeCw ? gutter : 0, headerY + metrics.topPadding, renderer.getScreenWidth() - gutter,
-                        metrics.headerHeight},
-                   header.c_str(), nullptr);
+    const auto& metrics = UITheme::getMetrics();
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                   header.c_str());
   }
   const auto clip = renderer.getClipRect();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   renderer.setClipRect(safe.x, safe.y, safe.width, safe.height);
   auto* fcm = renderer.getFontCacheManager();
   auto scope = fcm->createPrewarmScope();
@@ -1019,13 +927,9 @@ void ClipSelectionActivity::render(RenderLock&&) {
   pageAt(currentPageOffset).render(renderer, fontId, marginLeft + offsetX, marginTop + offset);
   if (wordCount != 0) drawSelection();
   renderer.setClipRect(clip[0], clip[1], clip[2], clip[3]);
-  if (themedToolbar() && drawStatusBar && mode != Mode::DefinitionLookup) drawStatusBar();
+  if (drawStatusBar && mode != Mode::DefinitionLookup) drawStatusBar();
   drawToolbar();
 
-  const auto labels = mappedInput.mapLabels(
-      tr(STR_BACK), rangeStart < 0 ? tr(STR_SELECT) : (isLookup() ? tr(STR_LOOKUP) : tr(STR_DONE)), tr(STR_DIR_LEFT),
-      tr(STR_DIR_RIGHT));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
 
   lastRenderedPageOffset = currentPageOffset;

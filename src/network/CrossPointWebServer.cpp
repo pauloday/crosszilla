@@ -19,7 +19,6 @@
 #include <SecureHttpClient.h>
 #include <Utf8.h>
 #include <Util.h>
-#include <VectorFontSupport.h>
 #include <WiFi.h>
 #include <WolfsslCrypto.h>
 #include <base64.h>
@@ -735,7 +734,7 @@ void CrossPointWebServer::handleStatus() const {
   doc["freeHeap"] = ESP.getFreeHeap();
   doc["uptime"] = millis() / 1000;
   // Tells the EPUB optimizer to keep the book's TTF/OTF fonts (BookFontSystem).
-  doc["embeddedFonts"] = CROSSPOINT_VECTOR_FONTS != 0;
+  doc["embeddedFonts"] = true;
   // ?plugin=<name> adds a stable device ID for that plugin: sha256(secret ||
   // name). Not reversible to any hardware ID, and different per plugin.
   String plugin = server->arg("plugin");
@@ -752,11 +751,7 @@ void CrossPointWebServer::handleStatus() const {
       doc["deviceId"] = hex;
     }
   }
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
-  doc["device"] = gpio.deviceIsX3() ? "X3" : "X4";
-#else
   doc["device"] = BoardConfig::ACTIVE.name;
-#endif
   // Portrait short x long edge, so the EPUB optimizer can size images for
   // panels it has no built-in profile for.
   doc["screenWidth"] = std::min(BoardConfig::ACTIVE.displayWidth, BoardConfig::ACTIVE.displayHeight);
@@ -764,8 +759,6 @@ void CrossPointWebServer::handleStatus() const {
 
   char snBuf[33] = {0};
   bool valid = false;
-#if !CONFIG_IDF_TARGET_ESP32
-  // Classic ESP32's efuse table has no USER_DATA block (C3/S3 only)
   if (esp_efuse_read_field_blob(ESP_EFUSE_USER_DATA, snBuf, 256) == ESP_OK) {
     valid = snBuf[0] != '\0' && snBuf[0] != (char)0xFF;
     for (int i = 0; i < 32 && snBuf[i] != '\0'; i++) {
@@ -775,7 +768,6 @@ void CrossPointWebServer::handleStatus() const {
       }
     }
   }
-#endif
 
   if (valid) {
     doc["serial"] = snBuf;

@@ -20,5 +20,5 @@ covers the design philosophy, hardware limits, the code map and how to verify. I
 
 Build with `pio run -e metalio_eink4_plus`; see [README.md](README.md). The app image must stay under 6,553,600 bytes.
 
-`freeink-sdk/` is a copy with this project's changes in it: see [docs/submodules.md](docs/submodules.md) before editing
-it.
+`freeink-sdk/` is a submodule, and this project's changes to it are a patch: see
+[docs/submodules.md](docs/submodules.md) before editing it.

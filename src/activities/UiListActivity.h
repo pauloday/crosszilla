@@ -6,7 +6,7 @@
 
 #include "activities/Activity.h"
 #include "components/UiAppHost.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
 
 // Base for activities hosting a single FreeInkUI list screen. UiAppHost owns
@@ -33,25 +33,12 @@ class UiListActivity : public Activity, protected UiAppHost {
  protected:
   // Set before the first frame to draw it with a clean (half) refresh, e.g. after leaving a book.
   bool cleanNextRefresh = false;
-#if CROSSPOINT_GRAY_UI_4TONE
-  // The list last drawn and its view: when the same list's view moved (a swipe
-  // or paging with the buttons), the frame is a scroll step
-  // (GfxRenderer::markScrollFrame). Tabs each have their own list.
-  const void* lastNav_ = nullptr;
-  int lastTop_ = -1;
-  int lastCount_ = -1;
-#endif
   // Base-owned row action; subclass-registered actions start at ACTION_USER.
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
-  static constexpr freeink::ui::ActionId ACTION_SWIPE_DELETE = 2;
-  static constexpr freeink::ui::ActionId ACTION_USER = 3;
+  static constexpr freeink::ui::ActionId ACTION_USER = 2;
 
   UiListActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
                  bool wantsTouchLongPress = false);
-
-  // Bottom space screens leave under their content: button hints plus the tab
-  // bar, if this screen has one.
-  int listBottomInset() const;
 
   // --- subclass contract -----------------------------------------------------
   // Current number of list rows (re-read every loop pass; may change).
@@ -66,12 +53,6 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Touch long-press on a row; only fires when the subclass opted in via the
   // wantsTouchLongPress constructor flag (rows must also carry InputLongPress).
   virtual void onRowLongPress(int index) {}
-#if FREEINK_CAP_TOUCH
-  virtual bool canSwipeDelete(int index) const { return false; }
-  virtual void swipeDelete(int index) {}
-  void configureSwipeDelete(UiScreen& screen, freeink::ui::ListProps& props);
-  void closeSwipeDelete();
-#endif
   // What row `index` is about (a path or title), where the rows can differ on the next start (ScreenState.h).
   virtual std::string rowKey(int index) const { return {}; }
   // activateIndex() and onRowLongPress() for a tap or a button.
@@ -99,25 +80,24 @@ class UiListActivity : public Activity, protected UiAppHost {
   // variants. Return true when a button consumed the pass.
   virtual bool handleButtons();
   virtual void onBackButton() { finish(); }
-  // Themed rows (BaseTheme::hasRowList): the theme draws each row and the base
-  // keeps the viewport and hit rects. A screen calls
-  // prepareThemedRows before syncListViewport and drawRows instead of
-  // screen.list; with no themed rows both fall back to the SDK list.
-  // rowIcon names the icon of row `index` (themed rows only).
+  // Themed rows: the theme draws each row and the base keeps the viewport and
+  // hit rects. A screen calls prepareThemedRows before syncListViewport and
+  // drawRows instead of screen.list.
+  // rowIcon names the icon of row `index`.
   virtual UIIcon rowIcon(int index) const { return UIIcon::None; }
-  // Trailing icon and secondary-gray text of row `index` (themed rows only).
+  // Trailing icon and secondary-gray text of row `index`.
   virtual UIIcon rowTrailingIcon(int index) const { return UIIcon::None; }
   virtual bool rowMuted(int index) const { return false; }
   // Row `index` draws its value in Medium (Figma label/medium) instead of Regular.
   virtual bool rowValueMedium(int index) const { return false; }
-  // Row `index` belongs to a row above it (themed rows only).
+  // Row `index` belongs to a row above it.
   virtual bool rowChild(int index) const { return false; }
   // Icon left of the title of one row, in a column that every row keeps.
   virtual bool hasRowMarks() const { return false; }
   virtual UIIcon rowMark(int index) const { return UIIcon::None; }
-  // Book cover of row `index` (themed rows only); sets `path` for Art.
-  virtual BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const {
-    return BaseTheme::ListRowSpec::Cover::None;
+  // Book cover of row `index`; sets `path` for Art.
+  virtual Theme::ListRowSpec::Cover rowCover(int index, const char*& path) const {
+    return Theme::ListRowSpec::Cover::None;
   }
   virtual bool squareCovers() const { return false; }
   virtual bool lastRowDivider() const { return true; }
@@ -126,26 +106,23 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Draw a clipped preview of the row that does not fit at the bottom. Rows
   // under a ListItem::sectionHeading show it as a heading band.
   virtual bool themedPartialRow() const { return true; }
-  bool prepareThemedRows(freeink::ui::ListProps& props);
-  void drawRows(UiScreen& screen, const freeink::ui::ListProps& props, bool themed);
+  void prepareThemedRows(freeink::ui::ListProps& props);
+  void drawRows(UiScreen& screen, const freeink::ui::ListProps& props);
   // drawThemedRowList with the screen's own options; remembers the row height for swipes.
   void drawThemedRows(UiScreen& screen, const freeink::ui::ListProps& props, const ThemedRowOptions& options);
   // Header band, drawn before the app renders. Default paints GUI.drawHeader
   // with headerTitle(); override either for custom chrome.
   virtual const char* headerTitle() const { return nullptr; }
   virtual void drawChrome();
-  // Whether the header draws a back button: not on tab roots of themes that
-  // leave it out (BaseTheme::tabRootsHaveBack).
-  bool headerBackButton() const;
-  // Button hints, drawn after the app renders. Default: Back/Select/Up/Down.
-  virtual void drawFooter();
+  // A band under the list, drawn after the app renders.
+  virtual void drawFooter() {}
 
   // --- helpers ---------------------------------------------------------------
   // Measure visibleRows for the screen band, apply follow-on-build, clamp the
   // viewport, and write selection/viewport into props. Call from buildScreen
   // right before screen.list(props).
   // SDK resolves fonts, content padding and touch minimum before measuring.
-  // selectionOffset reserves leading ring entries such as the tab bar.
+  // selectionOffset reserves leading ring entries.
   void syncListViewport(UiScreen& screen, freeink::ui::ListProps& props, int selectionOffset = 0);
   // Move the selection to index and pull the viewport to it.
   void moveSelectionTo(int index);
@@ -162,15 +139,9 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Named apart from UiAppHost::routeTouch so the host overload stays visible
   // (not name-hidden) to subclasses with extra touch surfaces.
   bool routeListTouch();
-#if FREEINK_CAP_TOUCH
-  static void swipeDeleteTrampoline(const freeink::ui::ActionEvent& event, void* user);
-  bool handleSwipeDeleteInput();
-  std::atomic<int16_t> revealedIndex{-1};
-  freeink::ui::ListRevealAction swipeReveal{};
-#endif
 
   const bool wantsTouchLongPress;
   // Height of the list band and of one drawn row at the last build (render task writes).
   std::atomic<int> listHeight_{0};
-  std::atomic<int> rowPitch_{0};  // 0: not measured (the SDK list)
+  std::atomic<int> rowPitch_{0};  // 0: not measured
 };

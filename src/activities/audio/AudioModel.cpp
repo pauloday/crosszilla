@@ -1,7 +1,5 @@
 #include "AudioModel.h"
 
-#if CROSSFADE_AUDIO
-
 #include <Arduino.h>
 
 #include <algorithm>
@@ -113,4 +111,3 @@ std::string episodeLine(const audio::podcast::Row& row) {
 
 }  // namespace audiomodel
 
-#endif  // CROSSFADE_AUDIO

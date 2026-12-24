@@ -15,11 +15,6 @@ void silentRestartToSettings();      // Settings > Network
 void silentRestartToSettingsList();  // Settings root list
 void silentRestartToUsbDrive();     // USB Drive, after the port was a host for earphones
 void silentRestartToAudio();        // the audio home
-// Reboot into the File Transfer > Join Network flow on a pristine heap, so the
-// WiFi + TLS working set has the contiguous RAM it needs on tight boards. A
-// no-op on touch boards (a soft reset would cycle their externally-powered
-// rails); the caller then proceeds without a reboot.
-void silentRestartToJoinNetwork();
 
 // While a tap on the icon strip closes a screen: a restart on the way out goes to that place instead. NOWHERE ends it.
 void setSilentRestartPlace(navstrip::Place place);

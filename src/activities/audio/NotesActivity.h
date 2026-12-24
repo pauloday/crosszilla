@@ -2,8 +2,6 @@
 
 #include "AudioRowsActivity.h"
 
-#if CROSSFADE_AUDIO && CROSSPOINT_VOICE_NOTES
-
 #include "components/FloatingButton.h"
 #include "components/UITheme.h"
 #include "voice/NoteRecorder.h"
@@ -48,7 +46,7 @@ class NotesActivity final : public AudioRowsActivity {
   void watchTranscriber();
   void say(const char* text);
 
-  BaseTheme::LibraryHeaderLayout headerHits_;
+  Theme::LibraryHeaderLayout headerHits_;
   FloatingButton recordButton_;
   std::vector<voice::Note> notes_;
   voice::recorder::State recording_ = voice::recorder::State::Idle;
@@ -59,4 +57,3 @@ class NotesActivity final : public AudioRowsActivity {
   bool drawn_ = false;
 };
 
-#endif

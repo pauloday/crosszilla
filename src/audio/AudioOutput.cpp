@@ -1,6 +1,3 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <Arduino.h>
 #include <esp_heap_caps.h>
@@ -15,12 +12,8 @@
 #include "AudioOutput.h"
 #include "AudioOutputShared.h"
 
-#if CROSSFADE_AUDIO_USB
-#if CONFIG_IDF_TARGET_ESP32S3
-#include <UsbHostRebuild.h>  // lib/EspIdfUsbHost: the USB host library with a 2048-byte control limit
-#else
+#ifndef SIMULATOR
 constexpr int crossink_usb_host_ctrl_max = 0;  // the SDK's own USB host library, with its 256-byte control limit
-#endif
 #include <freertos/FreeRTOS.h>
 #include <freertos/idf_additions.h>
 #include <freertos/semphr.h>
@@ -39,7 +32,7 @@ namespace audio {
 
 namespace {
 
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
 // c.9.7 (Picco): 8 s of 48 kHz 16-bit stereo (1.5 MB of PSRAM). c6.log: a book's SD activity kept the decoder off the
 // card for 2.45 and 2.56 s and the 2 s ring ran dry (dry 49 / 39); 8 s rides out three times that. Pause keeps it, seek
 // and speed changes flush it, volume is the device's, so the size adds no latency.
@@ -244,7 +237,7 @@ void Output::fadeOutAndDrain() {
   }
 }
 
-#if !CROSSFADE_AUDIO_USB
+#ifdef SIMULATOR
 
 // --- Simulator and host tests: pretend earphones that play in real time. ---
 
@@ -254,7 +247,6 @@ Output::Sim g_sim;
 unsigned long g_simDrainedAt = 0;
 uint32_t g_simDrainRemainder = 0;  // frames x 1000 not yet played out
 bool g_simPresent = true;
-bool g_simBorrowed = false;
 bool g_simDry = false;
 
 uint32_t simRate() {
@@ -288,7 +280,7 @@ void simSuspend(uint32_t& cutCounter) {
 class SimSink final : public OutputSink {
  public:
   SinkWrite write(const int16_t* stereo, const uint32_t frames) override {
-    if (!g_simPresent || g_simBorrowed || !g_sim.streamOpen || g_sim.suspended) return SinkWrite::Inactive;
+    if (!g_simPresent || !g_sim.streamOpen || g_sim.suspended) return SinkWrite::Inactive;
     simDrain();
     if (g_sim.queuedFrames + frames > g_sim.bufferFrames) return SinkWrite::Full;
     g_sim.queuedFrames += frames;
@@ -350,7 +342,7 @@ bool Output::startUsb() {
 
 bool Output::openStream(const uint32_t rate) {
   if (route_.load() == OutputRoute::LeAudio) return leOpenStream(rate);
-  if (!started_ || !g_simPresent || g_simBorrowed) return false;
+  if (!started_ || !g_simPresent) return false;
   if (!g_sim.streamOpen || simRate() != rate) {
     simSuspend(g_sim.cutByFlush);
     g_sim.streamOpen = true;
@@ -380,7 +372,7 @@ bool Output::setRunning(const bool running, const uint32_t fadeMs) {
   if (route_.load() == OutputRoute::LeAudio) return leSetRunning(running, fadeMs);
   if (!started_) return false;
   if (running) {
-    if (!g_simPresent || g_simBorrowed || !g_sim.streamOpen || g_sim.resumeFails) return false;
+    if (!g_simPresent || !g_sim.streamOpen || g_sim.resumeFails) return false;
     simDrain();
     g_sim.suspended = false;
     requestFade(true, fadeMs);
@@ -443,23 +435,7 @@ void Output::simPlug() {
   bumpStatus();
 }
 
-void Output::simBorrow(const bool borrowed) {
-  if (borrowed) {
-    // As borrowOutput() on the Picco: the player's stream is stopped.
-    running_ = false;
-    simSuspend(g_sim.cutByFlush);
-    g_sim.streamOpen = false;
-  }
-  g_simBorrowed = borrowed;
-}
-
-void Output::setHooks(const UsbHooks*) {}
-void* Output::usbClient() const { return nullptr; }
-void* Output::outputHandle() const { return nullptr; }
-void* Output::borrowOutput() { return nullptr; }
-void Output::giveBack() {}
-
-#else  // CROSSFADE_AUDIO_USB
+#else  // SIMULATOR
 
 // --- Picco: the ESP32-S3 OTG host and the UAC driver. ---------------------
 
@@ -482,10 +458,8 @@ struct UsbState {
   uint8_t bits = 16;
   bool hasMute = false;
   int volumeApplied = -1;  // devMutex
-  std::atomic<bool> borrowed{false};
   std::atomic<bool> starved{false};
   std::atomic<bool> feederBusy{false};
-  const UsbHooks* hooks = nullptr;
   // Full CPU speed while a stream runs is the main loop's doing here: the player reports itself as keeping the
   // device awake (apps/AudioApps.cpp), and the loop holds off its idle slow-down for as long. HalPowerManager::Lock
   // is not used: this firmware allows one holder at a time, and a lock held for a whole song would shut out every
@@ -566,15 +540,8 @@ int usbLogCapture(const char* fmt, va_list args) {
 bool acceptEveryDevice(const usb_device_desc_t*, uint8_t*) { return true; }
 #endif
 
-void clientEvent(const usb_host_client_event_msg_t* msg, void*) {
-  const UsbHooks* hooks = u.hooks;
-  if (!hooks) return;
-  if (msg->event == USB_HOST_CLIENT_EVENT_NEW_DEV) {
-    if (hooks->onNewDevice) hooks->onNewDevice(msg->new_dev.address);
-  } else if (msg->event == USB_HOST_CLIENT_EVENT_DEV_GONE) {
-    if (hooks->onDeviceGone) hooks->onDeviceGone(msg->dev_gone.dev_hdl);
-  }
-}
+// The client needs a callback; the audio driver follows its own devices.
+void clientEvent(const usb_host_client_event_msg_t*, void*) {}
 
 void uacDriverEvent(const uint8_t addr, const uint8_t iface, const uac_host_driver_event_t event, void*) {
   if (event == UAC_HOST_DRIVER_EVENT_TX_CONNECTED) {
@@ -651,8 +618,6 @@ void openOutput() {
   const int addr = u.txAddr.exchange(-1);
   if (addr < 0) return;
   const int iface = u.txIface.load();
-  const UsbHooks* hooks = u.hooks;
-  if (hooks && hooks->beforeOpen) hooks->beforeOpen(iface);
   uac_host_device_config_t config = {};
   config.addr = static_cast<uint8_t>(addr);
   config.iface_num = static_cast<uint8_t>(iface);
@@ -698,8 +663,6 @@ void openOutput() {
     if (handle) uac_host_device_close(handle);
     log::trace("output open failed: %s (iface %d)", esp_err_to_name(err != ESP_OK ? err : ESP_FAIL), iface);
   }
-  if (hooks && hooks->onOpened)
-    hooks->onOpened(ok ? handle : nullptr, ok ? ESP_OK : (err != ESP_OK ? err : ESP_FAIL), iface);
 }
 
 void closeGoneOutput() {
@@ -730,8 +693,6 @@ void closeGoneOutput() {
              wasRunning   ? "playing"
              : wasStarted ? "paused"
                           : "not started");
-  const UsbHooks* hooks = u.hooks;
-  if (hooks && hooks->onClosed) hooks->onClosed();
 }
 
 // Sends the wanted volume to the earphones when it differs from what they
@@ -798,13 +759,9 @@ void controlTask(void*) {
     closeGoneOutput();
     usb_host_lib_info_t bus = {};
     wiredport::tick(usb_host_lib_info(&bus) == ESP_OK && bus.num_devices > 0);
-    if (!u.borrowed) {
-      openOutput();
-      applyVolume();
-      logStats();
-    }
-    const UsbHooks* hooks = u.hooks;
-    if (hooks && hooks->onTurn) hooks->onTurn();
+    openOutput();
+    applyVolume();
+    logStats();
   }
 }
 
@@ -860,7 +817,7 @@ void feederTask(void*) {
     for (int i = 0; i < 20 && g_lockWaiters.load() > 0; i++) vTaskDelay(1);
     u.feederBusy = true;
     // The earbuds route has its own feeder (one reader of the ring at a time).
-    const FeedStep step = (u.borrowed.load() || out.route() != OutputRoute::Usb) ? FeedStep::Idle : out.feedStep(sink);
+    const FeedStep step = out.route() != OutputRoute::Usb ? FeedStep::Idle : out.feedStep(sink);
     u.feederBusy = false;
     if (step != FeedStep::Dry && step != FeedStep::Idle && u.starved.exchange(false)) {
       // Sound again after the ring ran empty while playing: the decoder was behind.
@@ -927,7 +884,7 @@ bool Output::start() {
 
 bool Output::startUsb() {
   if (started_.exchange(true)) {
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
     wiredport::begin();  // the port was released if no earphones were found
 #endif
     SpinLock::Guard guard(g_statusLock);
@@ -1032,7 +989,7 @@ bool Output::openStream(const uint32_t rate) {
   if (route_.load() == OutputRoute::Speaker) return speakerOpenStream(rate);
   if (!started_) return false;
   DevLock lock;
-  if (!u.uac || u.borrowed) return false;
+  if (!u.uac) return false;
   if (u.streamStarted && u.streamRate == rate) return true;
   if (u.streamStarted) {
     uac_host_device_stop(u.uac);
@@ -1100,7 +1057,7 @@ bool Output::setRunning(const bool running, const uint32_t fadeMs) {
       // and the feeder then emptied the ring into nothing: Audio Check's test
       // sound during a book, or earphones pulled out while the screen was
       // busy, ran the book forward in silence.)
-      if (!u.uac || !u.streamStarted || u.borrowed.load()) return false;
+      if (!u.uac || !u.streamStarted) return false;
       if (u.suspended) {
         const unsigned long t0 = millis();
         const esp_err_t err = uac_host_device_resume(u.uac);
@@ -1164,34 +1121,7 @@ void Output::flushRing() {
   }
 }
 
-void Output::setHooks(const UsbHooks* hooks) { u.hooks = hooks; }
-
-void* Output::usbClient() const { return u.client; }
-
-void* Output::outputHandle() const {
-  DevLock lock;
-  return u.uac;
-}
-
-void* Output::borrowOutput() {
-  setRunning(false, 0);
-  DevLock lock;
-  if (u.uac && u.streamStarted) uac_host_device_stop(u.uac);
-  u.streamStarted = false;
-  u.suspended = true;
-  u.streamRate = 0;
-  u.borrowed = true;
-  return u.uac;
-}
-
-void Output::giveBack() {
-  DevLock lock;
-  u.borrowed = false;
-  u.volumeApplied = -1;
-}
-
-#endif  // CROSSFADE_AUDIO_USB
+#endif  // SIMULATOR
 
 }  // namespace audio
 
-#endif  // CROSSFADE_AUDIO

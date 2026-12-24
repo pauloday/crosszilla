@@ -50,10 +50,6 @@ std::string joinLibraryPath(std::string_view folder, std::string_view name);
 // shape.
 std::string fold(std::string_view text);
 
-// First letter of an already-folded sort key, or 0 when the key starts with a
-// number/non-letter. The Library renders 0 as its shared '#' group.
-uint32_t foldedGroupInitial(std::string_view folded);
-
 // Tidy a person's name for DISPLAY, without reordering it.
 //
 // Drops bracketed spans ("George Sand [Sand, George]"), everything after a
@@ -80,23 +76,6 @@ std::string cleanPersonName(std::string_view author);
 // "Wollstonecraft, Mary" to "alex" and merge every Alex in the library; the byte
 // cut keeps "mary wollsto", still a prefix of the full key.
 std::string authorKey(std::string_view author);
-
-// Does a book match what has been typed so far?
-//
-// Both sides are already folded — accents stripped, case dropped, punctuation
-// turned to spaces — so "eneide" finds "L'Énéide" and "eluard" finds
-// "Éluard". `haystack` is the record's stored fold; `needle` is the query put
-// through the same fold.
-//
-// Every query word must PREFIX some word of the book. That is the rule that fits
-// the hardware: with no partial refresh, each keypress costs a full ~185 ms panel
-// repaint, so the reader wants to stop typing as early as possible. "dar mat"
-// — six keys — finds "Wuthering Heights", where a plain substring test would demand the
-// whole of one word and give nothing for the effort of a second.
-//
-// An empty query matches everything, so the list is the unfiltered shelf before
-// the first key is pressed.
-bool matchesQuery(std::string_view haystack, std::string_view needle);
 
 // Ordering key for a shelf sorted by author: surname first, then the rest.
 // "Herman Melville" becomes "melville herman", so the shelf reads C where a library

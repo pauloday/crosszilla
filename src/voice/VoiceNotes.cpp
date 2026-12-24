@@ -1,7 +1,5 @@
 #include "VoiceNotes.h"
 
-#if CROSSPOINT_VOICE_NOTES
-
 #include <HalClock.h>
 #include <HalStorage.h>
 #include <Logging.h>
@@ -128,4 +126,3 @@ bool writeText(const std::string& notePath, const std::string& text) {
 
 }  // namespace voice
 
-#endif  // CROSSPOINT_VOICE_NOTES

@@ -359,20 +359,14 @@ void BleSettingsActivity::clearMapping(const int index) {
 }
 
 void BleSettingsActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   fui::ListProps props;
-  const bool themed = prepareThemedRows(props);
+  prepareThemedRows(props);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;  // physical buttons stay in loop()
 
-  if (themed) {
-    setThemedListMargins(renderer, screen);
-    screen.takeBottom(static_cast<int16_t>(radioNoteHeight(renderer, tr(STR_BT_RADIO_NOTE))));  // drawFooter()
-  } else {
-    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-  }
+  setThemedListMargins(renderer, screen);
+  screen.takeBottom(static_cast<int16_t>(radioNoteHeight(renderer, tr(STR_BT_RADIO_NOTE))));  // drawFooter()
   props.rowProvider = [](void* ctx, const uint16_t index, fui::ListItem& item) {
     item = static_cast<BleSettingsActivity*>(ctx)->rows[index];
     // UiListActivity dispatches row indices; keep Bluetooth action codes in rows.
@@ -381,14 +375,11 @@ void BleSettingsActivity::buildScreen(UiScreen& screen) {
   props.rowProviderCtx = this;
   props.count = static_cast<uint16_t>(rows.size());
   syncListViewport(screen, props);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }
 
 void BleSettingsActivity::drawFooter() {
-  if (GUI.hasRowList()) {
-    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-    const int height = radioNoteHeight(renderer, tr(STR_BT_RADIO_NOTE));
-    drawRadioNote(renderer, Rect{safe.x, safe.y + safe.height - height, safe.width, height}, tr(STR_BT_RADIO_NOTE));
-  }
-  UiListActivity::drawFooter();
+  const Rect safe = UITheme::getContentArea(renderer);
+  const int height = radioNoteHeight(renderer, tr(STR_BT_RADIO_NOTE));
+  drawRadioNote(renderer, Rect{safe.x, safe.y + safe.height - height, safe.width, height}, tr(STR_BT_RADIO_NOTE));
 }

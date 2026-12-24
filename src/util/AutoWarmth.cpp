@@ -61,11 +61,7 @@ int levelAt(const int now, const Phase phase) {
 }  // namespace
 
 bool available() {
-#if FREEINK_CAP_WARMLIGHT
   return halClock.isAvailable();
-#else
-  return false;
-#endif
 }
 
 int target() {
@@ -90,14 +86,11 @@ void reset() {
 
 void onSettingsChanged() {
   reset();
-#if FREEINK_CAP_WARMLIGHT
   if (!SETTINGS.autoWarmthEnabled && Frontlight.present()) Frontlight.setWarmth(SETTINGS.frontlightWarmth);
-#endif
   tick();  // apply now, so the next frame shows the new warmth
 }
 
 void tick() {
-#if FREEINK_CAP_WARMLIGHT
   if (ticked && millis() - lastTick < TICK_MS) return;
   ticked = true;
   lastTick = millis();
@@ -123,7 +116,6 @@ void tick() {
   level = level < 0 ? 0 : (level > 100 ? 100 : level);
   if (level != live) Frontlight.setWarmth(static_cast<uint8_t>(level));
   lastApplied = level;
-#endif
 }
 
 void formatHour(const uint8_t hour, char* buf, const int size) {

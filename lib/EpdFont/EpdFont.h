@@ -12,7 +12,7 @@ class EpdFont {
   void getTextDimensions(const char* string, int* w, int* h, const EpdFont* fallback = nullptr,
                          bool omitMissing = true) const;
 
-  // Compact built-ins expand into scratch. SD and TTF retain their cache pointer identity.
+  // Returns the font's own cached glyph; scratch only holds synthetic ones.
   const EpdGlyph* getGlyph(uint32_t cp, EpdGlyph& scratch, uint32_t* index = nullptr) const;
 
   // Picks the face for cp. When neither font covers cp, omits it if omitMissing is true,

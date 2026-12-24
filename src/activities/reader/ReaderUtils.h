@@ -212,42 +212,24 @@ inline bool isTouchMenuGesture(const GfxRenderer& renderer, const MappedInputMan
   return isTouchMenuTap(renderer, input);
 }
 
-// One helper, blocking or deferred: the async form starts the refresh and
-// returns so the caller can overlap CPU work with the panel's refresh time.
-// Async callers must not touch the framebuffer until
-// renderer.waitRefreshComplete() and must rebuild the differential baseline
-// before the next page turn (the tiled grayscale cleanup does).
-inline void displayWithRefreshCycle(const GfxRenderer& renderer, int& pagesUntilFullRefresh, bool async = false) {
-  const auto mode = (pagesUntilFullRefresh <= 1) ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
-  if (async) {
-    renderer.displayBufferAsync(mode);
-  } else {
-    renderer.displayBuffer(mode);
-  }
+// The refresh of a page turn: a cleanup refresh every getRefreshFrequency() pages, else a fast one.
+inline HalDisplay::RefreshMode nextRefresh(int& pagesUntilFullRefresh) {
   if (pagesUntilFullRefresh <= 1) {
     pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
-  } else {
-    pagesUntilFullRefresh--;
+    return HalDisplay::HALF_REFRESH;
   }
+  pagesUntilFullRefresh--;
+  return HalDisplay::FAST_REFRESH;
 }
 
-// Display the B/W base of a page whose grayscale pass follows. Panels that
-// combine the base (Paper Mono) defer the activation so base + gray planes go
-// out as one waveform — displaying the base separately makes the gray pass
-// re-drive the whole text body (a visible flash). Other panels display
-// normally. Same refresh-cadence bookkeeping as displayWithRefreshCycle.
+inline void displayWithRefreshCycle(const GfxRenderer& renderer, int& pagesUntilFullRefresh) {
+  renderer.displayBuffer(nextRefresh(pagesUntilFullRefresh));
+}
+
+// Display the B/W base of a page whose grayscale pass follows. The panel defers
+// the activation so base + gray planes go out as one waveform.
 inline void displayBaseWithRefreshCycle(const GfxRenderer& renderer, int& pagesUntilFullRefresh) {
-  if (renderer.grayscaleCapabilities().base != HalDisplay::GrayscaleBase::Combined) {
-    displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
-    return;
-  }
-  const auto mode = (pagesUntilFullRefresh <= 1) ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
-  renderer.displayGrayscaleBase(mode);
-  if (pagesUntilFullRefresh <= 1) {
-    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
-  } else {
-    pagesUntilFullRefresh--;
-  }
+  renderer.displayGrayscaleBase(nextRefresh(pagesUntilFullRefresh));
 }
 
 // Book page presentation: lets the panel use its reading waveform.
@@ -287,13 +269,10 @@ inline bool handleBackNavigation(const MappedInputManager& mappedInput, Activity
     return false;
   }
 
-  const bool isBackSharedWithPower = (BoardConfig::ACTIVE.input.back == BoardConfig::ACTIVE.input.power &&
-                                      BoardConfig::ACTIVE.input.back != BoardConfig::PIN_UNASSIGNED);
-  const bool backTriggered =
-      (!isBackSharedWithPower && mappedInput.wasLongPressed(MappedInputManager::Button::Back, GO_BACK_OR_HOME_MS)) ||
-      (mappedInput.wasReleased(MappedInputManager::Button::Back) &&
-       (!isBackSharedWithPower || mappedInput.getHeldTime() < GO_BACK_OR_HOME_MS));
-  if (!backTriggered) return false;
+  if (!mappedInput.wasLongPressed(MappedInputManager::Button::Back, GO_BACK_OR_HOME_MS) &&
+      !mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    return false;
+  }
 
   const bool longPress = mappedInput.getHeldTime() >= GO_BACK_OR_HOME_MS;
   if (longPress != SETTINGS.backShortToFileBrowser) {

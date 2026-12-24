@@ -1,18 +1,15 @@
 #pragma once
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
-#include <FreeInkUIIcon.h>
 #include <I18n.h>
 
 #include <atomic>
 
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
-#include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
-#include "components/icons/customListIcons.h"
-#include "components/icons/listIcons.h"
+#include "fontIds.h"
 
 // Shared glue for activities hosting a FreeInkApp: the font-bound render
 // target and the touch snapshot FreeInkApp routing consumes.
@@ -40,7 +37,7 @@ inline std::atomic<const freeink::ui::ThemeTokens*>& sharedUiThemeCell() {
 
 // Rebuilds the shared tokens for `target` and atomically publishes them via
 // sharedUiThemeCell(). Returns the freshly-published instance for callers
-// that also want to read it back immediately (e.g. BaseTheme::drawHeader(),
+// that also want to read it back immediately (e.g. Theme::drawHeader(),
 // which derives the same tokens as a render-path scratch value instead of
 // stack-allocating its own copy).
 inline const freeink::ui::ThemeTokens& refreshSharedUiThemeTokens(const freeink::ui::GfxRendererTarget& target) {
@@ -63,16 +60,15 @@ inline void applySharedUiTheme(App& app, const freeink::ui::GfxRendererTarget& t
   app.setThemeRef(&sharedUiThemeCell());
 }
 
-// Bind the uiScale fonts before FreeInkApp's constructor derives its theme
+// Bind the UI fonts before FreeInkApp's constructor derives its theme
 // metrics from the body font's line height.
 inline freeink::ui::GfxRendererTarget makeUiTarget(const GfxRenderer& renderer) {
   freeink::ui::GfxRendererTarget target(renderer, BoardConfig::hasTouch());
-  const auto spec = uiScaleSpec();
-  target.setFont(freeink::ui::GfxRendererTarget::FONT_SMALL, spec.smallFontId);
-  target.setFont(freeink::ui::GfxRendererTarget::FONT_BODY, spec.bodyFontId);
-  target.setFont(freeink::ui::GfxRendererTarget::FONT_TITLE, spec.titleFontId);
+  target.setFont(freeink::ui::GfxRendererTarget::FONT_SMALL, UI_10_FONT_ID);
+  target.setFont(freeink::ui::GfxRendererTarget::FONT_BODY, UI_12_FONT_ID);
+  target.setFont(freeink::ui::GfxRendererTarget::FONT_TITLE, UI_12_FONT_ID);
   // Status chrome (header battery percent, clock) stays at the fixed small
-  // font; the uiScale FONT_SMALL is for list subtitles.
+  // font; FONT_SMALL is for list subtitles.
   target.setFont(freeink::ui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);
   return target;
 }
@@ -81,74 +77,6 @@ inline freeink::ui::GfxRendererTarget makeUiTarget(const GfxRenderer& renderer) 
 // reports (swipe end, drag-off) delivered off-target: nothing dispatches,
 // but routing drops its pressed-element state instead of ghosting it onto
 // the next render.
-// Firmware UIIcon -> FreeInkUI bitmap for list rows (SDK-format icons only;
-// the legacy drawIcon assets use a different bit layout). Two crisp sizes:
-// 24 for single-line rows, 32 for label+subtitle rows.
-inline freeink::ui::BitmapRef listIconFor(const UIIcon icon, const int size = 24) {
-  if (size >= 32) {
-    switch (icon) {
-      case UIIcon::Folder:
-        return freeink::ui::bitmapFromIcon(icon_folder_32);
-      case UIIcon::Text:
-        return freeink::ui::bitmapFromIcon(icon_file_text_32);
-      case UIIcon::Image:
-        return freeink::ui::bitmapFromIcon(icon_image_32);
-      case UIIcon::Book:
-      case UIIcon::Globe:
-      case UIIcon::Cloud:
-        return freeink::ui::bitmapFromIcon(icon_book_32);
-      case UIIcon::File:
-        return freeink::ui::bitmapFromIcon(icon_file_32);
-      case UIIcon::Wifi:
-        return freeink::ui::bitmapFromIcon(icon_wifi_32);
-      case UIIcon::Library:
-        return freeink::ui::bitmapFromIcon(icon_library_32);
-      case UIIcon::Plugins:
-        return freeink::ui::bitmapFromIcon(icon_blocks_32);
-      case UIIcon::Hotspot:
-        return freeink::ui::bitmapFromIcon(icon_radio_tower_32);
-      case UIIcon::Usb:
-        return freeink::ui::bitmapFromIcon(icon_usb_32);
-      case UIIcon::Bookmark:
-        return freeink::ui::bitmapFromIcon(icon_bookmark_32);
-      case UIIcon::Blocks:
-        return freeink::ui::bitmapFromIcon(icon_blocks_32);
-      default:
-        return {};
-    }
-  }
-  switch (icon) {
-    case UIIcon::Folder:
-      return freeink::ui::bitmapFromIcon(icon_folder_24);
-    case UIIcon::Text:
-      return freeink::ui::bitmapFromIcon(icon_file_text_24);
-    case UIIcon::Image:
-      return freeink::ui::bitmapFromIcon(icon_image_24);
-    case UIIcon::Book:
-    case UIIcon::Globe:
-    case UIIcon::Cloud:
-      return freeink::ui::bitmapFromIcon(icon_book_24);
-    case UIIcon::File:
-      return freeink::ui::bitmapFromIcon(icon_file_24);
-    case UIIcon::Wifi:
-      return freeink::ui::bitmapFromIcon(icon_wifi_24);
-    case UIIcon::Library:
-      return freeink::ui::bitmapFromIcon(icon_library_24);
-    case UIIcon::Plugins:
-      return freeink::ui::bitmapFromIcon(icon_blocks_24);
-    case UIIcon::Hotspot:
-      return freeink::ui::bitmapFromIcon(icon_radio_tower_24);
-    case UIIcon::Usb:
-      return freeink::ui::bitmapFromIcon(icon_usb_24);
-    case UIIcon::Bookmark:
-      return freeink::ui::bitmapFromIcon(icon_bookmark_24);
-    case UIIcon::Blocks:
-      return freeink::ui::bitmapFromIcon(icon_blocks_24);
-    default:
-      return {};
-  }
-}
-
 // withLongPress: the SDK touch classifier fires the long-press WHILE the
 // finger is still down (matching the physical-button hold-to-act feel) and
 // suppresses the remainder of the contact, so the finger lift can't also

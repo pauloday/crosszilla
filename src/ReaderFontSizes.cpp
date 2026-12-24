@@ -39,22 +39,12 @@ uint8_t snapToNearestPointSize(const uint8_t* sizes, const size_t count, const u
   return best;
 }
 
-namespace {
-float realPoints(const uint8_t pt) {
-  return pt * RASTER_POINTS_DPI / static_cast<float>(BoardConfig::DEFAULT_DEVICE.pixelsPerInch);
-}
-}  // namespace
-
-bool readerSizesInRealPoints() {
-  return BoardConfig::DEFAULT_DEVICE.pixelsPerInch != 0 && UITheme::getInstance().isKaft();
-}
-
 int readerSizeLabel(const uint8_t pt) {
-  return readerSizesInRealPoints() ? static_cast<int>(lroundf(realPoints(pt))) : pt;
+  return static_cast<int>(lroundf(pt * RASTER_POINTS_DPI / BoardConfig::DEFAULT_DEVICE.pixelsPerInch));
 }
 
 std::vector<uint8_t> readerSizeSteps(const std::vector<uint8_t>& sizes) {
-  if (!readerSizesInRealPoints() || sizes.empty()) return sizes;
+  if (sizes.empty()) return sizes;
   std::vector<uint8_t> steps;
   const float pixelsPerPoint = BoardConfig::DEFAULT_DEVICE.pixelsPerInch / RASTER_POINTS_DPI;
   for (int real = readerSizeLabel(sizes.front()); real <= readerSizeLabel(sizes.back()); ++real) {

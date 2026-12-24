@@ -1,15 +1,13 @@
 #include "AudioUi.h"
 
-#if CROSSFADE_AUDIO
-
 #include <I18n.h>
 
 #include <algorithm>
 #include <cstdio>
 
 #include "audio/ListenRules.h"
-#include "components/themes/kaft/KaftTheme.h"
-#include "components/icons/kaftIcons.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/Theme.h"
 
 namespace audioui {
 
@@ -25,17 +23,17 @@ audio::rules::DurationWords durationWords() {
 }
 }  // namespace
 
-void drawCover(const GfxRenderer& r, const Rect& box, const BaseTheme::ListRowSpec::Cover cover, const char* path,
+void drawCover(const GfxRenderer& r, const Rect& box, const Theme::ListRowSpec::Cover cover, const char* path,
                const MaskArt& placeholder) {
-  if (cover == BaseTheme::ListRowSpec::Cover::Art) {
-    kaftBookCover(r, box, cover, path);
+  if (cover == Theme::ListRowSpec::Cover::Art) {
+    bookCover(r, box, cover, path);
     return;
   }
-  kaftGrayFill(r, box.x, box.y, box.width, box.height, KaftShade::PLACEHOLDER);
+  themeGrayFill(r, box.x, box.y, box.width, box.height, Shade::PLACEHOLDER);
   r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, designToLogical(r, 4));
   const int size = std::min(box.width / 2, designToLogical(r, 64));
-  drawMaskIcon(r, placeholder.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, box.x + (box.width - size) / 2,
-               box.y + (box.height - size) / 2, size, size, true, KaftShade::SECONDARY);
+  drawMaskIcon(r, placeholder.ink, UI_ICON_SRC, UI_ICON_SRC, true, box.x + (box.width - size) / 2,
+               box.y + (box.height - size) / 2, size, size, true, Shade::SECONDARY);
 }
 
 const MaskArt& placeholderFor(const audio::Source source) {
@@ -69,13 +67,9 @@ void drawLine(const GfxRenderer& r, const int fontId, const char* text, const in
   const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
   const std::string fitted = r.truncatedText(fontId, text, maxWidth, style);
   r.drawText(fontId, x, y, fitted.c_str(), true, style);
-#if CROSSPOINT_GRAY_UI
-  if (level != KaftShade::INK && r.isGrayFrame()) {
+  if (level != Shade::INK && r.isGrayFrame()) {
     r.tintGray(x, y, r.getTextWidth(fontId, fitted.c_str(), style), r.getLineHeight(fontId), level);
   }
-#else
-  (void)level;
-#endif
 }
 
 void clockLabel(const uint32_t ms, char* out, const size_t cap) {
@@ -102,4 +96,3 @@ bool contains(const Rect& r, const int x, const int y) {
 
 }  // namespace audioui
 
-#endif  // CROSSFADE_AUDIO

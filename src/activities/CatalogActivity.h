@@ -35,9 +35,9 @@ class CatalogActivity : public UiListActivity {
 
   State state = State::LOADING;
   std::string errorMessage, statusMessage;
-  // Icon of the Kaft error screen (Figma "Errors"), set by fail() from errorIconFor().
-  BaseTheme::EmptyIcon errorIcon = BaseTheme::EmptyIcon::Cloud;
-  virtual BaseTheme::EmptyIcon errorIconFor(StrId message) const;
+  // Icon of the error screen (Figma "Errors"), set by fail() from errorIconFor().
+  Theme::EmptyIcon errorIcon = Theme::EmptyIcon::Cloud;
+  virtual Theme::EmptyIcon errorIconFor(StrId message) const;
   size_t downloadProgress = 0, downloadTotal = 0;
   bool cancelDownload = false;
   // Set when Back returns to the Settings list, so the Wi-Fi exit restart lands there instead of Home.
@@ -84,12 +84,12 @@ class CatalogActivity : public UiListActivity {
                                              const char* postContentType = nullptr);
   void screenHeader(UiScreen& screen, const char* title);
   bool buildStatusScreen(UiScreen& screen, bool boldError = true, bool showDownloadTotal = false);
-  // Clears the Kaft status line before a child screen (e.g. a book page) covers this one.
+  // Clears the status line before a child screen (e.g. a book page) covers this one.
   void dropStatusLine();
 
  private:
-  bool kaftLoading() const;
-  // Sets or clears the Kaft status line for the current state; called as each screen is built.
+  bool showsLoading() const;
+  // Sets or clears the status line for the current state; called as each screen is built.
   void syncStatusLine();
   bool ownsStatusLine = false;
   static void onSearchEvent(const freeink::ui::ActionEvent&, void* user);

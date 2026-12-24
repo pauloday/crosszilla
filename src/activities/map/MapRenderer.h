@@ -156,14 +156,4 @@ class MapRenderer {
                      MapNearestPlaces* nearestOut = nullptr, MapLabelScratch* labels = nullptr,
                      IMapPointSource* points = nullptr);
 
-  // The style's position puck: white disc, black ring, heading arrow. Drawn
-  // by callers with no travel mode of their own -- test/map_preview, which has
-  // no hike/cycle/ride distinction to render differently. MapActivity does not
-  // call this; see MapActivity::drawPositionMarker(), which draws a
-  // mode-specific marker instead.
-  //
-  // Also the call that puts the marker back after the missing-tile hatch: the
-  // set of missing tiles is only known once the source has walked them, so the
-  // hatch lands after render() and can cover the marker.
-  static void drawMarker(IMapCanvas& canvas, int16_t x, int16_t y, MapHeading heading, const MapStyle& style);
 };

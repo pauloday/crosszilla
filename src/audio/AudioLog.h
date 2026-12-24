@@ -19,12 +19,6 @@ void line(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 // /audio-trace.prev.txt, so after a crash restart the session that failed can still be read. Any task, no SD access.
 constexpr int kTraceLines = 40;
 void trace(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
-// Host tests: forget the ring and act as a new start (the next write moves the file aside again).
-void traceNewStartForTest();
-// 6h: one line of earbud link quality (src/leaudio/link_log_pure.h words it) for /audio-link.txt, a file of its own
-// so that a long listen does not push the events out of /audio-log.txt. "[LINK] <seconds since boot> <text>". It
-// rotates to /audio-link.1.txt past leaudio::kLinkLogMaxBytes. Any task, no SD access; not sent to serial.
-void link(const char* text);
 // Writes queued lines to the card. Main task only.
 void flush();
 

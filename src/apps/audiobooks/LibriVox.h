@@ -241,19 +241,10 @@ void chapterFile(int index, int count, const char* title, char* out, size_t cap)
 // the chapter files named by chapterFile().
 std::string chapterList(const Book& book);
 
-// The ✓: a book on the card is the catalogue's when its title (a leading article, case, accents and punctuation
-// aside) and its author (the Library's author key) are the same.
-uint64_t ownedKey(const char* title, const char* author);
-
 // ---- Built-in lists ---------------------------------------------------------------------------------------------
 
-// LibriVox's genres, from its search form (the API has no list of them): 146 names under 33 top-level ones,
-// "Erotica" left out. A genre's name is the one the API takes; shown() is what a row says ("*Non-fiction" as
-// "Non-fiction").
-int genreCount();
 const char* genreName(int i);
 const char* genreShown(int i);
-int genreParent(int i);  // -1: top level
 // The top-level genres A to Z: topGenre(k) for k < topGenreCount().
 int topGenreCount();
 int topGenre(int k);

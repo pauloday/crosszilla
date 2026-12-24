@@ -1,7 +1,5 @@
 #include "Transcriber.h"
 
-#if CROSSPOINT_VOICE_NOTES
-
 #include <Arduino.h>
 #include <HalStorage.h>
 #include <Logging.h>
@@ -326,4 +324,3 @@ void tick() {
 
 }  // namespace voice::transcriber
 
-#endif  // CROSSPOINT_VOICE_NOTES

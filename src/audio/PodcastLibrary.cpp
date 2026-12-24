@@ -1,6 +1,3 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <HalStorage.h>
 #include <strings.h>
@@ -716,44 +713,6 @@ int Library::knownEpisodes(const char* feedUrl, Known* out, const int cap, Episo
   return got;
 }
 
-bool Library::feedVersion(const char* feedUrl, char* etag, const size_t etagCap, char* modified,
-                          const size_t modifiedCap) const {
-  if (etagCap) etag[0] = '\0';
-  if (modifiedCap) modified[0] = '\0';
-  const int show = showForFeed(feedUrl);
-  if (show < 0) return false;
-  char p[160];
-  cat3(p, sizeof(p), kDir, shows_[show].folder, "version.bin");
-  HalFile f;
-  if (!openSafely(p, FeedVersionRecord{}.magic, f)) return false;
-  FeedVersionRecord r;
-  if (!readAll(f, reinterpret_cast<uint8_t*>(&r) + 4, sizeof(r) - 4)) return false;
-  r.etag[sizeof(r.etag) - 1] = '\0';
-  r.modified[sizeof(r.modified) - 1] = '\0';
-  if (sendable(r.etag, sizeof(r.etag))) snprintf(etag, etagCap, "%s", r.etag);
-  if (sendable(r.modified, sizeof(r.modified))) snprintf(modified, modifiedCap, "%s", r.modified);
-  return etag[0] || modified[0];
-}
-
-void Library::setFeedVersion(const char* feedUrl, const char* etag, const char* modified) {
-  const int show = showForFeed(feedUrl);
-  if (show < 0) return;
-  char p[160];
-  cat3(p, sizeof(p), kDir, shows_[show].folder, "version.bin");
-  FeedVersionRecord r;
-  if (etag && sendable(etag, sizeof(r.etag))) snprintf(r.etag, sizeof(r.etag), "%s", etag);
-  if (modified && sendable(modified, sizeof(r.modified))) snprintf(r.modified, sizeof(r.modified), "%s", modified);
-  if (!r.etag[0] && !r.modified[0]) {
-    char other[168];
-    for (const char* tail : {"", ".tmp", ".bak"}) {
-      snprintf(other, sizeof(other), "%s%s", p, tail);
-      if (Storage.exists(other)) Storage.remove(other);
-    }
-    return;
-  }
-  saveSafely(p, &r, sizeof(r), nullptr, 0);
-}
-
 int Library::showForFeed(const char* url) const {
   for (int i = 0; i < showCount_; i++) {
     if (strcmp(shows_[i].rec.feedUrl, url) == 0) return i;
@@ -908,13 +867,6 @@ bool Library::readDescription(const int row, char* out, const size_t cap) const 
   return len > 0;
 }
 
-bool Library::showHasDescriptions(const int row) const {
-  if (row < 0 || row >= rowCount_) return false;
-  char p[160];
-  cat3(p, sizeof(p), kDir, shows_[rows_[row].show].folder, "notes.bin");
-  return Storage.exists(p);
-}
-
 bool Library::readEpisode(const int row, Episode& out) const {
   if (row < 0 || row >= rowCount_) return false;
   const Row& r = rows_[row];
@@ -1056,4 +1008,3 @@ bool Library::loadPosition(const char* folder, const uint32_t id, EpisodeState& 
 
 }  // namespace audio::podcast
 
-#endif  // CROSSFADE_AUDIO

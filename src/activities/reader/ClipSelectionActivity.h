@@ -13,7 +13,7 @@
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 #include "util/WordSelectionInput.h"
 
 class ClipSelectionActivity final : public Activity {
@@ -46,7 +46,7 @@ class ClipSelectionActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool isReaderActivity() const override { return true; }
-  // A themed selection (Kaft) paints flat grays; a page with pictures keeps the B/W path.
+  // The selection paints flat grays; a page with pictures keeps the B/W path.
   bool wantsGrayFrame() const override;
   bool handleHomeGesture() override;
   void saveState(JsonObject state) const override;
@@ -83,8 +83,6 @@ class ClipSelectionActivity final : public Activity {
   int firstAction() const { return lookupAvailable ? 0 : 1; }
   int actionCount() const { return mode == Mode::DefinitionLookup ? 1 : 3 - firstAction(); }
   int actionAt(int x, int y) const;
-  // Themed toolbar (BaseTheme::hasSelectionToolbar): three tiles, always shown, some disabled.
-  bool themedToolbar() const;
   bool toolbarAtTop() const;
   bool toolbarContains(int x, int y) const;
   bool toolEnabled(int index) const;
@@ -104,7 +102,6 @@ class ClipSelectionActivity final : public Activity {
   void loopButtons();
   bool handleButtons(uint8_t buttons);
   Rect handleRect(int index, bool start) const;
-  Rect actionRect() const;
   int selectionTop() const;
   int selectionBottom() const;
   int textOffset() const;
@@ -113,7 +110,6 @@ class ClipSelectionActivity final : public Activity {
   bool buildSelectedText(int first, int last, std::string& text) const;
   void drawSelection() const;
   bool renderIncremental();
-  void ditherGapBetween(const WordBox& a, const WordBox& b, int offsetX, int offset) const;
 
   std::vector<std::unique_ptr<Page>> pages;
   std::span<const std::unique_ptr<Page>> borrowedPages;

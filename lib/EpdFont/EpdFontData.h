@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string>
 
-// fontconvert.py, fontconvert_sdcard.py and the vector loader rasterize point sizes at this DPI.
+// fontconvert_sdcard.py and the vector loader rasterize point sizes at this DPI.
 constexpr uint16_t FONT_RASTER_DPI = 150;
 
 /// Font metrics use "fixed-point 4" (4 fractional bits, i.e. 1/16-pixel
@@ -144,26 +144,8 @@ typedef struct {
   int16_t left;         ///< X dist from cursor pos to UL corner
   int16_t top;          ///< Y dist from cursor pos to UL corner
   uint16_t dataLength;  ///< Size of the font data.
-  uint32_t dataOffset;  ///< Pointer into EpdFont->bitmap (or within-group offset for compressed fonts)
+  uint32_t dataOffset;  ///< Pointer into EpdFont->bitmap
 } EpdGlyph;
-
-// Firmware-generated faces only. SD fonts and scalable callbacks retain EpdGlyph.
-struct EpdBuiltinGlyph {
-  uint8_t width, height;
-  uint16_t advanceX;
-  int8_t left, top;
-  uint16_t dataOffset;
-};
-static_assert(sizeof(EpdBuiltinGlyph) == 8);
-
-/// Compressed font group: a DEFLATE-compressed block of glyph bitmaps
-typedef struct {
-  uint32_t compressedOffset;  ///< Byte offset into compressed data array
-  uint32_t compressedSize;    ///< Compressed DEFLATE stream size
-  uint32_t uncompressedSize;  ///< Decompressed size
-  uint16_t glyphCount;        ///< Number of glyphs in this group
-  uint32_t firstGlyphIndex;   ///< First glyph index in the global glyph array
-} EpdFontGroup;
 
 /// Glyph interval structure
 typedef struct {
@@ -200,39 +182,9 @@ struct EpdFontData {
   int ascender;                         ///< Maximal height of a glyph above the base line
   int descender;                        ///< Maximal height of a glyph below the base line
   bool is2Bit;
-  const EpdFontGroup* groups;                 ///< NULL for uncompressed fonts
-  uint16_t groupCount;                        ///< 0 for uncompressed fonts
-  const uint16_t* glyphToGroup;               ///< Per-glyph group ID (nullptr for contiguous-group fonts)
   const EpdKernClassEntry* kernLeftClasses;   ///< Sorted left-side class map (nullptr if none)
   const EpdKernClassEntry* kernRightClasses;  ///< Sorted right-side class map (nullptr if none)
-  /// Split form of the two class maps, used by the built-in fonts instead of the packed
-  /// EpdKernClassEntry arrays above (which are left null for them). Same total size — 2 + 1 bytes
-  /// per entry either way — but measurably faster: the class lookups are ~96% of getKerning(),
-  /// and splitting them measured -13 to -14% on that path. Two reasons. The binary search only
-  /// ever reads codepoints, so keeping the classId payload out of the searched array shrinks its
-  /// footprint by a third; and a uint16 array is naturally aligned where a 3-byte packed struct
-  /// leaves two of every three codepoint reads unaligned.
-  ///
-  /// SD-card fonts keep the packed form: the .cpfont format stores it verbatim and maps it in
-  /// place (see the static_asserts in SdCardFont.cpp). Whichever pointer is non-null selects the
-  /// representation, so the two coexist with one branch.
-  const uint16_t* kernLeftCodepoints;   ///< nullptr when this font uses the packed form
-  const uint8_t* kernLeftClassIds;      ///< parallel to kernLeftCodepoints
-  const uint16_t* kernRightCodepoints;  ///< nullptr when this font uses the packed form
-  const uint8_t* kernRightClassIds;     ///< parallel to kernRightCodepoints
   const int8_t* kernMatrix;             ///< Flat leftClassCount x rightClassCount matrix, 4.4 fixed-point in pixels
-  /// Sparse (CSR) kerning — the built-in fonts use this instead of `kernMatrix`, which is left
-  /// null for them. Measured across the built-in set, 86.6% of the dense matrix entries are zero,
-  /// so storing only the non-zero ones is roughly a quarter of the size. Values are identical, so
-  /// layout and pagination are unaffected. SD-card fonts keep the dense matrix, same reason as
-  /// the class maps above.
-  ///
-  /// kernRowOffsets has kernLeftClassCount + 1 entries; row `l` occupies
-  /// [kernRowOffsets[l], kernRowOffsets[l+1]) in the other two arrays, sorted ascending by
-  /// column so the lookup can scan it and stop early.
-  const uint16_t* kernRowOffsets;        ///< nullptr when this font uses the dense matrix
-  const uint8_t* kernSparseCols;         ///< 0-based right class of each stored entry
-  const int8_t* kernSparseValues;        ///< 4.4 fixed-point value of each stored entry
   uint16_t kernLeftEntryCount;           ///< Entries in kernLeftClasses
   uint16_t kernRightEntryCount;          ///< Entries in kernRightClasses
   uint8_t kernLeftClassCount;            ///< Number of distinct left classes (matrix rows)
@@ -280,23 +232,7 @@ struct EpdFontData {
   /// Shares glyphMissCtx. nullptr for fonts without shaping data (all fonts
   /// zero-init this).
   bool (*shapeHandler)(void* ctx, const char* utf8, std::string* out);
-  const EpdBuiltinGlyph* builtinGlyphs = nullptr;
-
-  // SD caches identify resident glyphs by their original addresses.
-  const EpdGlyph& glyphAt(uint32_t index, EpdGlyph& decoded) const {
-    if (!builtinGlyphs) return glyph[index];
-    const auto& g = builtinGlyphs[index];
-    const unsigned pixels = unsigned(g.width) * g.height;
-    const auto length = static_cast<uint16_t>(is2Bit ? (pixels + 3) / 4 : (pixels + 7) / 8);
-    decoded = {g.width, g.height, g.advanceX, g.left, g.top, length, g.dataOffset};
-    return decoded;
-  }
 };
-
-constexpr EpdFontData withBuiltinGlyphs(EpdFontData font, const EpdBuiltinGlyph* glyphs) {
-  font.builtinGlyphs = glyphs;
-  return font;
-}
 
 // A synthetic solid has metrics but no bitmap or table entry.
 struct GlyphBitmapSource {

@@ -1,6 +1,3 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <Arduino.h>
 #include <HalStorage.h>
@@ -205,7 +202,6 @@ void BookMeta::clear() {
   namesSize_ = 0;
   totalMs_ = 0;
   title_[0] = author_[0] = narrator_[0] = '\0';
-  narratorKnown_ = false;
   chaptersOnCard_ = 0;
   cover_ = CoverRef{};
 }
@@ -357,7 +353,6 @@ bool BookMeta::build(const uint32_t signature) {
     bookMs += files_[i].durationMs;
   }
   totalMs_ = bookMs;
-  narratorKnown_ = true;
   chaptersOnCard_ = chapterCount_;
   if (chapterList) {
     char listPath[300];
@@ -422,7 +417,6 @@ bool BookMeta::readCache(const uint32_t signature) {
     return false;
   }
   chaptersOnCard_ = chapterCount_;
-  narratorKnown_ = false;
   if (h.version == kMetaVersion) {
     MetaExtra x;
     if (!readAll(f, &x, sizeof(x)) || x.magic != kExtraMagic || x.size < sizeof(x) ||
@@ -430,7 +424,6 @@ bool BookMeta::readCache(const uint32_t signature) {
       return false;
     }
     copyTrunc(narrator_, sizeof(narrator_), x.narrator);
-    narratorKnown_ = true;
     chaptersOnCard_ = x.chaptersOnCard;
   }
   // A chapter's file is one of the book's, or not on the card (a version 2 cache has every chapter on it).
@@ -490,53 +483,6 @@ void BookMeta::writeCache(const uint32_t signature) const {
   }
   Storage.remove(p);
   Storage.rename(tmp, p);
-}
-
-// A cache from before 7a does not say who reads the book: the first file's tags do (its header only, not the
-// whole book), and the cache is written again with it.
-void BookMeta::learnNarrator() {
-  if (narratorKnown_ || fileCount_ <= 0) return;
-  char full[320];
-  filePath(0, full, sizeof(full));
-  HalAudioFile f;
-  TrackInfo info;
-  memset(&info, 0, sizeof(info));
-  int n = 0;
-  if (!f.open(full) || !readTrackInfo(f, formatFromPath(full), info, nullptr, 0, n)) return;
-  copyTrunc(narrator_, sizeof(narrator_), info.narrator);
-  narratorKnown_ = true;
-  writeCache(signature_);
-}
-
-uint64_t BookMeta::bytesOnCard() const {
-  uint64_t total = 0;
-  if (!folder_) {
-    HalFile f = Storage.open(path_, O_RDONLY);
-    if (f) total += f.fileSize64();
-    if (cover_.valid() && cover_.length == 0) {
-      HalFile c = Storage.open(cover_.path, O_RDONLY);
-      if (c) total += c.fileSize64();
-    }
-    return total;
-  }
-  // Everything in the folder and its sub-folders (one level, as the book is read).
-  HalFile dir = Storage.open(path_, O_RDONLY);
-  if (!dir || !dir.isDirectory()) return 0;
-  char name[256];
-  for (HalFile e = dir.openNextFile(); e; e = dir.openNextFile()) {
-    if (!e.isDirectory()) {
-      total += e.fileSize64();
-      continue;
-    }
-    e.getName(name, sizeof(name));
-    std::string sub = std::string(path_) + "/" + name;
-    HalFile d = Storage.open(sub.c_str(), O_RDONLY);
-    if (!d || !d.isDirectory()) continue;
-    for (HalFile g = d.openNextFile(); g; g = d.openNextFile()) {
-      if (!g.isDirectory()) total += g.fileSize64();
-    }
-  }
-  return total;
 }
 
 // The chapter list of a download (kBookChapterList): its title, author and reader override the tags; each chapter
@@ -800,4 +746,3 @@ bool deleteBook(const char* bookPath) {
 
 }  // namespace audio
 
-#endif  // CROSSFADE_AUDIO

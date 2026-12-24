@@ -49,23 +49,16 @@ StrId opdsFormatLabel(uint8_t format) {
 }
 }  // namespace
 
-// Kaft adds a server with the "+" in the header; other themes keep an "Add server" row.
-bool OpdsServerListActivity::hasAddRow() { return !UITheme::getInstance().isKaft(); }
-
 int OpdsServerListActivity::getItemCount() const {
   int count = static_cast<int>(OPDS_STORE.getCount());
   // Picker mode appends "Add Server"; Settings also adds folder and format.
-  if (hasAddRow()) ++count;
   if (!pickerMode) count += 2;
   return count;
 }
 
-int OpdsServerListActivity::folderIndex() const {
-  return static_cast<int>(OPDS_STORE.getCount()) + (hasAddRow() ? 1 : 0);
-}
+int OpdsServerListActivity::folderIndex() const { return static_cast<int>(OPDS_STORE.getCount()); }
 
 UIIcon OpdsServerListActivity::rowIcon(const int index) const {
-  if (!UITheme::getInstance().isKaft()) return UIIcon::None;
   if (index < static_cast<int>(OPDS_STORE.getCount())) return UIIcon::Cloud;
   if (pickerMode) return UIIcon::None;
   return index == folderIndex() ? UIIcon::Folder : UIIcon::FileOther;
@@ -105,19 +98,13 @@ void OpdsServerListActivity::rebuildRowItems() {
     item.actionValue = static_cast<int16_t>(i);
     rowItems_.push_back(item);
   }
-  if (hasAddRow()) {
-    fui::ListItem addServer;
-    addServer.label = tr(STR_ADD_SERVER);
-    addServer.actionValue = static_cast<int16_t>(serverCount);
-    rowItems_.push_back(addServer);
-  }
 
   if (!pickerMode) {
     fui::ListItem folder;
     folder.label = tr(STR_OPDS_DOWNLOAD_FOLDER);
     folder.actionValue = static_cast<int16_t>(folderIndex());
     // Figma: the two settings sit under a "Settings" heading.
-    if (UITheme::getInstance().isKaft()) folder.sectionHeading = tr(STR_SETTINGS_TITLE);
+    folder.sectionHeading = tr(STR_SETTINGS_TITLE);
     rowItems_.push_back(folder);  // value refreshed per render below
 
     fui::ListItem format;
@@ -149,10 +136,8 @@ void OpdsServerListActivity::onBackButton() {
   }
 }
 
-// Kaft draws its own header with the "+" from buildScreen().
-const char* OpdsServerListActivity::headerTitle() const {
-  return UITheme::getInstance().isKaft() ? nullptr : tr(STR_OPDS_SERVERS);
-}
+// buildScreen() draws the header with the "+".
+const char* OpdsServerListActivity::headerTitle() const { return nullptr; }
 
 void OpdsServerListActivity::onAddEvent(const fui::ActionEvent&, void* user) {
   auto* self = static_cast<OpdsServerListActivity*>(user);
@@ -252,32 +237,18 @@ void OpdsServerListActivity::handleSelection(const int selected) {
 }
 
 void OpdsServerListActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   fui::ListProps props;
-  const bool themed = prepareThemedRows(props);
-  if (UITheme::getInstance().isKaft()) {
-    Rect addHit;
-    if (GUI.drawAddHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                          tr(STR_OPDS_SERVERS), addHit) &&
-        addHit.width > 0) {
-      screen.frame().hit(fui::Rect{fui::clampI16(addHit.x), fui::clampI16(addHit.y), fui::clampI16(addHit.width),
-                                   fui::clampI16(addHit.height)},
-                         ACTION_ADD, 0, fui::InputTouch);
-    }
+  prepareThemedRows(props);
+  Rect addHit;
+  GUI.drawAddHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                    tr(STR_OPDS_SERVERS), addHit);
+  if (addHit.width > 0) {
+    screen.frame().hit(fui::Rect{fui::clampI16(addHit.x), fui::clampI16(addHit.y), fui::clampI16(addHit.width),
+                                 fui::clampI16(addHit.height)},
+                       ACTION_ADD, 0, fui::InputTouch);
   }
-  if (themed) {
-    setThemedListMargins(renderer, screen);
-  } else {
-    // Content below the GUI.drawHeader band, above the button hints; derived
-    // from the safe area so board bezel insets apply.
-    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    screen.setContentMarginFromScreen(fui::Insets{
-        static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
-        static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
-        static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.buttonHintsHeight),
-        static_cast<int16_t>(safe.x)});
-    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-  }
+  setThemedListMargins(renderer, screen);
 
   const int itemCount = getItemCount();
   if (itemCount == 0) {
@@ -293,30 +264,17 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
     const int folderRow = folderIndex();
     const char* folderText = SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
     const char* formatText = I18N.get(opdsFormatLabel(SETTINGS.opdsFilenameFormat));
-    if (UITheme::getInstance().isKaft()) {
-      // Figma: the current choice sits at the right edge of the row.
-      rowItems_[folderRow].value = folderText;
-      rowItems_[folderRow + 1].value = formatText;
-    } else {
-      rowItems_[folderRow].subtitle = folderText;
-      rowItems_[folderRow + 1].subtitle = formatText;
-    }
+    // Figma: the current choice sits at the right edge of the row.
+    rowItems_[folderRow].value = folderText;
+    rowItems_[folderRow + 1].value = formatText;
   }
 
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  if (!themed) {
-    for (int i = 0; i < static_cast<int>(rowItems_.size()); ++i) rowItems_[i].actionValue = static_cast<int16_t>(i);
-    props.items = rowItems_.data();
-    props.count = static_cast<uint16_t>(rowItems_.size());
-    syncListViewport(screen, props);
-    screen.list(props);
-    return;
-  }
 
   for (int i = 0; i < static_cast<int>(rowItems_.size()); ++i) rowItems_[i].actionValue = static_cast<int16_t>(i);
   props.items = rowItems_.data();
   props.count = static_cast<uint16_t>(rowItems_.size());
   syncListViewport(screen, props);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }

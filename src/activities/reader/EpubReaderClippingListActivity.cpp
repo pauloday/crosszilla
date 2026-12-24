@@ -60,7 +60,6 @@ void EpubReaderClippingListActivity::refreshRowWindow(const int start) {
     fui::ListItem item;
     item.label = clipping && clipping->chapterTitle[0] != '\0' ? clipping->chapterTitle : tr(STR_CLIPPINGS);
     item.subtitle = previews[slot].data();
-    item.icon = listIconFor(UIIcon::Bookmark, 32);
     item.actionValue = static_cast<int16_t>(clippingIndex);
     rowItems[slot] = item;
   }
@@ -173,14 +172,13 @@ bool EpubReaderClippingListActivity::handleButtons() {
 }
 
 void EpubReaderClippingListActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const auto& metrics = UITheme::getMetrics();
+  const Rect safe = UITheme::getContentArea(renderer);
   screen.setContentMarginFromScreen(fui::Insets{
       static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
       static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
-  // Kaft rows start directly under the header divider (Figma Clippings 488:35540).
-  if (!GUI.hasRowList()) screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  // Rows start directly under the header divider (Figma Clippings 488:35540).
   if (listCount() == 0) {
     screen.centeredText(tr(STR_NO_CLIPPINGS), screen.theme().bodyText);
     return;
@@ -197,13 +195,13 @@ void EpubReaderClippingListActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
-  const bool themed = prepareThemedRows(props);
+  prepareThemedRows(props);
   syncListViewport(screen, props);
   refreshRowWindow(nav.top);
   props.items = rowItems.data();
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
   props.itemsWindowCount = static_cast<uint16_t>(windowCount);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }
 
 void EpubReaderClippingListActivity::render(RenderLock&& lock) {

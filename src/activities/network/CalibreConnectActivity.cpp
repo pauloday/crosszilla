@@ -8,12 +8,12 @@
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
-#include "components/KaftShade.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
-#include "components/themes/kaft/KaftTheme.h"
+#include "components/theme/Shade.h"
+#include "components/theme/Theme.h"
 #include "fontIds.h"
 #include "util/TaskWatchdog.h"
 
@@ -178,16 +178,16 @@ void CalibreConnectActivity::loop() {
 // Figma "Calibre wireless" (484:27280): three list rows under the header, no hint bar. The network
 // name and IP address, the setup steps (bold "Setup", four lines 22 design px apart), then "Status"
 // with the transfer progress under it.
-void CalibreConnectActivity::renderRunningKaft() const {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+void CalibreConnectActivity::renderRunning() const {
+  const auto& metrics = UITheme::getMetrics();
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   const int pad = D(16);
   const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
   int y = metrics.topPadding + metrics.headerHeight;
 
   const std::string ip = std::string(tr(STR_IP_ADDRESS_PREFIX)) + connectedIP;
-  const BaseTheme::ListRowSpec network{connectedSSID.c_str(), nullptr, ip.c_str()};
+  const Theme::ListRowSpec network{connectedSSID.c_str(), nullptr, ip.c_str()};
   GUI.drawRowListRow(renderer, Rect{safe.x, y, safe.width, GUI.rowListMinHeight(renderer)}, network, false);
   y += GUI.rowListMinHeight(renderer);
 
@@ -205,10 +205,10 @@ void CalibreConnectActivity::renderRunningKaft() const {
                       renderer.truncatedText(UI_10_FONT_ID, step, textW, EpdFontFamily::REGULAR).c_str());
     lineY += D(22);
   }
-  kaftGrayFill(renderer, safe.x, y + setupHeight - D(1), safe.width, D(1), KaftShade::DIVIDER);
+  themeGrayFill(renderer, safe.x, y + setupHeight - D(1), safe.width, D(1), Shade::DIVIDER);
   y += setupHeight;
 
-  const BaseTheme::ListRowSpec status{tr(STR_CALIBRE_STATUS)};
+  const Theme::ListRowSpec status{tr(STR_CALIBRE_STATUS)};
   GUI.drawRowListRow(renderer, Rect{safe.x, y, safe.width, GUI.rowListMinHeight(renderer)}, status, false);
   y += GUI.rowListMinHeight(renderer) + pad;
 
@@ -229,14 +229,14 @@ void CalibreConnectActivity::renderRunningKaft() const {
 }
 
 void CalibreConnectActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 
   const bool statusOnly = state == CalibreConnectState::SERVER_RUNNING && serverScreenVisit == activityManager.visit();
-  const bool kaft = GUI.hasRowList();
-  // Kaft has no "Connecting" screen: the header's status line says it over an empty page.
-  if (kaft && state == CalibreConnectState::SERVER_STARTING) {
+
+  // There is no "Connecting" screen: the header's status line says it over an empty page.
+  if (state == CalibreConnectState::SERVER_STARTING) {
     statusline::set(tr(STR_CALIBRE_STARTING));
     ownsStatusLine = true;
   } else if (ownsStatusLine) {
@@ -250,17 +250,17 @@ void CalibreConnectActivity::render(RenderLock&&) {
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;
 
-  if (kaft && state == CalibreConnectState::SERVER_STARTING) {
+  if (state == CalibreConnectState::SERVER_STARTING) {
     // Nothing under the header.
-  } else if (kaft && state == CalibreConnectState::ERROR) {
+  } else if (state == CalibreConnectState::ERROR) {
     drawMessageScreen(renderer, MessageIcon::Error, tr(STR_CONNECTION_FAILED), tr(STR_CALIBRE_FAILED_BODY), nullptr,
                       /*withHeader=*/true);
   } else if (state == CalibreConnectState::SERVER_STARTING) {
     renderer.drawCenteredText(UI_12_FONT_ID, top, tr(STR_CALIBRE_STARTING));
   } else if (state == CalibreConnectState::ERROR) {
     renderer.drawCenteredText(UI_12_FONT_ID, top, tr(STR_CONNECTION_FAILED), true, EpdFontFamily::BOLD);
-  } else if (state == CalibreConnectState::SERVER_RUNNING && GUI.hasRowList()) {
-    renderRunningKaft();
+  } else if (state == CalibreConnectState::SERVER_RUNNING) {
+    renderRunning();
   } else if (state == CalibreConnectState::SERVER_RUNNING) {
     const int headingHeight = renderer.getTextHeight(UI_12_FONT_ID) + metrics.verticalSpacing * 2;
     const int setupY = metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight + metrics.verticalSpacing * 4;
@@ -311,8 +311,6 @@ void CalibreConnectActivity::render(RenderLock&&) {
       renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, y, msg.c_str());
     }
 
-    const auto labels = mappedInput.mapLabels(tr(STR_EXIT), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     if (statusOnly) {
       renderer.displayWindow(0, statusTop, pageWidth, pageHeight - statusTop);
       return;

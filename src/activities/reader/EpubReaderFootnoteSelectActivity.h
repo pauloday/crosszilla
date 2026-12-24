@@ -14,7 +14,7 @@
 // reference gets a dotted background and outline without redrawing its text.
 // Direction buttons move between markers, Confirm jumps to that footnote,
 // Back returns to the reader.
-// A theme with a selection toolbar (Kaft) draws it like the text selection instead: the same flat
+// It is drawn like the text selection: the same flat
 // highlight on the chosen link and a bar of Previous link / Open / Next link tiles at the bottom (top
 // when the link is low on the page). A tap on a link chooses it; a tap elsewhere goes back.
 class EpubReaderFootnoteSelectActivity final : public Activity {
@@ -44,9 +44,6 @@ class EpubReaderFootnoteSelectActivity final : public Activity {
  private:
   void buildFootnoteLinks();
   void performJump();
-  bool drawHighlightWithSnapshot();
-  void drawHints() const;
-  bool themed() const;
   void renderThemed();
   void loopThemedTouch();
 
@@ -60,15 +57,6 @@ class EpubReaderFootnoteSelectActivity final : public Activity {
   };
   std::vector<FootnoteLink> footnoteLinks;
   int selected = 0;
-
-  // Differential highlight repaint: pixels under the current highlight box.
-  static constexpr size_t SNAPSHOT_CAPACITY = 4096;
-  std::unique_ptr<uint8_t[]> snapshot;
-  int16_t snapshotX = 0;
-  int16_t snapshotY = 0;
-  int16_t snapshotW = 0;
-  int16_t snapshotH = 0;
-  int snapshotIdx = -1;
 
   unsigned long lastHorizontalMoveTime = 0;
   std::function<void()> drawStatusBar;

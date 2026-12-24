@@ -1,0 +1,5 @@
+# For setup/install.py, only to turn .osm.pbf and .zim files into maps and wiki archives.
+osmium>=4.0
+shapely>=2.0
+libzim>=3.0
+pocketwiki @ git+https://github.com/mohitagw15856/PocketWiki@bcaef5f1e529b12939f45c46ad974cf74a9b7a31#subdirectory=companion

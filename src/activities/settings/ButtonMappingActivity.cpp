@@ -48,7 +48,7 @@ std::string powerActions() {
     }
   };
   add(SETTINGS.shortPwrBtn, powerButtonOptions());
-  if (CrossPointSettings::hasPowerDoubleClick()) add(SETTINGS.doublePwrBtn, powerButtonOptions());
+  add(SETTINGS.doublePwrBtn, powerButtonOptions());
   return list.empty() ? std::string(I18N.get(StrId::STR_NONE_OPT)) : list;
 }
 
@@ -68,7 +68,7 @@ StrId volumeValue() {
   }
 }
 
-// One side key of a pair (X4 Pro: the left key is up, the right key down): its page turn in the
+// One side key of the pair: its page turn in the
 // reader for the current layout, then its direction in menus.
 StrId sideKeyValue(const bool upper) {
   bool next;
@@ -95,23 +95,16 @@ StrId sideKeyValue(const bool upper) {
 
 ButtonMappingActivity::ButtonMappingActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("ButtonMapping", renderer, mappedInput) {
-  // The numbers follow the device drawing. 4 Plus: 1 shortcut, 2 volume, 3 power, 4 home.
-  // X4 Pro: 1 power, 2 left, 3 right, 4 home.
-  if (BoardConfig::isX4Pro()) {
-    buttons_[rowCount_++] = Button::Power;
-    buttons_[rowCount_++] = Button::Left;
-    buttons_[rowCount_++] = Button::Right;
-  } else {
-    if (BoardConfig::isMetalioEInk4Plus()) buttons_[rowCount_++] = Button::Shortcut;
-    buttons_[rowCount_++] = Button::Volume;
-    buttons_[rowCount_++] = Button::Power;
-  }
-  if (BoardConfig::hasHomeKey()) buttons_[rowCount_++] = Button::Home;
+  // The numbers follow the device drawing: 1 shortcut, 2 volume, 3 power, 4 home.
+  buttons_[rowCount_++] = Button::Shortcut;
+  buttons_[rowCount_++] = Button::Volume;
+  buttons_[rowCount_++] = Button::Power;
+  buttons_[rowCount_++] = Button::Home;
 }
 
 int ButtonMappingActivity::buttonCount() {
-  const int keys = BoardConfig::isX4Pro() ? 3 : (BoardConfig::isMetalioEInk4Plus() ? 1 : 0) + 2;
-  return keys + (BoardConfig::hasHomeKey() ? 1 : 0);
+  const int keys = 1 + 2;
+  return keys + 1;
 }
 
 UIIcon ButtonMappingActivity::badge(const Button button) {
@@ -122,7 +115,7 @@ UIIcon ButtonMappingActivity::badge(const Button button) {
     case Button::Left:
       return UIIcon::Badge2;
     case Button::Power:
-      return BoardConfig::isX4Pro() ? UIIcon::Badge1 : UIIcon::Badge3;
+      return UIIcon::Badge3;
     case Button::Right:
       return UIIcon::Badge3;
     case Button::Home:
@@ -197,24 +190,22 @@ void ButtonMappingActivity::activateIndex(const int index) {
 
 void ButtonMappingActivity::buildScreen(UiScreen& screen) {
   rebuildRows();
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   // The rows end flush at the bottom, above only the bezel inset (the design has no hint bar).
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   screen.setContentMarginFromScreen(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                   static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
   // The rows sit at the bottom as in the design; the drawing and its divider take the space above them.
-  if (GUI.hasRowList() && (BoardConfig::isMetalioEInk4Plus() || BoardConfig::isX4Pro())) {
-    // The last row has no line under it, so it is one divider shorter.
-    const int rows = rowCount_ * GUI.rowListMinHeight(renderer) - designToLogical(renderer, 1);
-    const int art = screen.body().height - rows;
-    if (art > 0) {
-      const fui::Rect band = screen.takeTop(static_cast<int16_t>(art));
-      GUI.drawButtonDevice(renderer, Rect{band.x, band.y, band.width, band.height});
-    }
+  // The last row has no line under it, so it is one divider shorter.
+  const int rows = rowCount_ * GUI.rowListMinHeight(renderer) - designToLogical(renderer, 1);
+  const int art = screen.body().height - rows;
+  if (art > 0) {
+    const fui::Rect band = screen.takeTop(static_cast<int16_t>(art));
+    GUI.drawButtonDevice(renderer, Rect{band.x, band.y, band.width, band.height});
   }
   fui::ListProps props;
-  const bool themed = prepareThemedRows(props);
+  prepareThemedRows(props);
   props.items = rows_;
   props.count = static_cast<uint16_t>(rowCount_);
   props.action = ACTION_ROW;
@@ -223,5 +214,5 @@ void ButtonMappingActivity::buildScreen(UiScreen& screen) {
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 2;
   syncListViewport(screen, props);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }

@@ -5,10 +5,7 @@
 
 #include "AudioNet.h"
 #include "activities/Activity.h"
-#include "audio/AudioConfig.h"
 #include "network/HttpDownloader.h"
-
-#if CROSSFADE_AUDIO
 
 // A transfer over Wi-Fi with its own screen: connects, runs the job (updating podcasts, downloading an episode or a
 // book) with what it is doing, a bar and Cancel, and closes when all went well. Otherwise it says what did not.
@@ -69,4 +66,3 @@ class AudioTransferActivity final : public Activity {
   bool goHome_ = false;
 };
 
-#endif

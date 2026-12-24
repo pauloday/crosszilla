@@ -18,7 +18,7 @@ class ButtonChoiceActivity final : public UiListActivity {
   void onEnter() override;
   // Optional right-hand value per row (e.g. a time zone's UTC offset).
   void setValues(std::vector<std::string> rowValues) { values = std::move(rowValues); }
-  // Optional trailing mark per row (e.g. the built-in font's Kaft mark).
+  // Optional trailing mark per row (e.g. the built-in font's mark).
   void setTrailingIcons(std::vector<UIIcon> rowIcons) { trailingIcons = std::move(rowIcons); }
   // Optional: rows from `index` on cannot be chosen. They sit under `heading`, muted, with no radio.
   void setUnavailableFrom(const int index, const StrId heading) {

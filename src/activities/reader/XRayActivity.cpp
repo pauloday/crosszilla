@@ -75,7 +75,7 @@ void XRayActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(count);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
-  const bool themed = prepareThemedRows(props);
+  prepareThemedRows(props);
   syncListViewport(screen, props);
 
   const auto& book = file_->book;
@@ -101,7 +101,7 @@ void XRayActivity::buildScreen(UiScreen& screen) {
   props.items = items_.data();
   props.itemsWindowFirst = static_cast<uint16_t>(first);
   props.itemsWindowCount = static_cast<uint16_t>(items_.size());
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }
 
 std::string XRayActivity::rowKey(const int index) const {

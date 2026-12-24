@@ -2,9 +2,6 @@
 
 #include <string>
 
-#include "audio/AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 // Wi-Fi for the audio screens.
 namespace audionet {
@@ -28,4 +25,3 @@ bool get(const std::string& url, std::string& body, size_t cap, bool (*cancelled
 
 }  // namespace audionet
 
-#endif

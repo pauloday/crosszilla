@@ -1,12 +1,9 @@
 // The output's speaker route: the reader's own speaker, behind the Metalio boards' audio module (MetalioAudio.h).
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include "AudioOutput.h"
 #include "AudioOutputShared.h"
 
-#if CROSSFADE_AUDIO_SPEAKER && CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
 #include <Arduino.h>
 #include <MetalioAudio.h>
 #include <esp_heap_caps.h>
@@ -193,4 +190,3 @@ void Output::speakerFlush() {}
 
 #endif
 
-#endif  // CROSSFADE_AUDIO

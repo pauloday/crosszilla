@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <map>
 
-class FontDecompressor;
 class SdCardFont;
 class TtfEpdFont;
 
@@ -13,8 +12,6 @@ class FontCacheManager {
  public:
   FontCacheManager(const std::map<int, EpdFontFamily>& fontMap, const std::map<int, SdCardFont*>& sdCardFonts,
                    const std::map<int, TtfEpdFont*>& ttfFonts);
-
-  void setFontDecompressor(FontDecompressor* d);
 
   void clearCache();
   // Release every rebuildable font cache while keeping the fonts loaded:
@@ -40,9 +37,6 @@ class FontCacheManager {
   bool isScanning() const;
   void recordText(const char* text, int fontId, EpdFontFamily::Style style);
 
-  // The FontDecompressor pointer, needed by GfxRenderer::getGlyphBitmap()
-  FontDecompressor* getDecompressor() const { return fontDecompressor_; }
-
   // RAII scope for two-pass prewarm pattern
   class PrewarmScope {
    public:
@@ -66,9 +60,7 @@ class FontCacheManager {
   void* releaseCtx_ = nullptr;
   const std::map<int, EpdFontFamily>& fontMap_;
   const std::map<int, SdCardFont*>& sdCardFonts_;
-  // Read only when CROSSPOINT_VECTOR_FONTS is on (PSRAM boards).
-  [[maybe_unused]] const std::map<int, TtfEpdFont*>& ttfFonts_;
-  FontDecompressor* fontDecompressor_ = nullptr;
+  const std::map<int, TtfEpdFont*>& ttfFonts_;
 
   enum class ScanMode : uint8_t { None, Scanning };
   ScanMode scanMode_ = ScanMode::None;

@@ -9,8 +9,6 @@
 #include "apps/audiobooks/LibriVox.h"
 #include "audio/PodcastDirectory.h"
 
-#if CROSSFADE_AUDIO
-
 // Looking for podcasts (Apple's directory) or audiobooks (LibriVox's free recordings) over Wi-Fi. A list that leads to
 // lists: what to look by, a category or genre, then the shows or books found. Tapping one says what it is and offers
 // Subscribe or Download.
@@ -94,4 +92,3 @@ class AudioFindActivity final : public AudioRowsActivity {
   inputfeedback::Token press_ = 0;  // of the row that asked, until the answer is in
 };
 
-#endif

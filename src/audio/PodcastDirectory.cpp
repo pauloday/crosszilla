@@ -7,11 +7,11 @@
 #include <cstring>
 #include <new>
 
-#include "radio/RadioJson.h"
+#include "PodcastJson.h"
 
 namespace audio::podcast::dir {
 
-namespace json = radio::json;
+namespace json = audio::podcastjson;
 
 namespace {
 
@@ -640,43 +640,6 @@ const char* countryForLanguage(const char* languageCode) {
 const Source& apple() { return kApple; }
 
 // --- Text --------------------------------------------------------------------------------------------------------
-
-bool artworkAt(const char* artwork, const int size, char* out, const size_t cap) {
-  if (!cap) return false;
-  out[0] = '\0';
-  if (!artwork || !isHttp(artwork) || size <= 0) return false;
-  const char* slash = strrchr(artwork, '/');
-  // Apple's last part: "<w>x<h>" and letters, then ".jpg", ".png" or ".webp".
-  const char* q = slash ? slash + 1 : "";
-  bool sized = false;
-  if (*q >= '0' && *q <= '9') {
-    while (*q >= '0' && *q <= '9') q++;
-    if (*q == 'x' && q[1] >= '0' && q[1] <= '9') {
-      q++;
-      while (*q >= '0' && *q <= '9') q++;
-      while (*q >= 'a' && *q <= 'z') q++;
-      sized = *q == '.' && (strcmp(q, ".jpg") == 0 || strcmp(q, ".png") == 0 || strcmp(q, ".webp") == 0);
-    }
-  }
-  const bool secure = strncmp(artwork, "https://", 8) == 0;
-  const char* host = artwork + (secure ? 8 : 7);
-  const char* hostEnd = strchr(host, '/');
-  const size_t hostLen = hostEnd ? static_cast<size_t>(hostEnd - host) : strlen(host);
-  constexpr char kApplePictures[] = ".mzstatic.com";
-  constexpr size_t kTail = sizeof(kApplePictures) - 1;
-  const bool apple = hostLen > kTail && memcmp(host + hostLen - kTail, kApplePictures, kTail) == 0;
-  int n;
-  if (sized && apple) {
-    n = snprintf(out, cap, "http://%.*s%dx%dbb.jpg", static_cast<int>(slash + 1 - host), host, size, size);
-  } else {
-    n = snprintf(out, cap, "%s", artwork);
-  }
-  if (!fits(n, cap)) {
-    out[0] = '\0';
-    return false;
-  }
-  return true;
-}
 
 bool sameFeed(const char* a, const char* b) {
   char ka[520];

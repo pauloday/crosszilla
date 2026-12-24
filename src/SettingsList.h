@@ -6,7 +6,6 @@
 #include <HalTiltSensor.h>
 #include <I18n.h>
 #include <SdCardFontRegistry.h>
-#include <VectorFontSupport.h>
 
 #include <algorithm>
 #include <cstring>
@@ -22,7 +21,6 @@
 #include "activities/settings/SettingsActivity.h"
 #include "components/UITheme.h"
 #include "util/DictionaryRegistry.h"
-#include "util/SlideSwitch.h"
 
 // Build the font family setting dynamically. When registry is non-null, SD card fonts
 // are appended after the built-in fonts. Otherwise only built-in fonts are listed.
@@ -89,7 +87,7 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
 inline SettingInfo buildFontSizeSetting(const SdCardFontRegistry* registry) {
   // Captured by copy so the indexes keep matching the option labels built here,
   // even if the family changes later.
-  // The reader's size sheet steps: on Kaft, one per real point.
+  // The reader's size sheet steps: one per real point.
   const std::vector<uint8_t> sizes = readerSizeSteps(readerFontPointSizes(registry, SETTINGS.sdFontFamilyName));
 
   // "pt" is deliberately not translated — see the matching note in
@@ -170,7 +168,7 @@ inline std::vector<StrId> buildLongPressMenuValues() {
   std::vector<StrId> values = {StrId::STR_KOSYNC, StrId::STR_DISABLED, StrId::STR_BOOKMARK_OPTION,
                                StrId::STR_DICTIONARY};
   values.reserve(CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT);
-  if (BoardConfig::hasHomeKey()) values.push_back(StrId::STR_READER_MENU);
+  values.push_back(StrId::STR_READER_MENU);
   values.push_back(StrId::STR_SAVE_CLIPPING);
   values.push_back(StrId::STR_FOOTNOTES);
   return values;
@@ -180,9 +178,9 @@ inline uint8_t longPressMenuDisplayValue() {
   const uint8_t raw = SETTINGS.longPressMenuFunction;
   if (raw <= CrossPointSettings::LP_MENU_DICTIONARY) return raw;
   if (raw == CrossPointSettings::LP_MENU_READER_MENU) {
-    return BoardConfig::hasHomeKey() ? CrossPointSettings::LP_MENU_READER_MENU : CrossPointSettings::LP_MENU_DISABLED;
+    return CrossPointSettings::LP_MENU_READER_MENU;
   }
-  if (raw < CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT) return BoardConfig::hasHomeKey() ? raw : raw - 1;
+  if (raw < CrossPointSettings::LONG_PRESS_MENU_FUNCTION_COUNT) return raw;
   return CrossPointSettings::LP_MENU_DISABLED;
 }
 
@@ -190,7 +188,7 @@ inline void setLongPressMenuFromDisplayValue(const uint8_t displayValue) {
   if (displayValue <= CrossPointSettings::LP_MENU_DICTIONARY) {
     SETTINGS.longPressMenuFunction = displayValue;
   } else {
-    SETTINGS.longPressMenuFunction = BoardConfig::hasHomeKey() ? displayValue : displayValue + 1;
+    SETTINGS.longPressMenuFunction = displayValue;
   }
 }
 
@@ -210,14 +208,8 @@ inline std::vector<ShortPowerButtonOption> powerButtonOptions() {
                                                  {StrId::STR_SLEEP, CrossPointSettings::SLEEP},
                                                  {StrId::STR_BOOK_OR_PAGE, CrossPointSettings::PWR_BOOK_OR_PAGE}};
   options.reserve(CrossPointSettings::SHORT_PWRBTN_COUNT);
-  // Without a home key the menu has no other button.
-  if (CrossPointSettings::powerOpensReaderMenu()) {
-    options.push_back({StrId::STR_READER_MENU, CrossPointSettings::PWR_READER_MENU});
-  }
   if (Frontlight.present()) options.push_back({StrId::STR_FRONTLIGHT, CrossPointSettings::PWR_FRONTLIGHT});
-#if CROSSFADE_AUDIO
   options.push_back({StrId::STR_AUDIO_PLAY_OR_PAUSE, CrossPointSettings::PWR_PLAY_PAUSE});
-#endif
   options.push_back({StrId::STR_BOOKMARK_OPTION, CrossPointSettings::PWR_BOOKMARK});
   options.push_back({StrId::STR_FORCE_REFRESH, CrossPointSettings::FORCE_REFRESH});
   return options;
@@ -286,20 +278,14 @@ size_t countBaseSettings();
 // run at load time, so the base list keeps these keys persisted.
 inline bool isHiddenOnDevice(const SettingInfo& s) {
   switch (s.nameId) {
-    // Frontlit and lightless variants of a board share one binary (EEGO A4);
-    // presence is the I2C probe result from Frontlight.begin(). The slide
-    // switch's position owns its bound function (the light at boot too).
+    // The frontlight is found by an I2C probe in Frontlight.begin().
     case StrId::STR_RESTORE_LIGHT_ON_WAKE:
-      return !Frontlight.present() || slideSwitchOwnsLight();
+      return !Frontlight.present();
     case StrId::STR_BRIGHTNESS:
     case StrId::STR_FRONTLIGHT:
       return !Frontlight.present();
     case StrId::STR_WARMTH:
       return !Frontlight.present() || !Frontlight.hasColorTemperature();
-    case StrId::STR_NIGHT_MODE:
-      return slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE);
-    case StrId::STR_TOUCH_READER_CONTROLS:
-      return slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS);
     // Tilt page turn needs an IMU with a gyroscope. A failed probe on one boot
     // must not drop the saved value.
     case StrId::STR_TILT_PAGE_TURN:
@@ -312,10 +298,9 @@ inline bool isHiddenOnDevice(const SettingInfo& s) {
     case StrId::STR_CLOCK_IN_HEADER:
     case StrId::STR_CLOCK_SYNCED:
       return !halClock.isAvailable();
-    // Hidden on touch boards: the Home button actions (X4 Pro) or the short
-    // power click (other touch boards) cover these shortcuts.
+    // Only on the web page: the Home key actions cover these shortcuts.
     case StrId::STR_LONG_PRESS_MENU:
-      return BoardConfig::hasTouch();
+      return true;
     default:
       return false;
   }

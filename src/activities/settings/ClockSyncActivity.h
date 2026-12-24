@@ -22,7 +22,7 @@ class ClockSyncActivity final : public Activity {
   State state = SYNCING;
   char syncedTime[16] = {0};
   bool shouldTearDownWifiOnExit = false;
-  // Kaft with Wi-Fi already up: no screen of its own, the result goes to the Clock screen's status row.
+  // With Wi-Fi already up: no screen of its own, the result goes to the Clock screen's status row.
   bool quiet = false;
 
   void runSync();

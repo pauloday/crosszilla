@@ -99,10 +99,18 @@ index f125bdb5..b67fda0c 100644
  
  void FreeInkDisplay::beginDisplayWork() {
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index ff1bdd3b..12ab818e 100644
+index 93ccaed7..352775b5 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-@@ -20,6 +20,8 @@
+@@ -8,6 +8,7 @@
+ #include <esp_log.h>
+ #include <esp_timer.h>
+ #include <freertos/FreeRTOS.h>
++#include <freertos/idf_additions.h>
+ #include <freertos/semphr.h>
+ #include <freertos/task.h>
+ 
+@@ -19,6 +20,8 @@
  #define LOG_ERR ESP_LOGE
  #endif
  
@@ -111,7 +119,7 @@ index ff1bdd3b..12ab818e 100644
  #include <cstring>
  
  extern "C" {
-@@ -66,7 +68,8 @@ RefreshMode g_baseMode = RefreshMode::Fast;
+@@ -65,7 +68,8 @@ RefreshMode g_baseMode = RefreshMode::Fast;
  
  // The TPS65185 rails stay up this long after a frame, so frames in quick
  // succession (typing, list scrolling) skip the ~85 ms power-up. EPDiy advises
@@ -121,10 +129,36 @@ index ff1bdd3b..12ab818e 100644
  constexpr uint64_t kPowerHoldUs = 1000 * 1000;
  bool g_powered = false;
  esp_timer_handle_t g_powerOffTimer = nullptr;
-@@ -220,6 +223,101 @@ void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
- }
- #endif
+@@ -193,6 +197,127 @@ bool g_deepInk = false;
+ // its ink is deeper than the calibration table's clearing reaches.
+ bool g_builtinInk = false;
  
++#ifdef MY_WAVEFORM_HAS_TUNED
++// The calibration table clears every changed pixel to white before drawing it.
++// For a black pixel turning into a gray that is itself drawn black first, that
++// shows the old ink twice: gone, back, then gray. Such a pixel only needs the
++// gray's pull. Rewrites those transitions in the table just built.
++void pullBlackToGray(const my_tuned_level_t (&levels)[16]) {
++  const EpdWaveformPhases* table = my_waveform_tuned()->mode_data[0]->range_data[0];
++  // Built in PSRAM by my_waveform_tuned_set(); epdiy only hands it out const.
++  uint8_t* luts = const_cast<uint8_t*>(table->luts);
++  // [phase][to][from / 4], two bits per source level, black (0) in the top two.
++  const auto fromBlack = [luts](int phase, int to) -> uint8_t& { return luts[phase * 64 + to * 4]; };
++  constexpr uint8_t kWhitePush = 0x80;
++  // The clearing stage ends with the last white push of black to white.
++  int clearEnd = table->phases;
++  while (clearEnd > 0 && (fromBlack(clearEnd - 1, 15) & 0xC0) != kWhitePush) --clearEnd;
++  for (int to = 1; to < 15; ++to) {
++    const int pull = levels[to].pull;
++    if (pull == 0 || pull > clearEnd || levels[to].black < levels[0].black) continue;
++    for (int f = 0; f < table->phases; ++f) {
++      const bool push = f >= clearEnd - pull && f < clearEnd;
++      fromBlack(f, to) = static_cast<uint8_t>((fromBlack(f, to) & 0x3F) | (push ? kWhitePush : 0));
++    }
++  }
++}
++#endif
++
 +#ifdef MY_WAVEFORM_HAS_TUNED
 +// The calibration table without its second stage. That one draws the grays
 +// whose pixels were cleared first, and nearly every screen has a few of those
@@ -144,7 +178,7 @@ index ff1bdd3b..12ab818e 100644
 +};
 +DirectTable g_directTable = {};
 +DirectTable g_menuTable = {};
-+constexpr int kFlatGray = 12;  // KaftShade::SELECTED
++constexpr int kFlatGray = 12;  // Shade::SELECTED
 +// Pushes from paper to each level, in tenths, on the ramp of kQuickGrayLightPushes.
 +constexpr int8_t kDirectDepth[16] = {40, 33, 30, 28, 25, 20, 18, 16, 14, 12, 10, 9, 7, 5, 3, 0};
 +constexpr int kNearPaper = 13;  // levels from here on are drawn on like paper
@@ -223,7 +257,7 @@ index ff1bdd3b..12ab818e 100644
  // Map a 16-level image into EPDiy's front buffer (see displayGray16Image),
  // counting changed 2-pixel bytes and whether any changed pixel holds a
  // non-endpoint level, which a Du pass would snap to black or white.
-@@ -228,6 +326,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+@@ -201,6 +326,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
    const uint32_t total = epdiyDriver().geometry().bufferSize * 4;
    uint32_t changed = 0;
    approx = false;
@@ -231,7 +265,7 @@ index ff1bdd3b..12ab818e 100644
    if (g_tuned) {
      // Level 15 - ink with the nibbles swapped is ~byte with the nibbles
      // swapped, four bytes at a time (upstream's bulk path).
-@@ -239,6 +338,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+@@ -212,6 +338,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
        const uint32_t next = ((word >> 4) & 0x0F0F0F0Fu) | ((word << 4) & 0xF0F0F0F0u);
        const uint32_t diff = frontWords[i] ^ next;
        if (diff) {
@@ -239,7 +273,7 @@ index ff1bdd3b..12ab818e 100644
          for (uint32_t b = 0; b < 4; ++b) {
            if (!((diff >> (b * 8)) & 0xFF)) continue;
            ++changed;  // a changed byte is one pixel pair the DU pass would drive
-@@ -263,17 +363,113 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+@@ -236,17 +363,113 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
    return changed;
  }
  
@@ -353,18 +387,34 @@ index ff1bdd3b..12ab818e 100644
  };
  
  // Which pass a B/W request wants. `changed` counts 8-pixel groups of `total`;
-@@ -304,7 +500,7 @@ bool planDraw(const RefreshMode mode, const uint32_t changed, const uint32_t tot
- // Small changes take no DU here: DU snaps grey to black or white until a later
- // whole-panel pass, so light greys go missing in the meantime, and its black is
- // deeper than the table's, which leaves visible patches.
--bool planGray16(const bool fast, const uint32_t changed, Draw& how) {
+@@ -271,11 +494,13 @@ bool planDraw(const RefreshMode mode, const uint32_t changed, const uint32_t tot
+   return true;
+ }
+ 
+-// Which pass a 16-level image wants. `changed` counts 2-pixel bytes of
+-// `total`; false when the glass already shows the image. An approximated Du
+-// frame does not count: a zero-change request over one falls through to the
+-// initial whole-panel pass, which redraws the snapped grey edges exactly.
+-bool planGray16(const bool fast, const uint32_t changed, const uint32_t total, Draw& how) {
++// Which pass a 16-level image wants. `changed` counts 2-pixel bytes; false
++// when the glass already shows the image. A window pass that snapped grey
++// (g_grayApprox) does not count as shown: the whole-panel pass redraws it.
++// Small changes take no DU here: DU snaps grey to black or white until a later
++// whole-panel pass, so light greys go missing in the meantime, and its black is
++// deeper than the table's, which leaves visible patches.
 +bool planGray16(const bool fast, const uint32_t changed, Draw& how, const bool menu = false) {
    // With the calibration table a clean (not fast) image is drawn from a
    // cleared screen, so its levels are the table's own.
    how = g_tuned ? (fast ? Draw::Tuned : Draw::TunedClean) : (fast ? Draw::Gc16Reinforced : Draw::Gc16All);
-@@ -327,6 +523,14 @@ bool planGray16(const bool fast, const uint32_t changed, Draw& how) {
+@@ -297,12 +522,15 @@ bool planGray16(const bool fast, const uint32_t changed, const uint32_t total, D
+     how = Draw::TunedCleanFromFront;
    } else if (fast && changed == 0 && g_glassMatchesFront && !g_grayApprox) {
      return false;  // already on the glass
+-  } else if (fast && changed > 0 && changed <= total / kLargeChangeDivisor) {
+-    // Same small-change rule as planDraw(): interactive edits take DU on the
+-    // changed pixels, and grey targets snap to their nearest tone until a
+-    // whole-panel pass redraws them.
+-    how = Draw::Du;
    }
 +#ifdef MY_WAVEFORM_HAS_TUNED
 +  if (how == Draw::Tuned && menu && g_menuTable.phases.phases > 0) {
@@ -377,7 +427,7 @@ index ff1bdd3b..12ab818e 100644
    return true;
  }
  
-@@ -339,6 +543,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -315,6 +543,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
    const int64_t startUs = esp_timer_get_time();
    if (g_powerOffTimer) esp_timer_stop(g_powerOffTimer);
@@ -386,7 +436,7 @@ index ff1bdd3b..12ab818e 100644
    if (!g_powered) {
      epd_poweron();
      g_powered = true;
-@@ -347,7 +553,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -323,7 +553,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (!metalioplus::panelPowerGood()) {
      LOG_ERR(TAG, "panel power failed; frame not drawn");
      powerOffLocked();
@@ -397,7 +447,7 @@ index ff1bdd3b..12ab818e 100644
      if (clean) g_firstFrameAllPixels = true;
      g_glassMatchesFront = false;
      if (g_powerLock) xSemaphoreGive(g_powerLock);
-@@ -365,7 +573,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -341,7 +573,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
  #ifdef MY_WAVEFORM_HAS_TUNED
    if ((how == Draw::Tuned || how == Draw::TunedClean || how == Draw::TunedCleanFromFront) && my_waveform_tuned())
      waveform = my_waveform_tuned();
@@ -408,7 +458,7 @@ index ff1bdd3b..12ab818e 100644
    epd_hl_waveform(&g_hl, waveform);
    // Drive every pixel to white with the full GC16 table, keeping the frame.
    const auto whitePass = [&]() -> enum EpdDrawError {
-@@ -384,6 +595,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -360,6 +595,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    const auto run = [&]() -> enum EpdDrawError {
      switch (how) {
        case Draw::Tuned:
@@ -417,7 +467,7 @@ index ff1bdd3b..12ab818e 100644
          return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
        case Draw::TunedClean: {
          // The frame from before the boot (the sleep cover) showed through a
-@@ -412,6 +625,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -388,6 +625,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
          }
          return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
        }
@@ -425,7 +475,7 @@ index ff1bdd3b..12ab818e 100644
        case Draw::Du:
          // Every pixel, so the short table's same-color top-ups reach the ones
          // that did not change: each scanned frame darkens undriven white a
-@@ -442,7 +656,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -418,7 +656,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
      // it again drives the same pixels from their recorded level to the target.
      LOG_ERR(TAG, "line stream fault; redrawing frame");
      err = run();
@@ -434,7 +484,7 @@ index ff1bdd3b..12ab818e 100644
      if (err != EPD_DRAW_SUCCESS) {
        g_resyncPending = true;
        if (clean) g_firstFrameAllPixels = true;
-@@ -453,10 +667,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -429,10 +667,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (err == EPD_DRAW_FAILED_ALLOC && clean) g_firstFrameAllPixels = true;
    // The rails drop kPowerHoldUs after the last frame (see kPowerHoldUs).
    if (!g_powerOffTimer || esp_timer_start_once(g_powerOffTimer, kPowerHoldUs) != ESP_OK) powerOffLocked();
@@ -448,7 +498,7 @@ index ff1bdd3b..12ab818e 100644
    LOG_INF(TAG, "%s frame: %lld ms (power on %lld, waveform %lld) waveform=%s skipped=%d+%d result=0x%x",
            kDrawNames[static_cast<uint8_t>(how)],
            static_cast<long long>((endUs - startUs) / 1000),
-@@ -471,6 +685,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -447,6 +685,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (g_grayApprox) g_glassMatchesFront = false;
    if (err == EPD_DRAW_SUCCESS) {
      g_glassFromBeforeBoot = false;
@@ -458,7 +508,7 @@ index ff1bdd3b..12ab818e 100644
      g_deepInk = how == Draw::Gc16All || how == Draw::Gc16Clean;
      g_builtinInk = how == Draw::Gc16All || how == Draw::Gc16Clean || how == Draw::Gc16Reinforced;
    }
-@@ -492,11 +709,33 @@ SemaphoreHandle_t g_passDone = nullptr;
+@@ -468,11 +709,33 @@ SemaphoreHandle_t g_passDone = nullptr;
  bool g_passInFlight = false;
  Draw g_queuedDraw = Draw::Gc16All;
  bool g_queuedGrayApprox = false;
@@ -495,7 +545,20 @@ index ff1bdd3b..12ab818e 100644
    }
  }
  
-@@ -533,7 +772,7 @@ bool queuePass(Draw how, bool grayApprox) {
+@@ -480,7 +743,11 @@ bool ensurePassTask() {
+   if (g_passTask) return true;
+   g_passDone = xSemaphoreCreateBinary();
+   if (!g_passDone) return false;
+-  if (xTaskCreatePinnedToCore(epdiyPassTask, "epdiy_pass", kPassStackSize, nullptr, 2, &g_passTask, 0) != pdPASS) {
++  // Stack in PSRAM, as EPDiy's epd_prep workers have theirs: internal DMA memory
++  // is what Wi-Fi needs to join, and 4 KB less of it made joins time out.
++  if (xTaskCreatePinnedToCoreWithCaps(epdiyPassTask, "epdiy_pass", kPassStackSize, nullptr, 2, &g_passTask, 0,
++                                      MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS &&
++      xTaskCreatePinnedToCore(epdiyPassTask, "epdiy_pass", kPassStackSize, nullptr, 2, &g_passTask, 0) != pdPASS) {
+     vSemaphoreDelete(g_passDone);
+     g_passDone = nullptr;
+     return false;
+@@ -505,7 +772,7 @@ bool queuePass(Draw how, bool grayApprox) {
    g_queuedDraw = how;
    g_queuedGrayApprox = grayApprox;
    g_passInFlight = true;
@@ -504,7 +567,7 @@ index ff1bdd3b..12ab818e 100644
    return true;
  }
  
-@@ -615,15 +854,35 @@ void EpdiyDriver::skipInitialResync() {
+@@ -587,22 +854,45 @@ void EpdiyDriver::skipInitialResync() {
    g_resyncPending = false;
  }
  
@@ -544,16 +607,37 @@ index ff1bdd3b..12ab818e 100644
  }
  
  void EpdiyDriver::deepSleep(EpdBus& bus) {
-@@ -752,6 +1011,8 @@ bool EpdiyDriver::setGray16Levels(EpdBus& bus, const uint8_t (*paths)[3]) {
+   (void)bus;
+   // Redraw the completed sleep image on every pixel, unless it already was.
+   waitPass();
+-  if (g_started && g_glassMatchesFront && !g_deepInk) drawFront(Draw::Gc16All);
++  // A frame of the calibration table stays as it is: its levels mean other
++  // tones to the built-in table, and the redraw flashes a screen that was meant
++  // to change only a little (an icon added to the last screen).
++  if (g_started && g_glassMatchesFront && g_builtinInk && !g_deepInk) drawFront(Draw::Gc16All);
+   if (!g_started) return;
+   if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
+   powerOffLocked();
+@@ -720,6 +1010,9 @@ bool EpdiyDriver::setGray16Levels(EpdBus& bus, const uint8_t (*paths)[3]) {
+   my_tuned_level_t levels[16];
    for (int ink = 0; ink < 16; ++ink) levels[15 - ink] = {paths[ink][0], paths[ink][1], paths[ink][2]};
    if (my_waveform_tuned_set(levels) == 0) return false;
-   pullBlackToGray(levels);
++  pullBlackToGray(levels);
 +  buildDirectTable(g_directTable, false);
 +  buildDirectTable(g_menuTable, true);
    memcpy(g_tunedPaths, paths, sizeof(g_tunedPaths));
    g_tuned = true;
    return true;
-@@ -799,6 +1060,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+@@ -759,7 +1052,7 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+   const uint32_t changed = mapGray16Image(levels, approx, inverted);
+   g_basePending = false;  // the image replaces any staged grayscale base
+   Draw how;
+-  if (!planGray16(fast, changed, geometry().bufferSize * 4, how)) return true;
++  if (!planGray16(fast, changed, how)) return true;
+   const bool duApprox = how == Draw::Du && approx;
+   // The renderer falls back to its B/W frame on false, which would draw over a
+   // gray image the glass already shows exactly or as an accepted approximation.
+@@ -767,6 +1060,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
    return shown && (g_glassMatchesFront || duApprox);
  }
  
@@ -572,7 +656,16 @@ index ff1bdd3b..12ab818e 100644
  bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool* consumed) {
    (void)bus;
    // The power-off timer drops the rails after every frame (see the blocking
-@@ -828,6 +1101,41 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+@@ -782,7 +1087,7 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+   const uint32_t changed = mapGray16Image(levels, approx);
+   g_basePending = false;  // the image replaces any staged grayscale base
+   Draw how;
+-  if (!planGray16(fast, changed, geometry().bufferSize * 4, how)) {
++  if (!planGray16(fast, changed, how)) {
+     if (consumed) *consumed = true;  // the glass already shows it
+     return false;
+   }
+@@ -796,6 +1101,41 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
    return false;
  }
  
@@ -703,11 +796,68 @@ index 32e1b69a..63c6c0f4 100644
    // Content-polarity hint: true while the facade is rendering inverted (dark
    // background) frames. Differential drivers idle unchanged pixels, so on a
    // dark background the residue of every white->black transition parks in the
+diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
+index c626ca2e..d5bc3b8e 100644
+--- a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
++++ b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
+@@ -164,29 +164,24 @@ int main() {
+  assert(!driver.displayGray16Image(bus,nullptr,true,false) && calls=="F");
+  // fast: an unchanged image draws nothing at all.
+  calls.clear();assert(driver.displayGray16Image(bus,image,true,true) && calls=="");
+- // A small fast change takes DU; grey targets in it are recorded as snapped.
++ // A small fast change takes the whole-panel pass, never DU.
+  image[3]=0x08;calls.clear();
+- assert(driver.displayGray16Image(bus,image,true,true) && calls=="D");
+- assert(frontFb[3]==0x6F && g_grayApprox && !g_glassMatchesFront);
+- // The same image again converges: no changed pixels, but the approximation
+- // forces a whole-panel tuned pass rather than a DU pass that drives nothing.
+- calls.clear();assert(driver.displayGray16Image(bus,image,true,true) && calls=="F");
+- assert(selected==&fastWave && !g_grayApprox && g_glassMatchesFront);
++ assert(driver.displayGray16Image(bus,image,true,true) && calls=="F");
++ assert(frontFb[3]==0x6F && selected==&fastWave && !g_grayApprox && g_glassMatchesFront);
+  calls.clear();assert(driver.displayGray16Image(bus,image,true,true) && calls=="");  // now a true no-op
+  g_glassMatchesFront=false;calls.clear();assert(driver.displayGray16Image(bus,image,true,true) && calls=="F");
+  g_resyncPending=true;calls.clear();assert(driver.displayGray16Image(bus,image,true,true) && calls=="F" && selected==&MY_WAVEFORM && !g_resyncPending);
+  drawError=FAILED;calls.clear();assert(!driver.displayGray16Image(bus,image,true,false));drawError=EPD_DRAW_SUCCESS;
+- // Calibration table in use: the tuned mapping, DU below the boundary, tuned
+- // at and above it (the boundary itself is exactly a quarter of the screen).
++ // Calibration table in use: the tuned mapping, tuned for small and large
++ // changes alike (no DU for 16-level images).
+  // The B/W frames above left built-in ink on the glass, so the first
+  // calibrated image clears from the recorded level, not the small-change path.
+  g_tuned=true;g_glassMatchesFront=true;uint8_t direct[64]={0xB1,0xF0};
+  calls.clear();assert(driver.displayGray16Image(bus,direct,true,true) && calls=="CF");
+  assert(frontFb[0]==0xE4 && frontFb[1]==0xF0 && frontFb[2]==0xFF);
+- for(int i=10;i<26;++i) direct[i]=0x21;  // 16 changed bytes: exactly total/4
+- calls.clear();assert(driver.displayGray16Image(bus,direct,true,true) && calls=="D" && g_grayApprox);
+- calls.clear();assert(driver.displayGray16Image(bus,direct,true,false) && calls=="CF" && !g_grayApprox);
+- for(int i=30;i<47;++i) direct[i]=0x21;  // 17 new changed bytes: over the threshold
++ for(int i=10;i<26;++i) direct[i]=0x21;  // 16 changed bytes: a small change
++ calls.clear();assert(driver.displayGray16Image(bus,direct,true,true) && calls=="F" && selected==&tunedWave);
++ for(int i=30;i<47;++i) direct[i]=0x21;  // 17 more: a large change
+  calls.clear();assert(driver.displayGray16Image(bus,direct,true,true) && calls=="F" && selected==&tunedWave);
+  calls.clear();assert(driver.displayGray16Image(bus,direct,true,false) && calls=="CR");  // clean from white
+  g_resyncPending=true;calls.clear();assert(driver.displayGray16Image(bus,direct,true,true) && calls=="F" && selected==&MY_WAVEFORM && !g_resyncPending);
+@@ -229,12 +224,12 @@ int main() {
+  assert(!driver.displayGray16ImageStart(bus,inlineImg,true,true,&consumed) && !consumed);
+  drawError=EPD_DRAW_SUCCESS;consumed=false;inlineImg[10]=0x21;
+  assert(!driver.displayGray16ImageStart(bus,inlineImg,true,true,&consumed) && consumed);
+- // 16-level deferred start: small changes queue with their snap flag.
++ // 16-level deferred start: small changes queue the tuned pass too.
+  taskCreateOk=1;g_passTask=0;g_passInFlight=false;g_tuned=true;
+  uint8_t queued[64];memcpy(queued,direct,sizeof(queued));queued[5]=0x21;  // one gray byte changes
+  calls.clear();
+  assert(driver.displayGray16ImageStart(bus,queued,true,true,&consumed));
+- assert(consumed && calls=="" && g_passInFlight && g_queuedDraw==Draw::Du && g_queuedGrayApprox);
++ assert(consumed && calls=="" && g_passInFlight && g_queuedDraw==Draw::Tuned && !g_queuedGrayApprox);
+  completeQueuedPass();
+  calls.clear();memset(queued,0x00,sizeof(queued));  // every byte changes: whole-panel tuned
+  assert(driver.displayGray16ImageStart(bus,queued,true,true,&consumed));
 diff --git a/libs/hardware/BoardConfig/include/BoardConfig.h b/libs/hardware/BoardConfig/include/BoardConfig.h
-index 7b7dd7d0..c6086663 100644
+index 283875e2..4f9f8b16 100644
 --- a/libs/hardware/BoardConfig/include/BoardConfig.h
 +++ b/libs/hardware/BoardConfig/include/BoardConfig.h
-@@ -388,7 +388,9 @@
+@@ -389,7 +389,9 @@
  // Sticky has a PDM mic but no output codec. The Microphone lib compiles its
  // capture path only when this is set; otherwise it links stub bodies.
  #ifndef FREEINK_CAP_MIC
@@ -718,7 +868,18 @@ index 7b7dd7d0..c6086663 100644
  #endif
  // On-board I2C sensors. Each lib (Rtc / EnvironmentSensor / Imu) compiles its
  // I2C driver only when its flag is set; otherwise it links stub bodies.
-@@ -1938,7 +1940,8 @@ static_assert(PICCO.displayWidth / 8 * PICCO.displayHeight == 48000,
+@@ -985,6 +987,10 @@ struct BoardProfile {
+   // readouts) when those corners need more room than cornerRadius. 0 = use
+   // cornerRadius.
+   uint8_t bottomCornerRadius = 0;
++  // Panel pixel density: the diagonal in pixels over the glass diagonal in
++  // inches. Lets the firmware show sizes in real units (font points).
++  // 0 = not known for this board.
++  uint16_t pixelsPerInch = 0;
+ };
+ 
+ constexpr TouchConfig NO_TOUCH = {TouchController::None,
+@@ -1961,7 +1967,8 @@ static_assert(PICCO.displayWidth / 8 * PICCO.displayHeight == 48000,
  // Input: BOOT (GPIO61) = confirm; volume +/- and the power key sit on the TCA9555
  // (P1.0/P1.1/P1.7) and are read in InputManager. FT6336U touch at 0x38 (INT=GPIO5,
  // reset on TCA P1.2) also reports the HOME/PREV/NEXT bezel keys below the glass.
@@ -728,7 +889,7 @@ index 7b7dd7d0..c6086663 100644
  // Panel x=0 is at the top of the device held upright and y=0 at its right edge,
  // which is the renderer's Portrait mapping, so the mount needs no flip.
  constexpr BoardProfile METALIO_EINK4_PLUS = {
-@@ -1972,7 +1975,7 @@ constexpr BoardProfile METALIO_EINK4_PLUS = {
+@@ -1995,7 +2002,7 @@ constexpr BoardProfile METALIO_EINK4_PLUS = {
      // BQ27220 gauge (0x55) on the shared bus SDA0/SCL1. The CX25601N charger (0x6B)
      // is read for charge and USB-input status only; its setup is left as the hardware has it.
      {0, 1, 400000, 0x55, 0x6B, 0, GaugeType::Bq27220, 0, ChargerType::Cx25601n},
@@ -737,6 +898,63 @@ index 7b7dd7d0..c6086663 100644
      // PCF8563 RTC (0x51) and SC7A20H accelerometer (0x19) on the shared bus.
      {0, 1, 400000, 0x51, 0, 0x19, 0, RtcType::Pcf8563, ImuType::Sc7a20h},
      1.5f,  // uiScale: slightly smaller controls on the 4.7" 1216x684 panel
+@@ -2015,7 +2022,11 @@ constexpr BoardProfile METALIO_EINK4_PLUS = {
+     100,  // tabBarWidthPct
+     // At the radio's default ~20 dBm the AP dropped the board for missing ACKs
+     // (802.11 reason 34) seconds after joining, though it heard the AP at -40 dBm.
+-    60};  // wifiMaxTxPower: 15 dBm
++    60,    // wifiMaxTxPower: 15 dBm
++    true,  // usbDetectActiveHigh
++    0,     // statusBarOffsetY
++    0,     // bottomCornerRadius
++    297};  // pixelsPerInch: 1395 px diagonal (1216x684) on 4.7" glass
+ 
+ // --- Seeed reTerminal E1001: ESP32-S3R8 (8 MB PSRAM, 32 MB flash), UC8179 7.5" 800x480 ---
+ // Pins CONFIRMED on retail units with a bring-up sketch, then in daily use by the MicroSlate
+diff --git a/libs/hardware/BoardConfig/include/I2cBusLock.h b/libs/hardware/BoardConfig/include/I2cBusLock.h
+index ede90d6d..53663cc6 100644
+--- a/libs/hardware/BoardConfig/include/I2cBusLock.h
++++ b/libs/hardware/BoardConfig/include/I2cBusLock.h
+@@ -9,6 +9,7 @@
+ #if defined(ESP_PLATFORM) && (FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_EEGO_A4)
+ #include <freertos/FreeRTOS.h>
+ #include <freertos/semphr.h>
++#include <freertos/task.h>
+ #endif
+ 
+ namespace freeink {
+@@ -30,18 +31,28 @@ inline SemaphoreHandle_t i2cBusMutex() {
+ 
+ class I2cBusLock {
+  public:
+-  // held_ keeps take and give paired even if the lock is enabled while this guard is alive.
++  // Run the holder at epdiy's feed-task priority so a refresh cannot leave it descheduled mid-transfer;
++  // the base priority is restored after.
+   I2cBusLock() : held_(i2cBusLockEnabled()) {
+-    if (held_) xSemaphoreTakeRecursive(i2cBusMutex(), portMAX_DELAY);
++    if (!held_) return;
++    // Base, not effective, priority: restoring an inherited one would make it permanent.
++    TaskStatus_t status;
++    vTaskGetInfo(nullptr, &status, pdFALSE, eRunning);
++    savedPriority_ = status.uxBasePriority;
++    vTaskPrioritySet(nullptr, configMAX_PRIORITIES - 1);
++    xSemaphoreTakeRecursive(i2cBusMutex(), portMAX_DELAY);
+   }
+   ~I2cBusLock() {
+-    if (held_) xSemaphoreGiveRecursive(i2cBusMutex());
++    if (!held_) return;
++    xSemaphoreGiveRecursive(i2cBusMutex());
++    vTaskPrioritySet(nullptr, savedPriority_);
+   }
+   I2cBusLock(const I2cBusLock&) = delete;
+   I2cBusLock& operator=(const I2cBusLock&) = delete;
+ 
+  private:
+   const bool held_;
++  UBaseType_t savedPriority_ = 0;
+ };
+ #else
+ inline void enableI2cBusLock() {}
 diff --git a/libs/hardware/BoardConfig/include/MetalioAudio.h b/libs/hardware/BoardConfig/include/MetalioAudio.h
 index 3c311e35..37a42e37 100644
 --- a/libs/hardware/BoardConfig/include/MetalioAudio.h
@@ -960,13 +1178,43 @@ index 3c311e35..37a42e37 100644
 +  }
 +}
  } }  // namespace freeink::metalio
+diff --git a/libs/hardware/BoardConfig/include/MetalioEInk4PlusBoard.h b/libs/hardware/BoardConfig/include/MetalioEInk4PlusBoard.h
+index 901352db..c123b1f7 100644
+--- a/libs/hardware/BoardConfig/include/MetalioEInk4PlusBoard.h
++++ b/libs/hardware/BoardConfig/include/MetalioEInk4PlusBoard.h
+@@ -92,6 +92,14 @@ inline bool setOutput(uint8_t pin, bool high) { return setOutputs(1u << pin, hig
+ 
+ inline bool readInputs(uint16_t& value) { return readRegister(0, value); }
+ 
++// millis() from which the touch controller answers after its reset release.
++inline uint32_t& touchSettlesAt() {
++  static uint32_t at = 0;
++  return at;
++}
++
++inline bool touchSettled() { return static_cast<int32_t>(millis() - touchSettlesAt()) >= 0; }
++
+ // Powers the screen rail and the radio rail, releases touch (and 4G modem)
+ // reset and leaves the TPS65185 asleep. The radio rail (P1.4) also feeds the 4G
+ // modem, Bluetooth audio module and amplifier, which nothing here drives, but it
+@@ -141,7 +149,9 @@ inline bool ensureBooted(uint32_t waitMs = 0) {
+     lastFailure = millis();
+     return false;
+   }
+-  delay(300);  // FT6336U needs 300 ms after reset (vendor Trsi)
++  // FT6336U needs 300 ms after reset (vendor Trsi). Only touch needs it, so
++  // startup carries on and the touch driver waits (touchSettled()).
++  touchSettlesAt() = millis() + 300;
+   ready = true;
+   return true;
+ }
 diff --git a/libs/hardware/InputManager/include/InputManager.h b/libs/hardware/InputManager/include/InputManager.h
-index 902a15b4..c014a8bb 100644
+index 5024d470..1eeebb2f 100644
 --- a/libs/hardware/InputManager/include/InputManager.h
 +++ b/libs/hardware/InputManager/include/InputManager.h
 @@ -166,6 +166,12 @@ class InputManager {
-   // movement remains within tap slop. Writes the original touch-down position
-   // and held time.
+   // movement remains within tap slop. Writes the current normalized tap position
+   // and time since touch-down. On Picco the position can change as the finger settles.
    bool isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const;
 +  // For typing: each finger as it lands, also while another one is still down.
 +  // Takes the oldest contact not taken yet and writes where it landed. A contact
@@ -977,7 +1225,19 @@ index 902a15b4..c014a8bb 100644
    // True while a touch is down; writes the CURRENT contact position normalized
    // to 0..1 in the panel's native frame. Unlike #isTouchTapCandidate there is
    // no tap-slop gate — the position follows the moving finger, for drag
-@@ -441,6 +447,24 @@ class InputManager {
+@@ -395,6 +401,11 @@ class InputManager {
+   void pollGt911(unsigned long now);    // GT911 polled read
+   void beginCst816s();
+   void pollCst816s(unsigned long now);
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  // False while the FT6336U is still starting; sets its polling mode once it has.
++  bool startPlusTouch();
++  bool plusTouchModePending = false;
++#endif
+ #if FREEINK_TOUCH_CST816S && (FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS)
+   struct BufferedTouchSample {
+     uint32_t atMs;
+@@ -436,6 +447,24 @@ class InputManager {
    bool plusContactConfirmed = false;
    bool plusSwipeAwaitingLift = false;
    uint8_t plusContactId = 0;
@@ -1003,10 +1263,10 @@ index 902a15b4..c014a8bb 100644
    void beginFt5x06();
    void pollFt5x06(unsigned long now);
 diff --git a/libs/hardware/InputManager/src/InputManager.cpp b/libs/hardware/InputManager/src/InputManager.cpp
-index 4cf2d23f..e6e0c6bc 100644
+index deb4fddc..212234ab 100644
 --- a/libs/hardware/InputManager/src/InputManager.cpp
 +++ b/libs/hardware/InputManager/src/InputManager.cpp
-@@ -418,6 +418,8 @@ void InputManager::discardBufferedTouch() {
+@@ -427,6 +427,8 @@ void InputManager::discardBufferedTouch() {
    bufferedButtonsSettling = false;
  #if FREEINK_DEVICE_METALIO_EINK4_PLUS
    plusSwipeAwaitingLift = false;
@@ -1015,7 +1275,17 @@ index 4cf2d23f..e6e0c6bc 100644
  #endif
    resetMultiTouchGesture();
  #endif
-@@ -1115,6 +1117,20 @@ bool InputManager::isTouchTapCandidate(float& nx, float& ny, unsigned long& held
+@@ -453,6 +455,9 @@ void InputManager::bufferedTouchTask(void* arg) {
+ }
+ 
+ void InputManager::captureTouchSample() {
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  if (BoardConfig::isMetalioEInk4Plus() && !startPlusTouch()) return;
++#endif
+   BufferedTouchSample sample{};
+   sample.generation = touchGeneration.load();
+   sample.ok = ft5x06ReadReg(0x02, sample.data, BoardConfig::isMetalioEInk4Plus() ? 11 : 5);
+@@ -1130,6 +1135,20 @@ bool InputManager::isTouchTapCandidate(float& nx, float& ny, unsigned long& held
  #endif
  }
  
@@ -1036,7 +1306,40 @@ index 4cf2d23f..e6e0c6bc 100644
  bool InputManager::isTouchHeldAt(float& nx, float& ny) const {
  #if FREEINK_CAP_TOUCH
    // Live drag tracking: the latest contact sample (touchUpPoint is refreshed on
-@@ -2067,6 +2083,67 @@ void InputManager::pollCst816s(const unsigned long now) {
+@@ -2052,8 +2071,8 @@ void InputManager::beginCst816s() {
+   if (!Wire.begin(t.sda, t.scl, 400000)) return;
+   Wire.setTimeOut(10);
+ #if FREEINK_DEVICE_METALIO_EINK4_PLUS
+-  // FT6336U polling mode (as the vendor firmware): INT stays low while touched.
+-  if (BoardConfig::isMetalioEInk4Plus()) ft5x06WriteReg(0xA4, 0x00);
++  // The mode write waits for the controller to settle (startPlusTouch()).
++  if (BoardConfig::isMetalioEInk4Plus()) plusTouchModePending = true;
+ #endif
+   cstVirtualButtons = 0;
+   cstInterrupt = false;
+@@ -2064,7 +2083,21 @@ void InputManager::beginCst816s() {
+   touchDataEnabled = true;
+ }
+ 
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++bool InputManager::startPlusTouch() {
++  if (!plusTouchModePending) return true;
++  if (!freeink::metalioplus::touchSettled()) return false;
++  // FT6336U polling mode (as the vendor firmware): INT stays low while touched.
++  ft5x06WriteReg(0xA4, 0x00);
++  plusTouchModePending = false;
++  return true;
++}
++#endif
++
+ void InputManager::pollCst816s(const unsigned long now) {
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  if (BoardConfig::isMetalioEInk4Plus() && !startPlusTouch()) return;
++#endif
+   if (static_cast<int32_t>(now - touchReadAt) < 0) return;
+   touchReadAt = now + TOUCH_SAMPLE_DELAY_MS;
+   cstInterrupt = false;
+@@ -2074,6 +2107,67 @@ void InputManager::pollCst816s(const unsigned long now) {
    processCst816s(now, data, ok);
  }
  
@@ -1104,7 +1407,7 @@ index 4cf2d23f..e6e0c6bc 100644
  void InputManager::processCst816s(const unsigned long now, const uint8_t* data, const bool ok) {
    const auto& t = BoardConfig::ACTIVE.touch;
    const bool active = touchPressed || touchHomeKeyDown || cstVirtualButtons;
-@@ -2098,6 +2175,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2105,6 +2199,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
        if (BoardConfig::isMetalioEInk4Plus()) {
          float sx, sy, ex, ey;
          plusSwipeAwaitingLift = wasSwipe(sx, sy, ex, ey);
@@ -1112,7 +1415,7 @@ index 4cf2d23f..e6e0c6bc 100644
        }
  #endif
      }
-@@ -2107,6 +2185,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2114,6 +2209,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
    if (!(data[0] & 0x0F)) {
  #if FREEINK_DEVICE_METALIO_EINK4_PLUS
      plusSwipeAwaitingLift = false;
@@ -1120,7 +1423,7 @@ index 4cf2d23f..e6e0c6bc 100644
  #endif
      release();
      return;
-@@ -2125,6 +2204,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2132,6 +2228,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
      // A lift, fresh DOWN, or different contact starts normal routing again.
      plusSwipeAwaitingLift = false;
    }

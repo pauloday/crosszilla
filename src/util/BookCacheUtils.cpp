@@ -4,7 +4,6 @@
 #include <FsHelpers.h>
 #include <HalStorage.h>
 #include <Logging.h>
-#include <Xtc.h>
 #include <strings.h>
 
 #include <cstring>
@@ -15,9 +14,6 @@ namespace {
 std::string getBookCachePath(const std::string& path) {
   if (FsHelpers::hasReflowableBookExtension(path)) {
     return Epub::findCachePath(path, "/.crosspoint");
-  }
-  if (FsHelpers::hasXtcExtension(path)) {
-    return Xtc(path, "/.crosspoint").getCachePath();
   }
   return "";
 }

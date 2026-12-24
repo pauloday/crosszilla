@@ -24,7 +24,7 @@ colors were changed after a device test and have to be looked at again.
   instead of 27; images with larger gray areas keep the exact table. Every frame scans all rows of the panel: with a
   scan of only the changed ones, page turns did not show.
   A menu that opens, changes or closes over a page (`GfxRenderer::displayMenu()`) pushes every gray straight to its
-  level and takes 11 phases; only the gray under selected items is exact, and takes 17.
+  level and takes 11 phases; only the gray of selected items and the light sliders is exact, and takes 17.
 - A frame that found the panel without power is drawn again as it was, not as a clear of the whole screen. The processor
   goes back to full speed before the panel's power comes up (`loop()`): a clock change in between can break the power-up.
 - FreeInkUI controls get this from `UiAppHost`. Everything else registers its rect with `inputfeedback::target()` while
@@ -33,11 +33,12 @@ colors were changed after a device test and have to be looked at again.
   keep their own faster path. Tracks that follow the finger (scrubbing, sliders, maps) are left out, and so
   is the page beside a menu, where a tap closes the menu (`UiAppHost::quietAction`).
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
-  (`kaftCell()`) without lines between them. So are the bars of tabs at the bottom of the library, audio, wiki
-  and player screens and in the book details. A cell that is on or selected is light gray
-  (`KaftShade::SELECTED`, level 3), as is the chosen option of a picker. The first cell of the strip holds the battery
+  (`themeCell()`) without lines between them. So are the bars of tabs at the bottom of the library, audio, wiki
+  and player screens and in the book details. A cell that is on or selected has a light gray
+  outline, 3 design px wide (`Shade::SELECTED`, level 3), as has the chosen option of a picker. The sliders
+  (light, font size, margins) are filled with the same gray. The first cell of the strip holds the battery
   and the wrench.
-- The icon strip and the light sliders share their columns (`kaftColumns()`): 8, of which the battery and wrench take
+- The icon strip and the light sliders share their columns (`themeColumns()`): 8, of which the battery and wrench take
   two and every other icon, minus, plus and toggle one. A landscape screen has 12, four of them for the title.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the light sliders, the page, its
   tiles, and title and progress. The Wi-Fi and invert tiles are on the main settings screen. The text settings sheets,

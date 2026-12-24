@@ -151,10 +151,6 @@ bool beginOwned() {
     return false;
   }
 
-#ifdef BLE_PAGE_TURNER_PROBE
-  // What the stack comes up in: the reader released its layout parser before this (yieldForRadio).
-  say(false, "HID begin heap free=%zu largest=%zu\n", heap.freeBytes, heap.largestBlock);
-#endif
   // One attempt. Callers decide when a later one is allowed; there is no retry loop here.
   if (attemptCancelled.load(std::memory_order_acquire) || host->fileTransferActive() || !port::begin()) {
     heapTracker.inconclusive();
@@ -181,9 +177,6 @@ bool beginOwned() {
     port::end(0);
     return false;
   }
-#ifdef BLE_PAGE_TURNER_PROBE
-  say(false, "HID begin kept free=%zu largest=%zu\n", after.freeBytes, after.largestBlock);
-#endif
   heapTracker.radioUp();
   return true;
 }
@@ -357,37 +350,6 @@ bool stopForIdle() {
 }
 
 bool heapRestartWanted() { return heapTracker.wanted.load(std::memory_order_acquire); }
-
-#ifdef BLETURNER_TESTING
-void resetForTests() {
-  host = &kNoHost;
-  config = &noConfig;
-  noConfig = Config{};
-  attemptInFlight.store(false);
-  attemptCancelled.store(false);
-  buildWaiting.store(false);
-  readerStartDeferred.store(false);
-  radioIdleStopped.store(false);
-  rearmRequested.store(false);
-  heldForBuild.store(false);
-  connectRequested = false;
-  startRefusal.store(Why::Ok);
-  startFromHome.store(false);
-  heapTracker.fragmentedInRow = 0;
-  heapTracker.wanted.store(false);
-  visit = Visit{};
-  lastCleanupMs = 0;
-  idleSinceMs = 0;
-  idleClockRunning = false;
-  idleAdvertisements = 0;
-  router = Router();
-  lastScene = Scene{};
-  pairing = Pairing{};
-  linkNoteNow.store(LinkNote::None);
-  noteRadioUp = false;
-  noteRadioUpSinceMs = 0;
-}
-#endif
 
 }  // namespace detail
 
@@ -712,19 +674,5 @@ bool pollEvent(Event& event) {
   event = Event{raw.code(), raw.pressed, raw.atMs, raw.wasRest};
   return true;
 }
-
-#ifdef BLE_PAGE_TURNER_PROBE
-void injectFrame(const uint8_t* frame, const size_t len) {
-  if (!port::connected()) {
-    router.table = defaultTableFor("Free3");
-    router.chosen = true;
-  }
-  if (len > 0) port::inject(frame, len);
-}
-unsigned rawOverflows() { return port::rawOverflows(); }
-#endif
-#ifdef BLE_PAGE_TURNER_STACK_PROBE
-uint32_t startStackLeft() { return port::startStackLeft(); }
-#endif
 
 }  // namespace bleturner

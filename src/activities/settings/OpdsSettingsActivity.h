@@ -29,7 +29,6 @@ class OpdsSettingsActivity final : public UiListActivity {
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   const char* headerTitle() const override;
-  void drawFooter() override;
 
   int getMenuItemCount() const;
   void handleSelection(int selected);

@@ -72,9 +72,8 @@ void UsbDriveActivity::loop() {
     hostSuspendPending = false;
   }
 
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // The Plus's USB core has no cable sensing and may stay mounted, unsuspended, after an unplug.
-  // Its charger does sense the cable. Other boards may infer it from charging, which stops at 100%.
+  // Its charger does sense the cable.
   if (state == State::Connected && !gpio.isUsbConnected()) {
     if (!cableOutPending) {
       cableOutPending = true;
@@ -87,7 +86,6 @@ void UsbDriveActivity::loop() {
   } else {
     cableOutPending = false;
   }
-#endif
 
   if (state == State::WaitingForHost && millis() - hostWaitStartedAt >= HOST_WAIT_TIMEOUT_MS) {
     LOG_INF("USB", "USB Drive host wait timed out");
@@ -143,20 +141,12 @@ void UsbDriveActivity::loop() {
 void UsbDriveActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const int pageWidth = renderer.getScreenWidth();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_USB_DRIVE));
 
-  if (UITheme::getInstance().isKaft()) {
-    drawKaftMessage();
-  } else {
-    renderUi();
-  }
+  drawMessage();
 
-  if (state == State::WaitingForHost || startFailed) {
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  }
   // The connected message replaces the waiting one in the same place, and a fast refresh left the
   // old anti-aliased text half drawn under it (Metalio Plus): that one change gets a full refresh.
   // A half refresh did not finish while the host held the drive.
@@ -166,7 +156,7 @@ void UsbDriveActivity::render(RenderLock&&) {
 
 // Figma "USB drive" (509:39182, 509:39270, 509:39413): the message layout under the header, with
 // the USB icon, or the error icon when the drive failed.
-void UsbDriveActivity::drawKaftMessage() const {
+void UsbDriveActivity::drawMessage() const {
   MessageIcon icon = MessageIcon::Usb;
   const char* title = nullptr;
   const char* lead = nullptr;
@@ -230,10 +220,10 @@ void UsbDriveActivity::buildDriveScreen(UiScreen& screen) const {
     }
   }
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(fui::Insets{
-      static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), static_cast<int16_t>(metrics.contentSidePadding),
-      static_cast<int16_t>(metrics.buttonHintsHeight), static_cast<int16_t>(metrics.contentSidePadding)});
+  const auto& metrics = UITheme::getMetrics();
+  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight),
+                                                static_cast<int16_t>(metrics.contentSidePadding), 0,
+                                                static_cast<int16_t>(metrics.contentSidePadding)});
 
   auto messageStyle = screen.theme().smallText;
   messageStyle.align = fui::TextAlign::Center;

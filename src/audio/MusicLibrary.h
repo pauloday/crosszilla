@@ -8,10 +8,9 @@
 #include <string>
 #include <vector>
 
-#include "AudioConfig.h"
 #include "HalAudioFile.h"
 
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
 #include <esp_heap_caps.h>
 
 #include <cstdlib>
@@ -75,7 +74,7 @@ class MusicLibrary {
 
  private:
   MusicLibrary() = default;
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
   // 4b: the list of files found on the card lives in PSRAM while it exists (each time the Music app opens, about a
   // quarter of a second). Until 4b every path was a string from the internal heap: 26 KB for 267 songs, which next
   // to streaming earbuds took internal RAM down to 480 bytes free (the 4a hardware run). Nothing reads the list
@@ -118,7 +117,7 @@ class MusicLibrary {
   IndexFile file_;
   IndexReader reader_;
   bool open_ = false;
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
   std::vector<Found, PsramFirst<Found>> found_;
 #else
   std::vector<Found> found_;

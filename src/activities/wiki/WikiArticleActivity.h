@@ -11,7 +11,7 @@
 #include "activities/Activity.h"
 #include "components/ContentMenu.h"
 #include "components/OptionPopup.h"
-#include "components/themes/kaft/KaftTheme.h"
+#include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
 
 // One wiki article, in pages like a book's. A tap on a link opens that article, and Back returns to the place it was
@@ -61,7 +61,7 @@ class WikiArticleActivity final : public Activity {
   void showLinks();
   bool handleTap();
   // The title, and the page as it is known so far.
-  KaftTitleFoot foot() const;
+  TitleFoot foot() const;
   int percent() const;
   // The last heading up to the page on screen, -1 before the first.
   int currentHeading() const;

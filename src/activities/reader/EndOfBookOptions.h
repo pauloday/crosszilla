@@ -5,12 +5,12 @@
 #include <vector>
 
 #include "components/UiAppHost.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 class GfxRenderer;
 class MappedInputManager;
 
-// Shared End-of-Book next-book menu for the EPUB and XTC readers. Collects up to
+// Shared End-of-Book next-book menu for the reader. Collects up to
 // MAX_SUGGESTIONS sibling books once per reader session, handles the menu input, and
 // draws the end screen. With no suggestions the end screen keeps its historical
 // plain-title look and behavior.
@@ -43,13 +43,12 @@ class EndOfBookOptions : private UiAppHost {
   void render(GfxRenderer& renderer, const MappedInputManager& input);
 
  private:
-  // The UiAppHost base hosts the suggestion list (themed rows, touch routing);
-  // the title and button hints stay on the legacy UITheme calls.
+  // The UiAppHost base hosts the suggestion list (themed rows, touch routing).
   static void listScreen(UiScreen& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiScreen& screen);
-  // Kaft: the designed screen (see EndOfBookOptions.cpp).
-  void renderKaft(GfxRenderer& r);
+  // The designed screen (see EndOfBookOptions.cpp).
+  void renderDesigned(GfxRenderer& r);
 
   GfxRenderer& renderer;
   std::string folder;
@@ -69,9 +68,9 @@ class EndOfBookOptions : private UiAppHost {
   std::string rowLabels[MAX_ROWS];
   freeink::ui::ListItem rowItems[MAX_ROWS]{};
   size_t rowCount = 0;
-  // Kaft: tap rects of the covers (0..n-1) and the Home button (n); written by the render task.
-  Rect kaftHits[MAX_ROWS];
-  size_t kaftHitCount = 0;
+  // Tap rects of the covers (0..n-1) and the Home button (n); written by the render task.
+  Rect tapRects[MAX_ROWS];
+  size_t tapRectCount = 0;
   void buildRowItems();
 
   // Row index dispatched by onRowEvent during the current route() call; -1 otherwise.

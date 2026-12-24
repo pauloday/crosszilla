@@ -61,10 +61,10 @@ bool startsWithCapital(const std::string_view text) {
 // Words that are part of many names and say nothing alone.
 bool isCommonWord(const std::string_view word) {
   static constexpr std::string_view WORDS[] = {
-      " a ",    " an ",   " and ",  " captain ", " count ", " doctor ",  " dr ",     " duke ",      " father ",
-      " in ",   " king ", " lady ", " lord ",    " madam ", " master ",  " miss ",   " mother ",    " mr ",
-      " mrs ",  " ms ",   " new ",  " of ",      " old ",   " prince ",  " queen ",  " princess ",  " professor ",
-      " saint ", " sir ", " st ",   " the ",     " uncle ", " aunt ",    " young ",  " great "};
+      " a ",     " an ",   " and ",  " captain ", " count ", " doctor ", " dr ",    " duke ",     " father ",
+      " in ",    " king ", " lady ", " lord ",    " madam ", " master ", " miss ",  " mother ",   " mr ",
+      " mrs ",   " ms ",   " new ",  " of ",      " old ",   " prince ", " queen ", " princess ", " professor ",
+      " saint ", " sir ",  " st ",   " the ",     " uncle ", " aunt ",   " young ", " great "};
   return std::find(std::begin(WORDS), std::end(WORDS), word) != std::end(WORDS);
 }
 
@@ -522,8 +522,8 @@ std::string_view XRayBook::name(const uint16_t index, const Position& at) const 
   return shown;
 }
 
-std::string_view XRayBook::latest(const Entry& entry, std::string_view State::* field,
-                                  const std::string_view otherwise, const Position& at) const {
+std::string_view XRayBook::latest(const Entry& entry, std::string_view State::* field, const std::string_view otherwise,
+                                  const Position& at) const {
   const State* best = nullptr;
   for (uint32_t i = 0; i < entry.states.count; ++i) {
     const State& state = states_[entry.states.first + i];

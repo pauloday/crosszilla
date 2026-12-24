@@ -134,7 +134,7 @@ inline LeBudWord leBudWord(const LeLinkStatus& st, const int lane) {
 
 // 6q: a bud the link looked for and never saw (its case shut, switched off, out of range), told from one it saw and
 // then failed with (refused the pairing, the connection did not complete...): the link's own field (round 13; it
-// sets it where the per-bud scan ends without a candidate, src/leaudio/manager.cpp). A reconnect that gave up
+// sets it where the per-bud scan ends without a candidate). A reconnect that gave up
 // (LeReconnect::GaveUp) is "not found" too (leBudWord: NotFound).
 inline bool leBudNotSeen(const LeBudStatus& b) { return b.state == LeBudState::Failed && b.notSeen; }
 

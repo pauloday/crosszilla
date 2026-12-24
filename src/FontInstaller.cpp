@@ -85,30 +85,6 @@ bool FontInstaller::ensureFamilyDir(const char* familyName) {
   return true;
 }
 
-bool FontInstaller::validateCpfontFile(const char* path) {
-  HalFile file;
-  if (!Storage.openFileForRead("FONT", path, file)) {
-    LOG_ERR("FONT", "Cannot open for validation: %s", path);
-    return false;
-  }
-
-  uint8_t magic[CPFONT_MAGIC_LEN];
-  size_t bytesRead = file.read(magic, CPFONT_MAGIC_LEN);
-  file.close();
-
-  if (bytesRead < CPFONT_MAGIC_LEN) {
-    LOG_ERR("FONT", "File too small: %s (%zu bytes)", path, bytesRead);
-    return false;
-  }
-
-  if (memcmp(magic, "CPFONT\0\0", CPFONT_MAGIC_LEN) != 0) {
-    LOG_ERR("FONT", "Bad magic in: %s", path);
-    return false;
-  }
-
-  return true;
-}
-
 void FontInstaller::buildFontPath(const char* family, const char* filename, char* outBuf, size_t outBufSize) {
   // Use the same root selection as ensureFamilyDir: existing install dir wins,
   // otherwise the default-write root.
@@ -153,6 +129,3 @@ FontInstaller::Error FontInstaller::deleteFamily(const char* familyName) {
   return Error::OK;
 }
 
-bool FontInstaller::isFamilyInstalled(const char* familyName) const {
-  return registry_.findFamily(familyName) != nullptr;
-}

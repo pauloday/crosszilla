@@ -1347,33 +1347,13 @@ std::string chapterList(const Book& book) {
   return out;
 }
 
-uint64_t ownedKey(const char* title, const char* author) {
-  std::string t = ::library::fold(title ? title : "");
-  for (const char* a : {"the ", "a ", "an "}) {
-    if (t.compare(0, strlen(a), a) == 0 && t.size() > strlen(a)) {
-      t.erase(0, strlen(a));
-      break;
-    }
-  }
-  // Punctuation folds to spaces: none of them count.
-  std::string compact;
-  for (const char c : t) {
-    if (c != ' ' && c != '\'') compact += c;
-  }
-  if (compact.empty()) return 0;
-  const std::string a = ::library::authorKey(author ? author : "");
-  return (static_cast<uint64_t>(fnv(compact.data(), compact.size())) << 32) | fnv(a.data(), a.size());
-}
-
 // ---- Built-in lists -----------------------------------------------------------------------------------------------
 
-int genreCount() { return kGenreCount; }
 const char* genreName(const int i) { return i >= 0 && i < kGenreCount ? kGenres[i].name : ""; }
 const char* genreShown(const int i) {
   const char* n = genreName(i);
   return n[0] == '*' ? n + 1 : n;
 }
-int genreParent(const int i) { return i >= 0 && i < kGenreCount ? kGenres[i].parent : -1; }
 
 namespace {
 

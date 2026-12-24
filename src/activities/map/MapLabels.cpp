@@ -210,8 +210,7 @@ struct FittedLabel {
   int width_() const { return lines > 1 && width[1] > width[0] ? width[1] : width[0]; }
 };
 
-// U+2026, which the built-in faces carry (lib/EpdFont/builtinFonts, interval
-// table entry 0x2026) -- so this cannot silently draw a missing glyph box.
+// U+2026
 constexpr char kEllipsis[] = "\xE2\x80\xA6";
 
 bool measureInto(IMapCanvas& canvas, FittedLabel& fitted, const int index, const int sizePx, const bool bold) {
@@ -865,11 +864,11 @@ void MapLabels::drawRoadLabels(IMapCanvas& canvas, MapLabelScratch& scratch, con
     }
 
     // **And out from under the screen furniture.** The scale bar, the compass,
-    // the button hints and the header are drawn AFTER the map, so nothing of
+    // the header are drawn AFTER the map, so nothing of
     // them is on the canvas for the occupancy grid to have caught -- they
     // register their rectangles instead (MapChrome.h) and the canvas answers
     // for them here. The place placer already asks; this pass did not, and the
-    // first X4 Pro frame had a street name half eaten by the scale bar. Same
+    // first frame on the panel had a street name half eaten by the scale bar. Same
     // clash T-296 fixed for place names.
     //
     // The host preview cannot catch this: it has no screen furniture at all, so

@@ -10,7 +10,7 @@
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
 #include "activities/RenderLock.h"
-#include "components/KaftShade.h"
+#include "components/theme/Shade.h"
 
 namespace inputfeedback {
 namespace {
@@ -46,13 +46,11 @@ bool contains(const Rect& r, const int x, const int y) {
 void fillTone(const GfxRenderer& renderer, const int x, const int y, const int width, const int height,
               const int level) {
   if (width <= 0 || height <= 0) return;
-#if CROSSPOINT_GRAY_UI
   if (renderer.isGrayFrame()) {
     renderer.fillRect(x, y, width, height, true);
     renderer.tintGray(x, y, width, height, level);
     return;
   }
-#endif
   renderer.fillRectDither(x, y, width, height, level >= 8 ? Color::DarkGray : Color::LightGray);
 }
 
@@ -83,14 +81,10 @@ void putBack(const GfxRenderer& renderer) {
   if (saved.page == renderer.inkResetCount() && saved.orientation == renderer.getOrientation() &&
       saved.inverted == display.isInverted()) {
     const Rect& r = saved.rect;
-#if CROSSPOINT_GRAY_UI
     // Outside a gray frame the copy would drop the gray levels of the whole page.
     const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.beginGrayFrame();
-#endif
     renderer.copyBufferToRegion(r.x, r.y, r.width, r.height, saved.pixels.get(), saved.bytes);
-#if CROSSPOINT_GRAY_UI
     if (ownGrayFrame) renderer.endGrayFrame();
-#endif
   }
   saved.pixels.reset();
 }
@@ -109,22 +103,20 @@ void tint(const GfxRenderer& renderer, const Rect& rect) {
   const auto clip = renderer.getClipRect();
   renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
   savePage(renderer, rect);
-#if CROSSPOINT_GRAY_UI
   if (renderer.isGrayFrame()) {
     const bool dark = isDark(renderer, rect);
     uint8_t lut[16];
     for (int level = 0; level < 16; ++level) {
       // A black control takes the same gray counted from black, against which its white icon stands out.
       if (dark) {
-        lut[level] = static_cast<uint8_t>(std::min(level, KaftShade::INK - KaftShade::INTERACTION_PRESS));
+        lut[level] = static_cast<uint8_t>(std::min(level, Shade::INK - Shade::INTERACTION_PRESS));
       } else {  // gray text would vanish into the press gray
-        lut[level] = static_cast<uint8_t>(level >= KaftShade::SECONDARY ? KaftShade::INK
-                                                                       : std::max(level, KaftShade::INTERACTION_PRESS));
+        lut[level] =
+            static_cast<uint8_t>(level >= Shade::SECONDARY ? Shade::INK : std::max(level, Shade::INTERACTION_PRESS));
       }
     }
     renderer.remapGray(rect.x, rect.y, rect.width, rect.height, lut);
   } else
-#endif
   {
     renderer.fillRectDither(rect.x, rect.y, rect.width, rect.height, Color::LightGray,
                             GfxRenderer::DitherMode::PreserveInk);
@@ -143,9 +135,7 @@ Token show(const GfxRenderer& renderer, const Rect& rect) {
   shownRenderer = &renderer;
   shownRect = rect;
   const Token token = state.begin();
-#if CROSSPOINT_GRAY_UI
   const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.beginGrayFrame();
-#endif
   Rect changed = rect;
   if (saved.pixels) {  // a press that this one replaces
     const Rect& old = saved.rect;
@@ -161,9 +151,7 @@ Token show(const GfxRenderer& renderer, const Rect& rect) {
     putBack(renderer);
     state.drawn();
   }
-#if CROSSPOINT_GRAY_UI
   if (ownGrayFrame) renderer.endGrayFrame();
-#endif
   return token;
 }
 

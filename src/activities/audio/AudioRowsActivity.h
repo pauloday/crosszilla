@@ -5,11 +5,8 @@
 
 #include "AudioArt.h"
 #include "activities/UiListActivity.h"
-#include "audio/AudioConfig.h"
 #include "audio/AudioPlayer.h"
 #include "components/OptionPopup.h"
-
-#if CROSSFADE_AUDIO
 
 // Base of the audio lists (the audio home and what it opens): themed rows with square pictures, read from the library
 // only for the part of the list on screen, and the now-playing bar at the foot while something is loaded in the player.
@@ -36,7 +33,7 @@ class AudioRowsActivity : public UiListActivity {
     bool picture = false;  // a picture in place of the icon: `cover`, or a plate when it has none
     audio::CoverRef cover;
     // Set by the base.
-    BaseTheme::ListRowSpec::Cover coverState = BaseTheme::ListRowSpec::Cover::None;
+    Theme::ListRowSpec::Cover coverState = Theme::ListRowSpec::Cover::None;
     char coverPath[128] = {};
   };
 
@@ -65,7 +62,7 @@ class AudioRowsActivity : public UiListActivity {
   UIIcon rowIcon(int index) const override;
   UIIcon rowTrailingIcon(int index) const override;
   bool rowMuted(int index) const override;
-  BaseTheme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
+  Theme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
   bool squareCovers() const override { return true; }
   uint8_t rowSubtitleLines() const override { return 1; }
   void drawFooter() override;
@@ -92,4 +89,3 @@ class AudioRowsActivity : public UiListActivity {
   Rect barButton_;
 };
 
-#endif

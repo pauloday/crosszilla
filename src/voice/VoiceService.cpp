@@ -1,7 +1,5 @@
 #include "VoiceService.h"
 
-#if CROSSPOINT_VOICE_NOTES
-
 #include "NoteRecorder.h"
 #include "Transcriber.h"
 #include "util/BackgroundService.h"
@@ -30,4 +28,3 @@ void releaseCard() {
 
 }  // namespace voice
 
-#endif  // CROSSPOINT_VOICE_NOTES

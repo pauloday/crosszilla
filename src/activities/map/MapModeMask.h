@@ -72,11 +72,3 @@ struct MapModeMasks {
   }
 };
 
-// Resolves one of the tile format's class names ("motorway", "living_street")
-// to its class_id. Reserved slots are nullptr in kMapClassNames and so can
-// never be resolved by name -- an unknown name is a false return, never a
-// silently wrong bit.
-bool mapClassIdFromName(std::string_view name, uint8_t& outId);
-
-// mapstyle.json's `modes` keys. Returns false for anything else.
-bool mapRideModeFromName(std::string_view name, MapRideMode& outMode);

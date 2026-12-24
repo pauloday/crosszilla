@@ -11,10 +11,10 @@
 #include "MappedInputManager.h"
 #include "UiFontIds.h"
 #include "components/InputFeedback.h"
-#include "components/KaftShade.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
-#include "components/icons/kaftIcons.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/Shade.h"
 #include "fontIds.h"
 #include "util/ScreenInsets.h"
 
@@ -132,9 +132,7 @@ bool contains(const Rect& r, const int x, const int y) {
 void drawSecondary(const GfxRenderer& r, const int font, const int x, const int y, const char* text,
                    const EpdFontFamily::Style style) {
   r.drawText(font, x, y, text, true, style);
-#if CROSSPOINT_GRAY_UI
-  if (r.isGrayFrame()) r.tintGray(x, y, r.getTextWidth(font, text, style), r.getLineHeight(font), KaftShade::SECONDARY);
-#endif
+  if (r.isGrayFrame()) r.tintGray(x, y, r.getTextWidth(font, text, style), r.getLineHeight(font), Shade::SECONDARY);
 }
 
 void drawCentred(const GfxRenderer& r, const int font, const Rect& slot, const char* text, const bool secondary,
@@ -210,7 +208,7 @@ void ScreenOffsetActivity::render(RenderLock&&) {
   const Layout l = layoutFor(renderer);
   const int icon = D(renderer, ICON);
   for (const Button& b : l.buttons) {
-    drawMaskArt(renderer, iconFor(b.arrow), KAFT_ICON_SRC, b.box.x + (b.box.width - icon) / 2,
+    drawMaskArt(renderer, iconFor(b.arrow), UI_ICON_SRC, b.box.x + (b.box.width - icon) / 2,
                 b.box.y + (b.box.height - icon) / 2, icon, true);
     inputfeedback::target(renderer, b.box);
   }

@@ -5,8 +5,6 @@
 #include "AudioRowsActivity.h"
 #include "audio/MusicLibrary.h"
 
-#if CROSSFADE_AUDIO
-
 // A list opened from the audio home or the player: an artist's albums, an album's songs, a book's chapters, a show's
 // episodes. Header with a back arrow, rows, the now-playing bar.
 class AudioListActivity final : public AudioRowsActivity {
@@ -66,4 +64,3 @@ class AudioListActivity final : public AudioRowsActivity {
   audio::BookMeta book_;
 };
 
-#endif

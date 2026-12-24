@@ -2,12 +2,9 @@
 
 #include "AudioArt.h"
 #include "activities/Activity.h"
-#include "audio/AudioConfig.h"
 #include "audio/AudioPlayer.h"
 #include "components/OptionPopup.h"
 #include "util/KeyRepeat.h"
-
-#if CROSSFADE_AUDIO
 
 // What plays: the picture, titles, where it is, the transport buttons, the volume and, on the segmented control at the
 // foot, the choices that fit it (shuffle and repeat, or speed), the sleep timer, what comes next and the output.
@@ -57,4 +54,3 @@ class AudioPlayerActivity final : public Activity {
   Hits hits_;
 };
 
-#endif

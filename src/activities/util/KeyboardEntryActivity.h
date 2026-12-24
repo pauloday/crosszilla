@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "activities/Activity.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
 
 enum class InputType { Text, Password, Url };
@@ -83,7 +83,7 @@ class KeyboardEntryActivity : public Activity {
   int selRow = 0;
   int selCol = 0;
 
-  // Long-press variant row for Kaft English letters, drawn above the panel.
+  // Long-press variant row for English letters, drawn above the panel.
   // Eight keys at most (the longest set); the text buffer holds one UTF-8
   // character each, so the row adds about 250 bytes and no heap.
   static constexpr uint8_t ACCENT_MAX = 8;
@@ -167,7 +167,7 @@ class KeyboardEntryActivity : public Activity {
   };
   FrameBase shownBase;
   FrameBase currentBase() const;
-  void labelKeys(BaseTheme::KeyboardDrawSpec& spec) const;
+  void labelKeys(Theme::KeyboardDrawSpec& spec) const;
 
   // The key typed by the finger that is on the screen: it acted when it landed, so its lift does nothing
   // and a hold turns it into the long press.
@@ -245,37 +245,35 @@ class KeyboardEntryActivity : public Activity {
   void clampSelection();
   void moveSelectionRow(int delta);
   void moveSelectionCol(int delta);
-  // Grid walk in reading order, for boards with no Left/Right keys.
-  void moveSelectionLinear(int delta);
   bool syncSelectionToValue(int16_t value);
   // Handles one key activation (by stable key id). Returns true when the
   // screen needs a repaint; OK/cancel finish the activity instead.
   bool activateValue(int16_t value, bool longPress);
   bool clearAllOrAltOnSelected();
 
-  // Kaft's field has a clear button (Figma "Rename"): shown while there is text, not for passwords.
+  // The field has a clear button (Figma "Rename"): shown while there is text, not for passwords.
   bool showsClearButton() const;
   freeink::ui::Rect clearButtonRect() const;
-  // Kaft's one-line field (Figma "Rename file"): geometry shared by drawing and hit testing.
-  struct KaftField {
+  // The one-line field (Figma "Rename file"): geometry shared by drawing and hit testing.
+  struct FieldLayout {
     freeink::ui::Rect box;
     freeink::ui::Rect clear;
     int textLeft = 0;
     int textRight = 0;
     int toggleWidth = 0;
   };
-  struct KaftView {
+  struct FieldView {
     int start = 0;
     int end = 0;
     int width = 0;
     bool rtl = false;
   };
-  KaftField kaftField() const;
-  KaftView kaftView(std::string& s, const KaftField& g) const;
-  bool kaftCursorFromPoint(int x, int y, size_t& position) const;
-  void drawKaftField(std::string& displayText);
-  // True when Kaft draws the English tables of this activity (see currentLayout()).
-  bool usesKaftEnglish() const;
+  FieldLayout fieldLayout() const;
+  FieldView fieldView(std::string& s, const FieldLayout& g) const;
+  bool fieldCursorFromPoint(int x, int y, size_t& position) const;
+  void drawField(std::string& displayText);
+  // True when the panel draws the English tables of this activity (see currentLayout()).
+  bool usesDesignedEnglish() const;
   int keysHeightFor(int rows, bool hasTouch) const;
   // Opens the variant row for a letter. False when the key has no variants.
   bool openAccent(int16_t value);

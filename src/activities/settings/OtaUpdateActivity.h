@@ -1,43 +1,45 @@
 #pragma once
 
+#include <string>
+
 #include "activities/Activity.h"
-#include "components/themes/BaseTheme.h"
+#include "network/CardSync.h"
 #include "network/OtaUpdater.h"
 
+// Tools > Check for updates. One tap does all of it: the files of the library's git repository that changed
+// (CardSync), then the firmware, from the library's own firmware.bin if a new one came with it, else from the
+// project's newest release. New firmware restarts the reader.
 class OtaUpdateActivity : public Activity {
-  enum State {
-    WIFI_SELECTION,
-    CHECKING_FOR_UPDATE,
-    WAITING_CONFIRMATION,
-    UPDATE_IN_PROGRESS,
-    NO_UPDATE,
-    FAILED,
-    FINISHED,
-    SHUTTING_DOWN
-  };
+  enum class State { WifiSelection, Running, Installing, Ended };
 
-  // Can't initialize this to 0 or the first render doesn't happen
-  static constexpr unsigned int UNINITIALIZED_PERCENTAGE = 111;
-
-  State state = WIFI_SELECTION;
-  unsigned int lastUpdaterPercentage = UNINITIALIZED_PERCENTAGE;
+  State state = State::WifiSelection;
   OtaUpdater updater;
-  // Optional detail line shown under the generic "Update failed" heading.
-  // Points into the i18n string table (flash-resident, so no lifetime concern);
-  // nullptr means no extra detail.
-  const char* failedDetail = nullptr;
-  // Update button drawn in WAITING_CONFIRMATION, kept for tap hit-testing.
+  bool cancelled = false;
+  uint32_t polledAt = 0;
+  uint32_t shownAt = 0;
 
-  void onWifiSelectionComplete(bool success);
-  void runUpdateInstall();
+  // What render() draws. percent -1: no bar.
+  std::string title;
+  std::string body;
+  int percent = -1;
+
+  void runUpdate();
+  CardSync::Result syncLibrary(bool& firmwareChanged, size_t& changed);
+  // Both restart the reader when they succeed; otherwise the reason is in `error`.
+  void installFromCard(std::string& error);
+  void installRelease(std::string& error);
+  void show(State newState, std::string newTitle, std::string newBody, int newPercent = -1);
+  void showPercent(int newPercent, std::string newBody);
+  bool pollCancel();
+  void restart();
 
  public:
   explicit OtaUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("OtaUpdate", renderer, mappedInput), updater() {}
+      : Activity("OtaUpdate", renderer, mappedInput) {}
   void onEnter() override;
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool preventAutoSleep() override { return state == CHECKING_FOR_UPDATE || state == UPDATE_IN_PROGRESS; }
+  bool preventAutoSleep() override { return state == State::Running || state == State::Installing; }
   bool skipLoopDelay() override { return true; }  // Prevent power-saving mode
 };

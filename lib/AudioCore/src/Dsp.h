@@ -71,7 +71,7 @@ class RingBuffer {
   std::atomic<uint32_t> tail_{0};  // reader position in [0, 2*cap)
 };
 
-// Decoder -> TimeStretch -> Resampler -> mono->stereo -> gain ramp, int16 stereo at outRate.
+// Decoder -> TimeStretch -> Resampler -> mono->stereo, int16 stereo at outRate.
 class Pipeline {
  public:
   Pipeline() = default;
@@ -82,16 +82,11 @@ class Pipeline {
   void setSpeed(float s);                   // 0.5..3.0
   float speed() const { return speed_; }
   int pull(int16_t* outStereo, int maxFrames);  // 0 = source ended and everything drained
-  void fadeIn(uint32_t ms);
-  void fadeOut(uint32_t ms);
-  void setSilent(bool silent);  // jump to gain 0 / unity
-  bool silent() const { return gain_ == 0 && target_ == 0; }
   uint32_t sourcePositionMs() const;
   bool seekMs(uint32_t ms);
 
  private:
   bool refill();
-  void startRamp(int32_t target, uint32_t ms);
 
   Decoder* dec_ = nullptr;
   uint32_t inRate_ = 0, outRate_ = 0;
@@ -108,8 +103,6 @@ class Pipeline {
   int outCap_ = 0, outLen_ = 0, outPos_ = 0;
   TimeStretch ts_;
   Resampler rs_;
-  // gain in Q23 (unity = 32768 << 8)
-  int32_t gain_ = 32768 << 8, target_ = 32768 << 8, step_ = 0;
   int errorRun_ = 0;
 };
 

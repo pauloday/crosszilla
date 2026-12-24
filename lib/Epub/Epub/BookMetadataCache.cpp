@@ -269,7 +269,7 @@ bool BookMetadataCache::buildBookBin(const std::string& epubPath, const BookMeta
     }
     // NOTE: We intentionally skip calling loadAllFileStatSlims() here.
     // For large EPUBs (2000+ chapters), pre-loading all ZIP central directory entries
-    // into memory causes OOM crashes on ESP32-C3's limited ~380KB RAM.
+    // into memory can run the device out of memory.
     // Instead, for large books we use a batch lookup that scans the ZIP central
     // directory once per chunk and matches against spine targets using hash comparison.
     // This is O(n*log(m)) instead of O(n*m) while avoiding memory exhaustion.

@@ -1,13 +1,10 @@
 #pragma once
 
 #include "AudioRowsActivity.h"
-#include "audio/AudioConfig.h"
 #include "audio/AudioOutput.h"
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
 #include "audio/LeAudioLink.h"
 #endif
-
-#if CROSSFADE_AUDIO
 
 // Audio settings: where the sound goes (USB-C or Bluetooth), how loud it starts, and the Bluetooth headphones.
 class AudioSettingsActivity final : public AudioRowsActivity {
@@ -39,7 +36,7 @@ class AudioSettingsActivity final : public AudioRowsActivity {
   uint32_t drawnAt_ = 0;
 };
 
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
 // Bluetooth headphones and speakers: those known, and those nearby in pairing mode.
 class AudioDevicesActivity final : public AudioRowsActivity {
  public:
@@ -70,4 +67,3 @@ class AudioDevicesActivity final : public AudioRowsActivity {
 };
 #endif
 
-#endif

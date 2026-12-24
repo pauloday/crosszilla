@@ -4,10 +4,9 @@
 #include <cstdint>
 
 // Flash a firmware image from an SD-card path into the next OTA app
-// partition, then switch otadata so the X3/X4 stock bootloader picks it up
+// partition, then switch otadata so the bootloader picks it up
 // on next boot. Mirrors the web flasher: raw esp_partition_erase_range +
-// esp_partition_write + ota_boot::switchTo (no Arduino Update class, no
-// esp_image_verify — those reject our patched image on X4 silicon).
+// esp_partition_write + ota_boot::switchTo (no Arduino Update class).
 //
 // Both the SD update activity and the OTA path land here. OTA first
 // downloads the firmware to an SD-card cache file, then calls this.
@@ -63,6 +62,9 @@ Result flashFromSdPath(const char* sdPath, ProgressCb onProgress, void* ctx, boo
 Result validateImageFile(const char* sdPath, size_t partitionSize);
 
 const char* resultName(Result r);
+
+// Whether the image at `sdPath` is the build that runs now (the same ELF hash in its app description).
+bool isRunningImage(const char* sdPath);
 
 // Returns the chip_id (esp_image_header_t offset 12) of the currently-running
 // image, or 0xFFFF if it cannot be read. Because the running slot booted

@@ -7,7 +7,6 @@
 #include <PersistableStore.h>
 #include <I18nKeys.h>
 #include <SdCardFontRegistry.h>
-#include <VectorFontSupport.h>
 
 #include <cstdint>
 
@@ -55,12 +54,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     STATUS_BAR_PROGRESS_BAR_THICKNESS_COUNT
   };
   enum STATUS_BAR_TITLE { BOOK_TITLE = 0, CHAPTER_TITLE = 1, HIDE_TITLE = 2, STATUS_BAR_TITLE_COUNT };
-  enum XTC_STATUS_BAR_MODE {
-    XTC_STATUS_BAR_HIDE = 0,
-    XTC_STATUS_BAR_BOTTOM = 1,
-    XTC_STATUS_BAR_TOP = 2,
-    XTC_STATUS_BAR_MODE_COUNT
-  };
 
   enum STATUS_BAR_CLOCK_MODE {
     STATUS_BAR_CLOCK_HIDE = 0,
@@ -116,11 +109,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Font family options (built-in fonts only; SD card fonts use sdFontFamilyName)
   enum FONT_FAMILY { NOTOSANS = 0, FONT_FAMILY_COUNT };
   // Name of the built-in family: Metalio builds ship Allo in its place.
-#if CROSSPOINT_ALLO_ONLY_UI
   static constexpr StrId BUILTIN_FONT_NAME = StrId::STR_ALLO_FONT;
-#else
-  static constexpr StrId BUILTIN_FONT_NAME = StrId::STR_NOTO_SANS;
-#endif
   static constexpr uint8_t LEGACY_NOTOSERIF = 0;
   // Persisted IDs stay stable even though the built-in menu now starts at zero.
   static constexpr uint8_t STORED_BUILTIN_FONT = 1;
@@ -279,7 +268,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t statusBarChapterMarks = 1;
   uint8_t statusBarTitle = CHAPTER_TITLE;
   uint8_t statusBarBattery = 1;
-  uint8_t xtcStatusBarMode = XTC_STATUS_BAR_HIDE;
   // Clock display in status bar (any board whose RTC probe succeeds)
   uint8_t statusBarClock = STATUS_BAR_CLOCK_HIDE;
   // LEGACY, kept for migration only: quarter-hour UTC offset biased by 48
@@ -311,9 +299,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t textAntiAliasing = 1;
   // Short power button click behaviour
   uint8_t shortPwrBtn = IGNORE;
-  // Power double click (see hasPowerDoubleClick()); Ignore disables the
+  // Power double click; Ignore disables the
   // single-click delay.
-  uint8_t doublePwrBtn = defaultDoublePwrBtn();
+  uint8_t doublePwrBtn = IGNORE;
   uint8_t homeButtonTapAction = static_cast<uint8_t>(HomeButtonAction::Home);
   uint8_t homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::ToggleFrontlight);
   uint8_t homeButtonLongPressAction = static_cast<uint8_t>(HomeButtonAction::Ignore);
@@ -367,14 +355,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Long-press Confirm function in EPUB reader (cycles through LONG_PRESS_MENU_FUNCTION values).
   // Defaults to Disabled so shortcut-based bookmark toggling remains opt-in.
   uint8_t longPressMenuFunction = LP_MENU_DISABLED;
-  // Sunlight fading compensation
-  uint8_t fadingFix = 0;
-  // The fading fix compensates the X4/X3 grayscale waveforms; other boards never get it.
-  static bool fadingFixSupported() {
-    const auto board = BoardConfig::ACTIVE.board;
-    return board == BoardConfig::Board::XteinkX4 || board == BoardConfig::Board::XteinkX3 ||
-           board == BoardConfig::Board::XteinkX3Uc8279;
-  }
   // Use book's embedded CSS styles for EPUB rendering (1 = enabled, 0 = disabled)
   uint8_t embeddedStyle = 1;
   // Book-embedded @font-face fonts (PublisherFonts); PSRAM boards only.
@@ -416,7 +396,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Show the title and author read from inside each book rather than its
   // filename. Users can disable this to make index rebuilds skip EPUB parsing.
   uint8_t libraryUseMetadata = 1;
-  // Kaft Library: Unread and Finished as a list or a grid of covers (LIBRARY_VIEW_*)
+  // Library: Unread and Finished as a list or a grid of covers (LIBRARY_VIEW_*)
   enum LIBRARY_VIEW : uint8_t { LIBRARY_VIEW_LIST = 0, LIBRARY_VIEW_GRID = 1 };
   uint8_t libraryView = LIBRARY_VIEW_LIST;
   // Library Recent tab lists only opened books, without the by-arrival list below them (0 = off, 1 = on)
@@ -429,7 +409,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t backShortToFileBrowser = 0;
   // Image rendering mode in EPUB reader
   uint8_t imageRendering = IMAGES_DISPLAY;
-  // Tilt-based page turning (X3 only — requires QMI8658 IMU)
+  // Tilt-based page turning (needs the motion sensor)
   uint8_t tiltPageTurn = TILT_OFF;
   // Master reader-touch toggle on boards with a touch controller.
   uint8_t touchReaderControls = TOUCH_READER_ON;
@@ -441,11 +421,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Frontlight quick-panel state. Category-less SettingsList entries persist
   // these without adding them to the regular Settings screen.
   uint8_t frontlightBrightness = 60;
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
   uint8_t frontlightWarmth = 75;  // 0 = cool .. 100 = warm; users found 50 too cool on the Plus
-#else
-  uint8_t frontlightWarmth = 50;  // 0 = cool .. 100 = warm
-#endif
   uint8_t frontlightOn = 0;
   // Auto warmth (Settings > Display > Auto warmth, src/util/AutoWarmth.h): the warmth follows the
   // clock. Hours are 0-23 local time; levels 0-100 like frontlightWarmth.
@@ -458,14 +434,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Restore the saved on/off state after a normal boot or wake. Brightness and
   // warmth are always remembered even when this is disabled.
   uint8_t frontlightRestoreOnWake = 1;
-  // What the slide switch controls (boards with one): frontlight on/off or
-  // night mode. The switch's position is applied at boot and on each change.
-  enum SLIDE_SWITCH_ACTION : uint8_t {
-    SLIDE_SWITCH_FRONTLIGHT = 0,
-    SLIDE_SWITCH_NIGHT_MODE = 1,
-    SLIDE_SWITCH_TOUCH_CONTROLS = 2,
-  };
-  uint8_t slideSwitchAction = SLIDE_SWITCH_FRONTLIGHT;
   // Language setting (Language enum index, default 0 = EN)
   uint8_t language = 0;
   // Keyboard layouts the user can reach, using keyboard_layouts::ALL table bits.
@@ -489,24 +457,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   SdFontIdResolver sdFontIdResolver = nullptr;
   void* sdFontResolverCtx = nullptr;
 
-  // Every board offers a power double-click action except those whose power
-  // button is also Confirm.
-  static bool hasPowerDoubleClick() {
-    return BoardConfig::ACTIVE.inputStyle != BoardConfig::InputStyle::DigitalConfirmPowerHold;
-  }
-  // Touch boards without a home key open the reader menu with the power button, as the EEGO A4 can.
-  static bool powerOpensReaderMenu() {
-    return BoardConfig::hasTouch() && (!BoardConfig::hasHomeKey() || BoardConfig::isEegoA4());
-  }
-  // Frontlight toggle where it shipped enabled; off elsewhere, so a single
-  // click has no double-click wait unless the user picks an action.
-  static uint8_t defaultDoublePwrBtn() {
-    return (BoardConfig::isX4Pro() || BoardConfig::isEegoA4()) ? PWR_FRONTLIGHT : IGNORE;
-  }
   uint16_t getPowerButtonDuration() const {
     if (shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP) return 10;
-    // EEGO A4: the hold must last 400 ms longer.
-    return PowerButtonInput::LONG_PRESS_MS + (BoardConfig::isEegoA4() ? 400 : 0);
+    return PowerButtonInput::LONG_PRESS_MS;
   }
   int getReaderFontId() const;
   // The reader font nearest pointSize (an SD family has one size).
@@ -518,9 +471,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // offering a size nothing renders at. Both fields are persisted in one write.
   void clearSdFontFamily();
 
-  // Kaft offers three sleep screens: book cover, your own picture, or the page as it is. Other
+  // The device offers three sleep screens: book cover, your own picture, or the page as it is. Other
   // saved choices move to the nearest of these, and the cover filter is off.
-  void useKaftSleepScreens();
+  void keepOfferedSleepScreen();
 
   // Resolved status-bar composition. Consumers read the spec; only settings
   // editors read the raw fields.
@@ -541,7 +494,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     bool clock12h = false;
     uint8_t progressBarMode = HIDE_PROGRESS;  // STATUS_BAR_PROGRESS_BAR
     uint8_t progressBarHeightPx = 0;          // (thickness+1)*2; 0 when the bar is hidden
-    uint8_t xtcMode = XTC_STATUS_BAR_HIDE;    // XTC_STATUS_BAR_MODE
 
     bool showsProgressBar() const { return progressBarMode != HIDE_PROGRESS; }
     bool showsTitle() const { return titleMode != HIDE_TITLE; }

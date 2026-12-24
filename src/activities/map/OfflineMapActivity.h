@@ -139,7 +139,7 @@ class OfflineMapActivity final : public Activity {
   // The selection: a marker, or a place from the card, or neither. Changed with the render lock held.
   int selectedMarker_ = -1;
   std::optional<MapPlaceSource::Place> place_;
-  BaseTheme::LibraryHeaderLayout stripHits_;  // without a map to show, or over a selection
+  Theme::LibraryHeaderLayout stripHits_;  // without a map to show, or over a selection
   ContentMenu menu_{renderer, navstrip::Place::Map};
 
   // The loop task moves the view while the render task draws an earlier one.

@@ -3,7 +3,7 @@
 #include <string>
 
 // Clears the reading cache for a book file if its extension is recognised
-// (EPUB, XTC, or TXT). Does nothing for other file types.
+// (EPUB or TXT). Does nothing for other file types.
 void clearBookCache(const std::string& path);
 
 // Call after the file at `path` is replaced or removed. If it is a custom sleep

@@ -4,7 +4,7 @@
 
 #include "IMapCanvas.h"
 #include "MapTextMask.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 // Draws the map engine's output through GfxRenderer, in panel pixels: hold a
 // GfxRenderer::PhysicalScope for as long as a MapCanvas is in use. Adapted from

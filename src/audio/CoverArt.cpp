@@ -1,14 +1,13 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <Arduino.h>
 #if __has_include(<HalDisplay.h>)  // not in the audio host tests
 #include <HalDisplay.h>
 #endif
+#include <Controls.h>
 #include <HalStorage.h>
 #include <JpegToBmpConverter.h>
 #include <PngToBmpConverter.h>
+#include <esp_heap_caps.h>
 #include <strings.h>
 
 #include <algorithm>
@@ -16,18 +15,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "CoverArt.h"
-
-#if CROSSFADE_AUDIO_USB || defined(SIMULATOR)
-#include <esp_heap_caps.h>
-#endif
-
-#include <Controls.h>
-
 #include "AudioEngine.h"
 #include "AudioLog.h"
 #include "AudioOutput.h"
 #include "AudioPlayer.h"
+#include "CoverArt.h"
 
 namespace audio::cover {
 
@@ -84,11 +76,8 @@ uint32_t ringMsNow() {
   return static_cast<uint32_t>(static_cast<uint64_t>(Output::get().ring().available()) * 1000 / (48000u * 4u));
 }
 
-// Sound is read from the card now: what the ring gate protects. A station plays from memory (CoverGate::guards()).
-bool cardSoundPlays() {
-  const Player& player = Player::get();
-  return CoverGate::guards(player.playing(), player.source() == Source::Radio);
-}
+// Sound is read from the card now: what the ring gate protects.
+bool cardSoundPlays() { return Player::get().playing(); }
 
 // The pace of cover work beside sound from the card: this long from the end of one step to the next, and none this
 // soon after a strain of the sound (AudioEngine.h sinceStrainMs()).
@@ -125,7 +114,7 @@ bool ringReady(Work& w, const char* step) {
 class MemPrint final : public Print {
  public:
   explicit MemPrint(const size_t cap) : cap_(cap) {
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
     buf_ = static_cast<uint8_t*>(heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 #endif
     if (!buf_) buf_ = static_cast<uint8_t*>(malloc(cap));
@@ -165,7 +154,7 @@ bool extract(const CoverRef& ref, const char* tmp, Work& w) {
   if (!out) return false;
   // c.9.3: in PSRAM on the Picco (the SD card copies through its own DMA buffer). c.9.10.2: 8 KB pieces there,
   // not 2 KB: a quarter of the writes for the same picture.
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
   constexpr uint32_t kBufBytes = 8192;
   static uint8_t* const buf = [] {
     void* p = heap_caps_malloc(kBufBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -278,15 +267,11 @@ bool make(const CoverRef& ref, const int size, const char* outPath, char* why, c
     }
     source = tmpImage;
   }
-  // The 1-bit BMP (62 bytes of header, rows padded to 4 bytes) and, for the 16-level panel, the 8-bit copy Kaft's
+  // The 1-bit BMP (62 bytes of header, rows padded to 4 bytes) and, for the 16-level panel, the 8-bit copy the
   // covers are drawn from, stored right after it (as Epub's thumbs are).
   MemPrint bmp(2048 + static_cast<size_t>((size + 31) / 32 * 4) * size);
-#if CROSSPOINT_GRAY_UI
   MemPrint gray(2048 + static_cast<size_t>(size + 3) / 4 * 4 * size);
   Print* grayOut = &gray;
-#else
-  Print* grayOut = nullptr;
-#endif
   bool grayWritten = false;
   bool ok = false;
   {
@@ -337,12 +322,10 @@ bool make(const CoverRef& ref, const int size, const char* outPath, char* why, c
       const size_t n = std::min(kPiece, bmp.size() - at);
       written = (at == 0 || ringReady(w, "writing the thumbnail")) && out.write(bmp.data() + at, n) == n;
     }
-#if CROSSPOINT_GRAY_UI
     for (size_t at = 0; written && grayWritten && gray.ok() && at < gray.size(); at += kPiece) {
       const size_t n = std::min(kPiece, gray.size() - at);
       written = ringReady(w, "writing the thumbnail") && out.write(gray.data() + at, n) == n;
     }
-#endif
   }
   // A thumbnail that was not whole is still there under the name (thumbnail()): it goes first.
   if (written) {
@@ -479,7 +462,7 @@ bool thumbnail(const CoverRef& ref, const int size, char* outPath, const size_t 
     // Remembered only when memory was not the reason (it may have run short during the decode).
     const bool memoryNow = decoderMemoryOk();
     if (memoryNow) {
-      // The mark holds why, for whyNone(): the next screens say it without trying the picture again.
+      // The mark holds why it failed, so the picture is not tried again.
       HalFile mark = Storage.open(failMark, O_WRONLY | O_CREAT | O_TRUNC);
       if (mark) {
         mark.write(reinterpret_cast<const uint8_t*>(why), strlen(why));
@@ -497,52 +480,5 @@ bool thumbnail(const CoverRef& ref, const int size, char* outPath, const size_t 
   return true;
 }
 
-void whyNone(const CoverRef& ref, char* out, const size_t cap) {
-  if (cap == 0) return;
-  if (!ref.valid()) {
-    snprintf(out, cap, "no embedded picture and no folder image found");
-    return;
-  }
-  char failMark[80];
-  snprintf(failMark, sizeof(failMark), "%s/%08lx%s", kDir, static_cast<unsigned long>(keyOf(ref)), kFailMark);
-  if (Storage.exists(failMark)) {
-    char why[200] = "";
-    HalFile mark = Storage.open(failMark, O_RDONLY);
-    if (mark) {
-      const int n = mark.read(reinterpret_cast<uint8_t*>(why), sizeof(why) - 1);
-      why[n > 0 ? n : 0] = '\0';
-      mark.close();
-    }
-    snprintf(out, cap, "%s", why[0] ? why : "refused earlier (decode failed; the reason was logged then)");
-    return;
-  }
-  char memWhy[112];
-  if (!decoderMemoryOk(memWhy, sizeof(memWhy))) {
-    snprintf(out, cap, "out of memory for the decoder: %s", memWhy);
-    return;
-  }
-  snprintf(out, cap, g_putOff ? "put off while sound plays (the audio ring was low)" : "not made yet");
-}
-
-void logNone(const char* screen, const CoverRef& ref, const char* trackPath) {
-  // Once per screen and item.
-  uint32_t key = keyOf(ref) * 31u + static_cast<uint32_t>(screen[0]);
-  for (const char* p = trackPath; p && *p; ++p) key = key * 16777619u ^ static_cast<uint8_t>(*p);
-  static uint32_t logged[2] = {0, 0};
-  uint32_t& last = logged[screen[0] == 's' ? 0 : 1];
-  if (last == key) return;
-  char why[240];
-  whyNone(ref, why, sizeof(why));
-  // "Not made yet" is a cover on its way, not a missing one: said when it fails or arrives.
-  if (strcmp(why, "not made yet") == 0) return;
-  last = key;
-  // The track's kind of file, not its path.
-  const char* slash = trackPath ? strrchr(trackPath, '/') : nullptr;
-  const char* dot = trackPath ? strrchr(trackPath, '.') : nullptr;
-  const char* ext = dot && (!slash || dot > slash) && strlen(dot) <= 6 ? dot : "(folder)";
-  log::line("cover: none shown on the %s screen for a %s item: %s", screen, ext, why);
-}
-
 }  // namespace audio::cover
 
-#endif  // CROSSFADE_AUDIO

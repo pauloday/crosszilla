@@ -97,7 +97,6 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   UIIcon rowIcon(int index) const override;
   UIIcon rowTrailingIcon(int index) const override;
   uint8_t rowSubtitleLines() const override { return 1; }
-  void drawFooter() override;
   void startBrowse() override;
   // Retry after a failed download fetches the same book again; after any other failure it reloads the feed.
   void retryBrowse() override;

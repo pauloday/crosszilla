@@ -24,7 +24,7 @@ class PluginHubInstallActivity final : public CatalogActivity {
   void performSearch(const std::string&) override {}
   void downloadFinished(bool cancelled) override;
   void wifiSelectionCancelled() override;
-  BaseTheme::EmptyIcon errorIconFor(StrId) const override { return BaseTheme::EmptyIcon::Plugins; }
+  Theme::EmptyIcon errorIconFor(StrId) const override { return Theme::EmptyIcon::Plugins; }
 
   HttpDownloader::DownloadError installPluginHub();
   static void cleanupStagedFiles();

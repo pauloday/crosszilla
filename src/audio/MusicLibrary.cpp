@@ -1,6 +1,3 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <Arduino.h>
 #include <HalStorage.h>
@@ -79,7 +76,7 @@ void MusicLibrary::walk(const char* dir, const int depth) {
       continue;
     }
     if (fmt == Format::Unknown || found_.size() >= kMaxFiles || path.size() > 255) continue;
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
     found_.push_back({FoundPath(path.data(), path.size()), static_cast<uint32_t>(e.fileSize()), e.modificationTime()});
 #else
     found_.push_back({std::move(path), static_cast<uint32_t>(e.fileSize()), e.modificationTime()});
@@ -254,4 +251,3 @@ void MusicLibrary::playlistTracks(const int i, std::vector<uint32_t, psram::Allo
 
 }  // namespace audio
 
-#endif  // CROSSFADE_AUDIO

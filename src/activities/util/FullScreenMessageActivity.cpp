@@ -12,7 +12,7 @@ void FullScreenMessageActivity::onEnter() {
   const auto top = (renderer.getScreenHeight() - height) / 2;
 
   renderer.clearScreen();
-  if (icon != MessageIcon::None && UITheme::getInstance().isKaft()) {
+  if (icon != MessageIcon::None) {
     drawMessageScreen(renderer, icon, text.c_str(), nullptr);  // Figma "No SD card": no status bar or header
   } else {
     renderer.drawCenteredText(UI_10_FONT_ID, top, text.c_str(), true, style);

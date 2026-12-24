@@ -1,9 +1,6 @@
 #pragma once
 
 #include "activities/reader/DictionaryDefinitionActivity.h"
-#include "audio/AudioConfig.h"
-
-#if CROSSFADE_AUDIO && CROSSPOINT_VOICE_NOTES
 
 #include "voice/VoiceNotes.h"
 
@@ -35,4 +32,3 @@ class NoteActivity final : public DictionaryDefinitionActivity {
   bool shownPlaying_ = false;
 };
 
-#endif

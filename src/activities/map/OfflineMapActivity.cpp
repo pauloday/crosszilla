@@ -26,8 +26,8 @@
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
 #include "components/icons/controlCenterIcons.h"
-#include "components/icons/kaftIcons.h"
-#include "components/themes/kaft/KaftReaderMenu.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
 
 namespace {
@@ -823,13 +823,13 @@ OfflineMapActivity::View OfflineMapActivity::shownView() const {
 }
 
 Rect OfflineMapActivity::nameBar() const {
-  const int top = UITheme::getInstance().getMetrics().topPadding + GUI.libraryHeaderHeight(renderer);
-  return Rect(0, top, renderer.getScreenWidth(), kaftReaderSubHeaderHeight(renderer));
+  const int top = UITheme::getMetrics().topPadding + GUI.libraryHeaderHeight(renderer);
+  return Rect(0, top, renderer.getScreenWidth(), readerSubHeaderHeight(renderer));
 }
 
 Rect OfflineMapActivity::detailsButton() const {
   const Rect bar = nameBar();
-  const Rect back = kaftReaderBackRect(renderer, bar);
+  const Rect back = readerBackRect(renderer, bar);
   return Rect(bar.x + bar.width - (back.x - bar.x) - back.width, back.y, back.width, back.height);
 }
 
@@ -837,7 +837,7 @@ Rect OfflineMapActivity::detailsButton() const {
 bool OfflineMapActivity::tapNameBar(const int x, const int y) {
   const Rect bar = nameBar();
   if (y >= bar.y + bar.height) return false;
-  BaseTheme::LibraryHeaderLayout strip;
+  Theme::LibraryHeaderLayout strip;
   {
     RenderLock lock(*this);
     strip = stripHits_;
@@ -849,7 +849,7 @@ bool OfflineMapActivity::tapNameBar(const int x, const int y) {
     menu_.leaveFor(place);
     return true;
   }
-  const bool back = contains(kaftReaderBackRect(renderer, bar), x, y);
+  const bool back = contains(readerBackRect(renderer, bar), x, y);
   if (!back && (detailsOpen() || !contains(detailsButton(), x, y))) return true;
   haptic_feedback::touchAction();
   if (back) {
@@ -1007,7 +1007,7 @@ void OfflineMapActivity::drawPin(const View& view) const {
   }
   const int border = designToLogical(renderer, 2);
   const auto art = [&](const int dx, const int dy, const bool black) {
-    drawMaskIcon(renderer, icon_k_map.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, pin.x + dx, pin.y + dy, pin.width,
+    drawMaskIcon(renderer, icon_k_map.ink, UI_ICON_SRC, UI_ICON_SRC, true, pin.x + dx, pin.y + dy, pin.width,
                  pin.height, black);
   };
   // A white edge sets the pin apart from the map.
@@ -1032,21 +1032,21 @@ void OfflineMapActivity::drawPin(const View& view) const {
 }
 
 void OfflineMapActivity::drawNameBar() {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const Rect bar = nameBar();
   const Rect info = detailsButton();
   renderer.fillRect(0, 0, bar.width, bar.y + bar.height, false);
   GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, bar.width, GUI.libraryHeaderHeight(renderer)}, nullptr,
                         /*divider=*/false, navstrip::Place::Map, stripHits_);
-  const Rect back = kaftReaderBackRect(renderer, bar);
+  const Rect back = readerBackRect(renderer, bar);
   const int gap = designToLogical(renderer, 12);
   const int right = detailsOpen() ? bar.x + bar.width : info.x;
   const std::string title = renderer.truncatedText(UI_12_FONT_ID, selectionTitle().c_str(),
                                                    right - (back.x + back.width) - gap, EpdFontFamily::BOLD);
-  kaftReaderSubHeader(renderer, bar, title.c_str());
+  readerSubHeader(renderer, bar, title.c_str());
   if (detailsOpen()) return;
   const int icon = designToLogical(renderer, INFO_ICON);
-  drawMaskArt(renderer, icon_k_info, KAFT_ICON_SRC, info.x + (info.width - icon) / 2, info.y + (info.height - icon) / 2,
+  drawMaskArt(renderer, icon_k_info, UI_ICON_SRC, info.x + (info.width - icon) / 2, info.y + (info.height - icon) / 2,
               icon);
 }
 
@@ -1066,7 +1066,7 @@ void OfflineMapActivity::drawButtons() const {
     const int y = r.y + (r.height - icon) / 2;
     const bool atLimit =
         (button == BUTTON_ZOOM_IN && view.step == 0) || (button == BUTTON_ZOOM_OUT && view.step == MapZoom::COUNT - 1);
-    drawMaskIcon(renderer, art.ink, KAFT_ICON_SRC, KAFT_ICON_SRC, true, x, y, icon, icon, atLimit,
+    drawMaskIcon(renderer, art.ink, UI_ICON_SRC, UI_ICON_SRC, true, x, y, icon, icon, atLimit,
                  atLimit ? DISABLED_LEVEL : -1);
   }
 }
@@ -1138,15 +1138,10 @@ void OfflineMapActivity::render(RenderLock&&) {
   }
 
   renderer.clearScreen();
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  if (GUI.hasLibraryHeader()) {
-    GUI.drawLibraryHeader(renderer,
-                          Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)},
-                          nullptr, /*divider=*/true, navstrip::Place::Map, stripHits_);
-  } else {
-    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                   tr(STR_MAPS));
-  }
+  const auto& metrics = UITheme::getMetrics();
+  GUI.drawLibraryHeader(renderer,
+                        Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)},
+                        nullptr, /*divider=*/true, navstrip::Place::Map, stripHits_);
   if (regions_.empty()) {
     drawMessageScreen(renderer, MessageIcon::SdCard, tr(STR_MAPS_EMPTY), tr(STR_MAPS_EMPTY_BODY), nullptr, true);
   } else {

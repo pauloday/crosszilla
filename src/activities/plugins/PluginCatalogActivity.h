@@ -224,9 +224,9 @@ class PluginCatalogActivity final : public CatalogActivity {
   // stop routing and mark the row buffer for rebuild.
   void releaseRows();
   void buildAuthScreen(UiScreen& screen);
-  void buildKaftAuthScreen();
+  void buildAuthRows();
   void buildBrowsingScreen(UiScreen& screen);
-  // Kaft picker rows (Figma "Plugins"): plugin icon, trailing triangle where the row opens something.
+  // Picker rows (Figma "Plugins"): plugin icon, trailing triangle where the row opens something.
   UIIcon rowIcon(int index) const override;
   UIIcon rowTrailingIcon(int index) const override;
   // The catalog item a BROWSING row shows, or nullptr for a pager row.

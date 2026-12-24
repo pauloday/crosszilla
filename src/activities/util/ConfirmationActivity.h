@@ -5,7 +5,7 @@
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 class ConfirmationActivity : public Activity {
  private:
@@ -17,10 +17,10 @@ class ConfirmationActivity : public Activity {
 
   OptionPopup confirmPopup;
 
-  // Kaft: a full page instead of the sheet (a notice to read, not a quick yes/no). `pageTitle` goes in
+  // A full page instead of the sheet (a notice to read, not a quick yes/no). `pageTitle` goes in
   // the header; heading, body and the confirm button use the message layout. Back cancels.
   const char* pageTitle = nullptr;
-  BaseTheme::EmptyIcon pageIcon = BaseTheme::EmptyIcon::None;
+  Theme::EmptyIcon pageIcon = Theme::EmptyIcon::None;
   bool asPage() const;
 
  public:
@@ -28,8 +28,8 @@ class ConfirmationActivity : public Activity {
                        const std::string& body, const std::string& cancelLabel = {},
                        const std::string& confirmLabel = {});
 
-  // Shows the confirmation as a full page on Kaft (see asPage()); other themes keep the sheet.
-  void showAsPage(const char* title, BaseTheme::EmptyIcon icon) {
+  // Shows the confirmation as a full page (see asPage()).
+  void showAsPage(const char* title, Theme::EmptyIcon icon) {
     pageTitle = title;
     pageIcon = icon;
   }

@@ -85,8 +85,6 @@ class IndexReader {
   uint32_t trackCount() const { return nTracks_; }
   uint32_t albumCount() const { return nAlbums_; }
   uint32_t artistCount() const { return nArtists_; }
-  // Songs by title sort key.
-  bool getTrack(uint32_t sortedPos, IndexTrack& out);
   uint32_t trackIdAt(uint32_t sortedPos);           // kIndexNone on error
   bool getTrackById(uint32_t id, IndexTrack& out);  // ids are path-sorted positions
   bool getAlbum(uint32_t i, IndexAlbum& out);
@@ -97,8 +95,6 @@ class IndexReader {
   int artistAlbums(uint32_t artistIdx, uint32_t* outAlbums, int max, uint32_t skip = 0);
   // Path -> track id, or -1 (binary search).
   int64_t findTrackByPath(const char* path);
-  // True if the stored size and mtime match (change detection).
-  bool trackUnchanged(uint32_t id, uint32_t fileSize, uint32_t mtime);
 
  private:
   bool rd(uint64_t off, void* dst, uint32_t n);

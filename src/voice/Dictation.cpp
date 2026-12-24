@@ -1,7 +1,5 @@
 #include "Dictation.h"
 
-#if CROSSPOINT_VOICE_NOTES
-
 #include <HalStorage.h>
 
 #include "NoteRecorder.h"
@@ -130,4 +128,3 @@ Result poll(std::string& text) {
 
 }  // namespace voice::dictation
 
-#endif  // CROSSPOINT_VOICE_NOTES

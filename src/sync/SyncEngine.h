@@ -33,7 +33,6 @@ struct Pull {
 
 // Syncs the extensions, then fetches remote progress. Bookmarks and reading
 // sessions are best effort; what was not sent stays queued on the SD card.
-// C3 callers hold a FrameBufferLoan with rendering locked until this returns.
 Pull pull(const std::string& bookPath, bool smartSync);
 
 // Uploads the position the user or smart sync chose.
@@ -59,8 +58,7 @@ bool prepareSleepSync();
 
 // Syncs the recorded book without asking anything: extensions first, then the
 // local position is uploaded unless the server is further ahead, which is left
-// for a manual sync. The caller has WiFi up; C3 callers also hold a
-// FrameBufferLoan with rendering locked, as for pull().
+// for a manual sync. The caller has WiFi up.
 void syncOnSleep();
 
 }  // namespace syncEngine

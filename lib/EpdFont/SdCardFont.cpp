@@ -13,7 +13,6 @@
 
 #include "ComplexShaper.h"
 #include "EpdFontFamily.h"
-#include "FlashBlobCache.h"
 #include "ShapingTokens.h"
 
 // Resident SD-font buffers (glyph/kern arenas, interval + advance tables, the
@@ -258,9 +257,7 @@ void SdCardFont::freeStyleAll(PerStyle& s) {
 // --- Global free/cleanup ---
 
 void SdCardFont::releaseResidentCaches() {
-#ifdef BOARD_HAS_PSRAM
   bitmapReadBuffer_.reset();
-#endif
   clearOverflow();
   clearPersistentCache();
   for (uint8_t i = 0; i < MAX_STYLES; i++) {
@@ -275,9 +272,7 @@ void SdCardFont::releaseResidentCaches() {
 }
 
 void SdCardFont::freeAll() {
-#ifdef BOARD_HAS_PSRAM
   bitmapReadBuffer_.reset();
-#endif
   clearOverflow();
   clearPersistentCache();
   for (uint8_t i = 0; i < styleCount_; i++) {
@@ -310,13 +305,6 @@ void SdCardFont::applyKernLigaturePointers(PerStyle& s, EpdFontData& data) const
   // Packed class maps and dense matrix, as stored in the .cpfont and mapped in place; the split
   // and sparse forms are built-in only. Set explicitly rather than relying on the caller's
   // initialisation: getKerning() picks the representation by which pointer is non-null.
-  data.kernLeftCodepoints = nullptr;
-  data.kernLeftClassIds = nullptr;
-  data.kernRightCodepoints = nullptr;
-  data.kernRightClassIds = nullptr;
-  data.kernRowOffsets = nullptr;
-  data.kernSparseCols = nullptr;
-  data.kernSparseValues = nullptr;
   data.kernMatrix = s.miniKernMatrix;
   data.kernLeftEntryCount = s.miniKernLeftEntryCount;
   data.kernRightEntryCount = s.miniKernRightEntryCount;
@@ -676,23 +664,6 @@ bool SdCardFont::loadShapingBlob(void* ctx, ComplexShaper::Blob* out) {
   }
   BlobFileCtx source{&file, s.shapingBlobOffset};
 
-  // No-PSRAM boards map the layout font from internal flash (see
-  // FlashBlobCache.h); otherwise it is read into the heap, within the limit
-  // ComplexShaper sets.
-  if (const uint8_t* mapped = FlashBlobCache::acquire(s.shapingBlobKey, s.shapingBlobLength, readBlobChunk, &source)) {
-    *out = ComplexShaper::Blob{mapped, s.shapingBlobLength, &FlashBlobCache::release};
-    return true;
-  }
-  // A layout font the heap may not hold shapes only when mapped from flash.
-  if (s.shapingBlobLength > ComplexShaper::memoryStats().maxHeapSource) {
-    if (FlashBlobCache::canHold(s.shapingBlobKey, s.shapingBlobLength)) {
-      ComplexShaper::noteSourceUnavailable();  // the flash copy may succeed later
-    } else {
-      LOG_ERR("SDCF", "%u-byte shaping data fits neither the heap nor a flash cache here; text is not shaped",
-              s.shapingBlobLength);
-    }
-    return false;
-  }
   auto* blob = static_cast<uint8_t*>(ComplexShaper::allocate(s.shapingBlobLength));
   if (!blob) return false;
   if (!readBlobChunk(&source, 0, blob, s.shapingBlobLength)) {
@@ -1568,11 +1539,9 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
     std::sort(readOrder.get(), readOrder.get() + validCount,
               [&](uint32_t a, uint32_t b) { return s.miniGlyphs[a].dataOffset < s.miniGlyphs[b].dataOffset; });
 
-#ifdef BOARD_HAS_PSRAM
     if (!bitmapReadBuffer_ && validCount > 1) bitmapReadBuffer_ = HalMemory::allocatePsram(BITMAP_READ_BYTES);
     uint32_t batchStart = 0;
     uint32_t batchEnd = 0;
-#endif
     uint32_t miniBitmapOffset = 0;
     uint32_t lastBitmapEnd = UINT32_MAX;
     for (uint32_t i = 0; i < validCount; i++) {
@@ -1585,7 +1554,6 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
       }
 
       uint32_t fileOff = s.bitmapFileOffset + glyph.dataOffset;
-#ifdef BOARD_HAS_PSRAM
       if (bitmapReadBuffer_ && glyph.dataLength <= BITMAP_READ_BYTES) {
         if (fileOff < batchStart || static_cast<uint64_t>(fileOff) + glyph.dataLength > batchEnd) {
           batchStart = fileOff;
@@ -1619,7 +1587,6 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
         }
         memcpy(s.miniBitmap + miniBitmapOffset, bitmapReadBuffer_.get() + (fileOff - batchStart), glyph.dataLength);
       } else
-#endif
       {
         if (fileOff != lastBitmapEnd) {
           if (!file.seekSet(fileOff)) {

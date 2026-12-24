@@ -11,11 +11,6 @@ namespace {
 constexpr double kDegToRad = 3.14159265358979323846 / 180.0;
 }  // namespace
 
-double mppMercFor(int zoomStep, double anchorLat) {
-  const int step = std::clamp(zoomStep, 0, kZoomStepCount - 1);
-  return kZoomLadder[step].mpp / std::cos(anchorLat * kDegToRad);
-}
-
 TileRange tileRangeFor(const MapProjection& proj, uint8_t z, int screenWidth, int screenHeight) {
   const int corners[4][2] = {{0, 0}, {screenWidth, 0}, {0, screenHeight}, {screenWidth, screenHeight}};
 

@@ -6,8 +6,6 @@
 #include "AudioTransferActivity.h"
 #include "apps/audiobooks/LibriVox.h"
 
-#if CROSSFADE_AUDIO
-
 // The transfers the audio screens start, each for an AudioTransferActivity.
 namespace audiojobs {
 
@@ -24,4 +22,3 @@ Job downloadRest(std::string path);
 
 }  // namespace audiojobs
 
-#endif

@@ -1,22 +1,21 @@
 #pragma once
 
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 class GfxRenderer;
 class MappedInputManager;
 
-// Kaft message screen, shared by the flow screens (update, sync, sign-in) and the error and result
+// The message screen, shared by the flow screens (update, sync, sign-in) and the error and result
 // screens (Figma "Error" frames): optional header, then a 96 px icon in the tertiary gray, a title (18
 // SemiBold) and a line (14, secondary gray) centred in the free space, and optionally a bottom band
 // with one solid button. Without an icon the older layout is used: a bold heading and a short body.
 //
 // How to use it: clear the screen; draw the header yourself if the design has one (none for full-screen
 // errors); then
-//   drawMessageScreen(renderer, BaseTheme::EmptyIcon::Lock, tr(STR_ERROR_MSG), tr(...), tr(STR_RETRY),
+//   drawMessageScreen(renderer, Theme::EmptyIcon::Lock, tr(STR_ERROR_MSG), tr(...), tr(STR_RETRY),
 //                     hasHeader);
 // and read input with statusConfirmInput() (Confirm / tap on the button = retry, Back = cancel).
-// Other themes ignore the icon and draw the title and line as text.
-using MessageIcon = BaseTheme::EmptyIcon;
+using MessageIcon = Theme::EmptyIcon;
 
 // Space for the message: under the header (when `withHeader`), above the button band when `withButton`.
 Rect statusMessageArea(const GfxRenderer& renderer, bool withButton, bool withHeader = true);
@@ -25,7 +24,7 @@ Rect statusMessageArea(const GfxRenderer& renderer, bool withButton, bool withHe
 // sides and the bottom) for a confirm or retry screen.
 Rect statusButtonRect(const GfxRenderer& renderer);
 
-// Draws `title` and `body` centred in `area`; either may be null. With `icon` (not None) the Kaft
+// Draws `title` and `body` centred in `area`; either may be null. With `icon` (not None) the
 // message layout above is used. Otherwise the title is the heading font (bold) and the body UI 10.
 // Either way `reserveBelow` logical px under the text are kept free inside the centred block (for a
 // progress bar). Returns the y where that space starts.

@@ -71,14 +71,6 @@ void sleepMs(uint32_t ms);
 // Survives a restart (RTC memory on the device).
 Memo& restartMemo();
 
-#ifdef BLE_PAGE_TURNER_PROBE
-void inject(const uint8_t* frame, size_t len);
-unsigned rawOverflows();
-#endif
-#ifdef BLE_PAGE_TURNER_STACK_PROBE
-uint32_t startStackLeft();
-#endif
-
 }  // namespace bleturner::port
 
 namespace bleturner::detail {

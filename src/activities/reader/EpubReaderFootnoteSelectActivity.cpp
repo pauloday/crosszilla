@@ -16,7 +16,6 @@ constexpr unsigned long WORD_REPEAT_INTERVAL_MS = 500;
 
 void EpubReaderFootnoteSelectActivity::onEnter() {
   Activity::onEnter();
-  snapshot = makeUniqueNoThrow<uint8_t[]>(SNAPSHOT_CAPACITY);
   buildFootnoteLinks();
   requestUpdate();
 }
@@ -45,16 +44,7 @@ void EpubReaderFootnoteSelectActivity::performJump() {
   finish();
 }
 
-void EpubReaderFootnoteSelectActivity::drawHints() const {
-  const auto labels = mappedInput.mapDirectionalLabels(tr(STR_BACK), tr(STR_OPEN), tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT),
-                                                       tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-}
-
-bool EpubReaderFootnoteSelectActivity::themed() const { return GUI.hasSelectionToolbar(); }
-
 bool EpubReaderFootnoteSelectActivity::wantsGrayFrame() const {
-  if (!themed()) return true;
   return !(page && page->hasImages());
 }
 
@@ -65,8 +55,8 @@ void EpubReaderFootnoteSelectActivity::loopThemedTouch() {
   int x = 0;
   int y = 0;
   if (!mappedInput.wasScreenTapped(x, y)) return;
-  const int slop = UITheme::getInstance().getMetrics().verticalSpacing / 2;
-  const int minWidth = UITheme::getInstance().getMetrics().minTouchHeight;
+  const int slop = UITheme::getMetrics().verticalSpacing / 2;
+  const int minWidth = UITheme::getMetrics().minTouchHeight;
   for (int i = 0; i < static_cast<int>(footnoteLinks.size()); ++i) {
     if (footnoteLinks[i].link->contains(x - marginLeft, y - marginTop, slop, minWidth)) {
       if (i == selected) {
@@ -94,12 +84,11 @@ void EpubReaderFootnoteSelectActivity::renderThemed() {
     const PageLink* link = footnoteLinks[selected].link;
     GUI.drawSelectionFill(renderer, Rect{link->x + marginLeft, link->y + marginTop, link->width, link->height});
   }
-  drawHints();
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 
 void EpubReaderFootnoteSelectActivity::loop() {
-  if (themed() && mappedInput.hasTouch()) loopThemedTouch();
+  if (mappedInput.hasTouch()) loopThemedTouch();
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     ActivityResult result;
     result.isCancelled = true;
@@ -135,70 +124,4 @@ void EpubReaderFootnoteSelectActivity::loop() {
   }
 }
 
-bool EpubReaderFootnoteSelectActivity::drawHighlightWithSnapshot() {
-  if (footnoteLinks.empty()) return false;
-  const PageLink* link = footnoteLinks[selected].link;
-
-  const int x = link->x + marginLeft;
-  const int y = link->y + marginTop;
-  int hx = x - 2;
-  int hy = y - 2;
-  int hw = link->width + 4;
-  int hh = link->height + 4;
-
-  if (hx < 0) {
-    hw += hx;
-    hx = 0;
-  }
-  if (hy < 0) {
-    hh += hy;
-    hy = 0;
-  }
-
-  bool saved = false;
-  if (snapshot && hw > 0 && hh > 0) {
-    saved = renderer.readFramebufferRegion(hx, hy, hw, hh, snapshot.get(), SNAPSHOT_CAPACITY) > 0;
-  }
-  snapshotX = static_cast<int16_t>(hx);
-  snapshotY = static_cast<int16_t>(hy);
-  snapshotW = static_cast<int16_t>(hw);
-  snapshotH = static_cast<int16_t>(hh);
-  snapshotIdx = saved ? selected : -1;
-
-  renderer.fillRectDither(x, y, link->width, link->height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);
-  renderer.drawRect(x - 2, y - 2, link->width + 4, link->height + 4, true);
-  return saved;
-}
-
-void EpubReaderFootnoteSelectActivity::render(RenderLock&&) {
-  if (themed()) {
-    renderThemed();
-    return;
-  }
-  // Differential fast path: only the highlight moved and the framebuffer still
-  // holds a clean page.
-  if (snapshotIdx >= 0 && !footnoteLinks.empty() && selected != snapshotIdx) {
-    renderer.writeFramebufferRegion(snapshotX, snapshotY, snapshotW, snapshotH, snapshot.get());
-    if (drawHighlightWithSnapshot()) {
-      drawHints();
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      return;
-    }
-    // Snapshot failed — fall through to a full repaint.
-  }
-
-  renderer.clearScreen();
-
-  // Render the page underneath
-  if (page) {
-    page->render(renderer, SETTINGS.getReaderFontId(), marginLeft, marginTop);
-  }
-
-  if (!footnoteLinks.empty()) {
-    drawHighlightWithSnapshot();
-  }
-
-  drawHints();
-
-  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-}
+void EpubReaderFootnoteSelectActivity::render(RenderLock&&) { renderThemed(); }

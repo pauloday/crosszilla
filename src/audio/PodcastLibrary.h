@@ -125,20 +125,11 @@ class Library {
   // rc3, an update reads only what is new (FeedParser::readNewOnly()): the show's saved episodes as the parser
   // matches them (at most cap; 0 for a show never fetched). scratch: room for kKeepPerShow * 2 episodes.
   int knownEpisodes(const char* feedUrl, Known* out, int cap, Episode* scratch, int scratchCapacity) const;
-  // The feed's version at its last complete read (its ETag and Last-Modified, "" each when none), sent back as a
-  // conditional request. False, both "", when none is kept. A value with anything but printable ASCII is not used.
-  bool feedVersion(const char* feedUrl, char* etag, size_t etagCap, char* modified, size_t modifiedCap) const;
-  // Kept after a complete read whose episodes are stored (or had nothing new); both "" (or a store that failed):
-  // forgotten, so the next update reads the feed again.
-  void setFeedVersion(const char* feedUrl, const char* etag, const char* modified);
 
   // The episode's full record (its address) from the card.
   bool readEpisode(int row, Episode& out) const;
   // The episode's description (plain text) from the card. False, and "", when none is stored.
   bool readDescription(int row, char* out, size_t cap) const;
-  // Whether the episode's show has descriptions stored at all. False for a show fetched by a build that kept none
-  // (no notes.bin): its next feed update brings them.
-  bool showHasDescriptions(int row) const;
   // The audio file's path.
   bool audioPath(int row, char* out, size_t cap) const;
   // After a download finished, failed or was removed: the flags on the row.

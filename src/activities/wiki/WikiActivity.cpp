@@ -16,7 +16,7 @@
 #include "components/StatusLine.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
-#include "components/icons/kaftIcons.h"
+#include "components/icons/uiIcons.h"
 
 namespace fui = freeink::ui;
 
@@ -118,12 +118,11 @@ void WikiActivity::showTab(const int tab) {
 }
 
 Rect WikiActivity::listArea() const {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const Rect content = UITheme::getContentArea(renderer);
   const int top = metrics.topPadding + (hasStrip() ? GUI.libraryHeaderHeight(renderer) : metrics.headerHeight);
   int bottom = content.y + content.height;
   if (inTabs()) bottom -= GUI.segmentedFooterHeight(renderer);
-  if (!mappedInput.hasTouch()) bottom -= metrics.buttonHintsHeight;
   return Rect{content.x, top, content.width, std::max(0, bottom - top)};
 }
 
@@ -140,7 +139,7 @@ void WikiActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(count);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
-  const bool themed = prepareThemedRows(props);
+  prepareThemedRows(props);
   syncListViewport(screen, props);
 
   // Titles come from the card, so only the rows on screen are read, and one more for the clipped row at the bottom.
@@ -156,11 +155,11 @@ void WikiActivity::buildScreen(UiScreen& screen) {
   props.items = items_.data();
   props.itemsWindowFirst = static_cast<uint16_t>(first);
   props.itemsWindowCount = static_cast<uint16_t>(items_.size());
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }
 
 void WikiActivity::drawEmpty(const Rect& area) {
-  using Icon = BaseTheme::EmptyIcon;
+  using Icon = Theme::EmptyIcon;
   switch (view_) {
     case View::Archives:
       GUI.drawEmptyState(renderer, area, Icon::SdCard, tr(STR_WIKI_EMPTY), tr(STR_WIKI_EMPTY_BODY));
@@ -184,16 +183,14 @@ void WikiActivity::drawTitle(const Rect& header) {
   } else if (view_ != View::Archives) {
     title = archive_->name();
   }
-  if (!GUI.drawSearchHeader(renderer, header, title.c_str(), view_ != View::Archives, searchHit_)) {
-    GUI.drawHeader(renderer, header, title.c_str());
-  }
+  GUI.drawSearchHeader(renderer, header, title.c_str(), view_ != View::Archives, searchHit_);
 }
 
 void WikiActivity::drawChrome() {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const Rect header{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight};
-  footerHits_ = BaseTheme::SegmentedHeaderLayout();
-  headerHits_ = BaseTheme::LibraryHeaderLayout();
+  footerHits_ = Theme::SegmentedHeaderLayout();
+  headerHits_ = Theme::LibraryHeaderLayout();
   searchHit_ = Rect();
   if (hasStrip()) {
     GUI.drawLibraryHeader(
@@ -204,7 +201,7 @@ void WikiActivity::drawChrome() {
   }
   if (!inTabs()) return;
   const char* labels[TABS] = {tr(STR_WIKI_ARTICLES), tr(STR_LIBRARY_TAB_RECENT), tr(STR_WIFI_SAVED_LABEL)};
-  BaseTheme::SegmentedHeaderSpec spec;
+  Theme::SegmentedHeaderSpec spec;
   spec.labels = labels;
   spec.count = TABS;
   spec.selected = tab();
@@ -220,7 +217,6 @@ void WikiActivity::drawFooter() {
   } else {
     searchButton_.clear();
   }
-  UiListActivity::drawFooter();
 }
 
 bool WikiActivity::handleCustomInput() {
@@ -238,8 +234,8 @@ bool WikiActivity::handleCustomInput() {
   int y = 0;
   if (!mappedInput.wasScreenTapped(x, y)) return false;
   Rect search;
-  BaseTheme::LibraryHeaderLayout header;
-  BaseTheme::SegmentedHeaderLayout footer;
+  Theme::LibraryHeaderLayout header;
+  Theme::SegmentedHeaderLayout footer;
   {
     RenderLock lock(*this);
     search = searchHit_;

@@ -1,7 +1,5 @@
 #include "NoteRecorder.h"
 
-#if CROSSPOINT_VOICE_NOTES
-
 #include <Arduino.h>
 #include <BoardConfig.h>
 #include <HalStorage.h>
@@ -239,7 +237,7 @@ bool available() {
 #ifdef SIMULATOR
   return true;
 #else
-  return BoardConfig::hasMic();
+  return true;
 #endif
 }
 
@@ -292,4 +290,3 @@ void tick() {
 
 }  // namespace voice::recorder
 
-#endif  // CROSSPOINT_VOICE_NOTES

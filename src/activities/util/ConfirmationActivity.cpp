@@ -15,7 +15,7 @@ ConfirmationActivity::ConfirmationActivity(GfxRenderer& renderer, MappedInputMan
       cancelLabel(cancelLabel),
       confirmLabel(confirmLabel) {}
 
-bool ConfirmationActivity::asPage() const { return pageTitle && UITheme::getInstance().isKaft(); }
+bool ConfirmationActivity::asPage() const { return pageTitle; }
 
 void ConfirmationActivity::onEnter() {
   Activity::onEnter();
@@ -46,7 +46,7 @@ void ConfirmationActivity::render(RenderLock&& lock) {
   renderer.clearScreen();
 
   if (asPage()) {
-    const auto& metrics = UITheme::getInstance().getMetrics();
+    const auto& metrics = UITheme::getMetrics();
     GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, pageTitle);
     drawMessageScreen(renderer, pageIcon, heading.c_str(), body.c_str(),
                       confirmLabel.empty() ? I18N.get(StrId::STR_CONFIRM) : confirmLabel.c_str(), true);

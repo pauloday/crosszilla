@@ -103,7 +103,7 @@ void HalTiltSensor::update(const uint8_t mode, const uint8_t orientation, const 
   }
 
   // Map the gyro axis to left/right tilt based on reader orientation.
-  // On the X3 PCB: X axis = left/right in portrait, Y axis = left/right in landscape.
+  // X axis = left/right in portrait, Y axis = left/right in landscape.
   float tiltAxis;
   switch (orientation) {
     case CrossPointOrientation::PORTRAIT:

@@ -546,32 +546,6 @@ bool Mp4Samples::seekSample(uint32_t n) {
   return true;
 }
 
-bool Mp4Samples::seekTicks(uint64_t ticks) {
-  uint64_t acc = 0, idx = 0;
-  for (uint32_t i = 0; i < t_.sttsCount; i++) {
-    const uint8_t* e = stts_.entry(i);
-    if (!e) return false;
-    const uint32_t cnt = rd32(e), d = rd32(e + 4);
-    const uint64_t span = static_cast<uint64_t>(cnt) * d;
-    if (ticks < acc + span) {
-      return seekSample(static_cast<uint32_t>(idx + (d ? (ticks - acc) / d : 0)));
-    }
-    acc += span;
-    idx += cnt;
-  }
-  return seekSample(t_.stszCount);
-}
-
-uint64_t Mp4Samples::totalTicks() {
-  uint64_t acc = 0;
-  for (uint32_t i = 0; i < t_.sttsCount; i++) {
-    const uint8_t* e = stts_.entry(i);
-    if (!e) break;
-    acc += static_cast<uint64_t>(rd32(e)) * rd32(e + 4);
-  }
-  return acc;
-}
-
 bool Mp4Samples::current(uint64_t& offset, uint32_t& size) {
   if (!valid_ || !sizeOf(sample_, size)) return false;
   offset = chunkOff_ + offInChunk_;

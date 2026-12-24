@@ -171,14 +171,8 @@ void EpubReaderPercentSelectionActivity::loop() {
   buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this] { adjustPercent(-kSmallStep); });
   buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this] { adjustPercent(kSmallStep); });
 
-  // On edge-button boards (X3, X4 Pro) the side buttons sit on the left/right edges of the screen rather
-  // than as a vertical up/down rocker (X4), so BTN_UP is physically the left button and BTN_DOWN the right
-  // one. Flip the large-step direction there so the left button decreases and the right button increases.
-  const int upDelta = gpio.hasEdgeSideButtons() ? -kLargeStep : kLargeStep;
-  const int downDelta = gpio.hasEdgeSideButtons() ? kLargeStep : -kLargeStep;
-  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Up}, [this, upDelta] { adjustPercent(upDelta); });
-  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down},
-                                       [this, downDelta] { adjustPercent(downDelta); });
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Up}, [this] { adjustPercent(kLargeStep); });
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down}, [this] { adjustPercent(-kLargeStep); });
 }
 
 void EpubReaderPercentSelectionActivity::percentScreen(UiScreen& screen, void* user) {
@@ -216,8 +210,8 @@ void EpubReaderPercentSelectionActivity::buildPercentScreen(UiScreen& screen) {
 
 void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   const auto& theme = screen.theme();
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
+  const auto& metrics = UITheme::getMetrics();
+  const Rect safe = UITheme::getContentArea(renderer);
   const auto frame = screen.frame().screen();
   // Button-only devices open over the slider. Match its x/width so it is fully covered.
   const bool touch = mappedInput.hasTouch();
@@ -245,7 +239,7 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   if (cellWidth <= 0 || cellHeight <= 0) return;
   static constexpr const char* digits[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
   const char* ok = tr(STR_OK_BUTTON);
-  // Reuse one render-only button; its styles alone exceed the C3 stack budget.
+  // Reuse one render-only button; its styles are too large for the stack.
   static fui::ButtonProps key;
   key.action = ACTION_KEYPAD;
   key.inputMask = touch ? fui::InputTouch : fui::InputNone;
@@ -266,8 +260,5 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
 
 void EpubReaderPercentSelectionActivity::render(RenderLock&&) {
   renderUi();
-  const auto labels = keypadActive ? mappedInput.mapDirectionalLabels(tr(STR_BACK), tr(STR_SELECT), "<", ">", "^", "v")
-                                   : mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), "-", "+");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
 }

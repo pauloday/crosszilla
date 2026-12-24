@@ -3,7 +3,6 @@
 #include "AudioRowsActivity.h"
 #include "components/FloatingButton.h"
 
-#if CROSSFADE_AUDIO
 // The audio home, the audio icon's other side of the Library: Music, Audiobooks and Podcasts on the segmented
 // control at the foot. Same title row as the Library; its audio icon is a library icon here and goes
 // back.
@@ -62,9 +61,8 @@ class AudioHomeActivity final : public AudioRowsActivity {
   bool drawn_ = false;
   bool statusOn_ = false;
   uint32_t statusAt_ = 0;
-  BaseTheme::LibraryHeaderLayout headerHits_;
+  Theme::LibraryHeaderLayout headerHits_;
   FloatingButton addButton_;
-  BaseTheme::SegmentedHeaderLayout footerHits_;
+  Theme::SegmentedHeaderLayout footerHits_;
 };
 
-#endif

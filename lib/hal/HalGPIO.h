@@ -3,41 +3,6 @@
 #include <Arduino.h>
 #include <InputManager.h>
 
-// Display SPI pins (custom pins for XteinkX4, not hardware SPI defaults)
-#define EPD_SCLK 8   // SPI Clock
-#define EPD_MOSI 10  // SPI MOSI (Master Out Slave In)
-#define EPD_CS 21    // Chip Select
-#define EPD_DC 4     // Data/Command
-#define EPD_RST 5    // Reset
-#define EPD_BUSY 6   // Busy
-
-#define SPI_MISO 7  // SPI MISO, shared between SD card and display (Master In Slave Out)
-
-#define BAT_GPIO0 0  // Battery voltage
-
-#define UART0_RXD 20  // Used for USB connection detection
-
-// Xteink X3 Hardware
-#define X3_I2C_SDA 20
-#define X3_I2C_SCL 0
-#define X3_I2C_FREQ 400000
-
-// TI BQ27220 Fuel gauge I2C
-#define I2C_ADDR_BQ27220 0x55  // Fuel gauge I2C address
-#define BQ27220_SOC_REG 0x2C   // StateOfCharge() command code (%)
-#define BQ27220_CUR_REG 0x0C   // Current() command code (signed mA)
-#define BQ27220_VOLT_REG 0x08  // Voltage() command code (mV)
-
-// Analog DS3231 RTC I2C
-#define I2C_ADDR_DS3231 0x68  // RTC I2C address
-#define DS3231_SEC_REG 0x00   // Seconds command code (BCD)
-
-// QST QMI8658 IMU I2C
-#define I2C_ADDR_QMI8658 0x6B        // IMU I2C address
-#define I2C_ADDR_QMI8658_ALT 0x6A    // IMU I2C fallback address
-#define QMI8658_WHO_AM_I_REG 0x00    // WHO_AM_I command code
-#define QMI8658_WHO_AM_I_VALUE 0x05  // WHO_AM_I expected value
-
 class HalGPIO {
 #if CROSSPOINT_EMULATED == 0
   InputManager inputMgr;
@@ -47,35 +12,9 @@ class HalGPIO {
   bool usbStateChanged = false;
   uint8_t previousCapacitivePageButtons = 0;
   bool capacitivePagePressed = false;
-#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
-  // Synthetic tap from the serial CMD:TAP hook: phase 1 = finger down, 2 = lifted.
-  float tapNx = 0.0f;
-  float tapNy = 0.0f;
-  uint8_t tapPhase = 0;
-  unsigned long tapDownMs = 0;
-  unsigned long tapHoldMs = 0;
-  bool tapPressEdge = false;
-#endif
-
- public:
-  enum class DeviceType : uint8_t { X4, X3 };
-
- private:
-  DeviceType _deviceType = DeviceType::X4;
 
  public:
   HalGPIO() = default;
-
-  // Inline device type helpers for cleaner downstream checks
-  inline bool deviceIsX3() const { return _deviceType == DeviceType::X3; }
-  inline bool deviceIsX4() const { return _deviceType == DeviceType::X4; }
-  bool isXteinkDevice() const;
-
-  // True when the board's page buttons sit on the left/right screen edges
-  // (X3, X4 Pro) rather than an off-screen vertical rocker. Drives side-hint
-  // placement and the flipped large-step direction in selection activities.
-  // Keyed off the active BoardConfig profile, not the X3/X4 runtime detection.
-  bool hasEdgeSideButtons() const;
 
   // Start button GPIO and setup SPI for screen and SD card
   void begin();
@@ -98,21 +37,14 @@ class HalGPIO {
   unsigned long getHeldTime() const;
   unsigned long getPowerButtonHeldTime() const;
   // True when any button contact is closed right now, read straight from the
-  // hardware (ADC ladder off its idle rail, the power GPIO asserted, a button
-  // GPIO low on non-ladder boards, or the T5S3 expander key, one I2C read),
-  // without going through the debounced state.
+  // hardware (the power key or a button GPIO), without going through the debounced state.
   // Cheap enough to call every few ms.
   bool rawInputActive();
   // True once since the last call if the touch controller signalled a report
   // (GT911 INT edge). Lets an idle wait end on a touch as it does on a button.
-  bool consumeTouchEdge();
   bool hasTouch() const;
-  // Capacitive Home key reported by the touch controller (X4 Pro). The tap
+  // Capacitive Home key reported by the touch controller. The tap
   // event fires on release and excludes a long hold.
-  bool hasHomeKey() const;
-  // Two-position slide switch (Picco). Debounced position and its change edge.
-  bool hasToggleSwitch() const;
-  bool isToggleSwitchOn() const;
   bool wasHomeKeyPressed() const;
   bool wasHomeKeyTapped() const;
   bool wasHomeKeyLongPressed() const;
@@ -145,39 +77,14 @@ class HalGPIO {
   // Two-finger pinch on release: scale < 1 pinched in, > 1 spread apart.
   bool wasPinch(float& scale) const;
   bool wasTouchActivity() const;
-#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
-  // Serial test hook: touch down at normalized panel coordinates, held for
-  // holdMs (at least this loop pass), then lifted as a tap.
-  bool injectTap(float nx, float ny, unsigned long holdMs) {
-    if (tapPhase != 0) return false;
-    tapNx = nx;
-    tapNy = ny;
-    tapPhase = 1;
-    tapPressEdge = true;
-    tapDownMs = millis();
-    tapHoldMs = holdMs;
-    return true;
-  }
-#endif
-  void setSharedConfirmPowerShortPressEmitsPower(bool enabled);
-
-  // Verify that the physical power button remains held until minimumHoldMs after boot.
-  // Returns true if verification succeeded, false if device should return to sleep.
-  // Should only be called when wakeup reason is PowerButton.
-  bool verifyPowerButtonWakeup(unsigned long minimumHoldMs);
 
   // Check if USB is connected
   bool isUsbConnected() const;
 
-  // Whether a cold boot with no USB detected can be trusted to mean a held
-  // power button (Xteink-style button-energized rail with reliable USB
-  // detection). When false, cold boots always proceed to a normal boot.
-  bool coldBootImpliesPowerButton() const;
-
   // Returns true once per edge (plug or unplug) since the last update()
   bool wasUsbStateChanged() const;
 
-  enum class WakeupReason { PowerButton, AfterFlash, AfterUSBPower, Other };
+  enum class WakeupReason { PowerButton, AfterFlash, Other };
 
   WakeupReason getWakeupReason() const;
 

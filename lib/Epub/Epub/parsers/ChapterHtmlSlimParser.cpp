@@ -3336,7 +3336,7 @@ int ChapterHtmlSlimParser::prepareBlockFont(ParsedText& text, const float scale)
 }
 
 size_t ChapterHtmlSlimParser::linesToCarry(size_t& paragraphLines) const {
-  // Kaft fills pages to the last line that fits: a paragraph's lines are never carried
+  // Pages fill to the last line that fits: a paragraph's lines are never carried
   // to the next page to avoid a widow or orphan.
   paragraphLines = 0;
   // A heading still moves when none of what follows it would stay on this page.

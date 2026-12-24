@@ -54,15 +54,6 @@ inline bool hasEpubExtension(const String& fileName) {
   return hasEpubExtension(std::string_view{fileName.c_str(), fileName.length()});
 }
 
-// Check for either .xtc or .xtch extension (case-insensitive).
-// Kaft builds define KAFT_NO_XTC: the answer is a compile-time false, so every XTC branch (reader, library,
-// covers, sleep screen) is dropped by the compiler and the XTC code is not linked.
-#ifdef KAFT_NO_XTC
-inline constexpr bool hasXtcExtension(std::string_view) { return false; }
-#else
-bool hasXtcExtension(std::string_view fileName);
-#endif
-
 // Check for .txt extension (case-insensitive)
 bool hasTxtExtension(std::string_view fileName);
 inline bool hasTxtExtension(const String& fileName) {

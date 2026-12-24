@@ -17,8 +17,8 @@
 // design and will only surface as a RAM problem on real hardware.
 //
 // Every multi-byte field is decoded with memcpy from a raw byte buffer,
-// never via a cast-and-dereference -- ESP32-C3 (RISC-V) faults on unaligned
-// multi-byte loads. Little-endian on the wire throughout; ESP32-C3 and x86
+// never via a cast-and-dereference -- the ESP32 (RISC-V) faults on unaligned
+// multi-byte loads. Little-endian on the wire throughout; the ESP32 and x86
 // are both little-endian, so no byte swap is ever needed here -- do not add
 // one.
 class MapTileReader {
@@ -180,7 +180,6 @@ class MapTileReader {
   // Free to call: the layer directory is already parsed by open(), so this
   // touches no bytes on the card.
   bool hasAnyGeometry() const;
-  uint32_t layerLength(Layer layer) const;
 
   // Seeks to that layer and resets the streaming cursor. Only one layer is open
   // for reading at a time. Returns false only for a layer that is absent or
@@ -287,8 +286,6 @@ class MapTileReader {
   // Same contract as readPlaceName: consumes exactly `header.nameLen` bytes
   // whatever `bufCap` is, so the cursor always lands on the next record.
   bool readRoadLabelName(const RoadLabelHeader& header, char* buf, size_t bufCap);
-
-  bool readJunctionRecord(JunctionRecord& out);
 
   // Real bytes pulled from `file` for the tile currently open -- header,
   // directory, every layer-crc validation pass, every streamed record.

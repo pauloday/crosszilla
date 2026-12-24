@@ -11,7 +11,7 @@
 
 #include "CrossPointSettings.h"
 #include "components/UITheme.h"
-#include "components/themes/kaft/KaftTheme.h"
+#include "components/theme/Theme.h"
 #include "fontIds.h"
 
 namespace sleeppage {
@@ -58,7 +58,7 @@ Layout layoutOf(const GfxRenderer& r) {
   int top, right, bottom, left;
   r.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   Layout l;
-  const int height = kaftFootLineHeight();
+  const int height = footLineHeight();
   l.top = r.getScreenHeight() - bottom - height;
   const int side = designToLogical(r, SIDE);
   l.left = left + side;
@@ -75,13 +75,9 @@ Layout layoutOf(const GfxRenderer& r) {
 // Runs `draw` so that the grays of the page under it stay as they are.
 template <typename Draw>
 void inFrame(GfxRenderer& r, Draw&& draw) {
-#if CROSSPOINT_GRAY_UI
   const bool gray = !r.isGrayFrame() && r.grayLevelsCurrent() && r.beginGrayFrame();
   draw();
   if (gray) r.endGrayFrame();
-#else
-  draw();
-#endif
 }
 
 void drawState(GfxRenderer& r, const Layout& l, const State state) {
@@ -131,9 +127,7 @@ bool save(const GfxRenderer& r) {
   const unsigned long start = millis();
   const uint8_t* data = nullptr;
   size_t size = 0;
-#if CROSSPOINT_GRAY_UI
   data = r.packGrayScreen(size);
-#endif
   const bool gray = data != nullptr;
   if (!gray) {
     data = r.getFrameBuffer();
@@ -174,9 +168,7 @@ bool restore(GfxRenderer& r) {
   if (ok) {
     uint8_t* into = nullptr;
     size_t size = 0;
-#if CROSSPOINT_GRAY_UI
     if (header.gray) into = r.grayScreenStorage(size);
-#endif
     if (!header.gray) {
       into = r.getFrameBuffer();
       size = r.getBufferSize();
@@ -188,9 +180,7 @@ bool restore(GfxRenderer& r) {
     LOG_ERR("SLP", "The saved page cannot be used");
     return false;
   }
-#if CROSSPOINT_GRAY_UI
   if (header.gray) r.unpackGrayScreen();
-#endif
   display.setInverted(header.inverted != 0);
   r.setOrientation(static_cast<GfxRenderer::Orientation>(header.orientation));
   r.adoptShownFrame();

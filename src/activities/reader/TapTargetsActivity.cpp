@@ -12,7 +12,7 @@
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
-#include "components/icons/kaftIcons.h"
+#include "components/icons/uiIcons.h"
 #include "fontIds.h"
 
 namespace {
@@ -133,12 +133,12 @@ const MaskArt& iconFor(const TapZone zone) {
 // Card rectangles, row-major, for the current screen size. Each row leaves
 // room for its caption below the card.
 void cardBoxes(const GfxRenderer& renderer, Box out[CARD_COUNT]) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const int pad = designToLogical(renderer, GRID_PADDING);
   const int gap = designToLogical(renderer, GRID_GAP);
   const int screenW = renderer.getScreenWidth();
   const int top = metrics.topPadding + metrics.headerHeight + pad;
-  const int bottom = renderer.getScreenHeight() - metrics.buttonHintsHeight - pad;
+  const int bottom = renderer.getScreenHeight() - pad;
   const int availH = bottom - top;
 
   const int captionH = CAPTION_LINES * renderer.getLineHeight(UI_10_FONT_ID);
@@ -257,7 +257,7 @@ void drawCard(const GfxRenderer& renderer, const Box card, const int layout, con
   for (int i = 0; i < parts.lineCount; ++i) drawDivider(renderer, parts.lines[i], ink);
   for (int i = 0; i < parts.zoneCount; ++i) {
     const Box& z = parts.zones[i].box;
-    drawMaskArt(renderer, iconFor(parts.zones[i].zone), KAFT_ICON_SRC, z.x + (z.w - icon) / 2, z.y + (z.h - icon) / 2,
+    drawMaskArt(renderer, iconFor(parts.zones[i].zone), UI_ICON_SRC, z.x + (z.w - icon) / 2, z.y + (z.h - icon) / 2,
                 icon, ink);
   }
 }
@@ -323,7 +323,7 @@ void TapTargetsActivity::loop() {
 void TapTargetsActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
                  tr(STR_TAP_TARGETS));
 
@@ -336,7 +336,5 @@ void TapTargetsActivity::render(RenderLock&&) {
     inputfeedback::target(renderer, Rect(cards[i].x, cards[i].y, cards[i].w, cards[i].h));
   }
 
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
 }

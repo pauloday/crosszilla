@@ -2,29 +2,16 @@
 
 #include <cstdint>
 
-// Bluetooth LE Audio earbuds as the audio engine sees them (build c.9, Build C of the Picco radio project).
+// Bluetooth headphones as the audio engine sees them. The engine side (Output's LeAudio route, LeStream: 10 ms blocks
+// of PCM) talks to them only through LeLink; src/btaudio/ClassicLink.cpp is the implementation: A2DP to ordinary
+// headphones and speakers, one device on lane 0 with both channels.
 //
-// The engine side (Output's LeAudio route, LeStream: PCM in, 10 ms LC3 frames out) talks to the earbuds only
-// through LeLink. What sits behind it decides how the buds are found, connected, paired and secured; the engine
-// does not know or care. The implementations:
-//   * LeNullLink (LeNullLink.h): no radio. It keeps the 10 ms clock and takes frames, so the engine, the encoder
-//     and the screens run exactly as with earbuds, silently. The host tests drive it as a slow, absent, lossy or
-//     dropped link; on the Picco it is the "encoder test" that measures the CPU budget without the radio.
-//   * the radio link (src/leaudio/manager.cpp): the Picco's controller, ASCS / VCS, one CIS per bud in one CIG.
-//   * classic Bluetooth (src/btaudio/ClassicLink.cpp, CROSSFADE_AUDIO_CLASSIC, ESP32-S31): A2DP to ordinary headphones
-//     and speakers. One device on lane 0, both channels, its own coding (takesPcm()).
-//
-// Lanes: lane 0 is the left bud (CSIS Set Member Rank 1, Sink Audio Location Front Left), lane 1 the right bud
-// (rank 2, Front Right). With both streaming, lane 0 gets the left channel and lane 1 the right; with one, that bud
-// gets the stereo downmix (L+R)/2.
-//
-// Frames are numbered by CIG event: the CIG runs one event every 10 ms, the same for both buds, and both buds play
-// the frame of one CIG event at the same moment (the CIG sync point plus the presentation delay). The link maps a
-// CIG event to each CIS's own payload number.
+// The interface began as one for Bluetooth LE Audio earbuds, hence its names and its two lanes: blocks are numbered by
+// event, one every 10 ms.
 //
 // Threads: control calls (connect, disconnect, startStream, stopStream, requestVolume, status) come from the main
 // task and never block: the link's own task does the procedures and status() shows how far it got. The frame path
-// (clock, lane, putFrame, dropUnsent) is called by the encoder task; framesQueued() by any task.
+// (clock, lane, putPcm, dropUnsent) is called by the sending task; framesQueued() by any task.
 namespace audio {
 
 namespace le {
@@ -34,10 +21,6 @@ constexpr int kLaneLeft = 0;
 constexpr int kLaneRight = 1;
 constexpr uint32_t kRate = 48000;   // the codec configuration both buds accepted (Build B, E4)
 constexpr int kFrameSamples = 480;  // 10 ms at 48 kHz, one frame per CIG event
-constexpr int kFrameOctets = 100;   // LC3 octets per frame (the default; LEA OCT on the Picco picks 120 or 155)
-constexpr int kFrameOctetsMax = 155;  // c.9.4: the largest frame a link may ask for (LeLink::frameOctets)
-constexpr int kMicOctets = 4;       // an encrypted CIS adds a 4-octet MIC to every non-empty payload
-constexpr int kPayloadMaxOctets = kFrameOctets + kMicOctets;  // what timing and buffers are sized for
 constexpr uint32_t kFrameMs = 10;
 
 // Volume. The buds' own control (VCS Volume State) runs 0..255; the player works in percent.
@@ -189,25 +172,14 @@ class LeLink {
   // The CIG event the link is scheduling now. False while no CIG runs.
   virtual bool clock(uint32_t& eventNow) const = 0;
   virtual LeLaneView lane(int lane) const = 0;
-  // The LC3 frame (le::kFrameOctets) for one CIG event of one lane. A frame for an event that has already gone
-  // on air is ignored. A frame missing when its event goes on air is sent as a zero-length SDU (the bud conceals).
-  virtual void putFrame(int lane, uint32_t event, const uint8_t* lc3) = 0;
-  // Classic Bluetooth (src/btaudio): the link does its own coding, so it is given the sound itself. One lane plays both
-  // channels, and putPcm() gets each event's le::kFrameSamples stereo samples (balance and gainQ15 applied) in place
-  // of putFrame().
-  virtual bool takesPcm() const { return false; }
-  virtual void putPcm(uint32_t event, const int16_t* stereo) {
-    (void)event;
-    (void)stereo;
-  }
-  // c.9.4: LC3 octets per frame the link carries now (kFrameOctets unless the radio was set to another size). Only
-  // changes while no lane streams.
-  virtual int frameOctets() const { return le::kFrameOctets; }
+  // One event's le::kFrameSamples stereo samples (balance and gainQ15 applied); the link does its own coding. One lane
+  // plays both channels. Sound for an event that has already gone on air is ignored.
+  virtual void putPcm(uint32_t event, const int16_t* stereo) = 0;
   // 4b: a point in the earbuds' life the engine knows about ("Stream running"): a link with a radio writes its
   // [MEM] line for it (internal RAM free, the lowest since its previous [MEM] line, largest block).
   virtual void memMark(const char* phase) { (void)phase; }
   // 4c: false once the link has switched its radio off (Disconnect, the wired output, sleep, Wi-Fi): nothing can
-  // stream until it is asked for again, and the output gives the LC3 encoders and their task back meanwhile.
+  // stream until it is asked for again, and the output gives its sending task back meanwhile.
   virtual bool radioUp() const { return true; }
   // Withdraws every frame not yet on air (a seek or a flush: what was queued must not be heard).
   virtual void dropUnsent() = 0;
@@ -217,28 +189,7 @@ class LeLink {
   virtual uint32_t framesQueued() const = 0;
 };
 
-// The LC3 encoder per lane (liblc3 on the device and in the simulator, a recorder in tests).
-// The link the output uses when none was set (AudioOutputLe.cpp: the null link; the Picco's radio overrides it).
+// The link the output uses when none was set (src/btaudio/ClassicLink.cpp).
 LeLink* defaultLeLink();
-
-class LeFrameEncoder {
- public:
-  virtual ~LeFrameEncoder() = default;
-  // pcm: le::kFrameSamples mono samples; out: le::kFrameOctets. False: no frame.
-  virtual bool encode(int lane, const int16_t* pcm, uint8_t* out) = 0;
-  // c.9.4: the same for a frame of `octets` (up to le::kFrameOctetsMax). Encoders that only make 100 keep this default.
-  virtual bool encodeOctets(int lane, const int16_t* pcm, uint8_t* out, int octets) {
-    return octets == le::kFrameOctets && encode(lane, pcm, out);
-  }
-  // c.9.4: both lanes of one stereo block, frames of `octets`. An encoder with a second core runs lane 1 there while
-  // lane 0 runs here (LEA ENC SPLIT); this default runs them in turn. The stream calls it only when pairsInParallel()
-  // says so.
-  virtual bool pairsInParallel() const { return false; }
-  virtual void encodePair(const int16_t* pcm0, uint8_t* out0, bool& ok0, const int16_t* pcm1, uint8_t* out1,
-                          bool& ok1, int octets) {
-    ok0 = encodeOctets(0, pcm0, out0, octets);
-    ok1 = encodeOctets(1, pcm1, out1, octets);
-  }
-};
 
 }  // namespace audio

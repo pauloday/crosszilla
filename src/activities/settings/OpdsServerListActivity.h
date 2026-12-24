@@ -22,7 +22,6 @@ class OpdsServerListActivity final : public UiListActivity {
   static constexpr freeink::ui::ActionId ACTION_ADD = ACTION_USER;
   int listCount() const override { return getItemCount(); }
   UIIcon rowIcon(int index) const override;
-  static bool hasAddRow();
   int folderIndex() const;
   static void onAddEvent(const freeink::ui::ActionEvent& event, void* user);
   void addServer();

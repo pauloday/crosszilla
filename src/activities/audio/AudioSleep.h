@@ -2,7 +2,6 @@
 
 #include <cstdint>
 
-#include "audio/AudioConfig.h"
 
 // Sleep while sound plays: the screen sleeps and the sound goes on. main.cpp asks wanted() at the top of
 // enterDeepSleep() and calls enter() in place of the full sleep; while it lasts, loop() runs instead of the main
@@ -12,8 +11,6 @@
 // ignored. Up / Down change the volume, twice quickly skips; Power wakes. It ends in the full sleep when the sleep
 // timer runs out, or when nothing has played for audio::rules::kScreenSleepQuietMs.
 namespace audiosleep {
-
-#if CROSSFADE_AUDIO
 
 // Sound is playing now: a sleep request becomes a screen sleep.
 bool wanted();
@@ -30,7 +27,5 @@ enum class Pass : uint8_t {
 };
 // Every main-loop pass, after the background services' tick.
 Pass loop();
-
-#endif
 
 }  // namespace audiosleep

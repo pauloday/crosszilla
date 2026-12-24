@@ -195,11 +195,6 @@ bool MapTileReader::hasAnyGeometry() const {
   return false;
 }
 
-uint32_t MapTileReader::layerLength(Layer layer) const {
-  const LayerEntry* e = findLayer(layer);
-  return e ? e->length : 0;
-}
-
 bool MapTileReader::beginLayer(Layer layer, const bool skipCrc32) {
   const LayerEntry* e = findLayer(layer);
   if (!e || e->length == 0) return false;
@@ -447,11 +442,3 @@ bool MapTileReader::readRoadLabelName(const RoadLabelHeader& header, char* buf, 
   return readNameBytes(header.nameLen, buf, bufCap);
 }
 
-bool MapTileReader::readJunctionRecord(JunctionRecord& out) {
-  uint8_t buf[8];
-  if (!readRaw(buf, sizeof(buf))) return false;
-  std::memcpy(&out.x, &buf[0], sizeof(out.x));
-  std::memcpy(&out.y, &buf[2], sizeof(out.y));
-  std::memcpy(&out.classMask, &buf[4], sizeof(out.classMask));
-  return true;
-}

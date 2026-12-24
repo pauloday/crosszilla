@@ -229,8 +229,6 @@ bool Pipeline::open(Decoder* d, uint32_t outRate) {
   outLen_ = outPos_ = 0;
   ended_ = flushed_ = false;
   errorRun_ = 0;
-  gain_ = target_ = 32768 << 8;
-  step_ = 0;
   return true;
 }
 
@@ -295,26 +293,6 @@ bool Pipeline::refill() {
   }
 }
 
-void Pipeline::startRamp(int32_t target, uint32_t ms) {
-  target_ = target;
-  const int64_t frames = static_cast<int64_t>(outRate_) * ms / 1000;
-  if (frames <= 0) {
-    gain_ = target;
-    step_ = 0;
-    return;
-  }
-  int64_t s = (static_cast<int64_t>(target) - gain_) / frames;
-  if (s == 0) s = target > gain_ ? 1 : -1;
-  step_ = static_cast<int32_t>(s);
-}
-
-void Pipeline::fadeIn(uint32_t ms) { startRamp(32768 << 8, ms); }
-void Pipeline::fadeOut(uint32_t ms) { startRamp(0, ms); }
-void Pipeline::setSilent(bool s) {
-  gain_ = target_ = s ? 0 : (32768 << 8);
-  step_ = 0;
-}
-
 int Pipeline::pull(int16_t* out, int maxFrames) {
   if (!dec_ || !outBlock_) return 0;
   int n = 0;
@@ -325,27 +303,10 @@ int Pipeline::pull(int16_t* out, int maxFrames) {
     if (take > avail) take = avail;
     const int16_t* src = outBlock_ + outPos_ * ch_;
     int16_t* dst = out + n * 2;
-    const bool ramping = gain_ != target_;
-    const bool unity = !ramping && gain_ == (32768 << 8);
-    for (int i = 0; i < take; i++) {
-      int32_t l, r;
-      if (ch_ == 1) {
-        l = r = src[i];
-      } else {
-        l = src[2 * i];
-        r = src[2 * i + 1];
-      }
-      if (!unity) {
-        if (gain_ != target_) {
-          gain_ += step_;
-          if ((step_ > 0 && gain_ >= target_) || (step_ < 0 && gain_ <= target_)) gain_ = target_;
-        }
-        const int32_t g = gain_ >> 8;
-        l = (l * g) >> 15;
-        r = (r * g) >> 15;
-      }
-      dst[2 * i] = static_cast<int16_t>(l);
-      dst[2 * i + 1] = static_cast<int16_t>(r);
+    if (ch_ == 1) {
+      for (int i = 0; i < take; i++) dst[2 * i] = dst[2 * i + 1] = src[i];
+    } else {
+      memcpy(dst, src, static_cast<size_t>(take) * 2 * sizeof(int16_t));
     }
     outPos_ += take;
     n += take;

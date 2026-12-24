@@ -9,7 +9,7 @@
 // Recent listening, for Home: the last few albums, audiobooks and podcast episodes, newest first, each with what a
 // card shows (title, a subtitle line, who made it, its cover) and a way to go on with it. The player records each
 // start, pause, stop and end (in /.crosspoint/apps/audio/recent.bin); what plays now is read live from the player.
-// Main task only. CROSSFADE_AUDIO builds only.
+// Main task only.
 //
 // A Home provider can be a thin adapter:
 //   audio::recent::Item items[3];
@@ -48,8 +48,6 @@ int list(Item* out, int max, Kind kind = Kind::None);
 // Plays the item again where it was left (the book's saved place, the episode's, the album's song and position).
 // True when it started. Opens nothing: see open().
 bool resume(const Item& item);
-// The app that shows it: "music", "audiobooks" or "podcasts".
-const char* appId(Kind kind);
 // Opens that app on its player screen in place of the current one (from Home); resumeFirst: resume() it first.
 // (AudioApps.cpp; device builds.)
 void open(const Item& item, bool resumeFirst);
@@ -64,7 +62,6 @@ struct Words {
   const char* chapter = "Ch. %d";
   const char* played = "Played";
 };
-void setWords(const Words& words);
 
 // Pure parts, host-tested: the subtitle lines.
 void bookSubtitle(int chapterIndex, uint32_t leftMs, char* out, size_t cap);

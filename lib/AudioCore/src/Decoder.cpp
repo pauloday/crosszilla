@@ -11,7 +11,6 @@ bool formatSupported(Format fmt) {
     case Format::Wav:
       return true;
     case Format::Mp4Aac:
-      return CROSSFADE_AAC != 0;
     case Format::Unknown:
       break;
   }
@@ -27,13 +26,6 @@ const char* decoderName(Format fmt) {
     case Format::Wav:
       return "WAV";
     case Format::Mp4Aac:
-#if CROSSFADE_AAC_ESPRESSIF
-      return "AAC, Espressif esp_audio_codec";
-#elif CROSSFADE_AAC
-      return "AAC, host test stand-in";
-#else
-      break;
-#endif
     case Format::Unknown:
       break;
   }
@@ -44,17 +36,11 @@ Decoder* makeDecoder(Format fmt) {
   switch (fmt) {
     case Format::Mp3:
       return newMp3Decoder();
-#if CROSSFADE_AAC
-    case Format::Mp4Aac:
-      return newAacDecoder();
-#else
-    case Format::Mp4Aac:
-      return nullptr;  // built without the AAC decoder
-#endif
     case Format::Flac:
       return newFlacDecoder();
     case Format::Wav:
       return newWavDecoder();
+    case Format::Mp4Aac:
     case Format::Unknown:
       break;
   }

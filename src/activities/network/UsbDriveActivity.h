@@ -30,7 +30,7 @@ class UsbDriveActivity final : public Activity, private UiAppHost {
 
   static void driveScreen(UiScreen& screen, void* user);
   void buildDriveScreen(UiScreen& screen) const;
-  void drawKaftMessage() const;
+  void drawMessage() const;
   void restartToHome();
 
   State state = State::Unsupported;

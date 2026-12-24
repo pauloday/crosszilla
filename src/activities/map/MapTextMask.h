@@ -177,8 +177,7 @@ inline bool mapTextBasisFromUp(const int32_t upX, const int32_t upY, int& rightX
 // (rightX, rightY) / (downX, downY), each in 1/1024ths. `plot(x, y)` receives
 // every destination pixel that lands inside the glyphs.
 //
-// Fixed point rather than float: the ESP32-C3 has no FPU, and this runs per
-// destination pixel.
+// Fixed point rather than float: this runs per destination pixel.
 template <typename Plot>
 void mapTextMaskBlit(const MapTextMask& mask, const int centreX, const int centreY, const int rightX,
                      const int rightY, const int downX, const int downY, Plot plot) {

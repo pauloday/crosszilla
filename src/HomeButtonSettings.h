@@ -18,9 +18,7 @@ inline constexpr Choice CHOICES[] = {
     {StrId::STR_BOOK_OR_PAGE, HomeButtonAction::BookOrPage},
     {StrId::STR_HOME_SHORTCUT, HomeButtonAction::Home},
     {StrId::STR_FRONTLIGHT, HomeButtonAction::ToggleFrontlight},
-#if CROSSFADE_AUDIO
     {StrId::STR_AUDIO_PLAY_OR_PAUSE, HomeButtonAction::PlayPause},
-#endif
     {StrId::STR_BOOKMARK_OPTION, HomeButtonAction::Bookmark},
     {StrId::STR_FORCE_REFRESH, HomeButtonAction::Refresh},
 };

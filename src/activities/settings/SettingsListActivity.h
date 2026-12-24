@@ -10,22 +10,22 @@
 
 // Tools: Plugins (while the plugin system is on), then one entry per SettingsSection and one for
 // audio, each opening a SettingsActivity with that group's settings. The icon strip and the quick
-// settings on top, and tiles as in the reader menu (a title and rows in themes without designed ones). The version sits
-// at the bottom.
+// settings on top, and tiles as in the reader menu. The version and the Check for updates button sit at the
+// bottom.
 class SettingsListActivity final : public UiListActivity {
   // Section opened on the first loop pass (End = none), e.g. returning to
   // Network after the Wi-Fi rows' silent restart.
   SettingsSection pendingSection;
 
-  enum class Row : uint8_t { Plugins, Section, Audio };
-  static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 2;
+  enum class Row : uint8_t { Plugins, Section, Audio, Update };
+  static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 3;
 
   std::array<freeink::ui::ListItem, MAX_ROWS> rowItems_{};
   std::array<Row, MAX_ROWS> rowKinds_{};
   std::array<SettingsSection, MAX_ROWS> rowSections_{};
   int rowCount_ = 0;
   std::string pluginCount_;  // rows only
-  BaseTheme::LibraryHeaderLayout headerHits_;
+  Theme::LibraryHeaderLayout headerHits_;
   QuickSettings quick_{renderer};
 
   void rebuildRows();
@@ -37,6 +37,7 @@ class SettingsListActivity final : public UiListActivity {
   UIIcon rowIcon(int index) const override;
   void buildScreen(UiScreen& screen) override;
   void drawTiles(UiScreen& screen);
+  void drawUpdateButton(UiScreen& screen);
   bool handleCustomInput() override;
   void activateIndex(int index) override;
   void onBackButton() override;
@@ -47,8 +48,7 @@ class SettingsListActivity final : public UiListActivity {
                                 SettingsSection openSection = SettingsSection::End);
   void onEnter() override;
   // The quick settings are on this screen already.
-  bool handleLightPanelGesture() override { return GUI.hasControlCenter(); }
-  NavTabBar::Tab navTab() const override { return NavTabBar::Tab::Settings; }
+  bool handleLightPanelGesture() override { return true; }
   navstrip::Place place() const override { return navstrip::Place::Settings; }
   void loop() override;
 };

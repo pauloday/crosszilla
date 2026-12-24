@@ -82,7 +82,7 @@ void KOReaderAuthActivity::onExit() {
 void KOReaderAuthActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
 
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight},
@@ -99,8 +99,6 @@ void KOReaderAuthActivity::render(RenderLock&&) {
                       errorMessage.c_str(), 0, MessageIcon::Lock);
   }
 
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
 }
 

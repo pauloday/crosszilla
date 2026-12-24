@@ -65,6 +65,10 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     return true;
   });
   if (!ok) {
+    if (HttpDownloader::lastStatus() == 404) {
+      LOG_INF("OTA", "Nothing released yet");
+      return NO_UPDATE;
+    }
     LOG_ERR("OTA", "Release check fetch failed");
     return HTTP_ERROR;
   }

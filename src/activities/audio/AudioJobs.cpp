@@ -1,7 +1,5 @@
 #include "AudioJobs.h"
 
-#if CROSSFADE_AUDIO
-
 #include <Arduino.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -267,4 +265,3 @@ Job downloadRest(std::string path) {
 
 }  // namespace audiojobs
 
-#endif  // CROSSFADE_AUDIO

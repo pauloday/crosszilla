@@ -18,26 +18,6 @@
 
 namespace library {
 
-enum class SortOrder : uint8_t {
-  // "Recent" orders by file modification time (arrival on the card), oldest
-  // first in Asc; firstSeen breaks ties for filesystems without timestamps.
-  RecentAsc,
-  RecentDesc,
-  TitleAsc,
-  TitleDesc,
-  AuthorAsc,
-  AuthorDesc,
-};
-
-// One book to locate in the index: the complete-path hash (clixPathHash) is
-// the identity; fileSize, when nonzero, is a cheap in-record prefilter that
-// avoids reading the hash blob for most records. Zero means size unknown and
-// every record's hash is checked.
-struct BookIdentity {
-  uint64_t pathHash;
-  uint32_t fileSize;
-};
-
 class LibraryIndexFile {
  public:
   LibraryIndexFile() = default;
@@ -58,18 +38,6 @@ class LibraryIndexFile {
   uint16_t bookCount() const { return opened ? head.bookCount : 0; }
   bool ranksDegraded() const { return opened && (head.flags & CLIX_FLAG_RANKS_DEGRADED) != 0; }
   bool dedupDegraded() const { return opened && (head.flags & CLIX_FLAG_DEDUP_DEGRADED) != 0; }
-
-  // Record ordinal of the row at display position `row` in `order`. Returns
-  // 0xFFFF when out of range, which callers treat as "no such row" rather than
-  // indexing anyway.
-  uint16_t ordinalForRow(SortOrder order, uint16_t row);
-
-  // Display rows (RecentAsc space) of up to MAX_IDENTITY_LOOKUPS books, 0xFFFF
-  // for books not in the index. One chunked pass over the record section plus
-  // one over the arrival permutation, so cost is bounded by the library, not by
-  // `count` — callers batch their lookups instead of calling per book.
-  static constexpr size_t MAX_IDENTITY_LOOKUPS = 16;
-  bool recentRowsFor(const BookIdentity* books, size_t count, uint16_t* outRows);
 
   bool readRecord(uint16_t ordinal, ClixRecord& out);
   // Persisted complete-path fingerprint used by rebuild reconciliation.

@@ -37,7 +37,6 @@ inline uint8_t quantizePanelLevel(const int value, int& levelValue) {
   return level;
 }
 uint8_t quantizeSimple(int gray);
-uint8_t quantize1bit(int gray, int x, int y);
 int adjustPixel(int gray);
 
 struct GrayPlanePixel {

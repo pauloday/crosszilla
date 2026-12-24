@@ -353,12 +353,11 @@
       ]
     },
     "points": {
-      "_comment": "POI marks from the .tip point layer (safety points now, landmarks later). square/glyph/flag/cluster_* are DEVICE PIXELS: a mark is a screen decoration and must stay legible at every zoom rung, so it does not scale with mpp. square_px 0 hides the layer and the shards are then never opened. Sized 15/1/9/4 from a real-size render (MapPointMarks.h); grown 20 percent to 18/2/11/5 on the maintainer's call after seeing it on the panel 2026-08-22 -- the glyph shapes were judged at 9 px, so 11 px is a scale nobody has judged yet. cluster_radius_px/cluster_cell_px added 2026-08-25 for the 24px icon set's own clustering (docs/map-render-spec.md, \"POI clustering\") -- points within cluster_radius_px of each other on screen merge into one cluster_cell_px-celled tile.",
+      "_comment": "POI marks from the .tip point layer (safety points now, landmarks later). square/flag/cluster_* are DEVICE PIXELS: a mark is a screen decoration and must stay legible at every zoom rung, so it does not scale with mpp. square_px 0 hides the layer and the shards are then never opened. cluster_radius_px/cluster_cell_px added 2026-08-25 for the 24px icon set's own clustering (docs/map-render-spec.md, \"POI clustering\") -- points within cluster_radius_px of each other on screen merge into one cluster_cell_px-celled tile.",
       "border_px": 2,
       "cluster_cell_px": 26,
       "cluster_radius_px": 40,
       "flag_px": 5,
-      "glyph_px": 11,
       "landmark_enabled": false,
       "landmark_rank_max": 0,
       "landmark_dot_px": 6,

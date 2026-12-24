@@ -128,18 +128,6 @@ class OptionPopup {
           requestUpdate();
           return true;
         }
-        if (snap.touchPressed && !GUI.hasOptionPicker()) {
-          // Touch-down on an option moves the highlight (route() latched the
-          // hit as the active interaction; read it back, no re-hit-testing).
-          const int16_t idx = interactions.activeIndex();
-          if (idx >= 0) {
-            const freeink::ui::Interaction& hit = interactions.publishedData()[idx];
-            if (hit.action == ACTION_OPTION && selectedIndex != hit.value) {
-              selectedIndex = hit.value;
-              requestUpdate();
-            }
-          }
-        }
       }
       if (!snap.touchReleased || snap.touchX >= 0) return true;
     }
@@ -150,8 +138,7 @@ class OptionPopup {
       // dragging a sheet away. Scrolled down, the same swipe goes back a page.
       // The swipe-end release carries -1,-1 coords (see above), so it never
       // also counts as a tap outside.
-      if (swipe == MappedInputManager::SwipeDir::Down && GUI.hasOptionPicker() &&
-          firstShown.load() + pendingScroll.load() <= 0) {
+      if (swipe == MappedInputManager::SwipeDir::Down && firstShown.load() + pendingScroll.load() <= 0) {
         active = false;
         haptic_feedback::touchAction();
         requestUpdate();
@@ -199,11 +186,6 @@ class OptionPopup {
 
   bool processRender(GfxRenderer& renderer, const MappedInputManager& input) const {
     if (!active) return false;
-    // The themed sheet covers the hint strip; physical keys need no labels.
-    if (!GUI.hasOptionPicker()) {
-      const auto popupLabels = input.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-      GUI.drawButtonHints(renderer, popupLabels.btn1, popupLabels.btn2, popupLabels.btn3, popupLabels.btn4);
-    }
     render(renderer);
     renderer.displayBuffer();
     return true;
@@ -236,111 +218,7 @@ class OptionPopup {
     fui::Frame<INTERACTION_CAPACITY> frame(target, device, noInput, interactions);
 
     const int count = static_cast<int>(ownedStrings.size());
-    if (GUI.hasOptionPicker()) {
-      renderThemed(renderer, frame, count);
-      return;
-    }
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    fui::DialogOption options[MAX_VISIBLE_OPTIONS];
-
-    fui::OptionDialogProps props;
-    props.title = title.empty() ? nullptr : title.c_str();
-    props.headline = headline.empty() ? nullptr : headline.c_str();
-    if (!message.empty()) {
-      props.message = message.c_str();
-      props.messageText.font = fui::GfxRendererTarget::FONT_BODY;
-      props.messageText.align = fui::TextAlign::Center;
-      props.messageText.maxLines = 6;
-    }
-    props.options = options;
-    props.optionCount = 1;
-    props.verticalOptions = true;
-    // Touch only: physical buttons stay on the legacy wrap/confirm path above,
-    // so the buffer never competes with it for focus/confirm dispatch.
-    props.inputMask = fui::InputTouch;
-    props.titleText.font = fui::GfxRendererTarget::FONT_BODY;
-    props.titleText.bold = true;
-    props.titleText.align = fui::TextAlign::Center;
-    // Captions like "Remove from Recent Books?" overflow the narrow portrait
-    // dialog in one line; let them wrap and the panel grow.
-    props.titleText.maxLines = 2;
-    props.headlineText.font = fui::GfxRendererTarget::FONT_BODY;
-    props.headlineText.align = fui::TextAlign::Center;
-    props.headlineText.maxLines = 3;
-    props.buttonText.font = fui::GfxRendererTarget::FONT_BODY;
-    const int16_t innerPadding = static_cast<int16_t>(metrics.optionPopupInnerPadding);
-    props.padding = fui::Insets{innerPadding, innerPadding, innerPadding, innerPadding};
-    props.gap = static_cast<int16_t>(metrics.optionPopupItemSpacing);
-    // Rounded invert-fill themes use a black pill, not the default gray focus cursor.
-    if (theme.listSelectionStyle == fui::SelectionStyle::InvertFill && theme.listRowRadius > 0) {
-      props.buttonStyles = fui::defaultButtonStyles();
-      props.buttonStyles.focused = props.buttonStyles.selected;
-      fui::setStyleRadius(props.buttonStyles, theme.listRowRadius);
-    }
-    // defaultPopupStyles() has no border, so opt in using the per-theme frame metrics.
-    props.styles = fui::defaultPopupStyles();
-    props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
-    props.styles.normal.borderWidth = static_cast<uint8_t>(metrics.popupFrameThickness);
-    props.styles.normal.radius = static_cast<uint8_t>(metrics.popupCornerRadius);
-    props.styles.selected = props.styles.normal;
-    props.styles.focused = props.styles.normal;
-    props.styles.active = props.styles.normal;
-    props.styles.disabled = props.styles.normal;
-    props.buttonHeight = fui::clampI16(UITheme::touchHeight(target.lineHeight(fui::GfxRendererTarget::FONT_BODY) +
-                                                            metrics.optionPopupSelectionVPadding * 2));
-
-    // Fixed fraction of the screen, clamped by the theme's side margins; the
-    // old max-text-width sizing is gone, long labels wrap inside the buttons.
-    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    const fui::Rect screen{fui::clampI16(safe.x), fui::clampI16(safe.y), fui::clampI16(safe.width),
-                           fui::clampI16(safe.height)};
-    const int16_t width =
-        fui::clampI16(std::min<int>(screen.width * 3 / 4, screen.width - metrics.optionPopupDialogSideMargin * 2));
-    const int singleOptionHeight = fui::optionDialogHeight(target, props, width);
-    const int maxHeight = screen.height - metrics.optionPopupDialogSideMargin * 2;
-    const int visibleCount = std::clamp(1 + (maxHeight - singleOptionHeight) / (props.buttonHeight + props.gap), 1,
-                                        std::min(count, MAX_VISIBLE_OPTIONS));
-    const bool follow = followSelection.exchange(false);
-    const int selected = selectedIndex.load();
-    if (follow) {
-      firstOption = fui::listTopIndexFor(selected, firstOption, visibleCount, count);
-    }
-    const int scroll = std::clamp(pendingScroll.exchange(0), -count, count);
-    firstOption = std::clamp(firstOption + scroll, 0, count - visibleCount);
-    if (scroll != 0) renderer.markScrollFrame();  // a scroll step on four-tone panels
-    visibleOptions = visibleCount;
-    for (int row = 0; row < visibleCount; ++row) {
-      const int index = firstOption + row;
-      options[row].label = ownedStrings[index].c_str();
-      options[row].action = ACTION_OPTION;
-      options[row].value = index;
-      options[row].state = index == selected ? fui::StateFocused : fui::StateNormal;
-    }
-    props.optionCount = static_cast<uint8_t>(visibleCount);
-    const int16_t height = fui::optionDialogHeight(target, props, width);
-    const fui::Rect dialogRect = fui::centeredRect(screen, fui::Size{width, height});
-
-    // Chrome guard first, options after: route() scans newest-first, so the
-    // option buttons win inside the dialog and the guard absorbs the rest.
-    frame.hit(dialogRect, ACTION_CHROME, 0, fui::InputTouch);
-    fui::optionDialog(frame, dialogRect, props);
-    if (visibleCount < count) {
-      constexpr int16_t barWidth = 4;
-      const int trackHeight = visibleCount * (props.buttonHeight + props.gap) - props.gap;
-      const int trackY = dialogRect.bottom() - props.padding.bottom - trackHeight;
-      const int16_t barX = fui::clampI16(dialogRect.right() - props.padding.right / 2 - barWidth / 2);
-      const int thumbHeight = std::max<int>(barWidth, trackHeight * visibleCount / count);
-      const int thumbY = trackY + (trackHeight - thumbHeight) * firstOption / (count - visibleCount);
-      target.fill({barX, fui::clampI16(trackY), barWidth, fui::clampI16(trackHeight)},
-                  fui::Paint::dither(fui::Color::LightGray));
-      target.fill({barX, fui::clampI16(thumbY), barWidth, fui::clampI16(thumbHeight)},
-                  fui::Paint::solid(fui::Color::Black));
-    }
-    // Atomically make this generation the one handleInput() reads, now that
-    // every hit() call for this frame is done.
-    redrawPress(renderer);
-    interactions.publish();
-    uiReady = true;
+    renderThemed(renderer, frame, count);
   }
 
   bool isActive() const { return active; }
@@ -393,14 +271,14 @@ class OptionPopup {
   template <typename FrameT>
   void renderThemed(const GfxRenderer& renderer, FrameT& frame, const int count) const {
     namespace fui = freeink::ui;
-    BaseTheme::OptionPickerSpec spec;
+    Theme::OptionPickerSpec spec;
     spec.title = !title.empty() ? title.c_str() : (!headline.empty() ? headline.c_str() : nullptr);
     spec.subtitle = !title.empty() && !headline.empty() ? headline.c_str() : nullptr;
     spec.message = message.empty() ? nullptr : message.c_str();
     spec.options = ownedStrings.data();
     spec.optionCount = count;
     spec.current = currentValue;
-    BaseTheme::OptionPickerLayout layout;
+    Theme::OptionPickerLayout layout;
     GUI.layoutOptionPicker(renderer, spec, layout);
 
     const int visibleCount = std::clamp(layout.visible, 1, std::min(count, MAX_VISIBLE_OPTIONS));
@@ -409,7 +287,6 @@ class OptionPopup {
     if (follow) firstOption = fui::listTopIndexFor(selected, firstOption, visibleCount, count);
     const int scroll = std::clamp(pendingScroll.exchange(0), -count, count);
     firstOption = std::clamp(firstOption + scroll, 0, count - visibleCount);
-    if (scroll != 0) renderer.markScrollFrame();  // a scroll step on four-tone panels
     firstShown = firstOption;
     visibleOptions = visibleCount;
     spec.first = firstOption;

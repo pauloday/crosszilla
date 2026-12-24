@@ -78,7 +78,7 @@ void ButtonOptionsActivity::rebuildDefs() {
         defs_[rowCount_++] = std::move(def);
       };
       addEnum(buildShortPowerButtonSetting());
-      if (CrossPointSettings::hasPowerDoubleClick()) addEnum(buildDoublePowerButtonSetting());
+      addEnum(buildDoublePowerButtonSetting());
       defs_[rowCount_].title = StrId::STR_POWER_HOLD;  // fixed: not a setting
       defs_[rowCount_++].lockedValue = StrId::STR_POWER_HOLD_VALUE;
       break;
@@ -93,8 +93,7 @@ const char* ButtonOptionsActivity::headerTitle() const {
     case Kind::Home:
       return tr(STR_BTN_HOME);
     case Kind::Volume:
-      // The X4 Pro's pair is its left and right keys, not volume keys.
-      return BoardConfig::isX4Pro() ? tr(STR_SIDE_BUTTONS) : tr(STR_VOLUME_BUTTONS);
+      return tr(STR_VOLUME_BUTTONS);
     case Kind::Power:
       return tr(STR_POWER_BUTTON);
   }
@@ -144,12 +143,11 @@ void ButtonOptionsActivity::activateIndex(const int index) {
 
 void ButtonOptionsActivity::buildScreen(UiScreen& screen) {
   rebuildDefs();
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(listBottomInset()), 0});
+  const auto& metrics = UITheme::getMetrics();
+  screen.setContentMarginFromScreen(
+      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0, 0, 0});
   fui::ListProps props;
-  const bool themed = prepareThemedRows(props);
-  if (!themed) screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  prepareThemedRows(props);
   for (int i = 0; i < rowCount_; ++i) {
     rows_[i] = fui::ListItem{};
     rows_[i].label = I18N.get(defs_[i].title);
@@ -171,5 +169,5 @@ void ButtonOptionsActivity::buildScreen(UiScreen& screen) {
   props.subtitleText = screen.theme().smallText;
   props.subtitleText.maxLines = rowSubtitleLines();
   syncListViewport(screen, props);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }

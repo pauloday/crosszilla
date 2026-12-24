@@ -38,7 +38,7 @@ class WikiActivity final : public UiListActivity {
   static constexpr int TABS = 3;  // Articles, Recent, Saved
 
   // The icon strip, except over what a search found, which has a title and a back arrow.
-  bool hasStrip() const { return view_ != View::Results && GUI.hasLibraryHeader(); }
+  bool hasStrip() const { return view_ != View::Results; }
   bool inTabs() const { return view_ == View::Articles || view_ == View::Recent || view_ == View::Saved; }
   int tab() const { return static_cast<int>(view_) - static_cast<int>(View::Articles); }
   void show(View view);
@@ -66,7 +66,7 @@ class WikiActivity final : public UiListActivity {
   std::vector<std::string> titles_;
   std::vector<freeink::ui::ListItem> items_;
   Rect searchHit_;
-  BaseTheme::LibraryHeaderLayout headerHits_;
+  Theme::LibraryHeaderLayout headerHits_;
   FloatingButton searchButton_;
-  BaseTheme::SegmentedHeaderLayout footerHits_;
+  Theme::SegmentedHeaderLayout footerHits_;
 };

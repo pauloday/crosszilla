@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <esp_app_desc.h>
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 #if __has_include(<mbedtls/sha256.h>)
@@ -91,10 +92,23 @@ uint16_t runningPartitionChipId() {
   return cached;
 }
 
+bool isRunningImage(const char* sdPath) {
+  HalFile file;
+  if (!Storage.openFileForRead("FLASH", sdPath, file) || !file) return false;
+  esp_app_desc_t image;
+  // The description is the first thing in the first segment.
+  if (!file.seek(HEADER_SIZE + SEG_HEADER_SIZE) || file.read(&image, sizeof(image)) != static_cast<int>(sizeof(image))) {
+    return false;
+  }
+  const esp_app_desc_t* running = esp_app_get_description();
+  return image.magic_word == ESP_APP_DESC_MAGIC_WORD &&
+         std::memcmp(image.app_elf_sha256, running->app_elf_sha256, sizeof(image.app_elf_sha256)) == 0;
+}
+
 namespace {
 // Stream `length` bytes from `file` starting at the current read offset, feeding them through
 // both the XOR-checksum and SHA256 accumulators. Used by validateImageFile so the whole image
-// is verified end-to-end without holding it in RAM (ESP32-C3 only has ~380 KB).
+// is verified end-to-end without holding it in RAM.
 Result feedHashAndChecksum(HalFile& file, size_t length, uint8_t* xorAccum, mbedtls_sha256_context* sha, uint8_t* buf,
                            board_tag::Scanner* tagScanner) {
   size_t remaining = length;

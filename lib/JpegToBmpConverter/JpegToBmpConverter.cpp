@@ -1,8 +1,6 @@
 #include "JpegToBmpConverter.h"
 
-#ifdef BOARD_HAS_PSRAM
 #include <esp_heap_caps.h>
-#endif
 
 #include <HalDisplay.h>
 #include <HalStorage.h>
@@ -244,21 +242,16 @@ int bmpDrawCallback(JPEGDRAW* pDraw) {
 // Internal implementation with configurable target size and bit depth
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& bmpOut, int targetWidth,
                                                      int targetHeight, bool oneBit, bool crop, bool originalThresholds,
-                                                     bool gray8Requested, const bool reducedDecode, Print* grayOut,
+                                                     bool gray8, const bool reducedDecode, Print* grayOut,
                                                      bool* grayWritten) {
   if (grayWritten) *grayWritten = false;
-  // 8-bit output is used only for the gray copies stored after covers and thumbnails, on gray-UI builds.
-  const bool gray8 = CROSSPOINT_GRAY_UI && gray8Requested;
+  // 8-bit output is used only for the gray copies stored after covers and thumbnails.
   LOG_DBG("JPG", "Converting JPEG to %s BMP (target: %dx%d)", oneBit ? "1-bit" : "2-bit", targetWidth, targetHeight);
 
-#ifdef BOARD_HAS_PSRAM
   // The decoder and its row buffers come from PSRAM, so the internal heap (which streaming audio also uses) only
   // needs a small reserve.
   const bool psramRoom = heap_caps_get_free_size(MALLOC_CAP_SPIRAM) >= 256 * 1024 &&
                          heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= 12 * 1024;
-#else
-  constexpr bool psramRoom = false;
-#endif
   if (!psramRoom && ESP.getFreeHeap() < MIN_FREE_HEAP) {
     LOG_ERR("JPG", "Not enough heap for JPEG decoder (%u free, need %u)", ESP.getFreeHeap(), MIN_FREE_HEAP);
     return false;
@@ -353,7 +346,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
   ctx.error = false;
 
   if (!ctx.output.begin(bmpOut, outWidth, outHeight, oneBit, originalThresholds, gray8)) return false;
-  if (CROSSPOINT_GRAY_UI && grayOut && grayCopy.begin(*grayOut, outWidth, outHeight, false, false, true)) {
+  if (grayOut && grayCopy.begin(*grayOut, outWidth, outHeight, false, false, true)) {
     ctx.output.copyRowsTo(grayCopy);
   }
   if (!smoothUpscale && !ctx.scaler.begin(scaleSrcWidth, scaleSrcHeight, ctx.output)) return false;

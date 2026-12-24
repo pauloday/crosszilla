@@ -17,7 +17,6 @@
 #include "ReaderUtils.h"
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
-#include "XtcReaderActivity.h"
 #include "activities/RenderLock.h"
 #include "components/FocusVisibility.h"
 #include "components/UITheme.h"
@@ -35,19 +34,9 @@ ReaderActivity::ReaderActivity(const char* name, GfxRenderer& renderer, MappedIn
 
 std::unique_ptr<ReaderActivity> ReaderActivity::create(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                                        std::string path, const bool allowFastInitialRefresh) {
-  // ActivityManager requires heap ownership; each branch allocates exactly one screen-lifetime object.
-  std::unique_ptr<ReaderActivity> activity;
-  if (FsHelpers::hasXtcExtension(path)) {
-    activity = makeUniqueNoThrow<XtcReaderActivity>(renderer, mappedInput, std::move(path), allowFastInitialRefresh);
-  } else {
-    bool fast = allowFastInitialRefresh;
-#if CROSSPOINT_GRAY_UI
-    // Kaft's anti-aliased pages are gray frames, as the screen before them is:
-    // the first one needs no clean flash.
-    fast = fast || (UITheme::getInstance().isKaft() && SETTINGS.textAntiAliasing);
-#endif
-    activity = makeUniqueNoThrow<EpubReaderActivity>(renderer, mappedInput, std::move(path), fast);
-  }
+  // Anti-aliased pages are gray frames, as the screen before them is: the first one needs no clean flash.
+  std::unique_ptr<ReaderActivity> activity = makeUniqueNoThrow<EpubReaderActivity>(
+      renderer, mappedInput, std::move(path), allowFastInitialRefresh || SETTINGS.textAntiAliasing);
 
   if (!activity) {
     LOG_ERR("READER", "OOM: reader activity");

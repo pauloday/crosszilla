@@ -1,6 +1,3 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <algorithm>
 
@@ -29,7 +26,7 @@ void loadSettings() {
     s.bookStartVolume = clampVolume(s.bookStartVolume);
     s.musicStartVolume = clampVolume(s.musicStartVolume);
     s.repeat = std::min<uint8_t>(2, s.repeat);
-    s.output = std::min<uint8_t>(CROSSFADE_AUDIO_SPEAKER ? 2 : 1, s.output);
+    s.output = std::min<uint8_t>(2, s.output);
     s.earbudLink = std::min<uint8_t>(1, s.earbudLink);
     g_settings = s;
   }
@@ -59,4 +56,3 @@ void saveSpeeds() { apps::storage::save("audio", "speeds.bin", &speeds(), sizeof
 
 }  // namespace audio
 
-#endif  // CROSSFADE_AUDIO

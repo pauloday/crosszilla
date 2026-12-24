@@ -11,15 +11,15 @@
 #include <utility>
 
 #include "CrossPointSettings.h"
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
+#include "UiFontIds.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
 #include "components/CatalogScreens.h"
-#include "HapticFeedback.h"
-#include "components/KaftShade.h"
 #include "components/MaskIcon.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
-#include "UiFontIds.h"
+#include "components/theme/Shade.h"
 #include "fontIds.h"
 #include "util/DictHtmlPages.h"
 #include "util/HtmlToPlainText.h"
@@ -42,7 +42,7 @@ void DetailsActivity::onEnter() {
   ActivityResult cancelled;
   cancelled.isCancelled = true;
   setResult(std::move(cancelled));
-  if (kaftLayout()) buildExcerpt();
+  buildExcerpt();
   resetUi();
   app.on(ACTION_PRIMARY, &DetailsActivity::onPrimaryEvent, this);
   app.on(ACTION_MORE, &DetailsActivity::onMoreEvent, this);
@@ -85,28 +85,22 @@ void DetailsActivity::loop() {
     return;
   }
 
-  if (kaftLayout()) {
-    int x = 0;
-    int y = 0;
-    if (mappedInput.wasScreenTapped(x, y)) {
-      const auto inside = [x, y](const Rect& r) {
-        return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
-      };
-      if (inside(primaryRect)) {
-        haptic_feedback::touchAction();
-        confirm();
-        return;
-      }
-      if (inside(moreRect)) {
-        haptic_feedback::touchAction();
-        openMore();
-        return;
-      }
+  int x = 0;
+  int y = 0;
+  if (mappedInput.wasScreenTapped(x, y)) {
+    const auto inside = [x, y](const Rect& r) {
+      return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+    };
+    if (inside(primaryRect)) {
+      haptic_feedback::touchAction();
+      confirm();
+      return;
     }
-  } else {
-    const auto route = routeTouch(mappedInput);
-    if (route.routed && app.invalidated()) requestUpdate();
-    if (route) return;
+    if (inside(moreRect)) {
+      haptic_feedback::touchAction();
+      openMore();
+      return;
+    }
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
@@ -242,8 +236,6 @@ void DetailsActivity::buildScreen(UiScreen& screen) {
   fui::publicationPage(screen.frame(), screen.body(), props);
 }
 
-bool DetailsActivity::kaftLayout() const { return UITheme::getInstance().isKaft(); }
-
 // The excerpt is plain text: HTML descriptions are flattened and whitespace runs collapse to one space.
 void DetailsActivity::buildExcerpt() {
   excerpt = spec.descriptionHtml ? htmlToPlainText(spec.description, DETAILS_HEADING_MARKER) : spec.description;
@@ -266,17 +258,17 @@ void DetailsActivity::buildExcerpt() {
 // Figma "OPDS book" (342 x 608 design px): the cover 163 x 245, 32 below the header and centred; 16 below
 // it the title (18 SemiBold) and author (14, secondary), 4 further the excerpt (15, two lines, ellipsis),
 // all centred in a 278 wide column. Buttons: Details (gray plate) 10 above the primary (black plate).
-void DetailsActivity::renderKaft() {
+void DetailsActivity::renderDesigned() {
   if (!spec.showCover) {
-    renderKaftFacts();
+    renderFacts();
     return;
   }
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const int pageWidth = renderer.getScreenWidth();
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, spec.header.c_str());
 
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   int y = metrics.topPadding + metrics.headerHeight + D(32);
   const int coverW = D(163);
   const int coverH = D(245);
@@ -315,11 +307,7 @@ void DetailsActivity::renderKaft() {
     const int x = safe.x + (safe.width - w) / 2;
     const int ty = y + (lineH - renderer.getLineHeight(fontId)) / 2;
     renderer.drawText(fontId, x, ty, shown.c_str(), true, style);
-#if CROSSPOINT_GRAY_UI
-    if (gray) renderer.tintGray(x, ty, w, renderer.getLineHeight(fontId), KaftShade::SECONDARY);
-#else
-    (void)gray;
-#endif
+    if (gray) renderer.tintGray(x, ty, w, renderer.getLineHeight(fontId), Shade::SECONDARY);
     y += lineH;
   };
   centred(UI_12_FONT_ID, D(24), spec.title.c_str(), EpdFontFamily::BOLD, false);
@@ -332,12 +320,12 @@ void DetailsActivity::renderKaft() {
     }
   }
 
-  drawKaftButtons();
+  drawButtons();
 }
 
 // Details (gray plate) 10 above the primary (black plate) in the bottom band, then the hints and the
 // display update.
-void DetailsActivity::drawKaftButtons() {
+void DetailsActivity::drawButtons() {
   primaryRect = statusButtonRect(renderer);
   moreRect = Rect{};
   if (!spec.description.empty()) {
@@ -348,23 +336,21 @@ void DetailsActivity::drawKaftButtons() {
   GUI.drawStrongButton(renderer, primaryRect, spec.actionLabel.c_str());
 
   const char* moreLabel = spec.description.empty() ? "" : tr(STR_DETAILS);
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), spec.actionLabel.c_str(), "", moreLabel);
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
 }
 
 // Figma "Plugin details" (509:40128): the item's name in the header, a list row per fact (label 15
 // SemiBold, value 15 Regular), then the description (15, up to four lines) 16 px in, and the buttons.
-void DetailsActivity::renderKaftFacts() {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+void DetailsActivity::renderFacts() {
+  const auto& metrics = UITheme::getMetrics();
   const int pageWidth = renderer.getScreenWidth();
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, spec.title.c_str());
 
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   int y = metrics.topPadding + metrics.headerHeight;
   for (const auto& fact : spec.facts) {
-    BaseTheme::ListRowSpec row;
+    Theme::ListRowSpec row;
     row.title = fact.first.c_str();
     row.description = fact.second.c_str();
     row.descriptionLines = 1;
@@ -391,41 +377,10 @@ void DetailsActivity::renderKaftFacts() {
       }
     }
   }
-  drawKaftButtons();
+  drawButtons();
 }
 
 void DetailsActivity::render(RenderLock&&) {
   renderer.clearScreen();
-  if (kaftLayout()) {
-    renderKaft();
-    return;
-  }
-  renderUi();
-  // The first paint only discovers the description area; loop() lays the
-  // page out and repaints, so skip showing a frame with an empty body.
-  if (needsLayout()) return;
-
-  if (coverRect.width > 0 && coverRect.height > 0) {
-    if (ImageToFramebufferDecoder* decoder = ImageDecoderFactory::getDecoder(spec.coverPath)) {
-      // The decoder writes panel pixels: decode at the cover box's physical size.
-      RenderConfig cfg{coverRect.x, coverRect.y, coverRect.width, coverRect.height};
-      renderer.physicalRect(cfg.x, cfg.y, cfg.maxWidth, cfg.maxHeight);
-      [[maybe_unused]] const GfxRenderer::PhysicalScope physical(renderer);
-      decoder->decodeToFramebuffer(spec.coverPath, renderer, cfg);
-    }
-  }
-
-  if (!pages.empty()) {
-    const int fontId = DICT_TEXT_FONT_ID;
-    auto* fcm = renderer.getFontCacheManager();
-    auto scope = fcm->createPrewarmScope();
-    pages[0]->render(renderer, fontId, descriptionRect.x, descriptionRect.y);  // scan pass
-    scope.endScanAndPrewarm();
-    pages[0]->render(renderer, fontId, descriptionRect.x, descriptionRect.y);
-  }
-
-  const char* moreLabel = spec.description.empty() ? "" : tr(STR_DETAILS);
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), spec.actionLabel.c_str(), "", moreLabel);
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  renderer.displayBuffer();
+  renderDesigned();
 }

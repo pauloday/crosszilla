@@ -54,13 +54,11 @@ class Mp4Samples {
   bool init(AudioFile* f, const Mp4Trak& t);
   uint32_t sampleCount() const { return t_.stszCount; }
   bool seekSample(uint32_t n);     // n >= sampleCount() parks at the end (valid() false)
-  bool seekTicks(uint64_t ticks);  // sample containing the media time
   bool valid() const { return valid_; }
   uint32_t index() const { return sample_; }
   uint64_t ticks() const { return time_; }  // decode time of the current sample
   bool current(uint64_t& offset, uint32_t& size);
   bool advance();
-  uint64_t totalTicks();  // sum of stts durations
 
  private:
   struct Table {

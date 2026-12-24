@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "KaftShade.h"
+#include "components/theme/Shade.h"
 
 class GfxRenderer;
 
@@ -25,8 +25,8 @@ struct MaskArt {
 // Panel gray levels of the secondary layers: Figma icon/tertiary and
 // icon/secondary. The same fraction of the way from the icon's colour to its
 // plate, so they also work as paper ink on black.
-constexpr int MASK_SECONDARY_LEVEL = KaftShade::TERTIARY;
-constexpr int MASK_DARK_LEVEL = KaftShade::SECONDARY;
+constexpr int MASK_SECONDARY_LEVEL = Shade::TERTIARY;
+constexpr int MASK_DARK_LEVEL = Shade::SECONDARY;
 
 // Draws the gray layers, then the ink over them. `black` false is paper ink (on a
 // dark plate).
@@ -43,13 +43,13 @@ struct PackedMask {
 // drawMaskIcon for a PackedMask, unpacked to the heap for the call. Draws nothing when memory is out.
 void drawPackedMask(const GfxRenderer& renderer, const PackedMask& mask, int x, int y, int w, int h, int level = -1);
 
-// Kaft's sizes are fixed in logical units, the ones the 4 Plus uses at its
+// Sizes are fixed in logical units, the ones the 4 Plus uses at its
 // uiScale of 1.5. Each board's uiScale is set from its pixel density, so the
 // same logical size measures the same in millimetres on every panel.
-constexpr float KAFT_REFERENCE_UI_SCALE = 1.5f;
+constexpr float REFERENCE_UI_SCALE = 1.5f;
 
 // 4 Plus panel pixels (screen art is exported at that size) to logical units.
 int physicalToLogical(const GfxRenderer& renderer, int px);
-// Kaft design pixels to logical units. One design pixel is two 4 Plus panel
+// Design pixels to logical units. One design pixel is two 4 Plus panel
 // pixels (the designs are drawn at half that panel's resolution).
 int designToLogical(const GfxRenderer& renderer, int px);

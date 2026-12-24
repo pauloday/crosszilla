@@ -65,7 +65,6 @@ void EpubReaderBookmarksActivity::rebuildBookmarkRowItems() {
     fui::ListItem item;
     item.label = bookmark.name.empty() ? bookmark.summary.c_str() : bookmark.name.c_str();
     item.subtitle = bookmarkSubtitles.back().c_str();
-    item.icon = listIconFor(UIIcon::Bookmark, 32);  // subtitle rows carry the larger icon
     item.actionValue = static_cast<int16_t>(bookmarkRowItems.size());
     bookmarkRowItems.push_back(item);
   }
@@ -215,13 +214,6 @@ void EpubReaderBookmarksActivity::showDeleteConfirmation() {
   requestUpdate();
 }
 
-#if FREEINK_CAP_TOUCH
-void EpubReaderBookmarksActivity::swipeDelete(const int index) {
-  nav.selected = index;
-  showDeleteConfirmation();
-}
-#endif
-
 void EpubReaderBookmarksActivity::deleteSelectedBookmark() {
   bookmarks.erase(bookmarks.begin() + nav.selected);
   // Deleting shifts every later bookmark's index, so the cached subtitles and
@@ -252,15 +244,14 @@ void EpubReaderBookmarksActivity::deleteSelectedBookmark() {
 const char* EpubReaderBookmarksActivity::headerTitle() const { return tr(STR_BOOKMARKS); }
 
 void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const auto& metrics = UITheme::getMetrics();
+  const Rect safe = UITheme::getContentArea(renderer);
   // Content: the safe area minus the header band drawChrome paints.
   screen.setContentMarginFromScreen(fui::Insets{
       static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
       static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
-  // Kaft rows start directly under the header divider (Figma 473:17814).
-  if (!GUI.hasRowList()) screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  // Rows start directly under the header divider (Figma 473:17814).
 
   if (bookmarks.empty()) {
     screen.centeredText(tr(STR_NO_BOOKMARKS), screen.theme().bodyText);
@@ -283,12 +274,9 @@ void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
   props.action = ACTION_ROW;
   // Tap opens; long-press shows bookmark actions (physical buttons stay in loop()).
   props.inputMask = fui::InputTouch | fui::InputLongPress;
-  const bool themed = prepareThemedRows(props);
+  prepareThemedRows(props);
   syncListViewport(screen, props);
-#if FREEINK_CAP_TOUCH
-  configureSwipeDelete(screen, props);
-#endif
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }
 
 void EpubReaderBookmarksActivity::render(RenderLock&& lock) {

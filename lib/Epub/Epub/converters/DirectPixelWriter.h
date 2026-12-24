@@ -20,7 +20,7 @@ struct DirectPixelWriter {
   GfxRenderer::RenderMode mode;
   bool absolute = false;
   bool ditherBw = false;       // images on a B/W-only page: dither in BW, skip the gray planes
-  uint16_t displayWidthBytes;  // Runtime framebuffer stride (X4: 100, X3: 99)
+  uint16_t displayWidthBytes;  // Runtime framebuffer stride
   // Active write target: for tiled grayscale, fb is the band scratch, originY is
   // the band's top physical row, and clipRows is the band height. Off-band
   // pixels are dropped. With no strip active these collapse to the full frame

@@ -1,6 +1,5 @@
 #include "SettingsList.h"
 
-#include <VectorFontSupport.h>
 
 #include <array>
 #include <utility>
@@ -54,23 +53,12 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          {StrId::STR_PAGES_1, StrId::STR_PAGES_5, StrId::STR_PAGES_10, StrId::STR_PAGES_15,
                           StrId::STR_PAGES_30, StrId::STR_NEVER},
                          "refreshFrequency", StrId::STR_CAT_DISPLAY));
-#if CROSSPOINT_VECTOR_FONTS
   // .ttf/.otf fonts only: built-in and .cpfont faces have no outlines to grow.
   emit(SettingInfo::Enum(StrId::STR_UI_TEXT_WEIGHT, &CrossPointSettings::uiTextWeight,
                          {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2, StrId::STR_WEIGHT_3},
                          "uiTextWeight", StrId::STR_CAT_DISPLAY));
-#endif
-  if (!BoardConfig::hasTouch()) {
-    auto fadingFix = SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
-                                         StrId::STR_CAT_DISPLAY);
-    // Keep it persisted, but do not offer it where the renderer ignores it.
-    if (!CrossPointSettings::fadingFixSupported()) fadingFix.withWebHidden();
-    emit(fadingFix);
-  }
-#if FREEINK_CAP_FRONTLIGHT
   emit(SettingInfo::Toggle(StrId::STR_RESTORE_LIGHT_ON_WAKE, &CrossPointSettings::frontlightRestoreOnWake,
                            "frontlightRestoreOnWake", StrId::STR_CAT_DISPLAY));
-#endif
   // Night mode = inverted output polarity everywhere (ActivityManager
   // applies it to every activity), so it lives in the Display category.
   emit(SettingInfo::Toggle(StrId::STR_NIGHT_MODE, &CrossPointSettings::screenInverted, "screenInverted",
@@ -114,12 +102,10 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_EMBEDDED_STYLE, &CrossPointSettings::embeddedStyle, "embeddedStyle",
                            StrId::STR_CAT_READER)
            .withTextSettings());
-#if CROSSPOINT_VECTOR_FONTS
   emit(SettingInfo::Enum(StrId::STR_PUBLISHER_FONTS, &CrossPointSettings::publisherFonts,
                          {StrId::STR_STATE_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS, StrId::STR_PUBLISHER_FONTS_ALL},
                          "publisherFonts", StrId::STR_CAT_READER)
            .withTextSettings());
-#endif
   emit(SettingInfo::Toggle(StrId::STR_FOCUS_READING, &CrossPointSettings::focusReadingEnabled, "focusReadingEnabled",
                            StrId::STR_CAT_READER)
            .withTextSettings());
@@ -140,12 +126,10 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_TEXT_AA, &CrossPointSettings::textAntiAliasing, "textAntiAliasing",
                            StrId::STR_CAT_READER)
            .withTextSettings());
-#if CROSSPOINT_VECTOR_FONTS
   emit(SettingInfo::Enum(StrId::STR_READER_TEXT_WEIGHT, &CrossPointSettings::readerTextWeight,
                          {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2, StrId::STR_WEIGHT_3},
                          "readerTextWeight", StrId::STR_CAT_READER)
            .withTextSettings());
-#endif
   emitHidden(SettingInfo::Enum(StrId::STR_IMAGES, &CrossPointSettings::imageRendering,
                          {StrId::STR_IMAGES_DISPLAY, StrId::STR_IMAGES_PLACEHOLDER, StrId::STR_IMAGES_SUPPRESS,
                           StrId::STR_IMAGES_DISPLAY_BW},
@@ -170,39 +154,23 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          {StrId::STR_SIDE_PREV_NEXT, StrId::STR_SIDE_NEXT_PREV, StrId::STR_DISABLED,
                           StrId::STR_SIDE_NEXT_NEXT, StrId::STR_SIDE_PREV_PREV},
                          "sideButtonLayout", StrId::STR_CAT_CONTROLS));
-  if (BoardConfig::hasTouch()) {
-    emitHidden(SettingInfo::Toggle(StrId::STR_TOUCH_READER_CONTROLS, &CrossPointSettings::touchReaderControls,
-                             "touchReaderControls", StrId::STR_CAT_CONTROLS));
-    emitHidden(SettingInfo::Enum(StrId::STR_NEXT_PAGE_GESTURE, &CrossPointSettings::pageTurnGesture,
-                           {StrId::STR_TAP_AND_SWIPE, StrId::STR_TAP_ONLY, StrId::STR_SWIPE_ONLY,
-                            StrId::STR_INVERTED_TAP, StrId::STR_DISABLED},
-                           "pageTurnGesture", StrId::STR_CAT_CONTROLS));
-    emitHidden(SettingInfo::Enum(StrId::STR_PREV_PAGE_GESTURE, &CrossPointSettings::previousPageGesture,
-                           {StrId::STR_TAP_AND_SWIPE, StrId::STR_TAP_ONLY, StrId::STR_SWIPE_ONLY,
-                            StrId::STR_INVERTED_TAP, StrId::STR_DISABLED},
-                           "previousPageGesture", StrId::STR_CAT_CONTROLS));
-    emit(SettingInfo::Enum(StrId::STR_TAP_TARGETS, &CrossPointSettings::tapTargets,
-                           {StrId::STR_TAP_TARGETS_COLUMNS, StrId::STR_TAP_TARGETS_ROWS,
-                            StrId::STR_TAP_TARGETS_MENU_TOP, StrId::STR_TAP_TARGETS_MENU_MIDDLE},
-                           "tapTargets", StrId::STR_CAT_CONTROLS)
-               .withDeviceHidden());
-  }
+  emitHidden(SettingInfo::Toggle(StrId::STR_TOUCH_READER_CONTROLS, &CrossPointSettings::touchReaderControls,
+                                 "touchReaderControls", StrId::STR_CAT_CONTROLS));
+  emitHidden(SettingInfo::Enum(StrId::STR_NEXT_PAGE_GESTURE, &CrossPointSettings::pageTurnGesture,
+                               {StrId::STR_TAP_AND_SWIPE, StrId::STR_TAP_ONLY, StrId::STR_SWIPE_ONLY,
+                                StrId::STR_INVERTED_TAP, StrId::STR_DISABLED},
+                               "pageTurnGesture", StrId::STR_CAT_CONTROLS));
+  emitHidden(SettingInfo::Enum(StrId::STR_PREV_PAGE_GESTURE, &CrossPointSettings::previousPageGesture,
+                               {StrId::STR_TAP_AND_SWIPE, StrId::STR_TAP_ONLY, StrId::STR_SWIPE_ONLY,
+                                StrId::STR_INVERTED_TAP, StrId::STR_DISABLED},
+                               "previousPageGesture", StrId::STR_CAT_CONTROLS));
+  emit(SettingInfo::Enum(StrId::STR_TAP_TARGETS, &CrossPointSettings::tapTargets,
+                         {StrId::STR_TAP_TARGETS_COLUMNS, StrId::STR_TAP_TARGETS_ROWS, StrId::STR_TAP_TARGETS_MENU_TOP,
+                          StrId::STR_TAP_TARGETS_MENU_MIDDLE},
+                         "tapTargets", StrId::STR_CAT_CONTROLS)
+           .withDeviceHidden());
   // No Settings row on the Metalio (no such buttons); still persisted and read
   // by the input code, so a saved value keeps working.
-  if (!BoardConfig::hasTouch()) {
-    emit(SettingInfo::Toggle(StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION, &CrossPointSettings::frontButtonFollowOrientation,
-                             "frontButtonFollowOrientation", StrId::STR_CAT_CONTROLS)
-             .withDeviceHidden());
-    emit(SettingInfo::Toggle(StrId::STR_BACK_SHORT_TO_FILE_BROWSER, &CrossPointSettings::backShortToFileBrowser,
-                             "backShortToFileBrowser", StrId::STR_CAT_CONTROLS)
-             .withDeviceHidden());
-  }
-#if FREEINK_DEVICE_PICCO
-  emit(SettingInfo::Enum(StrId::STR_SLIDE_SWITCH, &CrossPointSettings::slideSwitchAction,
-                         {StrId::STR_FRONTLIGHT, StrId::STR_NIGHT_MODE, StrId::STR_TOUCH_READER_CONTROLS},
-                         "slideSwitchAction", StrId::STR_CAT_CONTROLS)
-           .withDeviceHidden());
-#endif
   emit(SettingInfo::Toggle(StrId::STR_SIDE_BTN_FOLLOW_ORIENTATION, &CrossPointSettings::sideButtonFollowOrientation,
                            "sideButtonFollowOrientation", StrId::STR_CAT_CONTROLS));
   emitHidden(SettingInfo::Enum(StrId::STR_LONG_PRESS_BEHAVIOR, &CrossPointSettings::longPressButtonBehavior,
@@ -210,15 +178,12 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                           StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION},
                          "longPressButtonBehavior", StrId::STR_CAT_CONTROLS));
   emit(buildLongPressMenuSetting());
-  if (CrossPointSettings::hasPowerDoubleClick()) emit(buildDoublePowerButtonSetting());
+  emit(buildDoublePowerButtonSetting());
   emit(buildShortPowerButtonSetting());
   // Always persisted; isHiddenOnDevice() hides it when the IMU probe fails.
   emitHidden(SettingInfo::Enum(StrId::STR_TILT_PAGE_TURN, &CrossPointSettings::tiltPageTurn,
                          {StrId::STR_STATE_OFF, StrId::STR_NORMAL, StrId::STR_INVERTED}, "tiltPageTurn",
                          StrId::STR_CAT_CONTROLS));
-  if (!BoardConfig::hasTouch())
-    emit(SettingInfo::Toggle(StrId::STR_BACK_SHORT_TO_FILE_BROWSER, &CrossPointSettings::backShortToFileBrowser,
-                             "backShortToFileBrowser", StrId::STR_CAT_CONTROLS));
 
   // Persisted here; set from the System -> Plugins popup.
   emit(SettingInfo::Toggle(StrId::STR_PLUGINS, &CrossPointSettings::pluginsEnabled, "pluginsEnabled").withWebHidden());
@@ -255,7 +220,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   // its category is a web group only, so the device Settings screen leaves it out.
   emit(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::frontlightBrightness, {0, 100, 5},
                           "frontlightBrightness", StrId::STR_FRONTLIGHT));
-#if FREEINK_CAP_WARMLIGHT
   emit(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::frontlightWarmth, {0, 100, 5}, "frontlightWarmth",
                           StrId::STR_FRONTLIGHT));
   // Auto warmth: persisted and web-exposed; its device rows live on the Display > Auto warmth screen.
@@ -270,7 +234,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                           "autoWarmthPeakLevel"));
   emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_RESET, &CrossPointSettings::autoWarmthResetHour, {0, 23, 1},
                           "autoWarmthResetHour"));
-#endif
   emit(SettingInfo::Toggle(StrId::STR_FRONTLIGHT, &CrossPointSettings::frontlightOn, "frontlightOn",
                            StrId::STR_FRONTLIGHT));
 
@@ -396,11 +359,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          StrId::STR_CUSTOMISE_STATUS_BAR));
   emit(SettingInfo::Toggle(StrId::STR_BATTERY, &CrossPointSettings::statusBarBattery, "statusBarBattery",
                            StrId::STR_CUSTOMISE_STATUS_BAR));
-#ifndef KAFT_NO_XTC
-  emit(SettingInfo::Enum(StrId::STR_XTC_STATUS_BAR, &CrossPointSettings::xtcStatusBarMode,
-                         {StrId::STR_HIDE, StrId::STR_BOTTOM, StrId::STR_TOP}, "xtcStatusBarMode",
-                         StrId::STR_CUSTOMISE_STATUS_BAR));
-#endif
   // Clock entries (persistence + web settings; the device UI is
   // ClockSettingsActivity under System settings).
   emit(SettingInfo::StaticEnum(StrId::STR_CLOCK, &CrossPointSettings::statusBarClock, STATUS_BAR_CLOCK_VALUES,
@@ -434,15 +392,11 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
              [field](const uint8_t index) { home_button::choose(field, index); }, key, StrId::STR_CAT_CONTROLS)
              .withDeviceHidden());
   };
-  if (BoardConfig::hasHomeKey()) {
-    for (unsigned i = 0; i < 3; ++i) {
-      emitKey(home_button::GESTURE_LABELS[i], home_button::FIELDS[i], home_button::KEYS[i]);
-    }
+  for (unsigned i = 0; i < 3; ++i) {
+    emitKey(home_button::GESTURE_LABELS[i], home_button::FIELDS[i], home_button::KEYS[i]);
   }
-  if (BoardConfig::isMetalioEInk4Plus()) {
-    for (unsigned i = 0; i < 3; ++i) {
-      emitKey(shortcut_button::GESTURE_LABELS[i], shortcut_button::FIELDS[i], shortcut_button::KEYS[i]);
-    }
+  for (unsigned i = 0; i < 3; ++i) {
+    emitKey(shortcut_button::GESTURE_LABELS[i], shortcut_button::FIELDS[i], shortcut_button::KEYS[i]);
   }
 }
 

@@ -1,6 +1,3 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <Arduino.h>
 #include <AudioCore.h>
@@ -17,7 +14,6 @@
 #include "AudioLog.h"
 #include "AudioOutput.h"
 #include "HalAudioFile.h"
-#include "RadioSource.h"
 
 #ifndef SIMULATOR
 #include <esp_heap_caps.h>
@@ -52,46 +48,6 @@ constexpr int kTableSize = 160;  // entries: one per file / rate / speed change 
 // of sound): a decoder that is behind must still hear pause, seek and stop.
 constexpr int kChunksPerPump = 8;
 constexpr unsigned long kLoadLogMs = 30000;
-
-// Settings › Sound "Play a test sound": two soft tones, -20 dBFS, 1.6 s.
-class ToneDecoder final : public Decoder {
- public:
-  bool open(AudioFile*) override {
-    frame_ = 0;
-    return true;
-  }
-  int decode(int16_t* out, const int maxFrames) override {
-    const uint32_t total = kRate * 16 / 10;
-    int n = 0;
-    while (n < maxFrames && frame_ < total) {
-      const float t = static_cast<float>(frame_) / kRate;
-      const float freq = frame_ < total / 2 ? 523.25f : 659.25f;
-      const uint32_t inHalf = frame_ % (total / 2);
-      float env = 1.0f;
-      const uint32_t ramp = kRate / 50;
-      if (inHalf < ramp) env = static_cast<float>(inHalf) / ramp;
-      if (total / 2 - inHalf < ramp) env = static_cast<float>(total / 2 - inHalf) / ramp;
-      const int16_t s = static_cast<int16_t>(sinf(6.2831853f * freq * t) * 3277.0f * env);  // -20 dBFS
-      out[2 * n] = s;
-      out[2 * n + 1] = s;
-      n++;
-      frame_++;
-    }
-    return n;
-  }
-  uint32_t sampleRate() const override { return kRate; }
-  uint8_t channels() const override { return 2; }
-  bool seekMs(const uint32_t ms) override {
-    frame_ = static_cast<uint32_t>(static_cast<uint64_t>(ms) * kRate / 1000);
-    return true;
-  }
-  uint32_t positionMs() const override { return static_cast<uint32_t>(static_cast<uint64_t>(frame_) * 1000 / kRate); }
-  uint32_t durationMs() const override { return 1600; }
-
- private:
-  static constexpr uint32_t kRate = 48000;
-  uint32_t frame_ = 0;
-};
 
 struct TableEntry {
   uint32_t writeEnd;  // ring bytes written in total after this chunk
@@ -160,7 +116,6 @@ uint32_t g_serialCounter = 0;  // main task
 // --- Decode task only. ---
 struct Decode {
   Decoder* dec = nullptr;
-  bool tone = false;
   HalAudioFile file;
   Pipeline pipe;
   uint32_t serial = 0;
@@ -178,15 +133,8 @@ Decode* g_dec = nullptr;
 bool g_begun = false;
 
 void closeDecoder(Decode& d) {
-  if (d.dec) {
-    if (d.tone) {
-      delete d.dec;
-    } else {
-      destroyDecoder(d.dec);
-    }
-  }
+  if (d.dec) destroyDecoder(d.dec);
   d.dec = nullptr;
-  d.tone = false;
   d.file.close();
 }
 
@@ -200,21 +148,7 @@ void setError(const char* text) {
 bool openFile(Decode& d, const char* path, const uint32_t startMs) {
   closeDecoder(d);
   const unsigned long t0 = millis();
-  if (strncmp(path, "tone:", 5) == 0) {
-    d.dec = new (std::nothrow) ToneDecoder();
-    d.tone = true;
-    if (!d.dec || !d.dec->open(nullptr)) return false;
-  } else if (strncmp(path, "radio:", 6) == 0) {
-    // 6t-8 test: a live AAC stream from the source the Wi-Fi test set (audio/RadioSource.h). No file, no length.
-    const bool mp3 = strcmp(path + 6, "mp3") == 0;
-    d.dec = mp3 ? newMp3StreamDecoder() : newAdtsStreamDecoder();
-    const bool opened = d.dec && d.dec->open(radioSource());
-    log::line("decoder open (%s stream)%s", mp3 ? "MP3" : "AAC", opened ? "" : " FAILED");
-    if (!opened) {
-      closeDecoder(d);
-      return false;
-    }
-  } else {
+  {
     const Format fmt = formatFromPath(path);
     if (fmt == Format::Unknown) {
       log::line("not an audio file: %s", path);
@@ -854,4 +788,3 @@ bool Engine::pump() {
 
 }  // namespace audio
 
-#endif  // CROSSFADE_AUDIO

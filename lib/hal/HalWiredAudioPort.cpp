@@ -1,6 +1,6 @@
 #include "HalWiredAudioPort.h"
 
-#if defined(ARDUINO_ARCH_ESP32) && FREEINK_DEVICE_METALIO_EINK4_PLUS && CROSSFADE_AUDIO
+#ifndef SIMULATOR
 
 #include <Arduino.h>
 #include <BoardConfig.h>
@@ -103,7 +103,6 @@ void releaseLocked() {
 namespace wiredport {
 
 void begin() {
-  if (!BoardConfig::isMetalioEInk4Plus()) return;
   std::lock_guard<std::mutex> lock(portMutex);
   if (!routed) {
     freeink::metalioplus::routeUsbToOtg(true);
@@ -130,7 +129,6 @@ void release() {
 }
 
 void recoverAtBoot() {
-  if (!BoardConfig::isMetalioEInk4Plus()) return;
   std::lock_guard<std::mutex> lock(portMutex);
   uint8_t ctrl3 = 0;
   if (readReg(REG_CTRL3, ctrl3) && (ctrl3 & CTRL3_BOOST)) stopBoost();

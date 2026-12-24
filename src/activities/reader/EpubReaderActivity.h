@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "BookmarkEntry.h"
-#include "util/DictionaryRegistry.h"
 #include "ChapterPosition.h"
 #include "ClipSelectionActivity.h"
 #include "EpubReaderMenuActivity.h"
@@ -22,14 +21,12 @@
 #include "ReaderToolbarUi.h"
 #include "components/OptionPopup.h"
 #include "components/StatusLine.h"
+#include "util/DictionaryRegistry.h"
 #include "xray/XRayFile.h"
 
 class EpubReaderActivity final : public ReaderActivity {
-#ifdef BOARD_HAS_PSRAM
   // Reused for this reader's lifetime; never consumes internal RAM.
   HalMemory::PsramBuffer grayPlanes;
-  size_t grayPlaneCapacity = 0;
-#endif
   std::shared_ptr<Epub> epub;
   std::unique_ptr<Epub::SyncMetadata> vocabularyMetadata;
   std::unique_ptr<Section> section = nullptr;
@@ -141,7 +138,7 @@ class EpubReaderActivity final : public ReaderActivity {
   int autoTurnOption = 0;  // current auto page-turn rate index (More panel)
   int goToPercentDraft = -1;  // Go to % sheet: the number typed so far (0-100), -1 when the field is empty
   bool typeGoToPercentDigit(int digit);  // appends a digit; false when it would pass 100
-  // Go to % keypad: the tapped key (grid order, see kaftReaderKeypad) is drawn pressed in the
+  // Go to % keypad: the tapped key (grid order, see readerKeypad) is drawn pressed in the
   // frame that shows its digit, and released after GO_TO_PERCENT_FLASH_MS without taps.
   static constexpr unsigned long GO_TO_PERCENT_FLASH_MS = 600;
   int goToPercentFlash = -1;
@@ -266,7 +263,6 @@ class EpubReaderActivity final : public ReaderActivity {
   void discardOverlayPage();
   void handleOverlayInput();
   void renderOverlay();
-  std::string currentChapterTitle() const;
   // Reader menu: ids routed from ReaderToolbarUi, the sheet repaint, and the
   // option pickers for the text settings rows.
   void activateMenuId(int id);
@@ -324,9 +320,9 @@ class EpubReaderActivity final : public ReaderActivity {
   void renderContents(std::unique_ptr<Page> page, int orientedMarginTop, int orientedMarginRight,
                       int orientedMarginBottom, int orientedMarginLeft, bool sheetOpen);
   bool drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
-  // What a page shows besides its text. Crossguide: the bookmark corner and a note; other themes: the status bar.
+  // What a page shows besides its text: the bookmark corner and a note.
   void renderStatusBar() const;
-  // The status bar itself; on Crossguide at the foot of the menu.
+  // The status bar, at the foot of the menu.
   void drawStatusBar(const char* note) const;
   static int menuStatusBarHeight();
   bool loadSpineEnds() const;

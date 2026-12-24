@@ -1,6 +1,5 @@
 #pragma once
 #include <I18n.h>
-#include <VectorFontSupport.h>
 
 #include <atomic>
 #include <functional>
@@ -24,7 +23,6 @@ enum class SettingAction {
   Bluetooth,
   ClearCache,
   RefreshLibrary,
-  CheckForUpdates,
   SdFirmwareUpdate,
   Language,
   KeyboardLayouts,
@@ -37,9 +35,6 @@ enum class SettingAction {
   OpenAutoWarmth,
   OpenScreenOffset,
   About,
-#if FREEINK_DEVICE_EEGO_A4
-  CalibrateDisplay,
-#endif
 };
 
 struct SettingInfo {
@@ -199,13 +194,11 @@ struct SettingInfo {
 // the small screens a row of it opens.
 enum class SettingsGroup : uint8_t { Root, Haptic, UiFont, SleepScreen, AutoWarmth };
 
-// The rows of one SettingsSection (Figma "Settings / <section>"): Kaft list rows
+// The rows of one SettingsSection (Figma "Settings / <section>"): list rows
 // with the value or a toggle at the right. A toggle flips on tap; a row with
 // choices opens a full-screen radio list (ButtonChoiceActivity); other rows open
 // their screen. The list scrolls.
 class SettingsActivity final : public UiListActivity {
-  static constexpr freeink::ui::ActionId ACTION_FOOTER = ACTION_USER;
-
   const SettingsSection section;
   const SettingsGroup group;
   std::vector<SettingInfo> settings;
@@ -243,7 +236,6 @@ class SettingsActivity final : public UiListActivity {
   void confirmClearCache();
   void clearReadingCache();
   void syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged);
-  bool hasFooterButton() const;
   std::string settingValueText(const SettingInfo& setting) const;
 
   int listCount() const override { return static_cast<int>(rowItems_.size()); }
@@ -253,7 +245,6 @@ class SettingsActivity final : public UiListActivity {
   bool handleCustomInput() override;
   const char* headerTitle() const override;
   void drawChrome() override;
-  void drawFooter() override;
 
  public:
   SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsSection section,

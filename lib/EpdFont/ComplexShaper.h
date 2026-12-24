@@ -20,8 +20,8 @@
 // PSRAM they are memory-mapped from flash and cost no heap. Shapers whose
 // sources carry the same font share one face — every size of a family shapes
 // from a single copy of its tables — along with its shaping plan (the lookup
-// list for the script, a few KB). Loaded tables count against a budget
-// (setMemoryBudget); when it runs out shape() returns false and the caller
+// list for the script, a few KB). Loaded tables count against a budget;
+// when it runs out shape() returns false and the caller
 // renders the unshaped fallback.
 //
 // Thread safety: all shapers share one lock, so shape() and release() may be
@@ -95,18 +95,6 @@ class ComplexShaper {
   // or it fits neither flash nor the budget), so the shaper retries later
   // instead of treating the source as malformed.
   static void noteSourceUnavailable();
-
-  struct MemoryStats {
-    size_t current = 0;
-    size_t peak = 0;
-    size_t budget = 0;
-    uint32_t failures = 0;
-    uint32_t shapedRuns = 0;   // runs the shaper shaped
-    uint32_t reusedRuns = 0;   // runs served from the cache or layout memo
-    size_t maxHeapSource = 0;  // largest layout font a source may read into the heap
-  };
-  static MemoryStats memoryStats();
-  static void setMemoryBudget(size_t bytes);
 
   // Drops the shared shaped-run cache (rebuilt on demand).
   static void releaseCache();

@@ -17,6 +17,8 @@ inline constexpr const char* SENSITIVE_FILES[] = {
     "/.crosspoint/wifi.json",
     "/.crosspoint/opds.json",
     "/.crosspoint/koreader.json",
+    // The access key of the library's repository (CardSync).
+    "/.crosspoint/library_key.txt",
     // Podcast subscriptions: a feed's address, and an episode's, can carry a private token.
     "/podcasts/feeds.txt",
     "/podcasts/*/show.bin",

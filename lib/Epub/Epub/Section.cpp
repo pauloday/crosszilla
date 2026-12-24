@@ -93,7 +93,7 @@ namespace {
 // v79: No widow/orphan line carrying; pages fill to the last line that fits.
 // CrossPoint v79: keep closing punctuation attached after explicit hyphens and em dashes.
 // CrossPoint v80: small caps measure with a smaller font size when one exists.
-// v81: Kaft and CrossPoint layouts merged.
+// v81: the two reading layouts merged.
 constexpr uint8_t SECTION_FILE_VERSION = 81;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
@@ -573,7 +573,7 @@ int Section::getTocIndexForPage(const int page) const {
     size_t hash;
     int index;
   };
-  // Bound scratch space to 512 bytes on C3; anchor text stays in the existing caches.
+  // Bound scratch space to 512 bytes; anchor text stays in the existing caches.
   constexpr size_t BATCH_SIZE = 64;
   auto targets = makeUniqueNoThrow<TocAnchor[]>(BATCH_SIZE);
   if (!targets) {

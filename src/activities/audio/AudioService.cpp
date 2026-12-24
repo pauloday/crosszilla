@@ -1,12 +1,10 @@
 #include "AudioService.h"
 
-#if CROSSFADE_AUDIO
-
 #include <Arduino.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
 #include <HalWiredAudioPort.h>
 #include <esp_heap_caps.h>
 #endif
@@ -20,12 +18,10 @@
 #include "audio/MusicLibrary.h"
 #include "audio/PodcastLibrary.h"
 #include "util/BackgroundService.h"
-#if CROSSPOINT_VOICE_NOTES
 #include "voice/VoiceNotes.h"
 #include "voice/VoiceService.h"
-#endif
-#if CROSSFADE_AUDIO_LE
-#include "leaudio/LeAudioRadio.h"
+#ifndef SIMULATOR
+#include "btaudio/BluetoothRadio.h"
 #endif
 
 namespace audioservice {
@@ -49,12 +45,12 @@ void shutdown() {
     if (playing) delay(FADE_OUT_MS);
   }
   audio::log::flush();
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
   wiredport::release();
 #endif
 }
 
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
 void* psramFirst(const size_t bytes) {
   void* p = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   return p ? p : malloc(bytes);
@@ -63,7 +59,7 @@ void* psramFirst(const size_t bytes) {
 
 // Runs before setup(): the tables it fills are constant-initialised.
 const bool registered = [] {
-#if CROSSFADE_AUDIO_USB
+#ifndef SIMULATOR
   audio::podcast::Library::setAllocator(&psramFirst, &free);
 #endif
   return background::add({&tick, &keepsAwake, &shutdown});
@@ -75,9 +71,7 @@ void makeFolders() {
   for (const char* dir : {audio::kMusicDir, audio::kBooksDir, audio::podcast::kDir}) {
     if (!Storage.exists(dir) && !Storage.mkdir(dir)) LOG_ERR("AUDIO", "Cannot make %s", dir);
   }
-#if CROSSPOINT_VOICE_NOTES
   voice::makeFolder();
-#endif
 }
 
 bool releaseForUsbDrive() {
@@ -86,16 +80,14 @@ bool releaseForUsbDrive() {
     player.pause();
     player.saveNow();
   }
-#if CROSSPOINT_VOICE_NOTES
   voice::releaseCard();
-#endif
   audio::log::flush();
   return audio::Output::get().usbHostStarted();
 }
 
 void screenOpen(const bool open) {
-#if CROSSFADE_AUDIO_LE
-  leaudio::playerScreen(open);
+#ifndef SIMULATOR
+  btaudio::playerScreen(open);
 #else
   (void)open;
 #endif
@@ -103,7 +95,7 @@ void screenOpen(const bool open) {
 
 void keep(const JsonObject out) {
   const audio::Player& player = audio::Player::get();
-  if (!player.active() || player.source() == audio::Source::Radio) return;
+  if (!player.active()) return;
   audio::NowPlaying now;
   player.snapshot(now);
   out["volume"] = now.volume;
@@ -175,4 +167,3 @@ void reopen(const JsonObjectConst in) {
 
 }  // namespace audioservice
 
-#endif  // CROSSFADE_AUDIO

@@ -338,7 +338,7 @@ uint32_t ParsedText::sourceOffsetAfter(const uint32_t start, const uint32_t rend
 bool ParsedText::recordAbsorbedSourceOffset(const uint32_t offset) {
   if (!absorbedSourceTail || absorbedSourceTail->count == 64 || offset < absorbedSourceTail->base ||
       offset - absorbedSourceTail->base > std::numeric_limits<uint16_t>::max()) {
-    // About 140 bytes per chunk on C3; sparse and paragraph-lived, with no large growth copy.
+    // About 140 bytes per chunk; sparse and paragraph-lived, with no large growth copy.
     auto chunk = makeUniqueNoThrow<AbsorbedSourceChunk>();
     if (!chunk) {
       LOG_ERR("PTX", "OOM: NFC source offsets (%u bytes)", static_cast<unsigned>(sizeof(AbsorbedSourceChunk)));

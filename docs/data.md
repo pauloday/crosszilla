@@ -17,6 +17,7 @@ Paths below are absolute from the microSD root. Hidden files and folders are gen
 | `/maps/points/` | Searchable places and place details |
 | `/pocketwiki/` | PocketWiki `.pwa` article archives |
 | `/plugins/` | Installed plugins; legacy plugin locations are also recognized |
+| `/crossguide.ini` | The address of the [library](library.md) |
 | `/.crosspoint/` | Application indexes, reading state, bookmarks, and other persistent state |
 
 The `/.crosspoint` state path and legacy macro names are retained so existing cards and source components remain compatible.
@@ -37,7 +38,7 @@ Entries, names and descriptions stay hidden until the page they belong to. Chapt
 
 ## Maps
 
-A map installation uses the three `/maps` subdirectories together. Region files describe the areas shown in the map menu, base files contain tiles, and point files contain places. Build or convert data with an ExplorInk-compatible offline-map tool, then copy the complete `maps` directory to the card.
+A map installation uses the three `/maps` subdirectories together. Region files describe the areas shown in the map menu, base files contain tiles, and point files contain places. `setup/build_map_tiles.py` builds all three from an OpenStreetMap extract, and [`setup/install.py`](library.md) runs it for you. Copy the complete `maps` directory to the card.
 
 Personal markers are stored in `/.crosspoint/map_markers.txt`, one marker per line:
 
@@ -51,7 +52,7 @@ Map data is © OpenStreetMap contributors and is available under ODbL. Preserve 
 
 Place `.pwa` files directly in `/pocketwiki`. Multiple archives are supported. Reading positions and saved articles are stored separately under `/.crosspoint/wiki`, so replacing an archive does not intentionally erase that state.
 
-PocketWiki archives can be produced from Wikipedia titles, Markdown, or ZIM sources by the PocketWiki companion tools. Image support and available formatting depend on the archive producer.
+PocketWiki archives can be produced from Wikipedia titles or Markdown by the PocketWiki companion tools, and from ZIM files by `setup/convert_zim.py`. Image support and available formatting depend on the archive producer.
 
 ## Audio and voice notes
 

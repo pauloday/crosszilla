@@ -39,7 +39,7 @@ class ContentMenu {
     std::string caption;  // below the rows
     std::string foot;     // at the edge of the screen, like the chapter in the book's menu
     std::string footRight;
-    KaftTitleFoot titleFoot;  // in place of `foot`
+    TitleFoot titleFoot;      // in place of `foot`
     int current = 0;          // opens on the page that holds this row
     bool overContent = false;
   };

@@ -32,16 +32,17 @@ Requirements:
 
 - Python 3.13
 - PlatformIO Core 6.2.0 or newer
-- Git, used by PlatformIO and the dependency patch scripts
+- Git, for the submodules, PlatformIO and the dependency patch scripts
 
 ```bash
+git submodule update --init --recursive
 python3.13 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 pio run -e metalio_eink4_plus
 ```
 
-The application image is written to `.pio/build/metalio_eink4_plus/firmware.bin`. The build generates the translation, map-style, and mode-mask headers and applies the included patches to the vendored SDK and downloaded dependencies. Build products stay under this directory's `.pio/` and `.cache/`.
+The application image is written to `.pio/build/metalio_eink4_plus/firmware.bin`. The build generates the translation, map-style, and mode-mask headers and applies the included patches to the SDK submodule and downloaded dependencies. Build products stay under this directory's `.pio/` and `.cache/`.
 
 To flash a connected and awakened device:
 
@@ -64,20 +65,24 @@ The `[project]` section in `platformio.ini` is the local source of identity and 
 | `name` | Unspaced project identity used on the About screen and in USB descriptors |
 | `version` | Firmware version, defined locally without Git metadata |
 | `repository` | Optional project identifier shown on the About screen |
-| `release_url` | Latest-release JSON URL; empty disables update checks |
+| `release_url` | Latest-release JSON URL for the firmware part of Check for updates; empty turns that part off |
 | `asset_prefix` | Prefix for update images named `<prefix>-<version>-<board>.bin` |
 
-Updates are disabled by default. Set `release_url` only when a compatible release feed and firmware assets are available.
+A push to `main` with a new `version` publishes a release, which Check for updates on the reader installs.
+
+## Library and SD card
+
+`setup/install.py` builds the firmware, prepares the card's files with maps and wiki archives, and pushes them to your own git repository, copies them to a card or zips them. The reader updates its card from that repository. See [Library](docs/library.md).
 
 ## Source layout
 
 - `src/`: application and device firmware
 - `lib/`: application libraries
-- `freeink-sdk/`: temporarily vendored SDK sources, including EPDiy
+- `freeink-sdk/`: submodule with the FreeInk SDK, which holds EPDiy and Lucide as submodules
 - `assets/`, `data/`: icons, screen art, and map style inputs
 - `scripts/`: generators and reproducible dependency patches
 - `setup/`: scripts that make files for the card, run on a computer
 - `patches/`: SDK source patches applied during the build
-- `docs/`: usage, data formats, hardware, and module pins
+- `docs/`: usage, data formats, hardware, and submodules
 
-The vendored module revisions and their planned submodule conversion are recorded in [docs/submodules.md](docs/submodules.md). Third-party credits and licenses are in [ATTRIBUTION.md](ATTRIBUTION.md) and [licenses/](licenses/README.md).
+[Submodules](docs/submodules.md) has the pinned revisions and how to change the SDK. Third-party credits and licenses are in [ATTRIBUTION.md](ATTRIBUTION.md) and [licenses/](licenses/README.md).

@@ -622,7 +622,6 @@ struct MapStyle {
   uint8_t pointLandmarkPeakPx;
   uint8_t pointSquarePx;
   uint8_t pointBorderPx;
-  uint8_t pointGlyphPx;
   // Leg of the corner triangle. 0 draws no flag at all, which makes a flagged
   // point look confirmed -- so it is a debug setting, never a style choice.
   uint8_t pointFlagPx;

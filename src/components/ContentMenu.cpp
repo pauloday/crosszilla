@@ -23,7 +23,7 @@ constexpr int ID_TILE = ID_BACK + 1;  // + tile
 constexpr int ID_ROW = ID_TILE + 10;  // + row
 
 constexpr int CAPTION_HEIGHT = 52;         // design px, with the space around it
-constexpr int LABEL_FONT = UI_10_FONT_ID;  // of kaftReaderRow
+constexpr int LABEL_FONT = UI_10_FONT_ID;  // of readerRow
 constexpr int VALUE_FONT = UI_VALUE_FONT_ID;
 constexpr int ROW_PAD = 16;
 

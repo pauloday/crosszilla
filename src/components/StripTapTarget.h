@@ -5,7 +5,7 @@
 #include <iterator>
 
 #include "components/NavStrip.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 // Tap rects of the icon strip above a title row, which ActivityManager routes for every such screen (like
 // HeaderBackTapTarget.h). The screens the strip leads to and the menus over content route their own.

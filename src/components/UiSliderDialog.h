@@ -43,7 +43,7 @@ struct UiSliderDialogSpec {
 inline freeink::ui::OptionDialogProps& sliderDialogChrome(const UiAppHost::UiScreen& screen, const char* title,
                                                           const char* readout) {
   namespace fui = freeink::ui;
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const auto& theme = screen.theme();
   static fui::OptionDialogProps props;
   props.title = title;
@@ -75,7 +75,7 @@ inline freeink::ui::OptionDialogProps& sliderDialogChrome(const UiAppHost::UiScr
 inline void buildSliderDialogScreen(UiAppHost::UiScreen& screen, freeink::ui::GfxRendererTarget& uiTarget,
                                     const MappedInputManager& mappedInput, const UiSliderDialogSpec& spec) {
   namespace fui = freeink::ui;
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const auto& theme = screen.theme();
 
   // The readout is the dialog's hero: remap the title slot to the largest UI

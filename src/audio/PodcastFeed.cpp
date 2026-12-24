@@ -1,6 +1,3 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <expat.h>
 #include <strings.h>
@@ -618,4 +615,3 @@ void FeedParser::keep(const Episode& e, const uint32_t seq) {
 
 }  // namespace audio::podcast
 
-#endif  // CROSSFADE_AUDIO

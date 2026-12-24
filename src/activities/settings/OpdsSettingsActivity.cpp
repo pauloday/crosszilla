@@ -212,35 +212,18 @@ void OpdsSettingsActivity::handleSelection(const int selected) {
 }
 
 void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   fui::ListProps props;
-  const bool themed = prepareThemedRows(props);
-  if (themed) {
-    setThemedListMargins(renderer, screen);
-  } else {
-    // Content below the GUI.drawHeader band, above the button hints; derived
-    // from the safe area so board bezel insets apply.
-    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    screen.setContentMarginFromScreen(fui::Insets{
-        static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
-        static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
-        static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.buttonHintsHeight),
-        static_cast<int16_t>(safe.x)});
-
-    // URL hint where the old sub-header band sat.
-    const fui::Rect band = screen.takeTop(static_cast<int16_t>(metrics.tabBarHeight));
-    const int16_t pad = screen.theme().headerSidePadding;
-    screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), tr(STR_CALIBRE_URL_HINT), screen.theme().smallText);
-    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-  }
+  prepareThemedRows(props);
+  setThemedListMargins(renderer, screen);
 
   // fieldRowItems' labels/actionValue were set once in the constructor; only
   // the live value pointers (already pointing at editServer's own fields, no
   // new strings built) need refreshing here.
   fieldRowItems[0].value = editServer.name.empty() ? tr(STR_NOT_SET) : editServer.name.c_str();
   fieldRowItems[1].value = editServer.url.empty() ? tr(STR_NOT_SET) : editServer.url.c_str();
-  // Kaft rows sit flush under the header, so the Calibre hint is the URL row's description.
-  if (GUI.hasRowList()) fieldRowItems[1].subtitle = tr(STR_CALIBRE_URL_HINT);
+  // Rows sit flush under the header, so the Calibre hint is the URL row's description.
+  fieldRowItems[1].subtitle = tr(STR_CALIBRE_URL_HINT);
   fieldRowItems[2].value = editServer.username.empty() ? tr(STR_NOT_SET) : editServer.username.c_str();
   fieldRowItems[3].value = editServer.password.empty() ? tr(STR_NOT_SET) : "******";
   for (size_t i = 0; i < OpdsServer::MAX_CUSTOM_HEADERS; i++) {
@@ -252,33 +235,16 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
   const int total = getMenuItemCount();
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  if (!themed) {
-    for (int i = 0; i < total; ++i) fieldRowItems[i].actionValue = static_cast<int16_t>(i);
-    props.items = fieldRowItems;
-    props.count = static_cast<uint16_t>(total);
-    props.valueInset = 8;  // air between the value and the row edge
-    // Label at the value's font size: both sides of the row read as one unit.
-    // maxLines=2 also marks the style caller-owned (see textStyleUnset).
-    props.labelText = screen.theme().smallText;
-    props.labelText.maxLines = 2;
-    syncListViewport(screen, props);
-    screen.list(props);
-    return;
-  }
 
   for (int i = 0; i < total; ++i) fieldRowItems[i].actionValue = static_cast<int16_t>(i);
   props.items = fieldRowItems;
   props.count = static_cast<uint16_t>(total);
   syncListViewport(screen, props);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }
 
 const char* OpdsSettingsActivity::headerTitle() const {
   // Reuse STR_OPDS_BROWSER as the "edit existing server" title.
   // New server creation uses STR_ADD_SERVER.
   return isNewServer ? tr(STR_ADD_SERVER) : tr(STR_OPDS_BROWSER);
-}
-
-void OpdsSettingsActivity::drawFooter() {
-  UiListActivity::drawFooter();
 }

@@ -1,12 +1,8 @@
-// The output's earbuds route in a build without Bluetooth LE Audio (CROSSFADE_AUDIO_LE 0): the route exists in
-// audio::Output, and this file answers for it. Nothing here can play; setRoute() refuses the route, so the other
-// hooks are only reached if a caller forces it.
-//
-// With CROSSFADE_AUDIO_LE 1, AudioOutputLe.cpp (with LeAudioLink.h, LeAudioStream, LeLc3) defines the same functions
-// instead. AudioOutput.cpp, the engine and the player are the same in both builds.
-#include "AudioConfig.h"
+// The output's Bluetooth route in the simulator: the route exists in audio::Output, and this file answers for it.
+// Nothing here can play; setRoute() refuses the route, so the other hooks are only reached if a caller forces it.
+// On the device AudioOutputLe.cpp defines the same functions.
 
-#if CROSSFADE_AUDIO && !CROSSFADE_AUDIO_LE
+#ifdef SIMULATOR
 
 #include "AudioLog.h"
 #include "AudioOutput.h"
@@ -46,4 +42,4 @@ uint32_t Output::leQueuedMs() { return 0; }
 
 }  // namespace audio
 
-#endif  // CROSSFADE_AUDIO && !CROSSFADE_AUDIO_LE
+#endif  // SIMULATOR

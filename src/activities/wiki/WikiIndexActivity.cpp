@@ -34,9 +34,9 @@ void WikiIndexActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(items_.size());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
-  const bool themed = prepareThemedRows(props);
+  prepareThemedRows(props);
   syncListViewport(screen, props);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }
 
 void WikiIndexActivity::activateIndex(const int index) {
@@ -54,7 +54,7 @@ void WikiIndexActivity::onBackButton() {
 }
 
 void WikiIndexActivity::drawChrome() {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title_.c_str(),
                  count_.c_str());
 }

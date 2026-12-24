@@ -20,7 +20,7 @@
 #include "activities/reader/ReaderUtils.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
-#include "components/icons/kaftIcons.h"
+#include "components/icons/uiIcons.h"
 
 namespace {
 // Design px (see designToLogical).
@@ -57,12 +57,11 @@ void WikiArticleActivity::onExit() {
 void WikiArticleActivity::prepareForSleep() { rememberPlace(); }
 
 Rect WikiArticleActivity::textArea() const {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const Rect content = UITheme::getContentArea(renderer);
   const int side = designToLogical(renderer, SIDE);
   const int top = content.y + designToLogical(renderer, ABOVE_TEXT);
-  int bottom = renderer.getScreenHeight() - kaftTitleFootHeight({});
-  if (!mappedInput.hasTouch()) bottom -= metrics.buttonHintsHeight;
+  int bottom = renderer.getScreenHeight() - titleFootHeight({});
   return Rect{content.x + side, top, content.width - 2 * side, bottom - top};
 }
 
@@ -228,8 +227,8 @@ int WikiArticleActivity::percent() const {
   return pages_.done() && pages_.count() > 0 ? (page_ + 1) * 100 / pages_.count() : -1;
 }
 
-KaftTitleFoot WikiArticleActivity::foot() const {
-  KaftTitleFoot foot;
+TitleFoot WikiArticleActivity::foot() const {
+  TitleFoot foot;
   foot.title = title_;
   foot.right = std::to_string(page_ + 1);
   if (pages_.done()) foot.right += "/" + std::to_string(pages_.count());
@@ -471,7 +470,7 @@ void WikiArticleActivity::render(RenderLock&&) {
 void WikiArticleActivity::drawPage() {
   renderer.clearScreen();
   if (failed_) {
-    const auto& metrics = UITheme::getInstance().getMetrics();
+    const auto& metrics = UITheme::getMetrics();
     GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
                    title_.c_str());
     links_.clear();
@@ -492,9 +491,6 @@ void WikiArticleActivity::drawPage() {
     links_.clear();
     LOG_ERR("WIKI", "Cannot read page %d", page_);
   }
-  const KaftTitleFoot shown = foot();
-  kaftTitleFoot(renderer, renderer.getScreenHeight() - kaftTitleFootHeight(shown), shown);
-
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), links_.empty() ? "" : tr(STR_WIKI_LINKS), "<", ">");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  const TitleFoot shown = foot();
+  themeTitleFoot(renderer, renderer.getScreenHeight() - titleFootHeight(shown), shown);
 }

@@ -19,7 +19,7 @@ struct Found {
   char author[64] = {};
   char genre[40] = {};
   char feedUrl[512] = {};  // "" when the list did not give it (the charts): a lookup by id gives it
-  char artwork[256] = {};  // the picture's address as the directory gave it (artworkAt() makes the size wanted)
+  char artwork[256] = {};  // the picture's address as the directory gave it
 };
 
 // What is kept of a show's description from a list that gives one (Apple's category charts).
@@ -96,11 +96,6 @@ struct Source {
   int (*read)(Answer kind, const char* body, size_t length, FoundList& out);
 };
 const Source& apple();
-
-// The picture's address at size x size pixels, JPEG, over plain http (Apple's picture server answers it, and a picture
-// is not worth a secure connection's two seconds beside the earbuds). An address that does not end in Apple's size
-// part ("/100x100bb.png") is given as it is. False: none, or it does not fit.
-bool artworkAt(const char* artwork, int size, char* out, size_t cap);
 
 // The same feed: the two addresses differ at most in http / https, the host's case, a leading "www." and a trailing
 // '/'.

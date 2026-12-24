@@ -10,9 +10,7 @@
 #include "components/FocusVisibility.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
-#if FREEINK_CAP_TOUCH
 #include "components/UiAppHelpers.h"
-#endif
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -26,10 +24,6 @@ void UiListActivity::onEnter() {
   activeNav().reset();
   resetUi();
   app.on(ACTION_ROW, &UiListActivity::rowActionTrampoline, this);
-#if FREEINK_CAP_TOUCH
-  revealedIndex.store(-1);
-  app.on(ACTION_SWIPE_DELETE, &UiListActivity::swipeDeleteTrampoline, this);
-#endif
   app.setScreen(&UiListActivity::screenTrampoline, this);
   requestUpdate();
 }
@@ -41,93 +35,8 @@ void UiListActivity::screenTrampoline(UiScreen& screen, void* user) {
 void UiListActivity::rowActionTrampoline(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<UiListActivity*>(user);
   if (event.value < 0 || event.value >= self->listCount()) return;
-#if FREEINK_CAP_TOUCH
-  if (self->revealedIndex.load() >= 0) {
-    self->closeSwipeDelete();
-    self->app.clearTapFlash();
-    return;
-  }
-#endif
   self->onRowAction(event);
 }
-
-#if FREEINK_CAP_TOUCH
-void UiListActivity::swipeDeleteTrampoline(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<UiListActivity*>(user);
-  if (event.value != self->revealedIndex.load() || !self->canSwipeDelete(event.value)) return;
-  self->closeSwipeDelete();
-  self->app.clearTapFlash();
-  self->swipeDelete(event.value);
-}
-
-void UiListActivity::closeSwipeDelete() {
-  if (revealedIndex.exchange(-1) >= 0) requestUpdate();
-}
-
-void UiListActivity::configureSwipeDelete(UiScreen& screen, fui::ListProps& props) {
-  const int row = revealedIndex.load();
-  if (row < 0 || row >= listCount() || !canSwipeDelete(row)) return;
-  swipeReveal.index = static_cast<int16_t>(row);
-  swipeReveal.action = ACTION_SWIPE_DELETE;
-  swipeReveal.icon = fui::bitmapFromIcon(icon_trash_2_24);
-  swipeReveal.width = static_cast<int16_t>(screen.theme().rowHeight + screen.theme().spaceSm * 2);
-  props.reveal = &swipeReveal;
-}
-
-bool UiListActivity::handleSwipeDeleteInput() {
-  // Kaft has no swipe actions: delete lives in the long-press sheet. No row is
-  // ever revealed, so the rest of the swipe-to-delete code stays idle.
-  if (!mappedInput.hasTouch() || UITheme::getInstance().isKaft()) return false;
-  const int openRow = revealedIndex.load();
-  if (openRow >= 0) {
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-        mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      closeSwipeDelete();
-      return true;
-    }
-    int x = 0;
-    int y = 0;
-    if (mappedInput.wasScreenTapped(x, y)) {
-      fui::Interaction hit;
-      bool onDelete;
-      {
-        RenderLock lock(*this);
-        onDelete = routingReady() && app.hitPublished(x, y, ACTION_SWIPE_DELETE, hit) && hit.value == openRow;
-        if (!onDelete && routingReady())
-          app.route(fui::InputSnapshot{.touchReleased = true, .touchX = -1, .touchY = -1});
-      }
-      if (!onDelete) {
-        closeSwipeDelete();
-        return true;
-      }
-    }
-  }
-
-  int x = 0;
-  int y = 0;
-  const auto swipe = mappedInput.wasSwipe(&x, &y);
-  if (swipe == MappedInputManager::SwipeDir::Right && openRow >= 0) {
-    UiAppHost::routeTouch(mappedInput, wantsTouchLongPress);
-    closeSwipeDelete();
-    return true;
-  }
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    closeSwipeDelete();
-    return false;
-  }
-  if (swipe != MappedInputManager::SwipeDir::Left) return false;
-
-  fui::Interaction hit;
-  {
-    RenderLock lock(*this);
-    if (!routingReady() || !app.hitPublished(x, y, ACTION_ROW, hit) || !canSwipeDelete(hit.value)) return false;
-  }
-  UiAppHost::routeTouch(mappedInput, wantsTouchLongPress);
-  revealedIndex.store(hit.value);
-  requestUpdate();
-  return true;
-}
-#endif
 
 void UiListActivity::onRowAction(const fui::ActionEvent& event) {
   activeNav().selected = event.value;
@@ -203,18 +112,12 @@ bool UiListActivity::routeListTouch() {
 }
 
 void UiListActivity::moveSelectionTo(const int index) {
-#if FREEINK_CAP_TOUCH
-  closeSwipeDelete();
-#endif
   activeNav().requestSelection(index);
   requestUpdate();
 }
 
 void UiListActivity::loop() {
   if (handleCustomInput()) return;
-#if FREEINK_CAP_TOUCH
-  if (handleSwipeDeleteInput()) return;
-#endif
   if (handleButtons()) return;
   if (routeListTouch()) return;
 
@@ -293,24 +196,16 @@ void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, c
 void UiListActivity::drawChrome() {
   const char* title = headerTitle();
   if (!title) return;
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title,
-                 nullptr, headerBackButton());
+                 nullptr);
 }
 
-bool UiListActivity::headerBackButton() const {
-  return navTab() == NavTabBar::Tab::None || GUI.tabRootsHaveBack();
-}
-
-bool UiListActivity::prepareThemedRows(fui::ListProps& props) { return prepareThemedRowList(renderer, props); }
+void UiListActivity::prepareThemedRows(fui::ListProps& props) { prepareThemedRowList(renderer, props); }
 
 // Themed rows: the shared drawThemedRowList keeps the hit rects, viewport and
 // partial trailing row; this supplies the subclass's icons and subtitle wrap.
-void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props, const bool themed) {
-  if (!themed) {
-    screen.list(props);
-    return;
-  }
+void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
   ThemedRowOptions options;
   options.icon = [this](const int index) { return rowIcon(index); };
   options.trailingIcon = [this](const int index) { return rowTrailingIcon(index); };
@@ -330,15 +225,6 @@ void UiListActivity::drawThemedRows(UiScreen& screen, const fui::ListProps& prop
   rowPitch_ = drawThemedRowList(screen, renderer, props, options);
 }
 
-void UiListActivity::drawFooter() {
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-}
-
-int UiListActivity::listBottomInset() const {
-  return UITheme::getInstance().getMetrics().buttonHintsHeight + navTabHeight();
-}
-
 void UiListActivity::render(RenderLock&&) {
   renderer.clearScreen();
   drawChrome();
@@ -354,17 +240,6 @@ void UiListActivity::render(RenderLock&&) {
     renderUi();
   }
   drawFooter();
-  NavTabBar::draw(renderer, navTab());
-#if CROSSPOINT_GRAY_UI_4TONE
-  // Same list, moved view: a scroll step. Another tab or another list is not.
-  const void* const navShown = &activeNav();
-  const int top = activeNav().top;
-  const int count = listCount();
-  if (navShown == lastNav_ && count == lastCount_ && top != lastTop_) renderer.markScrollFrame();
-  lastNav_ = navShown;
-  lastTop_ = top;
-  lastCount_ = count;
-#endif
   const bool contact = app.touchActive();
   const bool clean = cleanNextRefresh;
   cleanNextRefresh = false;

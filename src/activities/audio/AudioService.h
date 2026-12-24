@@ -2,13 +2,10 @@
 
 #include <ArduinoJson.h>
 
-#include "audio/AudioConfig.h"
 
 // The player as a service of the firmware: it goes on whatever screen is open. main.cpp calls these; the player itself
 // is audio::Player.
 namespace audioservice {
-
-#if CROSSFADE_AUDIO
 
 // At start-up, once the card is mounted: the folders audio lives in.
 void makeFolders();
@@ -20,7 +17,5 @@ void screenOpen(bool open);
 // What is loaded in the player, for the start after a sleep (activities/ScreenState.h), and that loaded again, paused.
 void keep(JsonObject out);
 void reopen(JsonObjectConst in);
-
-#endif
 
 }  // namespace audioservice

@@ -4,7 +4,7 @@
 #include <functional>
 
 #include "components/UiAppHost.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 class GfxRenderer;
 
@@ -17,14 +17,14 @@ struct ThemedRowOptions {
   std::function<bool(int index)> child;           // row `index` belongs to a row above
   std::function<UIIcon(int index)> mark;          // icon left of the title of row `index`; keeps a column
   // Cover of row `index`; sets `path` to its thumb when it returns Art.
-  std::function<BaseTheme::ListRowSpec::Cover(int index, const char*& path)> cover;
+  std::function<Theme::ListRowSpec::Cover(int index, const char*& path)> cover;
   bool squareCovers = false;                      // the covers are square (music, podcasts)
   bool lastDivider = true;                        // false: the last row has no line under it
   uint8_t subtitleLines = 2;                      // wrap limit of a row subtitle (1 truncates)
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit
 };
 
-// Kaft list screens (BaseTheme::hasRowList): the content area under the header, flush with it and
+// List screens: the content area under the header, flush with it and
 // running to the bottom bezel inset (the designs have no hint bar).
 void setThemedListMargins(const GfxRenderer& renderer, UiAppHost::UiScreen& screen);
 
@@ -32,13 +32,11 @@ void setThemedListMargins(const GfxRenderer& renderer, UiAppHost::UiScreen& scre
 // one and at most the `pageRows` on screen.
 int rowsForSwipeTravel(int travel, int pitch, int pageRows);
 
-// Sizes the rows of `props` for the theme's designed rows. Returns false, and
-// leaves `props` alone, when the theme has no row list.
-bool prepareThemedRowList(const GfxRenderer& renderer, freeink::ui::ListProps& props);
+// Sizes the rows of `props` for the theme's designed rows.
+void prepareThemedRowList(const GfxRenderer& renderer, freeink::ui::ListProps& props);
 
-// Draws the visible themed rows of `props` (call only after
-// prepareThemedRowList() returned true), with one hit rect per fully drawn row, the selection
-// highlight, the viewport feedback to props.nav and the scroll indicator.
-// Returns the average height of the fully drawn rows (0 when none).
+// Draws the visible themed rows of `props` (call prepareThemedRowList() first), with one hit rect per fully drawn row,
+// the selection highlight, the viewport feedback to props.nav and the scroll indicator. Returns the average height of
+// the fully drawn rows (0 when none).
 int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const freeink::ui::ListProps& props,
                        const ThemedRowOptions& options);

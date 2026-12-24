@@ -1,7 +1,5 @@
 #include "NoteActivity.h"
 
-#if CROSSFADE_AUDIO && CROSSPOINT_VOICE_NOTES
-
 #include <GfxRenderer.h>
 #include <I18n.h>
 
@@ -12,8 +10,8 @@
 #include "components/InputFeedback.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
-#include "components/icons/kaftIcons.h"
-#include "components/themes/kaft/KaftTheme.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/Theme.h"
 #include "fontIds.h"
 #include "voice/NoteRecorder.h"
 
@@ -53,16 +51,16 @@ int NoteActivity::footHeight() const { return designToLogical(renderer, BAR_HEIG
 
 Rect NoteActivity::bar() const {
   const Rect content = UITheme::getContentArea(renderer);
-  const int hints = mappedInput.hasTouch() ? 0 : UITheme::getInstance().getMetrics().buttonHintsHeight;
-  return Rect{content.x, content.y + content.height - hints - footHeight(), content.width, footHeight()};
+
+  return Rect{content.x, content.y + content.height - footHeight(), content.width, footHeight()};
 }
 
 void NoteActivity::drawFoot() {
   const auto d = [this](const int px) { return designToLogical(renderer, px); };
   const Rect b = bar();
-  kaftGrayFill(renderer, b.x, b.y, b.width, d(1), KaftShade::DIVIDER);
+  themeGrayFill(renderer, b.x, b.y, b.width, d(1), Shade::DIVIDER);
   const int icon = d(ICON);
-  drawMaskArt(renderer, shownPlaying_ ? icon_k_pause : icon_k_play, KAFT_ICON_SRC, b.x + d(BAR_PAD),
+  drawMaskArt(renderer, shownPlaying_ ? icon_k_pause : icon_k_play, UI_ICON_SRC, b.x + d(BAR_PAD),
               b.y + (b.height - icon) / 2, icon);
 
   char length[16];
@@ -72,8 +70,8 @@ void NoteActivity::drawFoot() {
   const int textX = b.x + d(BAR_PAD) + icon + d(GAP);
   const int textY = b.y + (b.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
   audioui::drawLine(renderer, UI_10_FONT_ID, tr(STR_NOTES_ORIGINAL), textX, textY, lengthX - d(GAP) - textX, true,
-                    KaftShade::INK);
-  audioui::drawLine(renderer, UI_10_FONT_ID, length, lengthX, textY, lengthWidth, false, KaftShade::SECONDARY);
+                    Shade::INK);
+  audioui::drawLine(renderer, UI_10_FONT_ID, length, lengthX, textY, lengthWidth, false, Shade::SECONDARY);
   inputfeedback::target(renderer, b);
 }
 
@@ -97,4 +95,3 @@ bool NoteActivity::handleFoot() {
 
 const char* NoteActivity::confirmLabel() const { return tr(STR_AUDIO_PLAY_PAUSE); }
 
-#endif

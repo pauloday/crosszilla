@@ -1,6 +1,3 @@
-#include "audio/AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <HalStorage.h>
 #include <Logging.h>
@@ -88,4 +85,3 @@ bool remove(const char* app, const char* file) {
 
 }  // namespace apps::storage
 
-#endif  // CROSSFADE_AUDIO

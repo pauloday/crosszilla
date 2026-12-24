@@ -1,6 +1,3 @@
-#include "AudioConfig.h"
-
-#if CROSSFADE_AUDIO
 
 #include <HalStorage.h>
 
@@ -23,7 +20,7 @@ namespace {
 
 constexpr uint32_t kMagic = 0x31434552;  // "REC1"
 
-Words g_words;  // setWords()
+const Words g_words;
 
 struct RecentFile {
   uint32_t magic = kMagic;
@@ -117,8 +114,6 @@ bool fromPlayer(Item& it) {
 
 }  // namespace
 
-void setWords(const Words& words) { g_words = words; }
-
 void bookSubtitle(const int chapterIndex, const uint32_t leftMs, char* out, const size_t cap) {
   char left[64];
   rules::timeLeftLabel(leftMs, left, sizeof(left), g_words.duration);
@@ -211,20 +206,6 @@ int list(Item* out, const int max, const Kind kind) {
   return n;
 }
 
-const char* appId(const Kind kind) {
-  switch (kind) {
-    case Kind::Album:
-      return "music";
-    case Kind::Audiobook:
-      return "audiobooks";
-    case Kind::Podcast:
-      return "podcasts";
-    case Kind::None:
-      break;
-  }
-  return nullptr;
-}
-
 bool resume(const Item& item) {
   Player& p = Player::get();
   switch (item.kind) {
@@ -278,4 +259,3 @@ bool resume(const Item& item) {
 
 }  // namespace audio::recent
 
-#endif  // CROSSFADE_AUDIO

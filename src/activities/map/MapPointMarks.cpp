@@ -38,11 +38,6 @@ void rectOutline(IMapCanvas& canvas, int x, int y, int w, int h, int lineWidth, 
   canvas.drawLine(x + w - 1, y, x + w - 1, y + h - 1, lineWidth, ink);
 }
 
-void fillRect(IMapCanvas& canvas, int x, int y, int w, int h, MapInk ink) {
-  if (w <= 0 || h <= 0) return;
-  canvas.fillRoundedRect(x, y, w, h, 0, ink);
-}
-
 // A disc: fillRoundedRect with the radius at half the side, which is the same
 // trick MapRenderer uses for a place dot (MapRenderer.cpp, the places walk).
 void disc(IMapCanvas& canvas, int cx, int cy, int diameter, MapInk ink) {
@@ -56,150 +51,9 @@ void triangle(IMapCanvas& canvas, int x0, int y0, int x1, int y1, int x2, int y2
   canvas.fillPolygon(xs, ys, 3, ink);
 }
 
-// --- the glyphs -------------------------------------------------------------
-//
-// Each draws inside a g x g box whose top-left is (x, y). Shapes are the ones
-// the probe judged legible at g == 9 (MapPointMarks.h); they scale with g, but
-// the sizes that matter were checked at that one size, on the panel's own
-// pixels.
-
-void glyphWater(IMapCanvas& canvas, int x, int y, int g) {
-  // A drop: a triangle over a disc, both filled. Filled rather than outlined
-  // because at this size an outlined drop is a ring with two pixels of white in
-  // it.
-  //
-  // The disc is two thirds of the box and sits low, retuned 2026-08-22 when the
-  // mark grew from 9 px to 11: at the old proportions (disc = g - 2, centred a
-  // third up) the disc swallowed the triangle and the whole glyph read as a
-  // blob on the panel.
-  const int discDiameter = (g * 2) / 3;
-  triangle(canvas, x + g / 2, y, x + g - 2, y + g / 2, x + 1, y + g / 2, MapInk::Black);
-  disc(canvas, x + g / 2, y + g - discDiameter / 2 - 1, discDiameter, MapInk::Black);
-}
-
-void glyphShelter(IMapCanvas& canvas, int x, int y, int g) {
-  // A tent: two strokes to a ridge and a floor.
-  canvas.drawLine(x + 1, y + g - 1, x + g / 2, y, 1, MapInk::Black);
-  canvas.drawLine(x + g - 2, y + g - 1, x + g / 2, y, 1, MapInk::Black);
-  canvas.drawLine(x + 1, y + g - 1, x + g - 2, y + g - 1, 1, MapInk::Black);
-}
-
-void glyphHut(IMapCanvas& canvas, int x, int y, int g) {
-  // A house: a filled roof over an outlined body. The filled roof is what
-  // separates it from the tent at this size.
-  const int eave = y + g / 2 - 1;
-  triangle(canvas, x + g / 2, y, x + g - 1, eave, x, eave, MapInk::Black);
-  rectOutline(canvas, x + 2, eave, g - 4, g - (eave - y), 1, MapInk::Black);
-}
-
-void glyphLodging(IMapCanvas& canvas, int x, int y, int g) {
-  // A bed: headboard, a mattress bar, two legs. The mattress is a third of the
-  // box and never more -- retuned 2026-08-22 with the mark's growth to 11 px,
-  // where the old `g / 2 - 1` fill read as a black slab rather than a bed.
-  const int mattress = g / 3 > 2 ? g / 3 : 2;
-  const int top = y + g - mattress - 2;
-  canvas.drawLine(x, y + 1, x, y + g - 1, 1, MapInk::Black);
-  fillRect(canvas, x + 1, top, g - 2, mattress, MapInk::Black);
-  canvas.drawLine(x + 1, y + g - 1, x + 1, y + g - 2, 1, MapInk::Black);
-  canvas.drawLine(x + g - 2, y + g - 1, x + g - 2, y + g - 2, 1, MapInk::Black);
-}
-
-void glyphFuel(IMapCanvas& canvas, int x, int y, int g) {
-  // A pump: an outlined body and a nozzle arm off its right shoulder.
-  rectOutline(canvas, x + 1, y + 1, g - 4, g - 1, 1, MapInk::Black);
-  canvas.drawLine(x + g - 3, y + 3, x + g - 1, y + 3, 1, MapInk::Black);
-  canvas.drawLine(x + g - 1, y + 3, x + g - 1, y + g / 2, 1, MapInk::Black);
-}
-
-void glyphHospital(IMapCanvas& canvas, int x, int y, int g) {
-  // A cross, three pixels thick. The one glyph nobody misreads, which is why
-  // medical gets the simplest shape rather than a building.
-  const int mid = g / 2;
-  fillRect(canvas, x + mid - 1, y + 1, 3, g - 2, MapInk::Black);
-  fillRect(canvas, x + 1, y + mid - 1, g - 2, 3, MapInk::Black);
-}
-
-void glyphPharmacy(IMapCanvas& canvas, int x, int y, int g) {
-  // A capsule: an outlined rounded rect with its left half filled. Half filled
-  // is what says capsule rather than button.
-  canvas.fillRoundedRect(x, y + 2, g, g - 4, 3, MapInk::Black);
-  canvas.fillRoundedRect(x + 1, y + 3, g - 2, g - 6, 2, MapInk::White);
-  fillRect(canvas, x + 1, y + 3, g / 2, g - 6, MapInk::Black);
-}
-
-void glyphRescue(IMapCanvas& canvas, int x, int y, int g) {
-  // A life buoy: a black ring with four spokes. Drawn as a filled disc with a
-  // white disc knocked out of it -- IMapCanvas has no circle outline, and white
-  // is a real operation here (IMapCanvas.h).
-  const int cx = x + g / 2;
-  const int cy = y + g / 2;
-  disc(canvas, cx, cy, g, MapInk::Black);
-  disc(canvas, cx, cy, g - 4, MapInk::White);
-  canvas.drawLine(cx, y, cx, y + g - 1, 1, MapInk::Black);
-  canvas.drawLine(x, cy, x + g - 1, cy, 1, MapInk::Black);
-}
-
-void glyphEmergencyPhone(IMapCanvas& canvas, int x, int y, int g) {
-  // An exclamation mark. A handset silhouette came out a diagonal slash in the
-  // probe; this square means "call for help from here", which is the point.
-  const int mid = g / 2;
-  fillRect(canvas, x + mid - 1, y, 2, g - 3, MapInk::Black);
-  fillRect(canvas, x + mid - 1, y + g - 2, 2, 2, MapInk::Black);
-}
-
-void glyphTransport(IMapCanvas& canvas, int x, int y, int g) {
-  // A bus: body, one window line, two wheels. A way out without a vehicle of
-  // your own, which is what this category is for.
-  rectOutline(canvas, x + 1, y + 1, g - 2, g - 3, 1, MapInk::Black);
-  canvas.drawLine(x + 1, y + g / 2, x + g - 2, y + g / 2, 1, MapInk::Black);
-  fillRect(canvas, x + 2, y + g - 2, 2, 2, MapInk::Black);
-  fillRect(canvas, x + g - 4, y + g - 2, 2, 2, MapInk::Black);
-}
-
-void drawGlyph(IMapCanvas& canvas, uint8_t category, int x, int y, int g) {
-  switch (static_cast<MapSafetyCategory>(category)) {
-    case MapSafetyCategory::Water:
-      glyphWater(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Shelter:
-      glyphShelter(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Hut:
-      glyphHut(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Lodging:
-      glyphLodging(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Fuel:
-      glyphFuel(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Hospital:
-      glyphHospital(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Pharmacy:
-      glyphPharmacy(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Rescue:
-      glyphRescue(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::EmergencyPhone:
-      glyphEmergencyPhone(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Transport:
-      glyphTransport(canvas, x, y, g);
-      return;
-    case MapSafetyCategory::Shop:  // icon only
-    case MapSafetyCategory::Unknown:
-      break;
-  }
-  // An unrecognised category draws an empty square rather than nothing. The
-  // point exists in the data, which is what the square says; inventing a glyph
-  // for a category this build does not know would say more than the file does.
-}
-
 // One mark for `category`, forced into a `side`x`side` box centred on
 // (cx, cy). `side` is the category's own natural size (icon->w, or
-// style.pointSquarePx for the primitive path) for a lone point, or
+// style.pointSquarePx without an icon) for a lone point, or
 // style.pointClusterCellPx for one slot for a tiled cluster -- either way the
 // box is what centres the white knock-out, the border-or-icon-halo and the
 // flag consistently.
@@ -210,16 +64,8 @@ void drawMarkAt(IMapCanvas& canvas, MapPointKind kind, uint8_t category, uint16_
   // consulted for a safety point. A landmark category id is a different
   // vocabulary entirely -- castle is 1 there and water is 1 here -- and
   // indexing one table with the other's id draws a confident lie.
-  // Every landmark is a dot, never a square. Maintainer's call 2026-10-27,
-  // on the first Sulov render: there is no landmark glyph sheet, so a square
-  // came out empty, and an empty square says "something is here" and nothing
-  // more -- it spends the ink of a mark to deliver the information of none.
-  // The name beside the dot is what carries the meaning.
-  //
-  // kLandmarkTextOnly keeps its meaning for the day a sheet exists: locality
-  // and guidepost stay a dot even then, because they are names and not
-  // symbols. Everything else gets its glyph back by changing this branch to
-  // test for an icon the way the safety half does.
+  // Every landmark but a summit is a dot. There are no landmark icons, and an empty
+  // square would only say "something is here"; the name beside the dot says what.
   if (kind == MapPointKind::Landmark) {
     // A summit draws a triangle, which is the one landmark symbol that needs
     // no artwork -- every paper map prints the same one. Sized from its own
@@ -269,21 +115,13 @@ void drawMarkAt(IMapCanvas& canvas, MapPointKind kind, uint8_t category, uint16_
     disc(canvas, cx, cy, icon->w + 2, MapInk::White);
     drawIconBitmap(canvas, *icon, cx - icon->w / 2, cy - icon->h / 2);
   } else {
-    fillRect(canvas, left, top, side, side, MapInk::White);
+    // A category this build does not know draws an empty square: the point exists, and no glyph claims to say more.
+    canvas.fillRoundedRect(left, top, side, side, 0, MapInk::White);
     rectOutline(canvas, left, top, side, side, style.pointBorderPx > 0 ? style.pointBorderPx : 1, MapInk::Black);
-    const int glyph = style.pointGlyphPx;
-    // drawGlyph() switches on MapSafetyCategory. A landmark draws the empty
-    // square and nothing inside it until it has artwork of its own: the square
-    // already says "this exists in the data", which is true, and a borrowed
-    // glyph would say which kind of thing it is, which would be false.
-    // The landmark glyph sheet is T-305 Step 7 and the maintainer's to draw.
-    if (kind == MapPointKind::Safety && glyph > 0 && glyph <= side - 2) {
-      drawGlyph(canvas, category, cx - glyph / 2, cy - glyph / 2, glyph);
-    }
   }
 
   // One corner flag for "there is a condition attached", top-right, drawn last
-  // so it wins over a glyph that reaches the corner. Never for not_potable:
+  // so it wins over the icon. Never for not_potable:
   // that point is not written at all (MapPointMarks.h).
   const int flag = icon ? 8 : style.pointFlagPx;
   if (flag > 0 && flags != 0) {
@@ -334,8 +172,7 @@ struct Cluster {
 // z10 shard"), so a few dozen distinct clusters is the expected ceiling, not
 // a hard limit on how many points can exist -- see the overflow branch in
 // addPoint() for what happens past it. 128 * sizeof(Cluster) is 2.5 KB on the
-// render task's 16 KB stack, freed when drawAll() returns; no heap. It was 40
-// for ExplorInk's smaller panel; a city fills more than that here.
+// render task's 16 KB stack, freed when drawAll() returns; no heap.
 constexpr int kMaxClusters = 128;
 
 int32_t dist2(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
@@ -500,13 +337,6 @@ bool visible(const MapPointRef& point, const MapStyle& style) {
     return style.pointsLandmarkEnabled && point.rank <= style.pointLandmarkRankMax;
   }
   return true;
-}
-
-uint8_t kindMaskFor(const MapStyle& style) {
-  uint8_t mask = 0;
-  if (style.pointsSafetyEnabled) mask |= 1u << static_cast<uint8_t>(MapPointKind::Safety);
-  if (style.pointsLandmarkEnabled) mask |= 1u << static_cast<uint8_t>(MapPointKind::Landmark);
-  return mask;
 }
 
 const freeink::Icon* symbolOf(const uint8_t category) {

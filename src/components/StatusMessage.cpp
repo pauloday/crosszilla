@@ -14,7 +14,7 @@
 namespace {
 constexpr int MESSAGE_GAP = 8;  // design px between title and body
 constexpr int SIDE_PAD = 16;
-// Logical px below the bar where BaseTheme::drawProgressBar draws its percent label.
+// Logical px below the bar where Theme::drawProgressBar draws its percent label.
 constexpr int BAR_LABEL_OFFSET = 15;
 constexpr int BAND = 56;  // button 40 + 16 below it
 constexpr int BODY_LINES = 4;
@@ -29,15 +29,15 @@ int lineCount(const GfxRenderer& renderer, int fontId, const char* text, int wid
 }  // namespace
 
 Rect statusMessageArea(const GfxRenderer& renderer, const bool withButton, const bool withHeader) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  const auto& metrics = UITheme::getMetrics();
+  const Rect safe = UITheme::getContentArea(renderer);
   const int top = withHeader ? metrics.topPadding + metrics.headerHeight : safe.y;
   const int bottom = withButton ? statusButtonRect(renderer).y : safe.y + safe.height;
   return Rect{safe.x, top, safe.width, bottom - top};
 }
 
 Rect statusButtonRect(const GfxRenderer& renderer) {
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+  const Rect safe = UITheme::getContentArea(renderer);
   const int band = designToLogical(renderer, BAND);
   const int pad = designToLogical(renderer, SIDE_PAD);
   return Rect{safe.x + pad, safe.y + safe.height - band, safe.width - 2 * pad, band - pad};
@@ -55,7 +55,7 @@ void drawMessageScreen(GfxRenderer& renderer, const MessageIcon icon, const char
 
 int drawStatusMessage(GfxRenderer& renderer, const Rect& area, const char* title, const char* body,
                       const int reserveBelow, const MessageIcon icon) {
-  if (icon != MessageIcon::None && UITheme::getInstance().isKaft()) {
+  if (icon != MessageIcon::None) {
     return GUI.drawEmptyState(renderer, area, icon, title ? title : "", body, nullptr, reserveBelow);
   }
   const int pad = designToLogical(renderer, SIDE_PAD);
@@ -88,7 +88,7 @@ int drawStatusMessage(GfxRenderer& renderer, const Rect& area, const char* title
 }
 
 int statusProgressReserve(const GfxRenderer& renderer) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   // Gap above the bar, the bar, and the percent label the bar draws under itself.
   return designToLogical(renderer, SIDE_PAD) + metrics.progressBarHeight + renderer.getLineHeight(UI_10_FONT_ID) +
          BAR_LABEL_OFFSET;
@@ -109,7 +109,7 @@ StatusConfirm statusConfirmInput(const GfxRenderer& renderer, MappedInputManager
 }
 
 void drawStatusProgress(GfxRenderer& renderer, const Rect& area, const int y, const int percent) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const int pad = designToLogical(renderer, SIDE_PAD);
   GUI.drawProgressBar(renderer, Rect{area.x + pad, y + pad, area.width - 2 * pad, metrics.progressBarHeight}, percent,
                       100);

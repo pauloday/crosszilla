@@ -10,7 +10,7 @@
 #include "activities/Activity.h"
 #include "components/StatusLine.h"
 #include "components/UiAppHost.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 /**
  * Activity for syncing reading progress with KOReader sync server.
@@ -114,8 +114,8 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   static void resultScreen(UiScreen& screen, void* user);
   static void onResultRow(const freeink::ui::ActionEvent& event, void* user);
   void buildResultScreen(UiScreen& screen);
-  // Kaft: the two result blocks; their button rects are the tap targets (0 apply remote, 1 upload local).
-  void drawKaftResult();
+  // The two result blocks; their button rects are the tap targets (0 apply remote, 1 upload local).
+  void drawResult();
   Rect resultButtons[2];
   void chooseResultOption();
   void startUpload();

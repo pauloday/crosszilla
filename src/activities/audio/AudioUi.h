@@ -5,18 +5,15 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "audio/AudioConfig.h"
 #include "audio/AudioPlayer.h"
 #include "components/MaskIcon.h"
-#include "components/themes/BaseTheme.h"
-
-#if CROSSFADE_AUDIO
+#include "components/theme/Theme.h"
 
 // Small drawing and wording helpers the audio screens share.
 namespace audioui {
 
 // A square picture in `box`: the thumbnail at `path` for Art, else a gray plate with `placeholder` on it.
-void drawCover(const GfxRenderer& r, const Rect& box, BaseTheme::ListRowSpec::Cover cover, const char* path,
+void drawCover(const GfxRenderer& r, const Rect& box, Theme::ListRowSpec::Cover cover, const char* path,
                const MaskArt& placeholder);
 
 // The icon that stands in for a missing picture.
@@ -40,4 +37,3 @@ bool contains(const Rect& r, int x, int y);
 
 }  // namespace audioui
 
-#endif

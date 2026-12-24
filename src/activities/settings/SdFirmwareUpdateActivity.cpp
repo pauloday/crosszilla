@@ -220,7 +220,7 @@ void SdFirmwareUpdateActivity::loop() {
 }
 
 void SdFirmwareUpdateActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
 
   renderer.clearScreen();
@@ -255,8 +255,6 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
   } else if (state == State::FAILED) {
     drawStatusMessage(renderer, area, tr(STR_UPDATE_FAILED), errorMessage.empty() ? nullptr : errorMessage.c_str(), 0,
                       MessageIcon::Settings);
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (recoveryMode) {
     // PICKING: a sub-activity is on top; in recovery mode this is the hint behind it.
     drawStatusMessage(renderer, area, nullptr, tr(STR_RECOVERY_MODE_HINT));

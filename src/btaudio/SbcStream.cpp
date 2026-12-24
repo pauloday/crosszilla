@@ -1,7 +1,5 @@
 #include "SbcStream.h"
 
-#if CROSSFADE_AUDIO_CLASSIC
-
 #include <cstring>
 
 extern "C" {
@@ -173,4 +171,3 @@ bool SbcPacker::add(const int16_t* stereo) {
 
 }  // namespace btaudio
 
-#endif  // CROSSFADE_AUDIO_CLASSIC

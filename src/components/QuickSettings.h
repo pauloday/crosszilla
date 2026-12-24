@@ -5,7 +5,7 @@
 
 #include "activities/Activity.h"
 #include "components/FeedbackState.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 class GfxRenderer;
 class MappedInputManager;
@@ -50,8 +50,8 @@ class QuickSettings {
   enum Slider { BRIGHTNESS, WARMTH, SLIDERS };
 
   // `menuTop`: -1 = under the icon strip, with the tiles.
-  static BaseTheme::ControlCenterSpec parts(int menuTop);
-  BaseTheme::ControlCenterSpec spec() const { return parts(menuTop_); }
+  static Theme::ControlCenterSpec parts(int menuTop);
+  Theme::ControlCenterSpec spec() const { return parts(menuTop_); }
   void set(int slider, int percent);
   Result tapped(int x, int y);
   Result runTile(int tile);

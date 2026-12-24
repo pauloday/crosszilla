@@ -2,7 +2,6 @@
 
 #include <HalDisplay.h>
 #include <HalStorage.h>
-#include <ImageOpsConfig.h>
 #include <InflateStream.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -11,10 +10,6 @@
 #include <cstring>
 
 #include "BmpStreamWriter.h"
-
-#if CROSSPOINT_ACCELERATED_IMAGES
-#include <ImageOps.h>
-#endif
 
 // Paeth predictor function per PNG spec
 inline uint8_t paethPredictor(uint8_t a, uint8_t b, uint8_t c) {
@@ -90,29 +85,13 @@ struct PngDecodeContext {
 };
 
 static uint8_t rgbToGray(const uint8_t* rgb, unsigned stride = 1) {
-#if CROSSPOINT_ACCELERATED_IMAGES
-  return (rgb[0] * 77u + rgb[stride] * 150u + rgb[2 * stride] * 29u) >> 8;
-#else
   return (rgb[0] * 25u + rgb[stride] * 50u + rgb[2 * stride] * 25u) / 100;
-#endif
 }
 
-#if CROSSPOINT_ACCELERATED_IMAGES
-static void prepareGrayPalette(PngDecodeContext& ctx) {
-  // Empty/missing PLTE retains the existing entry-zero fallback.
-  const int entries = ctx.paletteSize > 0 ? ctx.paletteSize : 1;
-  for (int i = 0; i < entries; ++i) {
-    const auto* rgb = ctx.palette + i * 3;
-    // Forward compaction leaves unread RGB entries untouched.
-    ctx.palette[i] = rgbToGray(rgb);
-  }
-}
-#else
 static uint8_t packedSample(const uint8_t* row, uint32_t x, unsigned depth) {
   const unsigned perByte = 8 / depth;
   return (row[x / perByte] >> (8 - depth - (x % perByte) * depth)) & ((1u << depth) - 1);
 }
-#endif
 
 // Read the next IDAT chunk header, skipping non-IDAT chunks
 // Returns true if an IDAT chunk was found
@@ -240,22 +219,13 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
         for (uint32_t x = 0; x < w; x++) grayRow[x] = src[x * 2];
       } else {
         const unsigned scale = 255u / ((1u << ctx.bitDepth) - 1);
-#if CROSSPOINT_ACCELERATED_IMAGES
-        imageops::unpackIndexSpan(src, grayRow, w, static_cast<imageops::IndexDepth>(ctx.bitDepth));
-        for (uint32_t x = 0; x < w; x++) grayRow[x] *= scale;
-#else
         for (uint32_t x = 0; x < w; x++) grayRow[x] = packedSample(src, x, ctx.bitDepth) * scale;
-#endif
       }
       break;
 
     case PNG_COLOR_RGB:
       if (ctx.bitDepth == 8) {
-#if CROSSPOINT_ACCELERATED_IMAGES
-        imageops::rgb24ToGraySpan(src, grayRow, w);
-#else
         for (uint32_t x = 0; x < w; x++) grayRow[x] = rgbToGray(src + x * 3);
-#endif
       } else {
         for (uint32_t x = 0; x < w; x++) {
           grayRow[x] = rgbToGray(src + x * 6, 2);
@@ -264,23 +234,12 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       break;
 
     case PNG_COLOR_PALETTE: {
-#if CROSSPOINT_ACCELERATED_IMAGES
-      imageops::unpackIndexSpan(src, grayRow, w, static_cast<imageops::IndexDepth>(ctx.bitDepth));
-#endif
       const uint8_t* pal = ctx.palette;
       const int palSize = ctx.paletteSize;
       for (uint32_t x = 0; x < w; x++) {
-#if CROSSPOINT_ACCELERATED_IMAGES
-        const uint8_t idx = grayRow[x];
-#else
         const uint8_t idx = packedSample(src, x, ctx.bitDepth);
-#endif
         const unsigned entry = idx < palSize ? idx : 0;
-#if CROSSPOINT_ACCELERATED_IMAGES
-        grayRow[x] = pal[entry];
-#else
         grayRow[x] = rgbToGray(pal + entry * 3);
-#endif
       }
       break;
     }
@@ -312,11 +271,10 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
 }
 
 bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight,
-                                                   bool oneBit, bool crop, bool originalThresholds,
-                                                   bool gray8Requested, Print* grayOut, bool* grayWritten) {
+                                                   bool oneBit, bool crop, bool originalThresholds, bool gray8,
+                                                   Print* grayOut, bool* grayWritten) {
   if (grayWritten) *grayWritten = false;
-  // 8-bit output is used only for the gray copies stored after covers and thumbnails, on gray-UI builds.
-  const bool gray8 = CROSSPOINT_GRAY_UI && gray8Requested;
+  // 8-bit output is used only for the gray copies stored after covers and thumbnails.
   LOG_DBG("PNG", "Converting PNG to %s BMP (target: %dx%d)", oneBit ? "1-bit" : "2-bit", targetWidth, targetHeight);
 
   // Verify PNG signature
@@ -480,10 +438,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
     return false;
   }
 
-#if CROSSPOINT_ACCELERATED_IMAGES
-  if (colorType == PNG_COLOR_PALETTE) prepareGrayPalette(ctx);
-#endif
-
   // Initialize streaming decompressor with 32KB window for back-reference history
   if (!ctx.reader.init(true)) {
     LOG_ERR("PNG", "Failed to init inflate stream");
@@ -502,7 +456,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
   BmpStreamWriter output;
   if (!output.begin(bmpOut, outWidth, outHeight, oneBit, originalThresholds, gray8)) return false;
   BmpStreamWriter grayCopy;
-  if (CROSSPOINT_GRAY_UI && grayOut && grayCopy.begin(*grayOut, outWidth, outHeight, false, false, true)) {
+  if (grayOut && grayCopy.begin(*grayOut, outWidth, outHeight, false, false, true)) {
     output.copyRowsTo(grayCopy);
   }
 

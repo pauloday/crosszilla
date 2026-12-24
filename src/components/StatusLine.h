@@ -2,11 +2,11 @@
 
 #include <cstdint>
 
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 class GfxRenderer;
 
-// Kaft's status line (docs/proposals/waiting-states.md, patterns B and E): one short message in a
+// The status line (docs/proposals/waiting-states.md, patterns B and E): one short message in a
 // fixed, quiet spot instead of the old black "Loading" pill. Main UI screens show it in the centre
 // of the header status row, in place of the clock. The reader shows it above the first text line,
 // or in the status bar's title slot when the top margin is too small (EpubReaderActivity).
@@ -39,8 +39,7 @@ bool expiredSinceDrawn();
 // Sets the message and paints it now over the screen on the panel: the strip is cleared, the text
 // drawn and the framebuffer shown with a fast refresh, which on the E-Ink 4 Plus only moves the
 // pixels that changed. For work that blocks the main loop. The caller holds the render lock (or
-// runs in render), as drawPopup required. Does nothing visible while the framebuffer is lent to a
-// chapter build. Themes without a status line (not Kaft) fall back to drawPopup.
+// runs in render). Does nothing visible while the framebuffer is lent to a chapter build.
 void show(GfxRenderer& renderer, const char* text, Tone tone = Tone::Working, Where where = Where::Header);
 
 // A framebuffer loan (chapter builds, progress mapping) hands the buffer back white, while the

@@ -6,14 +6,14 @@
 
 #include "components/MaskIcon.h"
 #include "components/NavStrip.h"
-#include "components/themes/kaft/KaftTheme.h"
 #include "components/QuickSettings.h"
 #include "components/UiAppHost.h"
+#include "components/theme/Theme.h"
 
 class GfxRenderer;
 class MappedInputManager;
 
-// Kaft reader menu sheet, painted over the page that is already on screen:
+// The reader menu sheet, painted over the page that is already on screen:
 //
 //  - a header band (the icon strip with the battery; the book title where it fits), and the light sliders
 //    under it where the sheet leaves room for them (not over the longer sheets of a landscape screen);
@@ -85,7 +85,7 @@ class ReaderToolbarUi : public UiAppHost {
     int bottomReserve = 0;  // any other sheet: paper left at its foot for the status bar
     std::string foot;       // one line of text below the items, where the book's menu has its status bar
     std::string footRight;  // at the other end of that line
-    KaftTitleFoot titleFoot;  // in place of `foot`: a title, the section and a progress bar
+    TitleFoot titleFoot;    // in place of `foot`: a title, the section and a progress bar
     int backId = 0;        // routed when the back chevron is tapped
     std::string title;
     std::string titleValue;  // sub-sheet header, right-aligned (Go to %: "17%")

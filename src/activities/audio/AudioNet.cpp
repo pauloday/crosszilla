@@ -1,7 +1,5 @@
 #include "AudioNet.h"
 
-#if CROSSFADE_AUDIO
-
 #include <Arduino.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
@@ -64,4 +62,3 @@ bool get(const std::string& url, std::string& body, const size_t cap, bool (*can
 
 }  // namespace audionet
 
-#endif  // CROSSFADE_AUDIO

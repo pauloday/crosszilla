@@ -49,11 +49,7 @@ uint32_t EpdFontFamily::applyLigatures(const uint32_t cp, const char*& text, con
 }
 
 bool EpdFontFamily::useFallbackOnly() const {
-#if CROSSPOINT_VECTOR_FONTS
   return glyphFallback && glyphLoadFailed && glyphLoadFailed->load(std::memory_order_relaxed);
-#else
-  return false;
-#endif
 }
 
 const EpdFont* EpdFontFamily::fallbackFont(const Style style) const {

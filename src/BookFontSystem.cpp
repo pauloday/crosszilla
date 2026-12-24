@@ -1,7 +1,5 @@
 #include "BookFontSystem.h"
 
-#if CROSSPOINT_VECTOR_FONTS
-
 #include <Arduino.h>
 #include <Epub.h>
 #include <FontPsram.h>
@@ -206,4 +204,3 @@ bool BookFontSystem::loadFont(Family& family, const uint8_t pointSize, const int
   return true;
 }
 
-#endif  // CROSSPOINT_VECTOR_FONTS

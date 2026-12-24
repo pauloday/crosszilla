@@ -6,9 +6,9 @@
 #include <string>
 
 #include "UiFontIds.h"
-#include "components/KaftShade.h"
 #include "components/MaskIcon.h"  // designToLogical
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Shade.h"
+#include "components/theme/Theme.h"
 
 namespace {
 // Design px, as the line under a message screen's title: 14 px text on 18 px lines in a 310 px column.
@@ -39,9 +39,7 @@ void drawRadioNote(GfxRenderer& renderer, const Rect& area, const char* text) {
     const int x = area.x + (area.width - w) / 2;
     const int ty = y + (lineH - fontH) / 2;
     renderer.drawText(UI_SMALL_FONT_ID, x, ty, line.c_str());
-#if CROSSPOINT_GRAY_UI
-    renderer.tintGray(x, ty, w, fontH, KaftShade::SECONDARY);
-#endif
+    renderer.tintGray(x, ty, w, fontH, Shade::SECONDARY);
     y += lineH;
   }
 }

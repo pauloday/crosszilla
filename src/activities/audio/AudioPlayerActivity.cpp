@@ -1,7 +1,5 @@
 #include "AudioPlayerActivity.h"
 
-#if CROSSFADE_AUDIO
-
 #include <Arduino.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -21,9 +19,9 @@
 #include "audio/ListenRules.h"
 #include "components/InputFeedback.h"
 #include "components/UITheme.h"
-#include "components/icons/kaftIcons.h"
-#include "components/themes/kaft/KaftReaderMenu.h"
-#include "components/themes/kaft/KaftTheme.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/ReaderMenu.h"
+#include "components/theme/Theme.h"
 #include "fontIds.h"
 
 namespace {
@@ -53,10 +51,8 @@ Place placeOf(const audio::NowPlaying& np) { return {std::min(np.positionMs, np.
 const char* sourceName(const audio::Source s) {
   switch (s) {
     case audio::Source::Book:
-#if CROSSPOINT_VOICE_NOTES
       if (audio::isNote(audio::Player::get().book() ? audio::Player::get().book()->path() : ""))
         return tr(STR_NOTES_TITLE);
-#endif
       return tr(STR_APP_AUDIOBOOKS);
     case audio::Source::Podcast:
       return tr(STR_APP_PODCASTS);
@@ -346,11 +342,11 @@ void AudioPlayerActivity::drawTransport(const audio::NowPlaying& np, const int y
     const bool main = slots[i].button == PLAY;
     if (main) {
       const int size = d(PLAY_SIZE);
-      kaftPlate(renderer, Rect{hit.x + (cell - size) / 2, y + (height - size) / 2, size, size}, d(8), true, true, true);
+      themePlate(renderer, Rect{hit.x + (cell - size) / 2, y + (height - size) / 2, size, size}, d(8), true, true,
+                 true);
     }
     const int size = d(ICON);
-    drawMaskArt(renderer, *slots[i].art, KAFT_ICON_SRC, hit.x + (cell - size) / 2, y + (height - size) / 2, size,
-                !main);
+    drawMaskArt(renderer, *slots[i].art, UI_ICON_SRC, hit.x + (cell - size) / 2, y + (height - size) / 2, size, !main);
     if (slots[i].seconds) {
       char text[4];
       snprintf(text, sizeof(text), "%d", slots[i].seconds);
@@ -396,8 +392,8 @@ void AudioPlayerActivity::drawChoices(const audio::NowPlaying& np, const Rect& b
   for (int i = 0; i < count; ++i) {
     const int x = band.width * i / count;
     const Rect rc{band.x + x, band.y, band.width * (i + 1) / count - x, band.height};
-    kaftCell(renderer, rc, items[i].on);
-    kaftReaderSegmentLabel(renderer, rc, items[i].label, items[i].art);
+    themeCell(renderer, rc, items[i].on);
+    readerSegmentLabel(renderer, rc, items[i].label, items[i].art);
     hits_.choice[i] = rc;
     hits_.what[i] = items[i].what;
     inputfeedback::target(renderer, hits_.choice[i]);
@@ -407,7 +403,7 @@ void AudioPlayerActivity::drawChoices(const audio::NowPlaying& np, const Rect& b
 void AudioPlayerActivity::render(RenderLock&&) {
   if (popup_.processRender(renderer, mappedInput)) return;
   const auto d = [this](const int px) { return designToLogical(renderer, px); };
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   const int width = renderer.getScreenWidth();
   const Rect content = UITheme::getContentArea(renderer);
   audio::NowPlaying np;
@@ -417,12 +413,12 @@ void AudioPlayerActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, width, metrics.headerHeight}, sourceName(np.source), nullptr,
                  true);
   const int top = metrics.topPadding + metrics.headerHeight;
-  const int hints = mappedInput.hasTouch() ? 0 : metrics.buttonHintsHeight;
+
   const int bandHeight = GUI.segmentedFooterHeight(renderer);
-  const Rect band{0, content.y + content.height - hints - bandHeight, width, bandHeight};
+  const Rect band{0, content.y + content.height - bandHeight, width, bandHeight};
 
   // From the bottom up: volume, transport, bar with its times. The picture and the texts take the rest.
-  const int sliderHeight = kaftReaderSliderHeight(renderer);
+  const int sliderHeight = readerSliderHeight(renderer);
   const int sliderTop = band.y - sliderHeight;
   const int transportTop = sliderTop - d(TRANSPORT_HEIGHT);
   const int timesTop = transportTop - d(26);
@@ -444,17 +440,17 @@ void AudioPlayerActivity::render(RenderLock&&) {
   audioui::drawCover(renderer, Rect{(width - d(side)) / 2, y, d(side), d(side)}, cover, path,
                      audioui::placeholderFor(np.source));
   y += d(side) + d(12);
-  y = audioui::drawCentred(renderer, UI_12_FONT_ID, np.title, y, d(24), 2, true, KaftShade::INK);
-  y = audioui::drawCentred(renderer, UI_10_FONT_ID, np.artist, y, d(20), 1, false, KaftShade::SECONDARY);
-  audioui::drawCentred(renderer, UI_10_FONT_ID, extra, y, d(20), 1, false, KaftShade::SECONDARY);
+  y = audioui::drawCentred(renderer, UI_12_FONT_ID, np.title, y, d(24), 2, true, Shade::INK);
+  y = audioui::drawCentred(renderer, UI_10_FONT_ID, np.artist, y, d(20), 1, false, Shade::SECONDARY);
+  audioui::drawCentred(renderer, UI_10_FONT_ID, extra, y, d(20), 1, false, Shade::SECONDARY);
 
   // The bar.
   const Place place = placeOf(np);
   const int barWidth = width - 2 * d(SIDE);
   const int radius = d(BAR_HEIGHT) / 2;
-  kaftGrayFill(renderer, d(SIDE), barTop, barWidth, d(BAR_HEIGHT), KaftShade::TRACK);
+  themeGrayFill(renderer, d(SIDE), barTop, barWidth, d(BAR_HEIGHT), Shade::TRACK);
   const int done = place.total ? static_cast<int>(static_cast<int64_t>(barWidth) * place.at / place.total) : 0;
-  if (done > 0) kaftGrayFill(renderer, d(SIDE), barTop, done, d(BAR_HEIGHT), KaftShade::STRONG);
+  if (done > 0) themeGrayFill(renderer, d(SIDE), barTop, done, d(BAR_HEIGHT), Shade::STRONG);
   renderer.maskRoundedRectOutsideCorners(d(SIDE), barTop, barWidth, d(BAR_HEIGHT), radius);
   hits_.bar = Rect{d(SIDE), barTop - d(14), barWidth, d(BAR_HEIGHT) + d(28)};
 
@@ -468,8 +464,8 @@ void AudioPlayerActivity::render(RenderLock&&) {
   const int ty = timesTop + (d(20) - renderer.getLineHeight(font)) / 2;
   const int rw = renderer.getTextWidth(font, right);
   const int lw = renderer.getTextWidth(font, left);
-  audioui::drawLine(renderer, font, left, d(SIDE), ty, barWidth, false, KaftShade::SECONDARY);
-  audioui::drawLine(renderer, font, right, width - d(SIDE) - rw, ty, rw + d(4), false, KaftShade::SECONDARY);
+  audioui::drawLine(renderer, font, left, d(SIDE), ty, barWidth, false, Shade::SECONDARY);
+  audioui::drawLine(renderer, font, right, width - d(SIDE) - rw, ty, rw + d(4), false, Shade::SECONDARY);
   char middle[96] = {};
   if (const char* trouble = troubleOf(np)) {
     snprintf(middle, sizeof(middle), "%s", trouble);
@@ -487,24 +483,21 @@ void AudioPlayerActivity::render(RenderLock&&) {
   const int room2 = barWidth - 2 * std::max(lw, rw) - d(16);
   const std::string fitted = renderer.truncatedText(font, middle, room2);
   audioui::drawLine(renderer, font, fitted.c_str(), (width - renderer.getTextWidth(font, fitted.c_str())) / 2, ty,
-                    room2 + d(4), false, KaftShade::SECONDARY);
+                    room2 + d(4), false, Shade::SECONDARY);
 
   drawTransport(np, transportTop);
 
   const Rect slider{0, sliderTop, width, sliderHeight};
   char volume[32];
   snprintf(volume, sizeof(volume), tr(STR_AUDIO_VOLUME_PERCENT_FORMAT), np.volume);
-  kaftReaderSliderRects(renderer, slider, hits_.minus, hits_.track, hits_.plus);
-  kaftReaderSlider(renderer, slider, "", volume, np.volume * 10, false);
+  readerSliderRects(renderer, slider, hits_.minus, hits_.track, hits_.plus);
+  readerSlider(renderer, slider, "", volume, np.volume * 10, false);
   inputfeedback::target(renderer, hits_.minus);
   inputfeedback::target(renderer, hits_.plus);
   drawChoices(np, band);
 
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_AUDIO_PLAY_PAUSE), "", "");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   drawnAt_ = millis();
   drawnPositionMs_ = place.at;
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 
-#endif  // CROSSFADE_AUDIO

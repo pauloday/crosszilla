@@ -3,14 +3,10 @@
 #include <EpdFontFamily.h>
 #include <Epub/blocks/TextBlock.h>
 #include <HalStorage.h>  // HalFile (kept open for streamed TTFs)
-#include <ScaledFont.h>
 #include <SdCardFontManager.h>
 #include <SdCardFontRegistry.h>
-#include <VectorFontSupport.h>
 
-#if CROSSPOINT_VECTOR_FONTS
 #include <FontPsram.h>  // PsramVector for resident TTF bytes
-#endif
 
 #include <atomic>
 #include <cstdint>
@@ -35,9 +31,8 @@ class SdCardFontSystem {
   SdCardFontSystem(const SdCardFontSystem&) = delete;
   SdCardFontSystem& operator=(const SdCardFontSystem&) = delete;
   /// Discover SD card fonts and load user's saved selection. Call once during setup.
-  /// The built-in raster UI families may be null on a board with no raster UI
-  /// faces (Metalio); the UI ids are then bound to Allo.
-  void begin(GfxRenderer& renderer, const EpdFontFamily* small, const EpdFontFamily* ui10, const EpdFontFamily* ui12);
+  /// Also binds the UI font ids to the built-in Allo.
+  void begin(GfxRenderer& renderer);
 
   /// Ensure the correct SD font family is loaded for the current settings.
   /// Call before entering the reader or after settings change.
@@ -48,23 +43,17 @@ class SdCardFontSystem {
 
   static bool supportsUiFont(const SdCardFontFamilyInfo& family);
 
-#if CROSSPOINT_VECTOR_FONTS
   // Push the UI and reader text weights to the loaded .ttf/.otf faces.
   void applyTextWeights();
-#endif
-  /// Bind the UI font to an installed family or the built-ins (empty name).
-  /// Returns false on failure, with the built-ins restored. The caller holds
+  /// Bind the UI font to an installed family or Allo (empty name).
+  /// Returns false on failure, with Allo restored. The caller holds
   /// RenderLock after startup.
   bool applyUiFont(GfxRenderer& renderer, const char* name);
   const char* activeUiFontName() const;
-  // True while the bundled Allo font is the UI font (no UI font chosen).
-  bool usingBundledUiFont() const { return bundledUiActive_; }
-#if CROSSPOINT_VECTOR_FONTS
   bool uiTtfFailed() const { return uiTtfFailed_.load(std::memory_order_relaxed); }
   void recoverUiFont(GfxRenderer& renderer);
-#endif
 
-  /// Release SD font handles and restore built-ins before storage leaves firmware control.
+  /// Release SD font handles and restore Allo before storage leaves firmware control.
   /// The caller holds RenderLock.
   void releaseForStorage(GfxRenderer& renderer);
 
@@ -88,7 +77,6 @@ class SdCardFontSystem {
 
  private:
   bool loadUiCpfonts(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
-  void restoreBuiltinUiFonts(GfxRenderer& renderer);
   void clearCpfontUiFallbacks(GfxRenderer& renderer);
   void handleMissingFamily() const;
   void ensureReaderFontLoaded(GfxRenderer& renderer, bool registryWasDirty);
@@ -101,7 +89,6 @@ class SdCardFontSystem {
   // reused).
   void setupUiFallbacks(GfxRenderer& renderer);
 
-#if CROSSPOINT_VECTOR_FONTS
   // --- Vector (.ttf/.otf) font path (FreeInkFont via TtfEpdFont) -------------
   // Load/refresh the selected TTF family at the current reader size, register
   // it with the renderer, and track it so ensureSdCardFontReady() rebuilds its
@@ -143,7 +130,6 @@ class SdCardFontSystem {
   void unloadUiTtf(GfxRenderer& renderer);
   // ReadFn for streamed sources: serves the PSRAM prefix cache first, SD after.
   static unsigned long prefixRead(void* ctx, unsigned long offset, unsigned char* buffer, unsigned long count);
-#endif  // CROSSPOINT_VECTOR_FONTS
 
   // --- Sized variants of the reader font (CSS font-size, headings, drop caps) ---
   // Served to the renderer through FontVariantProvider. Variant ids derive from the
@@ -168,20 +154,10 @@ class SdCardFontSystem {
   SdCardFontManager manager_;
   SdCardFontManager uiCpfonts_;
   int cpfontUiIds_[3] = {};
-  const EpdFontFamily* builtinUiFonts_[3] = {};
-  // Built-in UI faces resized to SETTINGS.uiFontScale; unused at 100%.
-  std::vector<std::unique_ptr<ScaledFont>> scaledUiFaces_;
-  std::optional<EpdFontFamily> scaledUiFamilies_[3];
-  uint8_t scaledUiPercent_ = 100;
-  const EpdFontFamily* builtinUiFont(size_t slot) const;
-  void rebuildScaledUiFonts(GfxRenderer& renderer);
   char activeUiFontName_[SdCardFontRegistry::FAMILY_NAME_CAPACITY] = "";
   // Allo is the UI font when none is chosen; recovery turns it off after a failure.
-  bool bundledUiActive_ = false;
-  bool bundledUiDisabled_ = false;
   std::atomic<bool> registryDirty_{false};
 
-#if CROSSPOINT_VECTOR_FONTS
   void scanSavedFamilies(bool automaticRetry);
   bool readerFontUnavailable_ = false;
   bool uiFontRecoveryPending_ = false;
@@ -239,7 +215,6 @@ class SdCardFontSystem {
   // The fixed-weight faces (kUiMediumFaces): each has its own FreeType faces
   // over the same sources, since a variable font's weight is fixed per face.
   std::unique_ptr<TtfEpdFont> uiMediumTtf_[6];
-#endif  // CROSSPOINT_VECTOR_FONTS
 };
 
 // Global SD card font system instance (defined in main.cpp).

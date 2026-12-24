@@ -4,8 +4,6 @@
 // When PSRAM is full, requests go to the default heap.
 #include "S31TlsMemory.h"
 
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
-
 #include <esp_heap_caps.h>
 #include <wolfssl/ssl.h>
 #include <wolfssl/wolfcrypt/memory.h>
@@ -24,4 +22,3 @@ void* tlsRealloc(void* ptr, const size_t size) {
 
 void useS31PsramForTls() { wolfSSL_SetAllocators(tlsMalloc, free, tlsRealloc); }
 
-#endif

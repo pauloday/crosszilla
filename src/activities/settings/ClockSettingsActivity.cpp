@@ -123,16 +123,10 @@ void ClockSettingsActivity::startChoice() {
 }
 
 void ClockSettingsActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   fui::ListProps props;
-  const bool themed = prepareThemedRows(props);
-  if (themed) {
-    setThemedListMargins(renderer, screen);
-  } else {
-    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-  }
+  prepareThemedRows(props);
+  setThemedListMargins(renderer, screen);
 
   // Every value is a flash/translation string or the member time buffer, so
   // the render pass allocates nothing.
@@ -156,5 +150,5 @@ void ClockSettingsActivity::buildScreen(UiScreen& screen) {
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 2;
   syncListViewport(screen, props);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }

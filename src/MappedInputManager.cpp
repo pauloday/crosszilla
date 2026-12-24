@@ -20,18 +20,12 @@ constexpr unsigned long SHORTCUT_BUTTON_LONG_PRESS_MS = 500;
 
 namespace fui = freeink::ui;
 
-#if CROSSPOINT_GRAY_UI && FREEINK_DEVICE_X4PRO
-const unsigned long MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS = 400;
-#else
-const unsigned long MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS = CROSSPOINT_GRAY_UI ? 240 : 90;
-#endif
+const unsigned long MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS = 240;
 
 void MappedInputManager::discardBufferedTouch() const {
-#if FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
   gpio.discardBufferedTouch();
   resetHomeButtonInput();
   touchHeldOverrideValid = false;
-#endif
 }
 
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
@@ -51,11 +45,7 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   }
   const bool powerHeld = gpio.isPressed(HalGPIO::BTN_POWER);
   const bool powerReleased = gpio.wasReleased(HalGPIO::BTN_POWER);
-  const bool sharedConfirmRelease =
-      BoardConfig::ACTIVE.inputStyle == BoardConfig::InputStyle::DigitalConfirmPowerHold &&
-      gpio.wasReleased(HalGPIO::BTN_CONFIRM);
-  // Shared keys are physically held before the SDK emits logical Power.
-  powerButtonInput.update(isPowerHeld(), powerReleased || sharedConfirmRelease,
+  powerButtonInput.update(isPowerHeld(), powerReleased,
                           (powerHeld || powerReleased) ? gpio.getPowerButtonHeldTime() : 0,
                           SETTINGS.getPowerButtonDuration());
   const bool pagePressed =
@@ -64,19 +54,16 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   const bool motorInUse = SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF || SETTINGS.vibrateOnType;
   HalHaptics::feedback(motorInUse, pagePressed, SETTINGS.hapticIntensity);
   homeAction = HomeButtonAction::Ignore;
-  if (gpio.hasHomeKey()) {
-    homeAction = homeButtonInput.update(gpio.touchFrameTime(), gpio.wasHomeKeyTapped(), gpio.wasHomeKeyLongPressed(),
-                                        wasSwipe() != SwipeDir::None, gpio.wasHomeKeyPressed(),
-                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),
-                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonDoubleTapAction),
-                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonLongPressAction));
-    if (gpio.wasHomeKeyLongPressed() && homeAction != HomeButtonAction::Ignore) {
-      HalHaptics::longPress(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, SETTINGS.hapticIntensity);
-    } else if (homeAction != HomeButtonAction::Ignore) {
-      HalHaptics::feedback(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, true, SETTINGS.hapticIntensity);
-    }
+  homeAction = homeButtonInput.update(gpio.touchFrameTime(), gpio.wasHomeKeyTapped(), gpio.wasHomeKeyLongPressed(),
+                                      wasSwipe() != SwipeDir::None, gpio.wasHomeKeyPressed(),
+                                      static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),
+                                      static_cast<HomeButtonAction>(SETTINGS.homeButtonDoubleTapAction),
+                                      static_cast<HomeButtonAction>(SETTINGS.homeButtonLongPressAction));
+  if (gpio.wasHomeKeyLongPressed() && homeAction != HomeButtonAction::Ignore) {
+    HalHaptics::longPress(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, SETTINGS.hapticIntensity);
+  } else if (homeAction != HomeButtonAction::Ignore) {
+    HalHaptics::feedback(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, true, SETTINGS.hapticIntensity);
   }
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
   {
     // The shortcut key runs the actions chosen for it, like the Home key.
     const bool down = gpio.isPressed(HalGPIO::BTN_CONFIRM);
@@ -91,11 +78,9 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
                                    static_cast<HomeButtonAction>(SETTINGS.shortcutButtonLongPressAction));
     if (homeAction == HomeButtonAction::Ignore) homeAction = shortcutAction;
   }
-#endif
   powerSleepFrame = false;
   powerSingleClickFrame = false;
-  const bool classifyPower =
-      CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
+  const bool classifyPower = SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
   if (classifyPower && !gpio.isPressed(HalGPIO::BTN_DOWN) && !powerButtonInput.suppressesHold() &&
       !wasPowerReleaseConsumed()) {
     const auto click = powerButtonClickInput.update(millis(), gpio.isPressed(HalGPIO::BTN_POWER),
@@ -253,7 +238,7 @@ bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint
       return (gpio.*fn)(SETTINGS.frontButtonBack);
     case Button::Confirm:
       // The Plus's shortcut key reaches Confirm only through its configured actions.
-      if (BoardConfig::isMetalioEInk4Plus() && SETTINGS.frontButtonConfirm == HalGPIO::BTN_CONFIRM) return false;
+      if (SETTINGS.frontButtonConfirm == HalGPIO::BTN_CONFIRM) return false;
       // Logical Confirm maps to user-configured front button.
       return (gpio.*fn)(SETTINGS.frontButtonConfirm);
     case Button::Left:
@@ -353,21 +338,17 @@ bool MappedInputManager::wasScreenTouchPressed(int& x, int& y) const {
 }
 
 bool MappedInputManager::takeScreenContact(int& x, int& y) const {
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS && !defined(SIMULATOR)
+#ifndef SIMULATOR
   float nx = 0.0f;
   float ny = 0.0f;
   if (!gpio.takeTouchContact(nx, ny)) return false;
   renderer.tapToLogical(nx, ny, x, y);
   return true;
-#elif defined(SIMULATOR)
+#else
   // The simulator has one pointer: it lands once, on the press edge.
   if (simContactTaken || !wasScreenTouchPressed(x, y)) return false;
   simContactTaken = true;
   return true;
-#else
-  (void)x;
-  (void)y;
-  return false;
 #endif
 }
 
@@ -402,44 +383,6 @@ bool MappedInputManager::isScreenTouchHeld(int& x, int& y) const {
 }
 
 bool MappedInputManager::wasScreenTouchReleased() const { return gpio.wasTouchReleased(); }
-
-MappedInputManager::RowTouch MappedInputManager::rowTouch(int& row, const int top, const int rowStep,
-                                                          const int rowCount, const int xStart, const int xEnd,
-                                                          const int rowHeight) const {
-  if (rowStep <= 0 || rowCount <= 0) return RowTouch::None;
-  const auto hit = [&](const int x, const int y) {
-    if (x < xStart || x >= xEnd || y < top) return false;
-    const int r = (y - top) / rowStep;
-    if (r >= rowCount) return false;
-    if (rowHeight > 0 && (y - top) % rowStep >= rowHeight) return false;
-    row = r;
-    return true;
-  };
-  int x = 0;
-  int y = 0;
-  if (wasScreenTouchDown(x, y) && hit(x, y)) return RowTouch::Down;
-  if (wasScreenTapped(x, y) && hit(x, y)) return RowTouch::Tap;
-  return RowTouch::None;
-}
-
-MappedInputManager::RowTouch MappedInputManager::colTouch(int& col, const int left, const int colStep,
-                                                          const int colCount, const int yStart, const int yEnd,
-                                                          const int colWidth) const {
-  if (colStep <= 0 || colCount <= 0) return RowTouch::None;
-  const auto hit = [&](const int x, const int y) {
-    if (y < yStart || y >= yEnd || x < left) return false;
-    const int c = (x - left) / colStep;
-    if (c >= colCount) return false;
-    if (colWidth > 0 && (x - left) % colStep >= colWidth) return false;
-    col = c;
-    return true;
-  };
-  int x = 0;
-  int y = 0;
-  if (wasScreenTouchDown(x, y) && hit(x, y)) return RowTouch::Down;
-  if (wasScreenTapped(x, y) && hit(x, y)) return RowTouch::Tap;
-  return RowTouch::None;
-}
 
 bool MappedInputManager::decodeSwipe(int& sx, int& sy, int& ex, int& ey) const {
   float nxs = 0.0f;
@@ -500,7 +443,7 @@ bool MappedInputManager::wasHeaderBackTap() const {
 }
 
 bool MappedInputManager::wasBackGesture() const {
-  // Tap on the header back button (rect recorded by BaseTheme::drawHeader;
+  // Tap on the header back button (rect recorded by Theme::drawHeader;
   // empty on screens without one). Folded into Button::Back alongside the
   // swipe so every activity's existing Back handling picks it up.
   float nx = 0.0f;
@@ -522,26 +465,17 @@ bool MappedInputManager::wasBackGesture() const {
 
 bool MappedInputManager::wasTopEdgeDownSwipe() const { return wasEdgeSwipe(fui::ScreenEdge::Top); }
 
-bool MappedInputManager::wasBottomEdgeUpSwipe() const { return wasEdgeSwipe(fui::ScreenEdge::Bottom); }
-
 bool MappedInputManager::wasMenuGesture() const { return wasTopEdgeDownSwipe(); }
 
-bool MappedInputManager::wasHomeGesture() const {
-#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
-  if (remoteInput.button == RemoteButton::Home) return true;
-#endif
-  return gpio.hasHomeKey() ? homeAction == HomeButtonAction::Home : wasBottomEdgeUpSwipe();
-}
+bool MappedInputManager::wasHomeGesture() const { return homeAction == HomeButtonAction::Home; }
 
 bool MappedInputManager::wasLightPanelGesture() const { return wasTopEdgeDownSwipe(); }
 
-#if FREEINK_CAP_TOUCH
 bool MappedInputManager::wasPowerConfirmClick() const {
   if (!gpio.hasTouch() || SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::PWR_CONFIRM) return false;
-  if (CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE) return false;
+  if (SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE) return false;
   return wasShortPowerReleased();
 }
-#endif
 
 bool MappedInputManager::injectRemoteClick(const RemoteButton button) {
   if (gpio.wasAnyPressed() || gpio.wasAnyReleased() || isPressed(Button::Confirm) || isPressed(Button::Back))
@@ -557,15 +491,12 @@ bool MappedInputManager::wasPressed(const Button button) const {
     return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
   if (button == Button::Back && wasBackGesture()) return true;
-#if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
-#endif
   return mapButton(button, &HalGPIO::wasPressed);
 }
 
 bool MappedInputManager::wasReleased(const Button button) const {
-  if (button == Button::Power && CrossPointSettings::hasPowerDoubleClick() &&
-      SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE) {
+  if (button == Button::Power && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE) {
     return false;  // Classified clicks are dispatched once through homeAction.
   }
   if (button == Button::Confirm && remoteInput.button == RemoteButton::Confirm) return true;
@@ -575,9 +506,7 @@ bool MappedInputManager::wasReleased(const Button button) const {
     return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
   if (button == Button::Back && wasBackGesture()) return true;
-#if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
-#endif
   return mapButton(button, &HalGPIO::wasReleased);
 }
 
@@ -622,74 +551,3 @@ unsigned long MappedInputManager::getHeldTime() const {
   return gpio.getHeldTime();
 }
 
-MappedInputManager::Labels MappedInputManager::mapLabels(const char* back, const char* confirm, const char* previous,
-                                                         const char* next) const {
-  const bool swapLabels = isNavDirectionSwapped();
-  const char* leftLabel = swapLabels ? next : previous;
-  const char* rightLabel = swapLabels ? previous : next;
-
-  return mapFrontLabels(back, confirm, leftLabel, rightLabel);
-}
-
-MappedInputManager::Labels MappedInputManager::mapDirectionalLabels(const char* back, const char* confirm,
-                                                                    const char* left, const char* right, const char* up,
-                                                                    const char* down) const {
-  const auto labelForButton = [&](const Button rawButton) {
-    if (mapScreenDirection(Button::ScreenLeft) == rawButton) return left;
-    if (mapScreenDirection(Button::ScreenRight) == rawButton) return right;
-    if (mapScreenDirection(Button::ScreenUp) == rawButton) return up;
-    if (mapScreenDirection(Button::ScreenDown) == rawButton) return down;
-    return "";
-  };
-  return mapFrontLabels(back, confirm, labelForButton(Button::Left), labelForButton(Button::Right));
-}
-
-MappedInputManager::Labels MappedInputManager::mapFrontLabels(const char* back, const char* confirm, const char* left,
-                                                              const char* right) const {
-  // Build the label order based on the configured hardware mapping.
-  auto labelForHardware = [&](uint8_t hw) -> const char* {
-    // Compare against configured logical roles and return the matching label.
-    if (hw == SETTINGS.frontButtonBack) {
-      return back;
-    }
-    if (hw == SETTINGS.frontButtonConfirm) {
-      return confirm;
-    }
-    if (hw == SETTINGS.frontButtonLeft) {
-      return left;
-    }
-    if (hw == SETTINGS.frontButtonRight) {
-      return right;
-    }
-    return "";
-  };
-
-  const auto buttons = frontButtonsInPhysicalOrder();
-  return {labelForHardware(buttons[0]), labelForHardware(buttons[1]), labelForHardware(buttons[2]),
-          labelForHardware(buttons[3])};
-}
-
-std::array<uint8_t, 4> MappedInputManager::frontButtonsInPhysicalOrder() {
-  if (BoardConfig::isOnePage()) {
-    return {HalGPIO::BTN_BACK, HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT, HalGPIO::BTN_CONFIRM};
-  }
-  return {HalGPIO::BTN_BACK, HalGPIO::BTN_CONFIRM, HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT};
-}
-
-int MappedInputManager::getPressedFrontButton() const {
-  // Scan the raw front buttons in hardware order.
-  // This bypasses remapping so the remap activity can capture physical presses.
-  if (gpio.wasPressed(HalGPIO::BTN_BACK)) {
-    return HalGPIO::BTN_BACK;
-  }
-  if (gpio.wasPressed(HalGPIO::BTN_CONFIRM)) {
-    return HalGPIO::BTN_CONFIRM;
-  }
-  if (gpio.wasPressed(HalGPIO::BTN_LEFT)) {
-    return HalGPIO::BTN_LEFT;
-  }
-  if (gpio.wasPressed(HalGPIO::BTN_RIGHT)) {
-    return HalGPIO::BTN_RIGHT;
-  }
-  return -1;
-}

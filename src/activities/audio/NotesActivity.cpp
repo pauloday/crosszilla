@@ -1,7 +1,5 @@
 #include "NotesActivity.h"
 
-#if CROSSFADE_AUDIO && CROSSPOINT_VOICE_NOTES
-
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -40,14 +38,14 @@ void NotesActivity::onExit() {
 int NotesActivity::headerHeight() const { return GUI.libraryHeaderHeight(renderer); }
 
 void NotesActivity::drawChrome() {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), headerHeight()}, nullptr,
                         /*divider=*/true, navstrip::Place::Recorder, headerHits_);
 }
 
 void NotesActivity::drawEmpty(const Rect& area) {
   if (stale_) return;  // not read yet
-  GUI.drawEmptyState(renderer, area, BaseTheme::EmptyIcon::Podcast, tr(STR_NOTES_EMPTY), tr(STR_NOTES_EMPTY_BODY));
+  GUI.drawEmptyState(renderer, area, Theme::EmptyIcon::Podcast, tr(STR_NOTES_EMPTY), tr(STR_NOTES_EMPTY_BODY));
 }
 
 void NotesActivity::drawFooter() {
@@ -68,7 +66,7 @@ bool NotesActivity::handleCustomInput() {
 }
 
 bool NotesActivity::handleTap(const int x, const int y) {
-  BaseTheme::LibraryHeaderLayout header;
+  Theme::LibraryHeaderLayout header;
   {
     RenderLock lock(*this);
     header = headerHits_;
@@ -305,4 +303,3 @@ void NotesActivity::render(RenderLock&& lock) {
   drawn_ = true;
 }
 
-#endif

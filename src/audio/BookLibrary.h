@@ -73,11 +73,8 @@ class BookMeta {
   const char* path() const { return path_; }
   const char* title() const { return title_; }
   const char* author() const { return author_; }
-  // Who reads it ("" when the tags do not say). narratorKnown() is false for a cache from before 7a: learnNarrator()
-  // reads it from the first file's tags (one file's header) and keeps it in the cache.
+  // Who reads it ("" when the tags do not say).
   const char* narrator() const { return narrator_; }
-  bool narratorKnown() const { return narratorKnown_; }
-  void learnNarrator();
   bool folder() const { return folder_; }
   Format format() const { return format_; }
   uint32_t totalMs() const { return totalMs_; }
@@ -89,8 +86,6 @@ class BookMeta {
   bool onCard(int chapter) const {
     return chapter >= 0 && chapter < chapterCount_ && chapters_[chapter].file != kChapterNotOnCard;
   }
-  // Bytes the book's files take on the card (the audio, the pictures and lists in its folder).
-  uint64_t bytesOnCard() const;
   // Absolute path of file i.
   void filePath(int i, char* out, size_t cap) const;
   uint32_t fileDurationMs(int i) const { return files_[i].durationMs; }
@@ -116,7 +111,6 @@ class BookMeta {
   char title_[96] = {};
   char author_[64] = {};
   char narrator_[64] = {};
-  bool narratorKnown_ = false;
   uint32_t signature_ = 0;
   int chaptersOnCard_ = 0;
   bool folder_ = false;

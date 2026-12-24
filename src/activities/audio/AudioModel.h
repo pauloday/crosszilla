@@ -3,12 +3,9 @@
 #include <cstdint>
 #include <string>
 
-#include "audio/AudioConfig.h"
 #include "audio/AudioPlayer.h"
 #include "audio/BookLibrary.h"
 #include "audio/PodcastLibrary.h"
-
-#if CROSSFADE_AUDIO
 
 // What the audio screens share: the list of audiobooks, and starting things. Main task; where a list a render may be
 // reading changes, the render lock is taken here.
@@ -34,4 +31,3 @@ std::string episodeLine(const audio::podcast::Row& row);
 
 }  // namespace audiomodel
 
-#endif

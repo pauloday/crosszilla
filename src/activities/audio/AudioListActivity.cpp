@@ -1,7 +1,5 @@
 #include "AudioListActivity.h"
 
-#if CROSSFADE_AUDIO
-
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -381,7 +379,7 @@ void AudioListActivity::download(const int row) {
 }
 
 void AudioListActivity::drawEmpty(const Rect& area) {
-  using Icon = BaseTheme::EmptyIcon;
+  using Icon = Theme::EmptyIcon;
   if (episodes()) {
     GUI.drawEmptyState(renderer, area, Icon::Podcast, tr(STR_PODCAST_NO_EPISODES),
                        kind_ == Kind::Downloads ? tr(STR_PODCAST_NO_DOWNLOADS_BODY) : tr(STR_PODCAST_NO_EPISODES_BODY));
@@ -392,4 +390,3 @@ void AudioListActivity::drawEmpty(const Rect& area) {
   }
 }
 
-#endif  // CROSSFADE_AUDIO

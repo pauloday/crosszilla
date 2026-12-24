@@ -2,8 +2,6 @@
 
 #include <HalGPIO.h>
 
-#include <array>
-
 #include "util/HomeButtonInput.h"
 #include "util/PowerButtonClickInput.h"
 #include "util/PowerButtonInput.h"
@@ -41,13 +39,6 @@ class MappedInputManager {
     ScreenDown
   };
   enum class SwipeDir { None, Left, Right, Up, Down };
-
-  struct Labels {
-    const char* btn1;
-    const char* btn2;
-    const char* btn3;
-    const char* btn4;
-  };
 
   MappedInputManager(HalGPIO& gpio, const GfxRenderer& renderer) : gpio(gpio), renderer(renderer) {}
 
@@ -127,10 +118,6 @@ class MappedInputManager {
   // released on one (activate). rowHeight limits the hit to the top rowHeight
   // px of each step (0 = the full step, no gap band).
   enum class RowTouch : uint8_t { None, Down, Tap };
-  RowTouch rowTouch(int& row, int top, int rowStep, int rowCount, int xStart = 0, int xEnd = INT32_MAX,
-                    int rowHeight = 0) const;
-  // Horizontal variant for side-by-side button pairs (confirmation prompts).
-  RowTouch colTouch(int& col, int left, int colStep, int colCount, int yStart, int yEnd, int colWidth = 0) const;
 
   // travelY: vertical distance the finger moved, in screen pixels (never negative).
   SwipeDir wasSwipe(int* startX = nullptr, int* startY = nullptr, int* travelY = nullptr) const;
@@ -139,17 +126,14 @@ class MappedInputManager {
   bool wasBackGesture() const;
   // A tap on the header back button alone (not the edge swipe).
   bool wasHeaderBackTap() const;
-  // Home-key boards use a short Home-key tap to exit; their bottom-edge swipe
-  // is intentionally unused. Other boards retain the bottom-edge Home gesture.
+  // A short Home-key tap exits; a bottom-edge swipe is intentionally unused.
   // The reader menu remains on its existing top-edge gesture and middle tap.
   bool wasHomeGesture() const;
   // Configured one-frame action, independent of the gesture that triggered it.
   HomeButtonAction homeButtonAction() const { return homeAction; }
   void resetHomeButtonInput() const {
     homeButtonInput.reset();
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
     shortcutButtonInput.reset();
-#endif
     deferredHomeAction = HomeButtonAction::Ignore;
   }
   bool wasMenuGesture() const;
@@ -157,15 +141,6 @@ class MappedInputManager {
   // ActivityManager consumes it before activity input.
   bool wasLightPanelGesture() const;
   unsigned long getHeldTime() const;
-  Labels mapLabels(const char* back, const char* confirm, const char* previous, const char* next) const;
-  // Maps four screen-direction labels onto the two physical front-button roles
-  // using the same live-orientation transform as ScreenLeft/Right/Up/Down.
-  Labels mapDirectionalLabels(const char* back, const char* confirm, const char* left, const char* right,
-                              const char* up, const char* down) const;
-  // Raw front button indices from left to right on the device.
-  static std::array<uint8_t, 4> frontButtonsInPhysicalOrder();
-  // Returns the raw front button index that was pressed this frame (or -1 if none).
-  int getPressedFrontButton() const;
 
   // True when the control axis is flipped relative to the physical buttons: always on touch boards,
   // or when button-only boards opt in, while the screen is currently INVERTED / LANDSCAPE_CCW.
@@ -182,18 +157,14 @@ class MappedInputManager {
 
   Button mapScreenDirection(Button button) const;
   bool areSidePageButtonsSwapped() const;
-  Labels mapFrontLabels(const char* back, const char* confirm, const char* left, const char* right) const;
   bool mapButton(Button button, bool (HalGPIO::*fn)(uint8_t) const) const;
   // SDK edge classification (fui::edgeSwipe) + the shared decode/held-time
   // bookkeeping; the wrappers below give each edge its board meaning.
   bool wasEdgeSwipe(freeink::ui::ScreenEdge edge) const;
   bool wasTopEdgeDownSwipe() const;
-  bool wasBottomEdgeUpSwipe() const;
   // Fetch the pending swipe (if any) and map both endpoints to logical screen coords
   bool decodeSwipe(int& sx, int& sy, int& ex, int& ey) const;
-#if FREEINK_CAP_TOUCH
   bool wasPowerConfirmClick() const;
-#endif
   void rememberTouchHeldTime() const;
   void suppressNextRelease(Button button) const;
 
@@ -202,11 +173,9 @@ class MappedInputManager {
 #endif
   mutable RemoteButtonInput remoteInput;
   mutable HomeButtonInput homeButtonInput;
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // Metalio E-Ink4-Plus side shortcut key (BOOT, read as BTN_CONFIRM).
   mutable HomeButtonInput shortcutButtonInput;
   mutable bool shortcutLongFired = false;
-#endif
   mutable PowerButtonInput powerButtonInput;
   mutable PowerButtonClickInput powerButtonClickInput;
   mutable bool powerSingleClickFrame = false;

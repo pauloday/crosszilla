@@ -1,7 +1,5 @@
 #include "AudioTransferActivity.h"
 
-#if CROSSFADE_AUDIO
-
 #include <Arduino.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -153,7 +151,7 @@ HttpDownloader::DownloadError AudioTransferActivity::Run::save(const std::string
 }
 
 void AudioTransferActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   renderer.clearScreen();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
                  header_.c_str(), nullptr, true);
@@ -170,4 +168,3 @@ void AudioTransferActivity::render(RenderLock&&) {
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 
-#endif  // CROSSFADE_AUDIO

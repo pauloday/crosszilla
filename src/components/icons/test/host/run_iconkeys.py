@@ -1,10 +1,10 @@
 """Pin the hi-res icon lookup keys to the SDK's inline rasters.
 
-GfxRenderer::hiResIcon matches by content (memcmp), so the keyboard icon
-entries in src/components/icons/hiResIcons.h only take effect while their
-key arrays stay byte-identical to the SDK's inline lucide rasters. If the
+GfxRenderer::hiResIcon matches by content (memcmp), so the delete key
+entry in src/components/icons/hiResIcons.h only takes effect while its
+key array stays byte-identical to the SDK's inline lucide raster. If the
 SDK refreshes an icon's artwork, the memcmp silently stops matching and
-the keyboard falls back to blurry per-pixel scaling. This test makes that
+the keypad falls back to blurry per-pixel scaling. This test makes that
 drift loud.
 
 Run from the repository root:
@@ -18,7 +18,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[5]
 SDK_CORE = ROOT / "freeink-sdk/libs/ui/FreeInkUI/include/FreeInkUICore.h"
 KEYS = ROOT / "src/components/icons/keyboardIcons.h"
-TABLE = ROOT / "src/components/icons/hiResIcons.h"
 
 
 def array_bytes(text, name):
@@ -42,15 +41,10 @@ def sdk_bits(text, fn_name):
 def main():
     sdk = SDK_CORE.read_text()
     keys = KEYS.read_text()
-    table = TABLE.read_text()
 
     cases = [
         ("lucideDeleteIcon28", sdk_bits(sdk, "lucideDeleteIcon28"),
          array_bytes(keys, "icon_keyboard_delete_28_bits"), 112),
-        ("lucideArrowBigUpIcon24", sdk_bits(sdk, "lucideArrowBigUpIcon24"),
-         array_bytes(keys, "icon_keyboard_shift_24_bits"), 72),
-        ("lucideGlobeIcon24", sdk_bits(sdk, "lucideGlobeIcon24"),
-         array_bytes(table, "kSdkGlobe24Bits"), 72),
     ]
 
     failures = 0
@@ -70,7 +64,7 @@ def main():
     if failures:
         sys.exit(f"iconkeys: {failures} key(s) drifted from the SDK rasters; "
                  "the content-match lookup will not find them")
-    print("iconkeys: keyboard icon keys byte-identical to the SDK rasters")
+    print("iconkeys: the delete key icon is byte-identical to the SDK raster")
 
 
 main()

@@ -1024,7 +1024,6 @@ def points_style(style):
                  "no landmark name would ever be drawn. Set max_labels, or label_px to 0.")
     square = _round_px(points.get("square_px", 0), "layers.points.square_px")
     border = _round_px(points.get("border_px", 1), "layers.points.border_px")
-    glyph = _round_px(points.get("glyph_px", 0), "layers.points.glyph_px")
     flag = _round_px(points.get("flag_px", 0), "layers.points.flag_px")
     # 0 disables clustering: every point draws its own mark, even two that
     # overlap. See docs/map-render-spec.md, "POI clustering" -- clustering
@@ -1038,9 +1037,6 @@ def points_style(style):
     if square and not (safety or landmark):
         sys.exit("gen_mapstyle.py: layers.points draws a square but both kinds are disabled. "
                  "Set square_px to 0 to hide the layer -- a hidden layer never opens a shard.")
-    if square and glyph > square - 2:
-        sys.exit(f"gen_mapstyle.py: layers.points.glyph_px {glyph} leaves no room inside a "
-                 f"{square}px square (needs square_px - 2 at most, for the border and a pixel of air)")
     if square and flag > square // 2:
         sys.exit(f"gen_mapstyle.py: layers.points.flag_px {flag} is over half the {square}px square; "
                  "the corner flag would cover the glyph it is meant to qualify")
@@ -1050,12 +1046,12 @@ def points_style(style):
     if cluster_cell and flag > cluster_cell // 2:
         sys.exit(f"gen_mapstyle.py: layers.points.flag_px {flag} is over half the "
                  f"cluster_cell_px {cluster_cell}; the corner flag would cover a tiled glyph")
-    for name, value in (("square_px", square), ("border_px", border), ("glyph_px", glyph),
+    for name, value in (("square_px", square), ("border_px", border),
                         ("flag_px", flag), ("cluster_radius_px", cluster_radius),
                         ("cluster_cell_px", cluster_cell)):
         if value > 255:
             sys.exit(f"gen_mapstyle.py: layers.points.{name} {value}px does not fit a uint8_t")
-    return (safety, landmark, rank_max, landmark_dot, square, border, glyph, flag,
+    return (safety, landmark, rank_max, landmark_dot, square, border, flag,
             cluster_radius, cluster_cell, label_px, label_bold, max_labels,
             label_max_width, landmark_peak, label_ele_px, landmark_halo)
 
@@ -1389,20 +1385,19 @@ def _style_literal(bundle):
         f"    .pointsSafetyEnabled = {'true' if points_px[0] else 'false'},",
         f"    .pointsLandmarkEnabled = {'true' if points_px[1] else 'false'},",
         f"    .pointLandmarkRankMax = {points_px[2]},",
-        f"    .pointLabelPx = {points_px[10]},",
-        f"    .pointLabelBold = {'true' if points_px[11] else 'false'},",
-        f"    .pointMaxLabels = {points_px[12]},",
-        f"    .pointLabelElePx = {points_px[15]},",
-        f"    .pointLabelMaxWidthPx = {points_px[13]},",
+        f"    .pointLabelPx = {points_px[9]},",
+        f"    .pointLabelBold = {'true' if points_px[10] else 'false'},",
+        f"    .pointMaxLabels = {points_px[11]},",
+        f"    .pointLabelElePx = {points_px[14]},",
+        f"    .pointLabelMaxWidthPx = {points_px[12]},",
         f"    .pointLandmarkDotPx = {points_px[3]},",
-        f"    .pointLandmarkDotHaloPx = {points_px[16]},",
-        f"    .pointLandmarkPeakPx = {points_px[14]},",
+        f"    .pointLandmarkDotHaloPx = {points_px[15]},",
+        f"    .pointLandmarkPeakPx = {points_px[13]},",
         f"    .pointSquarePx = {points_px[4]},",
         f"    .pointBorderPx = {points_px[5]},",
-        f"    .pointGlyphPx = {points_px[6]},",
-        f"    .pointFlagPx = {points_px[7]},",
-        f"    .pointClusterRadiusPx = {points_px[8]},",
-        f"    .pointClusterCellPx = {points_px[9]},",
+        f"    .pointFlagPx = {points_px[6]},",
+        f"    .pointClusterRadiusPx = {points_px[7]},",
+        f"    .pointClusterCellPx = {points_px[8]},",
         f"    .routeWidthPx = {route_px[0]},",
         f"    .routeArrowLenPx = {route_px[1]},",
         f"    .routeArrowWidthPx = {route_px[2]},",
@@ -1533,8 +1528,8 @@ def _print_summary(bundle, what):
           f"puck r{puck_px[0]}/ring{puck_px[1]}/arrow{puck_px[2]}, marker {puck_px[3]}%")
     print(f"gen_mapstyle.py: {what}: POI marks {'safety' if points_px[0] else '-'}"
           f"{'+landmark<=rank' + str(points_px[2]) if points_px[1] else ''} square {points_px[4]}px, "
-          f"glyph {points_px[6]}px, flag {points_px[7]}px, text dot {points_px[3]}px, "
-          f"cluster radius {points_px[8]}px cell {points_px[9]}px")
+          f"flag {points_px[6]}px, text dot {points_px[3]}px, "
+          f"cluster radius {points_px[7]}px cell {points_px[8]}px")
     print(f"gen_mapstyle.py: {what}: buildings {'on' if buildings_px[0] else 'off'} "
           f"(outline {buildings_px[1]}px, tone {_toneLabel(buildings_px[2])}, hatch {buildings_px[3]}/{buildings_px[4]}px), "
           f"water {'on' if water_px[0] else 'off'} "

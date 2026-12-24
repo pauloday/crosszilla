@@ -16,7 +16,6 @@
 #include <I18n.h>
 #include <Memory.h>
 #include <PNGdec.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cmath>
@@ -36,20 +35,12 @@
 namespace {
 // Metalio: B/W sleep images use the full 0xF7 waveform instead of HALF (two
 // 0xFC partials), matching the clean pass before absolute gray below.
-#if FREEINK_DEVICE_METALIO_EINK4
-constexpr auto kSleepClean = HalDisplay::FULL_REFRESH;
-#else
 constexpr auto kSleepClean = HalDisplay::HALF_REFRESH;
-#endif
 
 // The absolute gray paint has no base pass. On Metalio the prior screen shows
 // through it after the panel sits unpowered, so clean with 0xF7 first.
 void cleanBeforeAbsoluteGray(GfxRenderer& renderer) {
-#if FREEINK_DEVICE_METALIO_EINK4
-  renderer.displayBuffer(HalDisplay::FULL_REFRESH);
-#else
   (void)renderer;
-#endif
 }
 
 HalDisplay::GrayscaleMode sleepGrayscaleMode(const GfxRenderer& renderer) {
@@ -708,8 +699,8 @@ void releaseSdFontCachesForDecode(const GfxRenderer& renderer) {
 
 void SleepActivity::onEnter() {
   Activity::onEnter();
-  // A choice Kaft doesn't offer can still arrive from the web settings page.
-  if (UITheme::getInstance().isKaft()) SETTINGS.useKaftSleepScreens();
+  // A choice the device doesn't offer can still arrive from the web settings page.
+  SETTINGS.keepOfferedSleepScreen();
 
   // The current frame stays as it is, in its own polarity (night mode too), over a title line.
   if (sleeppage::wanted(fromTimeout)) {
@@ -754,10 +745,6 @@ void SleepActivity::onEnter() {
     default:
       break;
   }
-  // Under the popup, before the sleep screen replaces it (see above). Quick
-  // Resume keeps its frame, so it never measures.
-  if (gpio.isUsbConnected()) display.refreshVcom();
-
   switch (SETTINGS.sleepScreen) {
     case (CrossPointSettings::SLEEP_SCREEN_MODE::BLANK):
       return renderBlankSleepScreen();
@@ -800,8 +787,8 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
   const bool crop = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
   // Without a cover filter, gray-UI panels draw the sleep image in 16 levels from 8-bit gray data, so
   // the cache is 8-bit and never needs a 2-bit pass. B/W images keep the B/W path.
-  const bool gray8 = CROSSPOINT_GRAY_UI && !source.is1Bit() &&
-                     SETTINGS.sleepScreenCoverFilter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::NO_FILTER;
+  const bool gray8 =
+      !source.is1Bit() && SETTINGS.sleepScreenCoverFilter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::NO_FILTER;
   // Same-sized BMPs share a byte count, so the key includes mtime; |n avoids reusing old dithered caches;
   // |g marks the 8-bit gray cache.
   const std::string key = path + '|' + std::to_string(file.size()) + '|' + std::to_string(file.modificationTime()) +
@@ -900,7 +887,6 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
                             (preserveBackground || SETTINGS.sleepScreenCoverFilter ==
                                                        CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::NO_FILTER);
 
-#if CROSSPOINT_GRAY_UI
   // A plain, unfiltered cover that has real gray data goes up in the panel's
   // 16 levels. Otherwise it is drawn in the four tones below.
   if (!preserveBackground && overlayCover != &bitmap &&
@@ -914,7 +900,6 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool pre
       return;
     }
   }
-#endif
 
   if (!renderer.drawBitmap(bitmap, x, y, pageWidth, pageHeight, cropX, cropY, preserveBackground)) {
     renderer.displayBuffer(kSleepClean);
@@ -1118,23 +1103,7 @@ void SleepActivity::renderCoverSleepScreen() const {
   std::string coverBmpPath;
   bool cropped = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
 
-  // Check if the current book is XTC, TXT, or EPUB
-  if (FsHelpers::hasXtcExtension(APP_STATE.openEpubPath)) {
-    // Handle XTC file
-    Xtc lastXtc(APP_STATE.openEpubPath, "/.crosspoint");
-    if (!lastXtc.load()) {
-      LOG_ERR("SLP", "Failed to load last XTC");
-      return (this->*renderNoCoverSleepScreen)();
-    }
-
-    if (!lastXtc.generateCoverBmp()) {
-      LOG_ERR("SLP", "Failed to generate XTC cover bmp");
-      return (this->*renderNoCoverSleepScreen)();
-    }
-
-    coverBmpPath = lastXtc.getCoverBmpPath();
-  } else if (FsHelpers::hasReflowableBookExtension(APP_STATE.openEpubPath)) {
-    // Handle EPUB, TXT, or Markdown file
+  if (FsHelpers::hasReflowableBookExtension(APP_STATE.openEpubPath)) {
     Epub lastEpub(APP_STATE.openEpubPath, "/.crosspoint");
     // Skip loading css since we only need metadata here
     if (!lastEpub.load(true, true)) {

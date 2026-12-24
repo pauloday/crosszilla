@@ -1,8 +1,6 @@
 #include "SdCardFontRegistry.h"
 
-#if CROSSPOINT_VECTOR_FONTS
 #include <FtFont.h>
-#endif
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -152,8 +150,6 @@ bool SdCardFontRegistry::isCanonicalCpfontName(const char* filename, const std::
   cpfontTail(size, tail, sizeof(tail));
   return strcmp(filename + family.size(), tail) == 0;
 }
-
-#if CROSSPOINT_VECTOR_FONTS
 
 namespace {
 enum VectorStyleBits : uint8_t {
@@ -383,20 +379,10 @@ bool SdCardFontRegistry::refineVectorStyles(const char* dirPath, std::vector<SdC
   return unavailable;
 }
 
-#endif  // CROSSPOINT_VECTOR_FONTS
-
-#if CROSSPOINT_VECTOR_FONTS
 bool SdCardFontRegistry::scanDirectory(const char* dirPath, SdCardFontFamilyInfo& family) {
-#else
-void SdCardFontRegistry::scanDirectory(const char* dirPath, SdCardFontFamilyInfo& family) {
-#endif
   HalFile dir = Storage.open(dirPath);
   if (!dir || !dir.isDirectory()) {
-#if CROSSPOINT_VECTOR_FONTS
     return false;
-#else
-    return;
-#endif
   }
 
   // Collect .cpfont and vector (.ttf/.otf/.ttc) candidates separately in one
@@ -451,7 +437,6 @@ void SdCardFontRegistry::scanDirectory(const char* dirPath, SdCardFontFamilyInfo
       continue;
     }
 
-#if CROSSPOINT_VECTOR_FONTS
     size_t baseLen = 0;
     if (parseVectorFontName(nameBuffer, baseLen)) {
       // Keep filename hints and explicit suffix roles until refineVectorStyles
@@ -467,14 +452,12 @@ void SdCardFontRegistry::scanDirectory(const char* dirPath, SdCardFontFamilyInfo
       }
       vectorFiles.push_back(std::move(info));
     }
-#endif
   }
 
   if (!cpfontFiles.empty()) {
     family.vector = false;
     family.files = std::move(cpfontFiles);
   }
-#if CROSSPOINT_VECTOR_FONTS
   else if (!vectorFiles.empty()) {
     const bool unavailable = refineVectorStyles(dirPath, vectorFiles, family.variable);
     family.vector = true;
@@ -482,17 +465,12 @@ void SdCardFontRegistry::scanDirectory(const char* dirPath, SdCardFontFamilyInfo
     return unavailable;
   }
   return false;
-#endif
 }
 
 // Scan a single root (e.g. "/.fonts") and append its families to `out`.
 // Skips families whose names already exist in `out` (de-duplicates between
 // the hidden and visible roots — first scan wins).
-#if CROSSPOINT_VECTOR_FONTS
 void SdCardFontRegistry::scanRoot(const char* rootPath, SavedFamilies* saved) {
-#else
-void SdCardFontRegistry::scanRoot(const char* rootPath) {
-#endif
   HalFile root = Storage.open(rootPath);
   if (!root) {
     LOG_DBG("SDREG", "Fonts directory not found: %s", rootPath);
@@ -528,15 +506,11 @@ void SdCardFontRegistry::scanRoot(const char* rootPath) {
       family.name = nameBuffer;
       family.root = rootPath;
       std::string subDirPath = std::string(rootPath) + "/" + nameBuffer;
-#if CROSSPOINT_VECTOR_FONTS
       const bool unavailable = scanDirectory(subDirPath.c_str(), family);
       if (saved && unavailable && family.files.empty()) {
         if (saved->reader == family.name) saved->readerUnavailable = true;
         if (saved->ui == family.name) saved->uiUnavailable = true;
       }
-#else
-      scanDirectory(subDirPath.c_str(), family);
-#endif
 
       if (!family.files.empty()) {
         families_.push_back(std::move(family));
@@ -544,7 +518,6 @@ void SdCardFontRegistry::scanRoot(const char* rootPath) {
                 static_cast<int>(families_.back().files.size()), rootPath);
       }
     } else {
-#if CROSSPOINT_VECTOR_FONTS
       // Loose TrueType/OpenType file directly under the root (e.g.
       // /fonts/Bookerly.ttf). Rendered at any size via the FreeInkFont engine.
       entry.getName(nameBuffer, sizeof(nameBuffer));
@@ -588,31 +561,19 @@ void SdCardFontRegistry::scanRoot(const char* rootPath) {
       }
       families_.push_back(std::move(family));
       LOG_DBG("SDREG", "Found vector font: %s in %s", famName.c_str(), rootPath);
-#endif  // CROSSPOINT_VECTOR_FONTS — loose .ttf/.otf files are ignored without the engine
     }
   }
 }
 
-#if CROSSPOINT_VECTOR_FONTS
 bool SdCardFontRegistry::discover(SavedFamilies* saved) {
-#else
-bool SdCardFontRegistry::discover() {
-#endif
   families_.clear();
-#if CROSSPOINT_VECTOR_FONTS
   if (saved) saved->readerUnavailable = saved->uiUnavailable = false;
   if (++scanGeneration_ == 0) ++scanGeneration_;  // Zero means no shareable sources.
-#endif
 
   // Hidden root is scanned first so it wins on name collisions, matching the
   // sleep-folder pattern (/.sleep preferred over /sleep).
-#if CROSSPOINT_VECTOR_FONTS
   scanRoot(FONTS_DIR_HIDDEN, saved);
   scanRoot(FONTS_DIR_VISIBLE, saved);
-#else
-  scanRoot(FONTS_DIR_HIDDEN);
-  scanRoot(FONTS_DIR_VISIBLE);
-#endif
 
   // Sort families alphabetically
   std::sort(families_.begin(), families_.end(),
@@ -620,7 +581,6 @@ bool SdCardFontRegistry::discover() {
 
   // Cap at MAX_SD_FAMILIES
   if (static_cast<int>(families_.size()) > MAX_SD_FAMILIES) {
-#if CROSSPOINT_VECTOR_FONTS
     if (saved && saved->retain) {
       const auto keep = [&](const SdCardFontFamilyInfo& family) {
         return family.name == saved->reader || family.name == saved->ui;
@@ -636,16 +596,13 @@ bool SdCardFontRegistry::discover() {
       });
       families_.erase(firstDropped, families_.end());
     }
-#endif
     families_.resize(MAX_SD_FAMILIES);
   }
   shrinkToFit(families_);  // the list is read-only until the next scan
-#if CROSSPOINT_VECTOR_FONTS
   if (saved) {
     if (saved->readerUnavailable && findFamily(saved->reader)) saved->readerUnavailable = false;
     if (saved->uiUnavailable && findFamily(saved->ui)) saved->uiUnavailable = false;
   }
-#endif
 
   LOG_DBG("SDREG", "Discovery complete: %d families", static_cast<int>(families_.size()));
   return !families_.empty();

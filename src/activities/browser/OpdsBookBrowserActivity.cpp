@@ -32,8 +32,7 @@
 #include "components/MaskIcon.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
-#include "components/themes/kaft/KaftReaderMenu.h"
-#include "components/icons/opdsIcons.h"
+#include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 #include "network/LcpDevice.h"
@@ -204,7 +203,7 @@ const char* OpdsBookBrowserActivity::browserTitle() const {
 void OpdsBookBrowserActivity::buildScreen(UiScreen& screen) {
   screenHeader(screen, browserTitle());
   // Themed rows run flush under the header (before the pagination bar takes its band).
-  if (GUI.hasRowList()) setThemedListMargins(renderer, screen);
+  setThemedListMargins(renderer, screen);
   if (buildStatusScreen(screen, /*boldError=*/false, /*showDownloadTotal=*/true)) return;
   buildBrowsingScreen(screen);
 }
@@ -213,20 +212,19 @@ void OpdsBookBrowserActivity::buildScreen(UiScreen& screen) {
 // last links. Prev and Next always show when the feed is paginated (the
 // unavailable direction is disabled); First/Last appear only when advertised.
 void OpdsBookBrowserActivity::buildPaginationBar(UiScreen& screen) {
-  if (GUI.hasRowList()) {
-    // Kaft: the list pager (divider, chevrons, "Page x of y"), as in the reader's sheets.
-    const int16_t h = static_cast<int16_t>(GUI.rowListMinHeight(renderer));
-    const fui::Rect band = screen.takeBottom(h);
-    const fui::Rect frameRect = screen.frame().screen();
-    const Rect bar{frameRect.x, band.y, frameRect.width, band.height};
-    char pageText[32] = "";
-    if (pageCurrent > 0 && pageTotal > 0) {
-      snprintf(pageText, sizeof(pageText), tr(STR_PAGE_OF), pageCurrent, pageTotal);
-    }
+  // The list pager (divider, chevrons, "Page x of y"), as in the reader's sheets.
+  const int16_t h = static_cast<int16_t>(GUI.rowListMinHeight(renderer));
+  const fui::Rect band = screen.takeBottom(h);
+  const fui::Rect frameRect = screen.frame().screen();
+  const Rect bar{frameRect.x, band.y, frameRect.width, band.height};
+  char pageText[32] = "";
+  if (pageCurrent > 0 && pageTotal > 0) {
+    snprintf(pageText, sizeof(pageText), tr(STR_PAGE_OF), pageCurrent, pageTotal);
+  }
     GUI.drawRowPager(renderer, bar, pageText, !pagePrevHref.empty(), !pageNextHref.empty());
     const Rect inner{bar.x, bar.y + designToLogical(renderer, 1), bar.width, bar.height - designToLogical(renderer, 1)};
-    const Rect prev = kaftReaderPagerPrevRect(renderer, inner);
-    const Rect next = kaftReaderPagerNextRect(renderer, inner);
+    const Rect prev = readerPagerPrevRect(renderer, inner);
+    const Rect next = readerPagerNextRect(renderer, inner);
     const auto hit = [&](const Rect& r, const int16_t value) {
       screen.frame().hit(fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y), static_cast<int16_t>(r.width),
                                    static_cast<int16_t>(r.height)},
@@ -234,58 +232,6 @@ void OpdsBookBrowserActivity::buildPaginationBar(UiScreen& screen) {
     };
     if (!pagePrevHref.empty()) hit(prev, PAGE_PREV);
     if (!pageNextHref.empty()) hit(next, PAGE_NEXT);
-    return;
-  }
-  // Backward arrows on the left, forward arrows on the right, "Page N of M"
-  // between them when the feed reports its pagination.
-  fui::TabItem left[2], right[2];
-  int lc = 0, rc = 0;
-  const auto addTab = [](fui::TabItem* tabs, int& count, const freeink::Icon& icon, const int16_t value,
-                         const std::string& href) {
-    tabs[count].icon = fui::bitmapFromIcon(icon);
-    tabs[count].value = value;
-    tabs[count].enabled = !href.empty();
-    ++count;
-  };
-  if (!pageFirstHref.empty()) addTab(left, lc, icon_page_first_32, PAGE_FIRST, pageFirstHref);
-  addTab(left, lc, icon_page_prev_32, PAGE_PREV, pagePrevHref);
-  addTab(right, rc, icon_page_next_32, PAGE_NEXT, pageNextHref);
-  if (!pageLastHref.empty()) addTab(right, rc, icon_page_last_32, PAGE_LAST, pageLastHref);
-
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  // The page buttons sit below the 1 px rule, so they get the full touch height.
-  const fui::Rect band = screen.takeBottom(static_cast<int16_t>(UITheme::touchHeight(metrics.tabBarHeight - 1) + 1));
-  // Full-width band with a top rule, matching the tab chrome elsewhere.
-  const fui::Rect frameRect = screen.frame().screen();
-  const fui::Rect barRect{frameRect.x, band.y, frameRect.width, band.height};
-  screen.target().fill(fui::Rect{barRect.x, barRect.y, barRect.width, 1}, fui::Paint::solid(fui::Color::Black));
-
-  const auto side = static_cast<int16_t>(metrics.contentSidePadding);
-  const int16_t zoneW = static_cast<int16_t>((barRect.width - 2 * side) / 3);
-  const int16_t slotY = static_cast<int16_t>(barRect.y + 1);
-  const int16_t slotH = static_cast<int16_t>(barRect.height - 1);
-  fui::TabBarProps props;
-  props.action = ACTION_PAGE;
-  props.inputMask = fui::InputTouch;
-  props.iconSize = 32;
-  props.tabs = left;
-  props.count = static_cast<uint16_t>(lc);
-  fui::tabBar(screen.frame(), fui::Rect{static_cast<int16_t>(barRect.x + side), slotY, zoneW, slotH}, props);
-  props.tabs = right;
-  props.count = static_cast<uint16_t>(rc);
-  fui::tabBar(screen.frame(), fui::Rect{static_cast<int16_t>(barRect.right() - side - zoneW), slotY, zoneW, slotH},
-              props);
-
-  if (pageCurrent > 0 && pageTotal > 0) {
-    char pageText[32];
-    snprintf(pageText, sizeof(pageText), "%d/%d", pageCurrent, pageTotal);
-    fui::TextStyle centered = screen.theme().smallText;
-    centered.align = fui::TextAlign::Center;
-    const int16_t lh = screen.target().lineHeight(centered.font);
-    screen.target().text(fui::Rect{static_cast<int16_t>(barRect.x + side + zoneW),
-                                   static_cast<int16_t>(slotY + (slotH - lh) / 2), zoneW, lh},
-                         pageText, centered);
-  }
 }
 
 void OpdsBookBrowserActivity::buildBrowsingScreen(UiScreen& screen) {
@@ -308,14 +254,10 @@ void OpdsBookBrowserActivity::buildBrowsingScreen(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.valueInset = 8;               // air between the nav chevron and the row edge
-  if (prepareThemedRows(props)) {
-    // Figma "OPDS catalog": themed rows, folders with a trailing triangle, books with their author.
-    syncListViewport(screen, props);
-    drawRows(screen, props, true);
-    return;
-  }
+  // Figma "OPDS catalog": folders with a trailing triangle, books with their author.
+  prepareThemedRows(props);
   syncListViewport(screen, props);
-  screen.list(props);
+  drawRows(screen, props);
 }
 
 UIIcon OpdsBookBrowserActivity::rowIcon(const int index) const {
@@ -333,13 +275,9 @@ void OpdsBookBrowserActivity::buildTruncationNotice(UiScreen& screen) {
   const char* message = truncationNotice.text(countText, sizeof(countText), tr(STR_OPDS_FEED_ENTRY_LIMIT_FORMAT),
                                               tr(STR_OPDS_FEED_ITEMS_TRUNCATED));
   if (!message) return;
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   // Menu font slots can point to SD fonts that allocate scratch memory on every draw.
-#ifdef OMIT_FONTS
   constexpr int noticeFont = NOTOSANS_14_FONT_ID;
-#else
-  constexpr int noticeFont = NOTOSANS_12_FONT_ID;
-#endif
   const int lineHeight = renderer.getLineHeight(noticeFont);
   const fui::Rect band = screen.takeBottom(static_cast<int16_t>(lineHeight + metrics.verticalSpacing));
   int textWidth = renderer.getTextWidth(noticeFont, message);
@@ -360,32 +298,6 @@ void OpdsBookBrowserActivity::buildTruncationNotice(UiScreen& screen) {
     message = countText;
   }
   renderer.drawText(noticeFont, band.x + (band.width - textWidth) / 2, band.y + metrics.verticalSpacing / 2, message);
-}
-
-void OpdsBookBrowserActivity::drawFooter() {
-  MappedInputManager::Labels labels;
-  switch (state) {
-    case State::BROWSING: {
-      const char* confirmLabel = tr(STR_OPEN);
-      if (!entries.empty() && nav.selected >= 0 && nav.selected < static_cast<int>(entries.size()) &&
-          entries[nav.selected].type == OpdsEntryType::BOOK) {
-        confirmLabel = entries[nav.selected].purchase ? tr(STR_OPDS_BUY) : tr(STR_DOWNLOAD);
-      }
-      const char* searchLabel = (hasSearch() && nav.selected == 0) ? tr(STR_SEARCH) : tr(STR_DIR_UP);
-      labels = mappedInput.mapLabels(tr(STR_BACK), confirmLabel, searchLabel, tr(STR_DIR_DOWN));
-      break;
-    }
-    case State::DOWNLOADING:
-      labels = mappedInput.mapLabels(tr(STR_CANCEL), "", "", "");
-      break;
-    case State::ERROR:
-      labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_RETRY), "", "");
-      break;
-    default:
-      labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-      break;
-  }
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 
 void OpdsBookBrowserActivity::retryBrowse() {
@@ -515,7 +427,7 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
   state = entries.empty() ? State::ERROR : State::BROWSING;
   if (entries.empty()) {
     errorMessage = tr(STR_NO_ENTRIES);
-    errorIcon = BaseTheme::EmptyIcon::List;
+    errorIcon = Theme::EmptyIcon::List;
   }
   lock.unlock();
   requestUpdate();
@@ -534,10 +446,7 @@ void OpdsBookBrowserActivity::rebuildRowItems() {
     item.label = entry.id == OPDS_SEE_ALL_ID ? tr(STR_OPDS_SEE_ALL) : entry.title.c_str();
     if (!entry.heading.empty()) item.sectionHeading = entry.heading.c_str();
     if (entry.type == OpdsEntryType::BOOK && !entry.author.empty()) item.subtitle = entry.author.c_str();
-    // Kaft marks folders with the trailing triangle (rowTrailingIcon), so ">" is only for other themes.
-    if (entry.type == OpdsEntryType::NAVIGATION && !GUI.hasRowList()) {
-      item.value = entry.detail.empty() ? ">" : entry.detail.c_str();
-    } else if (entry.type == OpdsEntryType::NAVIGATION && !entry.detail.empty()) {
+    if (entry.type == OpdsEntryType::NAVIGATION && !entry.detail.empty()) {
       item.value = entry.detail.c_str();
     }
     // Purchases show their price in the value column.

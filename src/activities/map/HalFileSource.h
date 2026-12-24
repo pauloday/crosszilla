@@ -25,7 +25,7 @@
 // No multi-byte field is decoded here. This hands raw bytes to
 // MapTileReader, which memcpy's every field out of them. Keep it that way:
 // a cast-and-dereference of a wider type out of this buffer works on x86 and
-// faults on the ESP32-C3, with a trace that points somewhere else.
+// faults on the ESP32, with a trace that points somewhere else.
 class HalFileSource : public IFileSource {
  public:
   ~HalFileSource() override;

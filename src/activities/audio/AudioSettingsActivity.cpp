@@ -1,7 +1,5 @@
 #include "AudioSettingsActivity.h"
 
-#if CROSSFADE_AUDIO
-
 #include <Arduino.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -19,8 +17,8 @@
 #include "components/RadioNote.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
-#if CROSSFADE_AUDIO_LE
-#include "leaudio/LeAudioRadio.h"
+#ifndef SIMULATOR
+#include "btaudio/BluetoothRadio.h"
 #endif
 
 namespace {
@@ -47,7 +45,7 @@ int volumeIndex() {
   return VOLUME_COUNT - 1;
 }
 
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
 
 audio::LeLinkStatus linkStatus() {
   audio::LeLinkStatus status;
@@ -94,7 +92,7 @@ void AudioSettingsActivity::rebuild() {
   Item items[MAX];
   items[n++] = Item::Output;
   items[n++] = Item::Volume;
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
   if (bluetoothChosen()) {
     const auto status = linkStatus();
     if (status.saved) items[n++] = Item::Device;
@@ -118,7 +116,7 @@ void AudioSettingsActivity::fillRow(const int index, Row& row) {
       row.value = std::to_string(VOLUMES[volumeIndex()]) + "%";
       break;
     }
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
     case Item::Device: {
       const auto status = linkStatus();
       row.heading = tr(STR_AUDIO_BLUETOOTH);
@@ -141,7 +139,7 @@ void AudioSettingsActivity::fillRow(const int index, Row& row) {
 
 void AudioSettingsActivity::chooseOutput(const audio::OutputRoute route) {
   if (route == chosenRoute()) return;
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
   // The USB port has been a host for earphones: only a restart gives back the memory the Bluetooth radio needs.
   if (route == audio::OutputRoute::LeAudio && audio::Output::get().usbHostStarted()) {
     audio::Player::get().pause();
@@ -199,13 +197,13 @@ void AudioSettingsActivity::activateIndex(const int index) {
     case Item::Volume:
       pickVolume();
       return;
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
     case Item::Device: {
       const auto status = linkStatus();
       if (connected(status) || connecting(status)) {
-        leaudio::off();
+        btaudio::off();
       } else {
-        leaudio::connectAndPair();
+        btaudio::connectAndPair();
       }
       break;
     }
@@ -241,7 +239,7 @@ void AudioSettingsActivity::activateIndex(const int index) {
 }
 
 void AudioSettingsActivity::work() {
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
   const uint32_t now = millis();
   if (now - polledAt_ < POLL_MS) return;
   polledAt_ = now;
@@ -258,7 +256,7 @@ void AudioSettingsActivity::work() {
 #endif
 }
 
-#if CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
 
 void AudioDevicesActivity::onEnter() {
   if (audio::LeLink* link = audio::defaultLeLink()) link->discover();
@@ -331,9 +329,8 @@ void AudioDevicesActivity::activateIndex(const int index) {
 }
 
 void AudioDevicesActivity::drawEmpty(const Rect& area) {
-  GUI.drawEmptyState(renderer, area, BaseTheme::EmptyIcon::Music,
-                     searching_ ? tr(STR_AUDIO_LOOKING) : tr(STR_AUDIO_DEVICE_NOT_FOUND),
-                     tr(STR_AUDIO_PAIRING_HINT));
+  GUI.drawEmptyState(renderer, area, Theme::EmptyIcon::Music,
+                     searching_ ? tr(STR_AUDIO_LOOKING) : tr(STR_AUDIO_DEVICE_NOT_FOUND), tr(STR_AUDIO_PAIRING_HINT));
 }
 
 void AudioDevicesActivity::work() {
@@ -347,6 +344,4 @@ void AudioDevicesActivity::work() {
   }
 }
 
-#endif  // CROSSFADE_AUDIO_LE
-
-#endif  // CROSSFADE_AUDIO
+#endif  // SIMULATOR

@@ -16,9 +16,4 @@ bool stopForIdle();
 bool suspend(uint32_t endTimeoutMs);
 bool heapRestartWanted();
 
-#ifdef BLETURNER_TESTING
-// Back to a fresh boot (the RTC memo excepted).
-void resetForTests();
-#endif
-
 }  // namespace bleturner::detail

@@ -1,6 +1,5 @@
-#include "AudioConfig.h"
 
-#if CROSSFADE_AUDIO && CROSSFADE_AUDIO_LE
+#ifndef SIMULATOR
 
 #include "LeAudioStream.h"
 #include "AudioEngine.h"
@@ -17,30 +16,17 @@ constexpr uint32_t kBlockBytes = le::kFrameSamples * kFrameBytes;
 inline int32_t evDiff(const uint32_t a, const uint32_t b) { return static_cast<int32_t>(a - b); }
 }  // namespace
 
-namespace {
-std::atomic<bool> g_gapFixes{true};
-}
-void LeStream::setGapFixes(const bool on) { g_gapFixes.store(on); }
-bool LeStream::gapFixes() { return g_gapFixes.load(); }
-
 LeStream::~LeStream() { release(mem_); }
 
 bool LeStream::init() {
   if (mem_) return true;
   constexpr uint32_t kFifoBytes = kFifoFrames * kFrameBytes;
-  constexpr uint32_t kMonoBytes = le::kFrameSamples * 2;
-  // c.9.4: one mono input and one frame per lane, so both lanes of a block can be encoded side by side (ENC SPLIT);
-  // each frame buffer holds the largest size the link may ask for (LEA OCT).
-  constexpr uint32_t kWorkBytes = kBlockBytes + le::kLanes * (kMonoBytes + le::kFrameOctetsMax);
+  constexpr uint32_t kWorkBytes = kBlockBytes;
   mem_ = static_cast<uint8_t*>(allocate(kFifoBytes + kWorkBytes));
   if (!mem_) return false;
   fifo_.init(mem_, kFifoBytes);
   memset(mem_ + kFifoBytes, 0, kWorkBytes);
   block_ = reinterpret_cast<int16_t*>(mem_ + kFifoBytes);
-  for (int lane = 0; lane < le::kLanes; lane++) {
-    mono_[lane] = reinterpret_cast<int16_t*>(mem_ + kFifoBytes + kBlockBytes + lane * kMonoBytes);
-    lc3_[lane] = mem_ + kFifoBytes + kBlockBytes + le::kLanes * kMonoBytes + lane * le::kFrameOctetsMax;
-  }
   SpinLock::Guard guard(statsLock_);
   stats_ = Stats{};
   stats_.fifoMinFrames = kNone;
@@ -67,8 +53,6 @@ SinkWrite LeStream::write(const int16_t* stereo, const uint32_t frames) {
 }
 
 void LeStream::requestFlush() { flushReq_.fetch_add(1); }
-
-void LeStream::setBalance(const int balance) { balance_.store(balance < -100 ? -100 : balance > 100 ? 100 : balance); }
 
 uint32_t LeStream::queuedMs() const {
   LeLink* link = link_.load();
@@ -97,96 +81,23 @@ LeStream::Take LeStream::takeBlock(const bool due) {
   return Take::Padded;
 }
 
-void LeStream::encodeBlock(LeFrameEncoder& enc, const uint32_t event, const uint8_t active) {
+void LeStream::sendBlock(const uint32_t event) {
   LeLink* link = link_.load();
-  const bool stereo = (active & 0x3) == 0x3;
   const int bal = balance_.load();
-  if (link && link->takesPcm()) {
-    // Classic Bluetooth: the block goes over as it is, both channels, turned down by the balance and by the volume of
-    // a device without a volume control of its own.
-    int64_t gain[2] = {bal > 0 ? (100 - bal) * 32768 / 100 : 32768, bal < 0 ? (100 + bal) * 32768 / 100 : 32768};
-    for (int ch = 0; ch < 2; ch++) {
-      const int32_t g = static_cast<int32_t>((gain[ch] * softGain_[0]) >> 15);
-      if (g == 32768) continue;
-      for (int i = ch; i < le::kFrameSamples * 2; i += 2)
-        block_[i] = static_cast<int16_t>((static_cast<int32_t>(block_[i]) * g) >> 15);
-    }
-    link->putPcm(event, block_);
-    SpinLock::Guard guard(statsLock_);
-    stats_.frames[0]++;
-    stats_.stereoBlocks++;
-    return;
+  // Turned down by the balance and by the volume of a device without a volume control of its own.
+  const int64_t gain[2] = {bal > 0 ? (100 - bal) * 32768 / 100 : 32768, bal < 0 ? (100 + bal) * 32768 / 100 : 32768};
+  for (int ch = 0; ch < 2; ch++) {
+    const int32_t g = static_cast<int32_t>((gain[ch] * softGain_) >> 15);
+    if (g == 32768) continue;
+    for (int i = ch; i < le::kFrameSamples * 2; i += 2)
+      block_[i] = static_cast<int16_t>((static_cast<int32_t>(block_[i]) * g) >> 15);
   }
-  // c.9.4: the frame size the link carries (LEA OCT on the Picco), at most what lc3_ holds
-  int octets = link ? link->frameOctets() : le::kFrameOctets;
-  if (octets <= 0 || octets > le::kFrameOctetsMax) octets = le::kFrameOctets;
-  uint32_t made[le::kLanes] = {};
-  uint32_t fails = 0;
-  for (int lane = 0; lane < le::kLanes; lane++) {
-    if (!(active & (1u << lane))) continue;
-    int16_t* const mono = mono_[lane];
-    if (stereo) {
-      // The channel of the bud on this lane (the left slot may hold the right bud when it connected first).
-      const int ch = channel_[lane];
-      // Balance: the side away from it is turned down linearly (Q15); centre copies.
-      const int32_t gain =
-          ch == 0 ? (bal > 0 ? (100 - bal) * 32768 / 100 : 32768) : (bal < 0 ? (100 + bal) * 32768 / 100 : 32768);
-      if (gain == 32768) {
-        for (int i = 0; i < le::kFrameSamples; i++) mono[i] = block_[2 * i + ch];
-      } else {
-        for (int i = 0; i < le::kFrameSamples; i++) {
-          mono[i] = static_cast<int16_t>((static_cast<int32_t>(block_[2 * i + ch]) * gain) >> 15);
-        }
-      }
-    } else {
-      for (int i = 0; i < le::kFrameSamples; i++) {
-        mono[i] = static_cast<int16_t>((static_cast<int32_t>(block_[2 * i]) + block_[2 * i + 1]) / 2);
-      }
-    }
-  }
-  // Build 6: a lane whose device has no volume control of its own is turned down here (Q15). No device with a Volume
-  // Control Service comes through this (its gain is 32768 and the samples above are untouched).
-  for (int lane = 0; lane < le::kLanes; lane++) {
-    if (!(active & (1u << lane)) || softGain_[lane] == 32768) continue;
-    int16_t* const mono = mono_[lane];
-    const int32_t g = softGain_[lane];
-    for (int i = 0; i < le::kFrameSamples; i++) mono[i] = static_cast<int16_t>((static_cast<int32_t>(mono[i]) * g) >> 15);
-  }
-  // c.9.4: an encoder with a second core takes both lanes of a stereo block in one call and runs them side by side
-  // (ENC SPLIT). Otherwise each lane is encoded and handed over in turn, as in c.9.3 (ENC ONE).
-  if (stereo && enc.pairsInParallel()) {
-    bool ok[le::kLanes] = {};
-    enc.encodePair(mono_[0], lc3_[0], ok[0], mono_[1], lc3_[1], ok[1], octets);
-    for (int lane = 0; lane < le::kLanes; lane++) {
-      if (ok[lane]) {
-        if (link) link->putFrame(lane, event, lc3_[lane]);
-        made[lane]++;
-      } else {
-        fails++;
-      }
-    }
-  } else {
-    for (int lane = 0; lane < le::kLanes; lane++) {
-      if (!(active & (1u << lane))) continue;
-      if (enc.encodeOctets(lane, mono_[lane], lc3_[lane], octets)) {
-        if (link) link->putFrame(lane, event, lc3_[lane]);
-        made[lane]++;
-      } else {
-        fails++;
-      }
-    }
-  }
+  if (link) link->putPcm(event, block_);
   SpinLock::Guard guard(statsLock_);
-  for (int lane = 0; lane < le::kLanes; lane++) stats_.frames[lane] += made[lane];
-  stats_.encodeFails += fails;
-  if (stereo) {
-    stats_.stereoBlocks++;
-  } else {
-    stats_.monoBlocks++;
-  }
+  stats_.blocks++;
 }
 
-int LeStream::encodePass(LeFrameEncoder& enc, const bool playing) {
+int LeStream::sendPass(const bool playing) {
   LeLink* link = link_.load();
   // A flush first, whatever else: this side reads the FIFO, so only this side may empty it.
   const uint32_t req = flushReq_.load();
@@ -211,22 +122,16 @@ int LeStream::encodePass(LeFrameEncoder& enc, const bool playing) {
   for (int i = 0; i < le::kLanes; i++) {
     view[i] = link->lane(i);
     if (view[i].streaming) mask |= static_cast<uint8_t>(1u << i);
-    channel_[i] = static_cast<int8_t>(view[i].channel == 0 || view[i].channel == 1 ? view[i].channel : i);
-    // Build 6: the lane's software volume (a device without a volume control of its own); 32768 for every other
-    softGain_[i] = view[i].gainQ15 < 0 ? 0 : view[i].gainQ15 > 32768 ? 32768 : view[i].gainQ15;
   }
-  // Two lanes on the same channel (ranks not read): fall back to the lanes' own.
-  if (channel_[0] == channel_[1]) {
-    channel_[0] = 0;
-    channel_[1] = 1;
-  }
+  // The volume of a device without a volume control of its own; 32768 for every other.
+  softGain_ = view[0].gainQ15 < 0 ? 0 : view[0].gainQ15 > 32768 ? 32768 : view[0].gainQ15;
   if (!mask) {
     next_ = kNone;
     return 0;
   }
   // c.9.4: a start or resume begins a new schedule kLead events ahead. Carrying on from where the paused pass was
   // (the event due now) took the first block before the feeder had refilled the FIFO: dry / padded on every resume.
-  if (playing && !wasPlaying_ && gapFixes()) next_ = kNone;
+  if (playing && !wasPlaying_) next_ = kNone;
   wasPlaying_ = playing;
   // c.9.3: the FIFO's low point counts from when it first filled after a start or resume (it starts empty).
   if (playing) {
@@ -279,11 +184,11 @@ int LeStream::encodePass(LeFrameEncoder& enc, const bool playing) {
       next_++;
       continue;
     }
-    if (got == Take::Padded && (playing || !gapFixes())) {  // c.9.4: the faded tail of a pause or a file's end
+    if (got == Take::Padded && playing) {  // c.9.4: the faded tail of a pause or a file's end
       SpinLock::Guard guard(statsLock_);
       stats_.padded++;
     }
-    encodeBlock(enc, next_, active);
+    sendBlock(next_);
     next_++;
     done++;
   }
@@ -292,4 +197,4 @@ int LeStream::encodePass(LeFrameEncoder& enc, const bool playing) {
 
 }  // namespace audio
 
-#endif  // CROSSFADE_AUDIO && CROSSFADE_AUDIO_LE
+#endif  // SIMULATOR

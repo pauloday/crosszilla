@@ -51,39 +51,6 @@ class HttpDownloader {
   };
 
   /**
-   * While one of these is alive, every request here sends `agent` as its
-   * User-Agent instead of the firmware's default (CrossPoint's, which OPDS
-   * servers, plug-in hubs and the like may know the device by). For a
-   * product's own services: CrossFade's weather, calendars, podcasts and
-   * update checks identify as CrossFade. The string must outlive the object.
-   */
-  struct AgentOverride {
-    explicit AgentOverride(const char* agent);
-    ~AgentOverride();
-    AgentOverride(const AgentOverride&) = delete;
-    AgentOverride& operator=(const AgentOverride&) = delete;
-
-   private:
-    const char* previous_;
-  };
-
-  /**
-   * 7b2: while one of these is alive, the transfers here also stop when
-   * stop(context) says so, asked as they wait and read (at most every 50 ms;
-   * it may read the screen's input). A stop is reported as a cancel. Main
-   * task; one at a time.
-   */
-  struct StopPoll {
-    StopPoll(bool (*stop)(void* context), void* context);
-    ~StopPoll();
-    StopPoll(const StopPoll&) = delete;
-    StopPoll& operator=(const StopPoll&) = delete;
-  };
-
-  /** An address as this class's own log lines show it (see PrivateAddresses). */
-  static std::string addressForLog(const std::string& url);
-
-  /**
    * HTTP status of the last request, or 0 when it never got a response (DNS,
    * connect, TLS, timeout). fetchUrl() returns only success or failure; this
    * lets a caller tell a dead server from a catalog that wants a password.
@@ -153,7 +120,7 @@ class HttpDownloader {
    *
    * downgradeRedirectsToHttp rewrites followed redirect targets from https to
    * http so the bulk transfer skips a second TLS session (and its ~17KB record
-   * buffer — the OOM site on low-heap C3 boards).
+   * buffer).
    */
   static DownloadError downloadToFile(const std::string& url, const std::string& destPath,
                                       ProgressCallback progress = nullptr, const bool* cancelFlag = nullptr,
@@ -166,7 +133,6 @@ class HttpDownloader {
    * downloadToFile. Single attempt, no redirects or Range resume: the
    * endpoint is ours and answers directly.
    */
-#if CROSSFADE_AUDIO
   /**
    * Like downloadToFile, but an unfinished "<dest>.part" from an earlier try is
    * kept and continued with a Range request (a server that ignores the Range
@@ -175,7 +141,6 @@ class HttpDownloader {
    */
   static DownloadError downloadToFileResumable(const std::string& url, const std::string& destPath,
                                                ProgressCallback progress = nullptr, const bool* cancelFlag = nullptr);
-#endif
 
   static DownloadError postToFile(const std::string& url, const std::string& body, const std::string& contentType,
                                   const std::string& destPath, ProgressCallback progress = nullptr,

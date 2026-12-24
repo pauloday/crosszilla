@@ -7,7 +7,6 @@
 #include <HalDisplay.h>
 #include <HalPowerManager.h>
 #include <Memory.h>
-#include <VectorFontSupport.h>
 
 #include <algorithm>
 
@@ -62,18 +61,13 @@ void ActivityManager::begin() {
 #else
   constexpr BaseType_t renderTaskCore = 0;
 #endif
-#if CROSSPOINT_VECTOR_FONTS
-  // FreeType rasterization and bitmap UI fonts share this task. The bitmap
-  // path peaks at 6.2KB (task high-water, S31). The vector-font chain — a
+  // The vector-font chain — a
   // glyph fault during layout: expat + parser + layout frames plus the scan
   // converter's 4KB stack-resident FT_RENDER_POOL_SIZE band pool — measured
   // about 8KB on Xtensa boards and is unmeasured on RISC-V, where frames run
-  // deeper. 16KB keeps headroom over both; measure the vector chain on this
+  // deeper. 16KB keeps headroom; measure the vector chain on this
   // architecture before trimming.
   constexpr uint32_t renderTaskStackBytes = 16384;
-#else
-  constexpr uint32_t renderTaskStackBytes = 8192;
-#endif
   xTaskCreatePinnedToCore(&renderTaskTrampoline, "ActivityManagerRender",
                           renderTaskStackBytes,  // Stack size
                           this,                  // Parameters
@@ -107,22 +101,15 @@ void ActivityManager::renderTaskLoop() {
       // Night mode is a global output polarity applied to every activity.
       // The sleep screen forces normal polarity itself (SleepActivity).
       display.setInverted(SETTINGS.screenInverted != 0);
-#if CROSSPOINT_VECTOR_FONTS
       sdFontSystem.applyTextWeights();
-#endif
       const uint32_t renderingVisit = screenVisit;
-#if CROSSPOINT_GRAY_UI
       // Frames this render shows go out as 16-level images.
       const bool grayFrame = currentActivity->wantsGrayFrame() && renderer.beginGrayFrame();
-#endif
       inputfeedback::restorePage(renderer);
-      NavTabBar::beginFrame();
       navstrip::setHere(place());
       currentActivity->render(std::move(lock));
       StripTapTarget::dropStale(renderer.inkResetCount());
-#if CROSSPOINT_GRAY_UI
       if (grayFrame) renderer.endGrayFrame();
-#endif
       paintedVisit.store(renderingVisit, std::memory_order_release);
     }
     // Notify any task blocked in requestUpdateAndWait() that the render is done.
@@ -141,7 +128,6 @@ void ActivityManager::loop() {
   int touchX = 0;
   int touchY = 0;
   inputfeedback::Pass feedbackPass(mappedInput.isScreenTouchHeld(touchX, touchY));
-#if CROSSPOINT_VECTOR_FONTS
   if (sdFontSystem.uiTtfFailed()) {
     RenderLock lock(RenderLock::Mode::Try);
     if (lock.ownsLock()) {
@@ -150,7 +136,6 @@ void ActivityManager::loop() {
       requestUpdate();
     }
   }
-#endif
   if (mappedInput.consumeSuppressedRelease()) return;
 
   if (currentActivity && currentActivity->requiresExclusiveStorageLoop()) {
@@ -163,15 +148,6 @@ void ActivityManager::loop() {
     }
     return;
   }
-
-#if CROSSPOINT_GRAY_UI_4TONE
-  // Once scrolling has stopped, one clean frame clears what the no-flash
-  // scroll steps left behind.
-  if (currentActivity && renderer.scrollSettleDue(millis())) {
-    renderer.markSettleFrame();
-    requestUpdate();
-  }
-#endif
 
   if (currentActivity && mappedInput.hasTouch()) inputfeedback::pressTarget(renderer, mappedInput);
 
@@ -208,15 +184,6 @@ void ActivityManager::loop() {
     // panels' etched glass makes unreliable). The reader keeps its clean page
     // (no status bar there to tap). Touch boards only, like the swipe itself.
     bool statusBarTap = false;
-    if (mappedInput.hasTouch() && !GUI.hasLibraryHeader() &&
-        (currentActivity->name == "Home" || currentActivity->name == "FileBrowser" ||
-         currentActivity->name == "Settings" || currentActivity->name == "SettingsList" ||
-         currentActivity->name == "NetworkModeSelection")) {
-      int tx = 0;
-      int ty = 0;
-      // The header back button shares this band; its taps stay Back.
-      statusBarTap = mappedInput.wasScreenTapped(tx, ty) && ty < 44 && !HeaderBackTapTarget::contains(tx, ty);
-    }
     if (mappedInput.hasTouch() && currentActivity->name != "FrontlightPanel" &&
         (statusBarTap || mappedInput.wasLightPanelGesture())) {
       if (statusBarTap) haptic_feedback::touchAction();  // the swipe-down gesture stays silent
@@ -228,25 +195,6 @@ void ActivityManager::loop() {
 
     // The header back button is not an interactive UI element, so its tap vibrates here.
     if (mappedInput.hasTouch() && mappedInput.wasHeaderBackTap()) haptic_feedback::touchAction();
-
-    // Bottom tab bar (touch themes): a tap on another tab replaces the whole
-    // stack with that screen; a tap on the current tab does nothing. Only while
-    // the last frame drew the bar: popups and menus draw none.
-    const NavTabBar::Tab shownTab = NavTabBar::drawn();
-    if (shownTab != NavTabBar::Tab::None) {
-      int tx = 0;
-      int ty = 0;
-      if (mappedInput.wasScreenTapped(tx, ty)) {
-        const NavTabBar::Tab tapped = NavTabBar::hit(renderer, tx, ty);
-        if (tapped != NavTabBar::Tab::None) {
-          if (tapped != shownTab) {
-            haptic_feedback::touchAction();
-            NavTabBar::open(tapped);
-          }
-          return;
-        }
-      }
-    }
 
     // What it notes from here on is about what it opens now; an open sheet still needs its own.
     if (!screenstate::openSheet()) currentActivity->steps_.clear();
@@ -282,14 +230,14 @@ void ActivityManager::loop() {
       ActivityResult pendingResult = std::move(currentActivity->result);
 
       // A missing book can pop the reader before it paints over the A4 splash.
-      const bool cleanHome = BoardConfig::isEegoA4() && stackActivities.empty() && currentActivity->isReaderActivity();
+
       exitActivity(lock);
       pendingAction = PendingAction::None;
 
       if (stackActivities.empty()) {
         LOG_DBG("ACT", "No more activities on stack, going home");
         lock.unlock();  // goHome may acquire its own lock
-        goHome(cleanHome);
+        goHome(false);
         continue;  // Will launch goHome immediately
 
       } else {
@@ -376,7 +324,6 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
 
 void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
   mappedInput.resetHomeButtonInput();
-  NavTabBar::beginFrame();  // the bar belongs to the screen being left
   // Note: no lock here, this is usually called by loop() and we may run into deadlock
   if (currentActivity) {
     // Defer launch if we're currently in an activity, to avoid deleting the current activity
@@ -395,21 +342,13 @@ void ActivityManager::goToFileTransfer() {
   replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput));
 }
 
-void ActivityManager::goToJoinNetwork() {
-  // Post heap-defrag reboot: enter the web-server activity straight in Join
-  // Network mode (skips mode selection, does not reboot again).
-  replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput, /*startInJoinNetwork=*/true));
-}
-
 void ActivityManager::goToUsbDrive() {
 #if FREEINK_CAP_USB_MSC
-#if CROSSFADE_AUDIO
   // Earphones have used the USB port as a host: only a restart gives it back to a computer.
   if (audioservice::releaseForUsbDrive()) {
     silentRestartToUsbDrive();
     return;
   }
-#endif
   auto activity = makeUniqueNoThrow<UsbDriveActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: USB Drive activity");
@@ -426,27 +365,21 @@ void ActivityManager::goToSettings(const SettingsSection openSection) {
 }
 
 void ActivityManager::goToMaps() {
-#if CROSSPOINT_OFFLINE_MAPS
   auto activity = makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: map activity");
     return;
   }
   replaceActivity(std::move(activity));
-#endif
 }
 
 void ActivityManager::goToWiki(const bool resume) {
-#if CROSSPOINT_WIKI
   auto activity = makeUniqueNoThrow<WikiActivity>(renderer, mappedInput, resume);
   if (!activity) {
     LOG_ERR("ACT", "OOM: wiki activity");
     return;
   }
   replaceActivity(std::move(activity));
-#else
-  (void)resume;
-#endif
 }
 
 void ActivityManager::goToFileBrowser(std::string path) {
@@ -454,27 +387,21 @@ void ActivityManager::goToFileBrowser(std::string path) {
 }
 
 void ActivityManager::goToRecorder() {
-#if CROSSFADE_AUDIO && CROSSPOINT_VOICE_NOTES
   auto activity = makeUniqueNoThrow<NotesActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: recorder activity");
     return;
   }
   replaceActivity(std::move(activity));
-#endif
 }
 
 void ActivityManager::goToAudio(const bool openPlayer) {
-#if CROSSFADE_AUDIO
   auto activity = makeUniqueNoThrow<AudioHomeActivity>(renderer, mappedInput, openPlayer);
   if (!activity) {
     LOG_ERR("ACT", "OOM: audio activity");
     return;
   }
   replaceActivity(std::move(activity));
-#else
-  (void)openPlayer;
-#endif
 }
 
 void ActivityManager::goToBrowser() {
@@ -546,25 +473,6 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
 }
 
 void ActivityManager::goToLibrary(bool cleanInitialRefresh) {
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
-  // Leaving a book: its anti-aliased greys and the fast page turns before them
-  // leave traces that a changed-pixels-only update keeps, so draw Home clean
-  // (every pixel), as the vendor firmware does on a screen change from greys.
-  // Screens opened from the book (menu, footnotes, dictionary, clip selection)
-  // sit on the stack above the reader, so look through it. Matches the reader
-  // activity names "EpubReader" and "XtcReader".
-  // Kaft does not: its Library is a gray frame, which clears each changed pixel
-  // itself, and after a black and white page the driver runs a clear cycle.
-  if (BoardConfig::isMetalioEInk4Plus() && !UITheme::getInstance().isKaft()) {
-    const auto isReader = [](const Activity* a) { return a && (a->name == "EpubReader" || a->name == "XtcReader"); };
-    bool fromBook = isReader(currentActivity.get());
-    for (const auto& a : stackActivities) fromBook = fromBook || isReader(a.get());
-    if (fromBook) cleanInitialRefresh = true;
-  }
-#endif
-  // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting
-  // in Home's dithered areas.
-  if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;
   auto library = makeUniqueNoThrow<LibraryListActivity>(renderer, mappedInput);
   if (!library) {
     LOG_ERR("ACT", "OOM: library activity");
@@ -632,21 +540,15 @@ bool ActivityManager::openContent(const CrossPointState::Content content) {
       if (!hasBook()) return false;
       goToBook();
       return true;
-#if CROSSPOINT_OFFLINE_MAPS
     case Content::Map:
       goToMaps();
       return true;
-#endif
-#if CROSSPOINT_WIKI
     case Content::Wiki:
       goToWiki(/*resume=*/true);
       return true;
-#endif
-#if CROSSFADE_AUDIO
     case Content::Audio:
       goToAudio();
       return true;
-#endif
     default:
       return false;
   }
@@ -661,10 +563,10 @@ void ActivityManager::goBackFromAudio() {
   if (!openContent(APP_STATE.lastRead)) goToLibrary();
 }
 
-// With the icon strip there is no home screen: the reader is always on what was last viewed. Other themes, and a card
-// where nothing has been opened, have the book list.
+// There is no home screen: the reader is always on what was last viewed. A card where nothing has been opened shows
+// the book list.
 void ActivityManager::goHome(const bool cleanInitialRefresh) {
-  if (GUI.hasLibraryHeader() && openContent(APP_STATE.lastContent)) return;
+  if (openContent(APP_STATE.lastContent)) return;
   goToLibrary(cleanInitialRefresh);
 }
 
@@ -672,7 +574,6 @@ void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<Crash
 
 void ActivityManager::pushActivity(std::unique_ptr<Activity>&& activity) {
   mappedInput.resetHomeButtonInput();
-  NavTabBar::beginFrame();  // the bar belongs to the screen being left
   if (pendingActivity) {
     // Should never happen in practice
     LOG_ERR("ACT", "pendingActivity while pushActivity is not expected");
@@ -684,7 +585,6 @@ void ActivityManager::pushActivity(std::unique_ptr<Activity>&& activity) {
 
 void ActivityManager::popActivity() {
   mappedInput.resetHomeButtonInput();
-  NavTabBar::beginFrame();  // the bar belongs to the screen being left
   if (pendingActivity) {
     // Should never happen in practice
     LOG_ERR("ACT", "pendingActivity while popActivity is not expected");
@@ -799,9 +699,7 @@ void ActivityManager::keepScreens() {
       }
     }
   }
-#if CROSSFADE_AUDIO
   audioservice::keep(doc["audio"].to<JsonObject>());
-#endif
   // Another version can have other numbers for what is kept.
   doc["version"] = CROSSPOINT_VERSION;
   if (doc["screens"].size() == 0 || !screenstate::write(doc)) screenstate::discard();
@@ -809,7 +707,7 @@ void ActivityManager::keepScreens() {
 
 bool ActivityManager::openKeptRoot(const std::string& name, const std::string& path,
                                    const bool allowFastInitialRefresh) {
-  if (name == "EpubReader" || name == "XtcReader") {
+  if (name == "EpubReader") {
     if (!Storage.exists(path.c_str())) return false;
     // As on any start into a book: counted until it opens, so that a book that crashes the reader is not opened again.
     APP_STATE.openEpubPath = "";
@@ -829,22 +727,14 @@ bool ActivityManager::openKeptRoot(const std::string& name, const std::string& p
     goToSettings();
   } else if (name == "PluginCatalog") {
     goToPlugins();
-#if CROSSPOINT_OFFLINE_MAPS
   } else if (name == "OfflineMap") {
     goToMaps();
-#endif
-#if CROSSPOINT_WIKI
   } else if (name == "Wiki") {
     goToWiki();
-#endif
-#if CROSSFADE_AUDIO
   } else if (name == "AudioHome") {
     goToAudio();
-#if CROSSPOINT_VOICE_NOTES
   } else if (name == "Notes") {
     goToRecorder();
-#endif
-#endif
   } else {
     return false;
   }
@@ -886,9 +776,7 @@ bool ActivityManager::restoreScreens(const bool allowFastInitialRefresh) {
   const JsonArrayConst screens = doc["screens"];
   const JsonObjectConst sheet = doc["sheet"];
   if (screens.size() == 0 || strcmp(doc["version"] | "", CROSSPOINT_VERSION) != 0) return false;
-#if CROSSFADE_AUDIO
   audioservice::reopen(doc["audio"]);
-#endif
 
   const auto hold = [this](const bool held) {
     restoring = held;

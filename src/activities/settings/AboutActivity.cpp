@@ -32,18 +32,12 @@ enum MenuItem {
   ITEM_SD_USED,
   ITEM_SD_FREE,
   ITEM_DISPLAY,
-#if FREEINK_DEVICE_PICCO
-  ITEM_PANEL,
-#endif
   ITEM_RESOLUTION,
   ITEM_TOUCH,
   ITEM_FRONTLIGHT,
   ITEM_RTC,
   ITEM_IMU,
   ITEM_MAC,
-#if FREEINK_DEVICE_EEGO_A4
-  ITEM_UID,
-#endif
   ITEM_ENUM_COUNT,
 };
 static_assert(ITEM_ENUM_COUNT == AboutActivity::ITEM_COUNT, "About rows and ITEM_COUNT differ");
@@ -61,18 +55,12 @@ const char* const menuNames[AboutActivity::ITEM_COUNT] = {
     "SD used",
     "SD free",
     "Display controller",
-#if FREEINK_DEVICE_PICCO
-    "Display panel",
-#endif
     "Resolution",
     "Touch",
     "Frontlight",
     "RTC",
     "Tilt sensor (IMU)",
     "MAC address",
-#if FREEINK_DEVICE_EEGO_A4
-    "UID",
-#endif
 };
 
 // "14.5 GB" / "35 MB": GiB with one decimal, MiB below 1 GiB.
@@ -89,52 +77,6 @@ std::string formatBytes(const uint64_t bytes) {
   return buf;
 }
 
-// Chip part numbers, not user prose — deliberately untranslated.
-const char* displayControllerName(const BoardConfig::DisplayController c) {
-  switch (c) {
-    case BoardConfig::DisplayController::SSD1677:
-      return "SSD1677";
-    case BoardConfig::DisplayController::UC8253:
-      return "UC8253";
-    case BoardConfig::DisplayController::ED2208:
-      return "ED2208";
-    case BoardConfig::DisplayController::LgfxEpd:
-      return "LovyanGFX EPD";
-    case BoardConfig::DisplayController::IT8951:
-      return "IT8951";
-    case BoardConfig::DisplayController::UC8279:
-      return "UC8279";
-    case BoardConfig::DisplayController::UC8179:
-      return "UC8179";
-    case BoardConfig::DisplayController::UC8279C:
-      return "UC8279C";
-    case BoardConfig::DisplayController::Epdiy:
-      return "EPDiy";
-  }
-  return "?";
-}
-
-const char* touchControllerName(const BoardConfig::TouchController c) {
-  switch (c) {
-    case BoardConfig::TouchController::None:
-      return nullptr;
-    case BoardConfig::TouchController::Chsc6x:
-      return "CHSC6X";
-    case BoardConfig::TouchController::Gt911:
-      return "GT911";
-    case BoardConfig::TouchController::Ft5x06:
-      return "FT5x06";
-    case BoardConfig::TouchController::Ft6336u:
-      return "FT6336U";
-    case BoardConfig::TouchController::Gslx680:
-      return "GSLX680";
-    case BoardConfig::TouchController::Cst816s:
-      return "CST816S";
-    case BoardConfig::TouchController::Tma525c:
-      return "TMA525C";
-  }
-  return "?";
-}
 }  // namespace
 
 AboutActivity::AboutActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -155,38 +97,17 @@ void AboutActivity::onEnter() {
 
   char buf[32];
   // Hardware and firmware information is fixed after boot; fill it once here.
-  // BoardConfig::ACTIVE reflects RUNTIME detection: selectDevice() picked the
-  // profile and applyXteinkDisplayController() may have promoted the display
-  // controller to the panel actually found on the bus.
   rowValues_[ITEM_DEVICE] = BoardConfig::ACTIVE.name;
-#if FREEINK_DEVICE_EEGO_A4
-  uint32_t uid = 0;
-  if (HalSystem::getEegoUid(uid)) {
-    snprintf(buf, sizeof(buf), "%lu", static_cast<unsigned long>(uid));
-    rowValues_[ITEM_UID] = buf;
-  } else {
-    rowValues_[ITEM_UID] = "Error.";
-  }
-#endif
   rowValues_[ITEM_FIRMWARE] = CROSSPOINT_VERSION;
   snprintf(buf, sizeof(buf), "%s rev %u", ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()));
   rowValues_[ITEM_CHIP] = buf;
   snprintf(buf, sizeof(buf), "%u MB", static_cast<unsigned>(ESP.getFlashChipSize() / (1024u * 1024u)));
   rowValues_[ITEM_FLASH] = buf;
-  // The profile names a boot default; boards that probe their panel (Picco,
-  // Sticky) can run another driver, and the driver knows which.
-  const char* liveController = display.controllerName();
-  rowValues_[ITEM_DISPLAY] =
-      liveController ? liveController : displayControllerName(BoardConfig::ACTIVE.displayController);
-#if FREEINK_DEVICE_PICCO
-  const char* panel = display.panelName();
-  rowValues_[ITEM_PANEL] = panel ? panel : "Unknown";
-#endif
+  rowValues_[ITEM_DISPLAY] = "EPDiy";
   snprintf(buf, sizeof(buf), "%ux%u", static_cast<unsigned>(BoardConfig::ACTIVE.displayWidth),
            static_cast<unsigned>(BoardConfig::ACTIVE.displayHeight));
   rowValues_[ITEM_RESOLUTION] = buf;
-  const char* touch = touchControllerName(BoardConfig::ACTIVE.touch.controller);
-  rowValues_[ITEM_TOUCH] = touch ? touch : "No";
+  rowValues_[ITEM_TOUCH] = "FT6336U";
   rowValues_[ITEM_FRONTLIGHT] = Frontlight.present() ? "Yes" : "No";
   rowValues_[ITEM_RTC] = halClock.isAvailable() ? "Yes" : "No";
   rowValues_[ITEM_IMU] = halTiltSensor.isAvailable() ? "Yes" : "No";
@@ -217,28 +138,13 @@ void AboutActivity::onEnter() {
 UIIcon AboutActivity::rowIcon(const int index) const { return index == ITEM_PROJECT ? UIIcon::FileBook : UIIcon::None; }
 
 void AboutActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
   for (int i = 0; i < ITEM_COUNT; i++) {
     rowItems_[i].value = rowValues_[i].c_str();
   }
 
   fui::ListProps props;
-  const bool themed = prepareThemedRows(props);
-  if (!themed) {
-    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-    props.items = rowItems_;
-    props.count = ITEM_COUNT;
-    props.action = ACTION_ROW;
-    props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-    props.valueInset = 8;
-    props.labelText = screen.theme().smallText;
-    props.labelText.maxLines = 1;
-    syncListViewport(screen, props);
-    screen.list(props);
-    return;
-  }
+  prepareThemedRows(props);
 
   setThemedListMargins(renderer, screen);
   props.items = rowItems_;
@@ -246,5 +152,5 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   syncListViewport(screen, props);
-  drawRows(screen, props, themed);
+  drawRows(screen, props);
 }

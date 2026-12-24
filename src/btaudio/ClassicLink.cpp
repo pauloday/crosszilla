@@ -1,7 +1,6 @@
-// Classic Bluetooth audio: ordinary headphones and speakers as the Bluetooth output of a reader with an ESP32-S31
-// (CROSSFADE_AUDIO_CLASSIC). It stands where src/leaudio stands on the ESP32-S3 readers: the audio engine sees an
-// audio::LeLink (one device on lane 0, both channels), and the rest of the firmware the functions of
-// leaudio/LeAudioRadio.h.
+// Classic Bluetooth audio: ordinary headphones and speakers as the Bluetooth output of a reader with an ESP32-S31.
+// The audio engine sees an audio::LeLink (one device on lane 0, both channels), and the rest of the firmware the
+// functions of BluetoothRadio.h.
 //
 // One task ("bt_link") owns everything about the radio: it takes the asks of the screens and the player (atomics), the
 // Bluetooth stack's events (a queue, lib/ClassicBt/include/cf_bt.h) and the clock, and moves on in small steps, none of
@@ -9,11 +8,10 @@
 // stream runs.
 //
 // One radio, three users: the page turner's Bluetooth (NimBLE, another Bluetooth library altogether), this, and Wi-Fi.
-// They take turns, by the rules the LE link already had: radioClaimed() keeps the page turner off, and Wi-Fi's start
-// shuts this down first (the esp_wifi_* wraps at the end).
-#include "audio/AudioConfig.h"
+// They take turns: radioClaimed() keeps the page turner off, and Wi-Fi's start shuts this down first (the esp_wifi_*
+// wraps at the end).
 
-#if CROSSFADE_AUDIO && CROSSFADE_AUDIO_CLASSIC && !defined(SIMULATOR)
+#ifndef SIMULATOR
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -31,16 +29,15 @@
 #include <cstdio>
 #include <cstring>
 
+#include "BluetoothRadio.h"
+#include "KnownDevices.h"
+#include "Reconnect.h"
 #include "SbcStream.h"
 #include "audio/AudioLog.h"
 #include "audio/AudioOutput.h"
 #include "audio/AudioPlayer.h"
 #include "audio/AudioSettings.h"
 #include "audio/LeAudioLink.h"
-#include "leaudio/LeAudioRadio.h"
-#include "leaudio/lea_caps.h"
-#include "leaudio/lea_known.h"
-#include "leaudio/reconnect_pure.h"
 #include "util/BackgroundService.h"
 
 namespace {
@@ -58,7 +55,7 @@ constexpr uint32_t kSearchSeconds = 10;
 constexpr uint32_t kNameWaitMs = 5000;       // one device's name
 constexpr uint32_t kNamesMaxMs = 12000;      // all of them, after a search
 constexpr uint32_t kUnusedOffMs = 60000;     // nothing connected and nothing asked: the radio goes off
-constexpr uint32_t kIdleOffMs = 600000;      // connected without a sound (as the LE link)
+constexpr uint32_t kIdleOffMs = 600000;      // connected without a sound
 constexpr uint32_t kReconnectMs = 120000;
 constexpr uint32_t kOpenDelayMs = 1000;      // a player screen opened: the radio starts once it is drawn
 constexpr uint32_t kLeftOffMs = 120000;      // ... and it was left without a play
@@ -89,16 +86,16 @@ std::atomic<uint32_t> s_lastSoundMs{0};
 
 portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 LeLinkStatus s_status;                       // under s_mux
-lknown::Row s_rows[lknown::kListMax];        // under s_mux
+btaudio::known::Row s_rows[btaudio::known::kListMax];  // under s_mux
 int s_nrows = 0;                             // under s_mux
 TaskHandle_t s_task = nullptr;
 std::atomic<bool> s_taskMaking{false};
 
 // --- The task's own --------------------------------------------------------------------------------------------------
 QueueHandle_t s_events = nullptr;
-lknown::Store s_store;
+btaudio::known::Store s_store;
 std::atomic<bool> s_loaded{false};
-lknown::Nearby s_near[lknown::kListMax];
+btaudio::known::Nearby s_near[btaudio::known::kListMax];
 int s_nNear = 0;
 
 enum class Radio : uint8_t { Off, WaitTurner, Starting, Up };
@@ -126,7 +123,7 @@ uint8_t s_peer[6] = {};      // connected, or being connected
 uint16_t s_handle = 0, s_mtu = 0;
 bool s_haveConfig = false;
 cf_bt_sbc_t s_config = {};
-leaudio::Reconnect s_rc;
+btaudio::Reconnect s_rc;
 
 // Volume. Until the headphones have confirmed a volume the reader set, the sound itself is turned down (softVcs), so
 // nothing starts loud on headphones left at full volume.
@@ -158,14 +155,14 @@ void copyText(char* dst, const size_t cap, const char* src) {
 void addrText(const uint8_t a[6], char out[18]) {
   snprintf(out, 18, "%02X:%02X:%02X:%02X:%02X:%02X", a[0], a[1], a[2], a[3], a[4], a[5]);
 }
-lknown::Addr toKnown(const uint8_t a[6]) {
-  lknown::Addr k{};
+btaudio::known::Addr toKnown(const uint8_t a[6]) {
+  btaudio::known::Addr k{};
   memcpy(k.val, a, 6);
   return k;
 }
 // By address only: two headphones of one model have one name and are two devices.
-int findKnown(const uint8_t a[6]) { return lknown::find(s_store, 0, toKnown(a), ""); }
-const lknown::Device* chosen() { return s_store.current >= 0 ? &s_store.dev[s_store.current] : nullptr; }
+int findKnown(const uint8_t a[6]) { return btaudio::known::find(s_store, 0, toKnown(a), ""); }
+const btaudio::known::Device* chosen() { return s_store.current >= 0 ? &s_store.dev[s_store.current] : nullptr; }
 
 bool wiredChosen() { return !audio::Output::earbudsFor(audio::settings().output); }
 bool refusedForWired(const char* what) {
@@ -201,13 +198,13 @@ void state(const LeBudState st, const char* detail, const bool notSeen = false) 
 
 // The chosen device's name and the list, after any change of the store, the last search or a name.
 void showDevices() {
-  lknown::Row rows[lknown::kListMax];
+  btaudio::known::Row rows[btaudio::known::kListMax];
   // A marker no remembered device has, so that rows are matched by address and never by name.
   for (int i = 0; i < s_nNear; i++) s_near[i].quirk = 0xFF;
-  const int n = lknown::build_rows(s_store, s_near, s_nNear, rows, lknown::kListMax);
+  const int n = btaudio::known::build_rows(s_store, s_near, s_nNear, rows, btaudio::known::kListMax);
   for (int i = 0; i < n; i++) {
     if (rows[i].name[0]) continue;
-    const lknown::Addr& a = rows[i].known >= 0 ? s_store.dev[rows[i].known].chosen : s_near[rows[i].near].addr;
+    const btaudio::known::Addr& a = rows[i].known >= 0 ? s_store.dev[rows[i].known].chosen : s_near[rows[i].near].addr;
     char t[18];
     addrText(a.val, t);
     copyText(rows[i].name, sizeof(rows[i].name), t);
@@ -227,10 +224,11 @@ void showDevices() {
 void load() {  // NVS; the first caller is setup(), before any other task asks (main.cpp)
   if (s_loaded.load()) return;
   Preferences p;
-  lknown::reset(s_store);
+  btaudio::known::reset(s_store);
   if (p.begin("bt_audio", true)) {
-    lknown::Store st;
-    if (p.getBytesLength("known") == sizeof(st) && p.getBytes("known", &st, sizeof(st)) == sizeof(st) && lknown::valid(st))
+    btaudio::known::Store st;
+    if (p.getBytesLength("known") == sizeof(st) && p.getBytes("known", &st, sizeof(st)) == sizeof(st) &&
+        btaudio::known::valid(st))
       s_store = st;
     p.end();
   }
@@ -287,8 +285,13 @@ void showUnavailable(const char* why, const bool memory) {
   });
 }
 
-// --- Volume ------------------------------------------------------------------------------------------------------------
-void setSoft(const int vcs) { s_gainQ15 = lcaps::soft_gain_q15(vcs); }
+// --- Volume
+// ------------------------------------------------------------------------------------------------------------ Volume
+// in software, for a device without a volume control of its own: the sound is scaled by (v / 255)^2. 255 is unity.
+void setSoft(const int vcs) {
+  const int32_t v = vcs < 0 ? 0 : vcs > 255 ? 255 : vcs;
+  s_gainQ15 = (v * v * 32768 + 32512) / 65025;
+}
 
 void applyVolume() {
   if (s_link != Link::Up || !s_volumeDirty.exchange(false)) return;
@@ -573,7 +576,7 @@ void linkUp(const cf_bt_event_t& ev) {
   s_rc.cancel();
   if (s_store.current != known || !s_store.dev[known].stamp) {
     s_store.current = static_cast<int8_t>(known);
-    s_store.dev[known].stamp = lknown::next_stamp(s_store);
+    s_store.dev[known].stamp = btaudio::known::next_stamp(s_store);
   }
   save();
   // Low first; the player's own volume follows when the output sees the connection.
@@ -642,8 +645,8 @@ void onEvent(const cf_bt_event_t& ev) {
       int i = 0;
       while (i < s_nNear && memcmp(s_near[i].addr.val, ev.addr, 6) != 0) i++;
       if (i == s_nNear) {
-        if (s_nNear == lknown::kListMax) break;
-        s_near[s_nNear++] = lknown::Nearby{toKnown(ev.addr), {}, false, 0xFF};
+        if (s_nNear == btaudio::known::kListMax) break;
+        s_near[s_nNear++] = btaudio::known::Nearby{toKnown(ev.addr), {}, false, 0xFF};
       }
       note(ev.addr, ev.name);
       break;
@@ -775,19 +778,19 @@ void radioOff(const char* why) {
 }
 
 void forgetChosen() {
-  const lknown::Device* d = chosen();
+  const btaudio::known::Device* d = chosen();
   if (!d) return;
   uint8_t a[6];
   memcpy(a, d->chosen.val, 6);
   radioOff("the device was forgotten");  // its bond goes at the next start (dropStrayBonds)
-  lknown::remove(s_store, s_store.current);
+  btaudio::known::remove(s_store, s_store.current);
   save();
   state(LeBudState::Absent, "");
   showDevices();
 }
 
 void choose(const int row) {
-  lknown::Row r{};
+  btaudio::known::Row r{};
   bool there = false;
   portENTER_CRITICAL(&s_mux);
   if (row >= 0 && row < s_nrows) {
@@ -800,18 +803,18 @@ void choose(const int row) {
   int at = r.known;
   if (at < 0) {
     if (r.near < 0 || r.near >= s_nNear) return;
-    const lknown::Nearby& n = s_near[r.near];
+    const btaudio::known::Nearby& n = s_near[r.near];
     bool evicted = false;
-    lknown::Device old{};
-    at = lknown::place(s_store, &evicted, &old);
-    lknown::Device& d = s_store.dev[at];
+    btaudio::known::Device old{};
+    at = btaudio::known::place(s_store, &evicted, &old);
+    btaudio::known::Device& d = s_store.dev[at];
     d.used = 1;
     copyText(d.name, sizeof(d.name), n.name);
     d.chosen = n.addr;
     if (evicted && s_radio == Radio::Up) cf_bt_unpair(old.chosen.val);
   }
   s_store.current = static_cast<int8_t>(at);
-  s_store.dev[at].stamp = lknown::next_stamp(s_store);
+  s_store.dev[at].stamp = btaudio::known::next_stamp(s_store);
   save();
   edit([](LeLinkStatus& s) { s.refusal = audio::LeRefusal::None; });
   showDevices();
@@ -950,7 +953,7 @@ void stepSearch() {
 }
 
 void stepLink() {
-  const lknown::Device* d = chosen();
+  const btaudio::known::Device* d = chosen();
   switch (s_link) {
     case Link::Down:
       if (!d) {
@@ -966,10 +969,10 @@ void stepLink() {
         connectTo(d->chosen.val);
       } else if (s_rc.active() && !s_searching && !s_naming) {
         switch (s_rc.poll(nowMs(), false, false)) {
-          case leaudio::Reconnect::Do::TryAll:
+          case btaudio::Reconnect::Do::TryAll:
             connectTo(d->chosen.val);
             break;
-          case leaudio::Reconnect::Do::GiveUp:
+          case btaudio::Reconnect::Do::GiveUp:
             trace("bt: the headphones did not come back");
             s_wantStream = s_streamOnItsOwn = false;
             s_usedAt = nowMs();
@@ -1146,7 +1149,6 @@ class ClassicLink final : public audio::LeLink {
     }
   }
 
-  bool takesPcm() const override { return true; }
   bool clock(uint32_t& eventNow) const override {
     if (!s_streaming.load()) return false;
     eventNow = s_pacer.eventNow();
@@ -1160,7 +1162,6 @@ class ClassicLink final : public audio::LeLink {
     v.gainQ15 = s_gainQ15.load();
     return v;
   }
-  void putFrame(int, uint32_t, const uint8_t*) override {}
   void putPcm(const uint32_t event, const int16_t* stereo) override {
     if (!s_streaming.load()) return;
     s_pacer.put(event, stereo, 32768);  // the volume is in it already (LeStream)
@@ -1204,7 +1205,7 @@ void tick() {
 
 audio::LeLink* audio::defaultLeLink() { return &g_link; }
 
-namespace leaudio {
+namespace btaudio {
 
 void routeChanged(const bool earbuds) {
   if (!earbuds) offAndWait("the wired route", 4000);
@@ -1224,31 +1225,8 @@ void afterWifi(const char* how) {
   trace("bt: Wi-Fi off (%s): Bluetooth audio can be used again", how);
   edit([](LeLinkStatus&) {});  // the screens look again
 }
-// The S31 reader's Wi-Fi has its own memory checks; nothing is refused here.
-bool wifiRefusedForMemory() { return false; }
-bool prepareForWifi() {
-  beforeWifi();
-  return true;
-}
-bool wifiRanSinceStart() { return s_wifiRan.load(); }
-
-void consoleLine(const char*) {
-  LeLinkStatus st;
-  g_link.status(st);
-  audio::log::line("bt: \"%s\" state %d (%s), radio %s, %s, volume %d%s", st.name, static_cast<int>(st.bud[0].state),
-                   st.bud[0].detail, s_claim.load() ? "on" : "off", st.available ? "available" : st.why, st.bud[0].volume,
-                   st.softVolume ? " (turned down by the reader)" : "");
-}
-
-bool needsRestart() { return false; }
 bool radioClaimed() { return s_claim.load(); }
 void pageTurnerDown(const bool down) { s_pageTurnerDown = down; }
-bool busy() { return s_busy.load(); }
-
-// The internet radio's Wi-Fi memory hand-over: that radio is not in these builds.
-void memoryHeld(bool) {}
-bool memoryAsked() { return false; }
-void memoryGivenBack(bool) {}
 
 void connectAndPair() { g_link.connect(); }
 void off() {
@@ -1262,37 +1240,35 @@ void playerScreen(const bool open) {
   ensureTask();
   s_cmdOpen = true;
 }
-void linkModeChanged() {}
-bool setTxPower(int) { return false; }
 
-}  // namespace leaudio
+}  // namespace btaudio
 
-// Wi-Fi and Bluetooth audio take turns, whoever starts Wi-Fi (-Wl,--wrap, scripts/crossfade_audio_classic.py).
+// Wi-Fi and Bluetooth audio take turns, whoever starts Wi-Fi (-Wl,--wrap, scripts/link_classic_bt.py).
 extern "C" {
 esp_err_t __real_esp_wifi_init(const void* config);
 esp_err_t __wrap_esp_wifi_init(const void* config) {
-  leaudio::beforeWifi();
+  btaudio::beforeWifi();
   const esp_err_t rc = __real_esp_wifi_init(config);
-  if (rc != ESP_OK) leaudio::afterWifi("it could not be set up");
+  if (rc != ESP_OK) btaudio::afterWifi("it could not be set up");
   return rc;
 }
 esp_err_t __real_esp_wifi_start(void);
 esp_err_t __wrap_esp_wifi_start(void) {
-  leaudio::beforeWifi();
+  btaudio::beforeWifi();
   const esp_err_t rc = __real_esp_wifi_start();
-  if (rc != ESP_OK) leaudio::afterWifi("it did not start");
+  if (rc != ESP_OK) btaudio::afterWifi("it did not start");
   return rc;
 }
 esp_err_t __real_esp_wifi_stop(void);
 esp_err_t __wrap_esp_wifi_stop(void) {
   const esp_err_t rc = __real_esp_wifi_stop();
-  if (rc == ESP_OK) leaudio::afterWifi("stopped");
+  if (rc == ESP_OK) btaudio::afterWifi("stopped");
   return rc;
 }
 esp_err_t __real_esp_wifi_deinit(void);
 esp_err_t __wrap_esp_wifi_deinit(void) {
   const esp_err_t rc = __real_esp_wifi_deinit();
-  if (rc == ESP_OK) leaudio::afterWifi("shut down");
+  if (rc == ESP_OK) btaudio::afterWifi("shut down");
   return rc;
 }
 // The Bluetooth library's interrupt handlers are in flash (scripts/classic_bt/to_flash.sh), which cannot be read while
@@ -1302,7 +1278,7 @@ esp_err_t cf_bt_intr_alloc(const int source, const int flags, const intr_handler
   return esp_intr_alloc(source, flags & ~ESP_INTR_FLAG_IRAM, handler, arg, handle);
 }
 // lib/BlePageTurner/src/SdkRadio.cpp asks before it starts its stack.
-bool crossfadeLeRadioClaimed(void) { return s_claim.load(); }
+bool bluetoothAudioClaimsRadio(void) { return s_claim.load(); }
 }
 
 extern void (*audioEarbudsRouteHook)(bool earbuds);
@@ -1310,10 +1286,10 @@ namespace {
 bool keepsAwake() { return s_busy.load(); }
 struct HookSetup {
   HookSetup() {
-    audioEarbudsRouteHook = &leaudio::routeChanged;
-    background::add({&tick, &keepsAwake, &leaudio::beforeSleep});
+    audioEarbudsRouteHook = &btaudio::routeChanged;
+    background::add({&tick, &keepsAwake, &btaudio::beforeSleep});
   }
 } s_hookSetup;
 }  // namespace
 
-#endif  // CROSSFADE_AUDIO && CROSSFADE_AUDIO_CLASSIC
+#endif  // SIMULATOR

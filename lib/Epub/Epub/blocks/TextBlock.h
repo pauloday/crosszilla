@@ -17,7 +17,7 @@
 // All per-word data lives in ONE flat heap allocation (the arena) instead of
 // six parallel vectors: a resident page holds ~25-30 of these blocks, and the
 // vector-of-string layout cost ~250 throwing allocations per page load, which
-// was the primary driver of heap fragmentation on the ESP32-C3.
+// was the primary driver of heap fragmentation.
 //
 // Arena layout, in order (4-byte alignment holds by construction: source ranges come first, then 16-bit
 // arrays and the arena base is allocator-aligned; RISC-V faults on

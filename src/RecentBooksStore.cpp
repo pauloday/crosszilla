@@ -104,12 +104,10 @@ void RecentBooksStore::updatePath(const std::string& oldPath, const std::string&
 }
 
 bool RecentBooksStore::isMissing(const RecentBook& book) {
-#ifdef KAFT_NO_XTC
-  // Kaft cannot open XTC books any more: a recent entry for one is dropped like a deleted book.
+  // XTC books cannot be opened: a recent entry for one is dropped like a deleted book.
   if (FsHelpers::checkFileExtension(book.path, ".xtc") || FsHelpers::checkFileExtension(book.path, ".xtch")) {
     return true;
   }
-#endif
   return !Storage.exists(book.path.c_str());
 }
 

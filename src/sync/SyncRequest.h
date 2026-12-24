@@ -7,8 +7,7 @@
 #include <string>
 
 // Authenticated JSON transport for the CrossPoint Sync /api/v1 extensions.
-// One buffer serves requests and responses. C3 borrows it from the framebuffer,
-// so C3 callers hold a FrameBufferLoan with rendering locked while this object lives.
+// One buffer serves requests and responses.
 class SyncRequest {
  public:
   // One clipping may occupy 24 KiB when its 4 KiB text is JSON-escaped.

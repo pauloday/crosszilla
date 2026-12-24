@@ -33,8 +33,7 @@ class SdCardFontManager {
   // Additively load the family's .cpfont at exactly `pointSize`, registered under `fontId`
   // (a sized variant of the reader font). Returns false when the size is not installed or
   // loading failed.
-  bool loadFamilyVariant(const SdCardFontFamilyInfo& family, GfxRenderer& renderer, uint8_t pointSize, int fontId,
-                         const EpdFontFamily* glyphFallback = nullptr);
+  bool loadFamilyVariant(const SdCardFontFamilyInfo& family, GfxRenderer& renderer, uint8_t pointSize, int fontId);
 
   // Unload and unregister one font loaded by loadFamilyVariant.
   void unloadFont(GfxRenderer& renderer, int fontId);
@@ -64,7 +63,7 @@ class SdCardFontManager {
   // Load+register one .cpfont of `family` and append it to loaded_.
   // Returns the font id, or 0 on failure (allocation, read, or id collision).
   int loadFile(const SdCardFontFamilyInfo& family, const SdCardFontFileInfo& file, GfxRenderer& renderer,
-               int fontIdOverride = 0, const EpdFontFamily* glyphFallback = nullptr);
+               int fontIdOverride = 0);
 
   std::string loadedFamilyName_;
   uint8_t loadedPointSize_ = 0;

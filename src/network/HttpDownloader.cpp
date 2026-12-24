@@ -30,20 +30,6 @@ constexpr int FETCH_RESUMABLE_REDIRECTS = 5;
 // password written into an address ("https://user:pass@host/") are never logged.
 std::atomic<int> g_privateAddresses{0};
 
-// 7b2 (StopPoll): the caller's stop, asked at most every 50 ms, and once it said so, kept.
-bool (*g_stopPoll)(void*) = nullptr;
-void* g_stopContext = nullptr;
-unsigned long g_stopAskedMs = 0;
-bool g_stopSaid = false;
-bool stopAsked() {
-  if (g_stopSaid) return true;
-  if (!g_stopPoll) return false;
-  const unsigned long now = millis();
-  if (g_stopAskedMs != 0 && now - g_stopAskedMs < 50) return false;
-  g_stopAskedMs = now ? now : 1;
-  g_stopSaid = g_stopPoll(g_stopContext);
-  return g_stopSaid;
-}
 std::string forLog(const std::string& url) {
   if (g_privateAddresses.load() > 0) {
     const std::string origin = freeink::fetchOrigin(url);
@@ -66,17 +52,13 @@ bool isRedirectStatus(const int status) {
 // must not balloon the heap.
 constexpr size_t MAX_RESPONSE_BYTES = 4096;
 
-// The User-Agent while an AgentOverride is alive (nullptr: the default below).
-std::atomic<const char*> g_agentOverride{nullptr};
-
 void applyCommonClientSetup(freeink::SecureHttpClient& http) {
   http.setTimeout(HTTP_TIMEOUT_MS);
   http.setInsecure();
   // setUserAgent replaces SecureHttpClient's built-in UA; addHeader would
   // append a second User-Agent header, which strict servers reject (aiohttp
   // answers 400 "Duplicate 'User-Agent' header found").
-  const char* agent = g_agentOverride.load();
-  http.setUserAgent(agent ? agent : "CrossPoint-ESP32-" CROSSPOINT_VERSION);
+  http.setUserAgent("CrossPoint-ESP32-" CROSSPOINT_VERSION);
 }
 
 // Written after every request, and read by the UI right after a failure.
@@ -103,7 +85,7 @@ HttpDownloader::DownloadError runGetSecure(const std::string& url, const std::st
   options.startOffset = startOffset;
   bool answeredBySameOrigin = true;
   const std::string startOrigin = freeink::fetchOrigin(url);
-  const auto shouldAbort = [cancelFlag] { return (cancelFlag && *cancelFlag) || stopAsked(); };
+  const auto shouldAbort = [cancelFlag] { return cancelFlag && *cancelFlag; };
   // Credentials and caller headers stay with the starting origin; a
   // redirect elsewhere (or to plain http) gets neither.
   const auto setUpClient = [&](freeink::SecureHttpClient& http, const bool sameOrigin) {
@@ -177,25 +159,8 @@ HttpDownloader::DownloadError runGetSecure(const std::string& url, const std::st
 
 }  // namespace
 
-HttpDownloader::StopPoll::StopPoll(bool (*stop)(void*), void* context) {
-  g_stopPoll = stop;
-  g_stopContext = context;
-  g_stopAskedMs = 0;
-  g_stopSaid = false;
-}
-HttpDownloader::StopPoll::~StopPoll() {
-  g_stopPoll = nullptr;
-  g_stopContext = nullptr;
-  g_stopSaid = false;
-}
-
 HttpDownloader::PrivateAddresses::PrivateAddresses() { ++g_privateAddresses; }
 HttpDownloader::PrivateAddresses::~PrivateAddresses() { --g_privateAddresses; }
-
-HttpDownloader::AgentOverride::AgentOverride(const char* agent) : previous_(g_agentOverride.exchange(agent)) {}
-HttpDownloader::AgentOverride::~AgentOverride() { g_agentOverride.store(previous_); }
-
-std::string HttpDownloader::addressForLog(const std::string& url) { return forLog(url); }
 
 int HttpDownloader::lastStatus() { return g_lastStatus; }
 
@@ -329,7 +294,7 @@ HttpDownloader::DownloadError HttpDownloader::postToFile(const std::string& url,
         if (progress && http.hasContentLength()) progress(downloaded, http.getContentLength());
         return true;
       },
-      [cancelFlag] { return (cancelFlag && *cancelFlag) || stopAsked(); });
+      [cancelFlag] { return cancelFlag && *cancelFlag; });
   // Close before any remove() on the same path; DESTRUCTOR_CLOSES_FILE would
   // otherwise close only after the remove.
   if (file.isOpen()) file.close();
@@ -426,7 +391,6 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
   return OK;
 }
 
-#if CROSSFADE_AUDIO
 HttpDownloader::DownloadError HttpDownloader::downloadToFileResumable(const std::string& url,
                                                                       const std::string& destPath,
                                                                       ProgressCallback progress,
@@ -508,4 +472,3 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFileResumable(const std:
   LOG_DBG("HTTP", "Downloaded %zu bytes", downloaded);
   return OK;
 }
-#endif

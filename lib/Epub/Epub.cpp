@@ -930,7 +930,6 @@ bool generateGifBmp(const Epub& epub, const std::string& href, const std::string
 }
 }  // namespace
 
-#if CROSSPOINT_GRAY_UI
 // On a gray-UI panel a cover carries an 8-bit gray copy after its 2-bit
 // pixels, for the 16-level sleep screen. One made before that is made again.
 static bool coverUpToDate(const std::string& path) {
@@ -951,9 +950,6 @@ static void markCoverWithoutGray(const std::string& path) {
   HalFile marker;
   if (Storage.openFileForWrite("EBP", path + ".nogray", marker)) marker.close();
 }
-#else
-static bool coverUpToDate(const std::string& path) { return Storage.exists(path.c_str()); }
-#endif
 
 bool Epub::generateCoverBmp(bool cropped, bool originalThresholds) const {
   // Already generated, return true
@@ -975,9 +971,7 @@ bool Epub::generateCoverBmp(bool cropped, bool originalThresholds) const {
   if (Txt::isTxtOrMd(filepath)) {
     const bool converted = Txt::convertCoverImageToBmp(coverImageHref, getCoverBmpPath(cropped, originalThresholds), 0,
                                                        cropped, originalThresholds);
-#if CROSSPOINT_GRAY_UI
     if (converted) markCoverWithoutGray(getCoverBmpPath(cropped, originalThresholds));
-#endif
     return converted;
   }
 
@@ -992,25 +986,21 @@ bool Epub::generateCoverBmp(bool cropped, bool originalThresholds) const {
       return false;
     }
 
-#if CROSSPOINT_GRAY_UI
     if (appendCoverGray(getCoverBmpPath(cropped, originalThresholds), coverJpg, cropped,
                         JpegToBmpConverter::jpegFileToGray8BmpStream)) {
       coverJpg.close();
       Storage.remove(coverJpgTempPath.c_str());
       return true;
     }
-#endif
     HalFile coverBmp;
     if (!Storage.openFileForWrite("EBP", getCoverBmpPath(cropped, originalThresholds), coverBmp)) {
       return false;
     }
     const bool success = JpegToBmpConverter::jpegFileToBmpStream(coverJpg, coverBmp, cropped, originalThresholds);
-#if CROSSPOINT_GRAY_UI
     // The 8-bit gray copy goes straight after the 2-bit pixels, in the same file.
     if (success && !(coverJpg.seek(0) && JpegToBmpConverter::jpegFileToGray8BmpStream(coverJpg, coverBmp, cropped))) {
       markCoverWithoutGray(getCoverBmpPath(cropped, originalThresholds));
     }
-#endif
     // Explicitly close() files before calling Storage.remove()
     coverJpg.close();
     coverBmp.close();
@@ -1035,24 +1025,20 @@ bool Epub::generateCoverBmp(bool cropped, bool originalThresholds) const {
       return false;
     }
 
-#if CROSSPOINT_GRAY_UI
     if (appendCoverGray(getCoverBmpPath(cropped, originalThresholds), coverPng, cropped,
                         PngToBmpConverter::pngFileToGray8BmpStream)) {
       coverPng.close();
       Storage.remove(coverPngTempPath.c_str());
       return true;
     }
-#endif
     HalFile coverBmp;
     if (!Storage.openFileForWrite("EBP", getCoverBmpPath(cropped, originalThresholds), coverBmp)) {
       return false;
     }
     const bool success = PngToBmpConverter::pngFileToBmpStream(coverPng, coverBmp, cropped, originalThresholds);
-#if CROSSPOINT_GRAY_UI
     if (success && !(coverPng.seek(0) && PngToBmpConverter::pngFileToGray8BmpStream(coverPng, coverBmp, cropped))) {
       markCoverWithoutGray(getCoverBmpPath(cropped, originalThresholds));
     }
-#endif
     // Explicitly close() files before calling Storage.remove()
     coverPng.close();
     coverBmp.close();
@@ -1072,9 +1058,7 @@ bool Epub::generateCoverBmp(bool cropped, bool originalThresholds) const {
                        [cropped, originalThresholds](HalFile& gif, Print& bmp) {
                          return GifToBmpConverter::gifFileToBmpStream(gif, bmp, cropped, originalThresholds);
                        });
-#if CROSSPOINT_GRAY_UI
     if (converted) markCoverWithoutGray(getCoverBmpPath(cropped, originalThresholds));
-#endif
     return converted;
   }
 
@@ -1085,7 +1069,6 @@ bool Epub::generateCoverBmp(bool cropped, bool originalThresholds) const {
 std::string Epub::getThumbBmpPath() const { return cachePath + "/thumb_[HEIGHT].bmp"; }
 std::string Epub::getThumbBmpPath(int height) const { return cachePath + "/thumb_" + std::to_string(height) + ".bmp"; }
 
-#if CROSSPOINT_GRAY_UI_FULL_TONE
 // On a gray-UI panel a thumbnail carries an 8-bit gray copy after its 1-bit
 // pixels. One generated before that, or by a build without it, is made again.
 static bool thumbUpToDate(const std::string& path) {
@@ -1096,11 +1079,7 @@ static void markThumbWithoutGray(const std::string& path) {
   HalFile marker;
   if (Storage.openFileForWrite("EBP", path + ".nogray", marker)) marker.close();
 }
-#else
-static bool thumbUpToDate(const std::string& path) { return Storage.exists(path.c_str()); }
-#endif
 
-#if CROSSPOINT_GRAY_UI_FULL_TONE
 namespace {
 // Holds the thumbnail's gray copy while the same decode writes the 1-bit
 // picture to the card; it is appended after. In PSRAM, for that one cover:
@@ -1126,7 +1105,6 @@ class GrayThumbBuffer final : public Print {
   size_t used = 0;
 };
 }  // namespace
-#endif
 
 bool Epub::generateThumbBmp(int height) const {
   // Already generated, return true
@@ -1187,9 +1165,7 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
 
   if (Txt::isTxtOrMd(filepath)) {
     const bool converted = Txt::convertCoverImageToBmp(coverImageHref, getThumbBmpPath(height), height);
-#if CROSSPOINT_GRAY_UI_FULL_TONE
     if (converted) markThumbWithoutGray(getThumbBmpPath(height));
-#endif
     return converted;
   }
 
@@ -1211,7 +1187,6 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
     // Generate 1-bit BMP for fast home screen rendering (no gray passes needed)
     int THUMB_TARGET_WIDTH = height * 0.6;
     int THUMB_TARGET_HEIGHT = height;
-#if CROSSPOINT_GRAY_UI_FULL_TONE
     GrayThumbBuffer grayThumb(height);
     bool grayDone = false;
     const bool success = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(
@@ -1222,10 +1197,6 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
                                                         coverJpg, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT))) {
       markThumbWithoutGray(getThumbBmpPath(height));
     }
-#else
-    const bool success = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(coverJpg, thumbBmp, THUMB_TARGET_WIDTH,
-                                                                             THUMB_TARGET_HEIGHT);
-#endif
     // Explicitly close() files before calling Storage.remove()
     coverJpg.close();
     thumbBmp.close();
@@ -1253,7 +1224,6 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
     }
     int THUMB_TARGET_WIDTH = height * 0.6;
     int THUMB_TARGET_HEIGHT = height;
-#if CROSSPOINT_GRAY_UI_FULL_TONE
     GrayThumbBuffer grayThumb(height);
     bool grayDone = false;
     const bool success = PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(
@@ -1263,10 +1233,6 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
                                                         coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT))) {
       markThumbWithoutGray(getThumbBmpPath(height));
     }
-#else
-    const bool success =
-        PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(coverPng, thumbBmp, THUMB_TARGET_WIDTH, THUMB_TARGET_HEIGHT);
-#endif
     // Explicitly close() files before calling Storage.remove()
     coverPng.close();
     thumbBmp.close();
@@ -1283,9 +1249,7 @@ bool Epub::generateThumbBmpForCover(int height, const std::string& coverImageHre
         generateGifBmp(*this, coverImageHref, getThumbBmpPath(height), [height](HalFile& gif, Print& bmp) {
           return GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(gif, bmp, height * 0.6, height);
         });
-#if CROSSPOINT_GRAY_UI_FULL_TONE
     if (converted) markThumbWithoutGray(getThumbBmpPath(height));
-#endif
     return converted;
   } else {
     LOG_ERR("EBP", "Cover image is not a supported format, skipping thumbnail");

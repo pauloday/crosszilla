@@ -1,7 +1,5 @@
 #include "AudioSleep.h"
 
-#if CROSSFADE_AUDIO
-
 #include <Arduino.h>
 #include <Controls.h>
 #include <GfxRenderer.h>
@@ -22,6 +20,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
+#include "UiFontIds.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/boot_sleep/SleepPage.h"
@@ -29,11 +28,10 @@
 #include "audio/AudioLog.h"
 #include "audio/AudioPlayer.h"
 #include "audio/ListenRules.h"
-#include "components/UITheme.h"
-#include "components/themes/kaft/KaftTheme.h"
 #include "components/MaskIcon.h"
-#include "components/icons/kaftIcons.h"
-#include "UiFontIds.h"
+#include "components/UITheme.h"
+#include "components/icons/uiIcons.h"
+#include "components/theme/Theme.h"
 #include "fontIds.h"
 #include "network/WifiSwitch.h"
 #include "util/KeyRepeat.h"
@@ -119,11 +117,12 @@ class AudioSleepActivity final : public Activity {
     audioui::drawCover(renderer, Rect((w - side) / 2, y, side, side), cover, path,
                        audioui::placeholderFor(np.source));
     y += side + d(24);
-    y = audioui::drawCentred(renderer, UI_12_FONT_ID, np.title, y, d(24), 2, true, KaftShade::INK);
+    y = audioui::drawCentred(renderer, UI_12_FONT_ID, np.title, y, d(24), 2, true, Shade::INK);
     y += d(4);
     const bool book = np.source == audio::Source::Book;
-    y = audioui::drawCentred(renderer, UI_10_FONT_ID, np.artist, y, d(20), 1, false, KaftShade::SECONDARY);
-    if (book && np.chapter[0]) audioui::drawCentred(renderer, UI_10_FONT_ID, np.chapter, y, d(20), 1, false, KaftShade::SECONDARY);
+    y = audioui::drawCentred(renderer, UI_10_FONT_ID, np.artist, y, d(20), 1, false, Shade::SECONDARY);
+    if (book && np.chapter[0])
+      audioui::drawCentred(renderer, UI_10_FONT_ID, np.chapter, y, d(20), 1, false, Shade::SECONDARY);
 
     // Bottom lines: what the keys do, and the state over them.
     char foot[64];
@@ -131,12 +130,12 @@ class AudioSleepActivity final : public Activity {
     const int line = d(20);
     int fy = h - d(24) - 2 * line;
     fy = audioui::drawCentred(renderer, UI_SMALL_FONT_ID,
-                              np.state == audio::PlayState::Playing ? foot : tr(STR_AUDIO_PAUSED_TAG), fy, line, 1, true,
-                              KaftShade::SECONDARY);
+                              np.state == audio::PlayState::Playing ? foot : tr(STR_AUDIO_PAUSED_TAG), fy, line, 1,
+                              true, Shade::SECONDARY);
     audioui::drawCentred(renderer, UI_SMALL_FONT_ID, tr(STR_AUDIO_PRESS_POWER_TO_WAKE), fy, line, 1, false,
-                         KaftShade::SECONDARY);
+                         Shade::SECONDARY);
     shown = faceOf(np);
-    shownArt = cover == BaseTheme::ListRowSpec::Cover::Art;
+    shownArt = cover == Theme::ListRowSpec::Cover::Art;
     renderer.displayBuffer(fastRefresh ? HalDisplay::FAST_REFRESH : HalDisplay::HALF_REFRESH);
     display.controllerIdle();  // the panel is powered down until the next refresh
   }
@@ -241,8 +240,7 @@ void wake() {
   if (activityManager.restoreScreens()) return;
   if (g.fromReader && !APP_STATE.openEpubPath.empty()) {
     activityManager.goToReader(APP_STATE.openEpubPath);
-  } else if (audio::Player::get().active() &&
-             (!GUI.hasLibraryHeader() || APP_STATE.lastContent == CrossPointState::Content::Audio)) {
+  } else if (audio::Player::get().active() && (APP_STATE.lastContent == CrossPointState::Content::Audio)) {
     activityManager.goToAudio(/*openPlayer=*/true);
   } else {
     activityManager.goHome();
@@ -363,4 +361,3 @@ Pass loop() {
 
 }  // namespace audiosleep
 
-#endif  // CROSSFADE_AUDIO

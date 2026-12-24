@@ -17,9 +17,7 @@ inline std::atomic<bool>& shownCell() {
 // A navigation button shows the cursor; a touch hides it again.
 inline void setShown(const bool shown) { shownCell().store(shown, std::memory_order_relaxed); }
 
-inline bool hidden() {
-  return BoardConfig::hasTouch() && !shownCell().load(std::memory_order_relaxed);
-}
+inline bool hidden() { return !shownCell().load(std::memory_order_relaxed); }
 
 // What the published shared theme tokens were built with
 // (refreshSharedUiThemeTokens()).

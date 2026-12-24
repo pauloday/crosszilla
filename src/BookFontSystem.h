@@ -1,8 +1,5 @@
 #pragma once
 
-#include <VectorFontSupport.h>
-
-#if CROSSPOINT_VECTOR_FONTS
 
 #include <Epub/blocks/TextBlock.h>
 #include <FontPsram.h>
@@ -68,4 +65,3 @@ class BookFontSystem {
 
 extern BookFontSystem bookFontSystem;
 
-#endif  // CROSSPOINT_VECTOR_FONTS

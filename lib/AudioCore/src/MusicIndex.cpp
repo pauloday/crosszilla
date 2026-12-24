@@ -589,11 +589,6 @@ uint32_t IndexReader::trackIdAt(uint32_t pos) {
   return u32At(offSongs_ + static_cast<uint64_t>(pos) * 4);
 }
 
-bool IndexReader::getTrack(uint32_t pos, IndexTrack& out) {
-  const uint32_t id = trackIdAt(pos);
-  return id != kIndexNone && getTrackById(id, out);
-}
-
 bool IndexReader::getTrackById(uint32_t id, IndexTrack& out) {
   if (id >= nTracks_) return false;
   uint8_t b[kTrackRec];
@@ -715,13 +710,6 @@ int64_t IndexReader::findTrackByPath(const char* path) {
       hi = mid - 1;
   }
   return -1;
-}
-
-bool IndexReader::trackUnchanged(uint32_t id, uint32_t fileSize, uint32_t mtime) {
-  if (id >= nTracks_) return false;
-  uint8_t b[8];
-  if (!rd(offTracks_ + static_cast<uint64_t>(id) * kTrackRec + 48, b, 8)) return false;
-  return get32(b) == fileSize && get32(b + 4) == mtime;
 }
 
 }  // namespace audio

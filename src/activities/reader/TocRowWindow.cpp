@@ -3,7 +3,7 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
-#include "components/UIScale.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -33,7 +33,7 @@ void TocRowWindow::refresh(GfxRenderer& renderer, const Epub& epub, const int fi
     int count;
   } prewarmCtx{labels, count};
   renderer.prewarmFallbackText(
-      uiScaleSpec().bodyFontId,
+      UI_12_FONT_ID,
       [](const void* ctx, uint32_t i) -> const char* {
         const auto* c = static_cast<const PrewarmCtx*>(ctx);
         return i < static_cast<uint32_t>(c->count) ? c->labels[i].c_str() : nullptr;

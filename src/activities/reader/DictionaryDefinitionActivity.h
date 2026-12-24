@@ -55,7 +55,7 @@ class DictionaryDefinitionActivity : public Activity {
     bool bold;
   };
 
-  // Usable body-text area between the header and the button hints.
+  // Usable body-text area under the header.
   struct BodyArea {
     int x;
     int y;

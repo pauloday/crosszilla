@@ -1,6 +1,6 @@
 #pragma once
 
-#include <BoardConfig.h>
+#include <BoardConfig.h>  // FREEINK_CAP_HAPTIC
 
 #include <cstdint>
 
@@ -13,13 +13,7 @@ class HalHaptics {
   // Persisted Low, Medium and High gains also select the Plus software PWM timings.
   static constexpr uint8_t gain(uint8_t level) { return level == 0 ? 153 : level == 1 ? 191 : 224; }
   // Stock Plus tap durations. Long presses keep their double-pulse pattern.
-  static uint32_t pulseMs(uint8_t level) {
-#if FREEINK_DEVICE_METALIO_EINK4_PLUS
-    if (BoardConfig::ACTIVE.haptic.viaExpander) return level == 0 ? 35 : level == 1 ? 50 : 70;
-#endif
-    (void)level;
-    return 35;  // HapticManager::kDefaultPulseMs
-  }
+  static uint32_t pulseMs(uint8_t level) { return level == 0 ? 35 : level == 1 ? 50 : 70; }
 
  public:
   static void longPress(bool enabled, uint8_t intensity) {

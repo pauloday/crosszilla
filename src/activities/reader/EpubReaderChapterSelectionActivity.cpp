@@ -9,9 +9,9 @@
 #include "MappedInputManager.h"
 #include "components/MaskIcon.h"
 #include "components/ThemedRowList.h"
-#include "components/UIScale.h"
 #include "components/UITheme.h"
-#include "components/icons/kaftIcons.h"
+#include "components/icons/uiIcons.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -25,7 +25,7 @@ struct CloseGeom {
 };
 
 CloseGeom closeGeom(GfxRenderer& r) {
-  const Rect header = UITheme::getInstance().getHeaderRect(r, true, false);
+  const Rect header = UITheme::getHeaderRect(r);
   int t = 0, right = 0, b = 0, left = 0;
   r.getOrientedViewableTRBL(&t, &right, &b, &left);
   const int rowH = designToLogical(r, 40);
@@ -111,8 +111,8 @@ bool EpubReaderChapterSelectionActivity::handleButtons() {
 }
 
 void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const auto& metrics = UITheme::getMetrics();
+  const Rect safe = UITheme::getContentArea(renderer);
   // Content: the safe area minus the header band drawChrome paints the title in.
   screen.setContentMarginFromScreen(fui::Insets{
       static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
@@ -139,8 +139,8 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  // Kaft draws designed rows (the reader menu's row style); other themes keep the SDK list.
-  const bool themed = prepareThemedRows(props);
+  // Rows in the reader menu's row style.
+  prepareThemedRows(props);
   syncListViewport(screen, props);
   // Materialize the row window for the final viewport (syncListViewport just
   // applied follow/clamping to nav.top) and hand the rows the window with its
@@ -148,10 +148,6 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   window.refresh(renderer, *epub, nav.top, currentTocIndex);
   props.items = window.items;
   props.itemsWindowFirst = static_cast<uint16_t>(window.start);
-  if (!themed) {
-    drawRows(screen, props, themed);
-    return;
-  }
   // "You are here" is Medium in Figma (244:15893); other list values stay Regular.
   ThemedRowOptions options;
   options.subtitleLines = rowSubtitleLines();
@@ -161,9 +157,9 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_CHAPTERS));
+  GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer), tr(STR_CHAPTERS));
   const CloseGeom close = closeGeom(renderer);
-  drawMaskArt(renderer, icon_k_x, KAFT_ICON_SRC, close.iconX, close.iconY, close.iconSize);
+  drawMaskArt(renderer, icon_k_x, UI_ICON_SRC, close.iconX, close.iconY, close.iconSize);
 }
 
 void EpubReaderChapterSelectionActivity::closeTrampoline(const fui::ActionEvent&, void* user) {

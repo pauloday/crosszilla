@@ -1,7 +1,7 @@
 #pragma once
 
 #include "components/InputFeedback.h"
-#include "components/themes/BaseTheme.h"
+#include "components/theme/Theme.h"
 
 class GfxRenderer;
 class MappedInputManager;

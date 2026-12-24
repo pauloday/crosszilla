@@ -25,7 +25,7 @@ constexpr size_t MAX_HTML_SCAN_BYTES = 16 * 1024;
 constexpr size_t MAX_TITLE_BYTES = 256;
 constexpr size_t MAX_METADATA_BYTES = 160;
 
-// Buffered output avoids allocating a full JSON record on the X3.
+// Buffered output avoids allocating a full JSON record.
 class RecordWriter {
  public:
   explicit RecordWriter(HalFile& output) : file(output) {}

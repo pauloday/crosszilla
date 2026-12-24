@@ -12,7 +12,7 @@ class FullScreenMessageActivity final : public Activity {
   std::string text;
   EpdFontFamily::Style style;
   HalDisplay::RefreshMode refreshMode;
-  MessageIcon icon;  // not None: Kaft draws the message screen (icon, title) instead of one line
+  MessageIcon icon;  // not None: the message screen (icon, title) instead of one line
 
  public:
   explicit FullScreenMessageActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string text,

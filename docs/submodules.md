@@ -1,13 +1,38 @@
-# Vendored module pins
+# Submodules
 
-The first standalone build uses source copies rather than nested Git metadata. These copies are temporary: once the new repository is set up and compiling, the following directories can be converted back into submodules at the exact revisions below.
+`freeink-sdk/` is a Git submodule, with two submodules of its own. Get all three before the first build and after a pull that moves a pin:
 
-| Directory | Upstream | Branch | Revision |
-| --- | --- | --- | --- |
-| `freeink-sdk/` | https://github.com/maxvoltar/freeink-sdk.git | `kaft` | `005af4c54e79e4405c73ea0aa2574da30baf5224` |
-| `freeink-sdk/libs/display/epdiy/` | https://github.com/Free-Ink/epdiy.git | `esp32s31` | `76d3793abf81f0bf9a7c1818495cd76d7679314f` |
-| `freeink-sdk/libs/assets/Icons/lucide/` | https://github.com/lucide-icons/lucide | — | `c81680e066f45b640743ca78ae36cdedda3f0318` |
+```bash
+git submodule update --init --recursive
+```
 
-Only the required SDK modules and EPDiy sources are currently vendored. Unused SDK examples, documentation trees, and tools are not part of the standalone source closure. The Lucide copy retains its license and the 35 SVGs referenced by the icon manifests; unrelated packages, workflows, and documentation are omitted.
+| Directory | Upstream | Revision |
+| --- | --- | --- |
+| `freeink-sdk/` | https://github.com/Free-Ink/freeink-sdk.git | `c434977703076359ea68332ccaae2c52156214f1` |
+| `freeink-sdk/libs/display/epdiy/` | https://github.com/Free-Ink/epdiy.git | `76d3793abf81f0bf9a7c1818495cd76d7679314f` |
+| `freeink-sdk/libs/assets/Icons/lucide/` | https://github.com/lucide-icons/lucide | `c81680e066f45b640743ca78ae36cdedda3f0318` |
 
-After conversion, check out these revisions and run `git submodule update --init --recursive`. Keep `patches/freeink-sdk.patch` and `scripts/patch_freeink_sdk.py`: the build applies the project's SDK changes after checkout and skips them when they are already present. To write the patch again after an SDK edit, reverse the old patch in a copy of `freeink-sdk/` (`git apply -R`), commit that copy, put the edited files over it and save `git diff`. Then check that it applies forward to the copy and in reverse to `freeink-sdk/`. PlatformIO libraries pinned in `platformio.ini` remain normal package dependencies rather than submodules.
+PlatformIO libraries pinned in `platformio.ini` are package dependencies, not submodules.
+
+## The project's SDK changes
+
+The project's changes to the SDK and EPDiy are in `patches/freeink-sdk.patch`. Every build runs `scripts/patch_freeink_sdk.py`, which applies the patch unless it is already there. The submodule therefore always looks modified after a build; `.gitmodules` hides that from `git status`.
+
+To change the SDK, edit the files in `freeink-sdk/` and write the patch again before you commit:
+
+```bash
+{ git -C freeink-sdk diff --ignore-submodules
+  git -C freeink-sdk/libs/display/epdiy diff --src-prefix=a/libs/display/epdiy/ --dst-prefix=b/libs/display/epdiy/
+} > patches/freeink-sdk.patch
+```
+
+New files need `git add -N` in their submodule first.
+
+When a pull brings a new version of the patch, the build stops because the old one is still applied. If you have no SDK edits of your own to keep, remove it and build again:
+
+```bash
+git -C freeink-sdk checkout -- .
+git -C freeink-sdk/libs/display/epdiy checkout -- .
+git submodule sync --recursive
+git submodule update --init --recursive
+```

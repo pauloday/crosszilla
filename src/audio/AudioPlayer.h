@@ -16,14 +16,14 @@
 // and call the controls below. Main task only.
 namespace audio {
 
-enum class Source : uint8_t { None, Book, Music, Test, Podcast, Radio };
+enum class Source : uint8_t { None, Book, Music, Podcast };
 enum class PlayState : uint8_t { Stopped, Playing, Paused };
 enum class Repeat : uint8_t { Off, All, One };
 enum class SleepTimer : uint8_t { Off, Min15, Min30, Min45, Min60, EndOfChapter };
 
 // A list of library track ids: the player's queue and the lists that feed it. In PSRAM (internal RAM as the
 // fallback): a library of a few hundred songs made two 1.5 KB blocks of internal RAM that stayed for as long as the
-// player kept the list, radio included. Only the main task reads them, never an interrupt or a peripheral.
+// player kept the list. Only the main task reads them, never an interrupt or a peripheral.
 using SongIds = std::vector<uint32_t, psram::Allocator<uint32_t>>;
 
 struct NowPlaying {
@@ -55,28 +55,7 @@ struct NowPlaying {
   bool failed = false;  // the last file would not play
   CoverRef cover;
   char formatLine[48] = {};  // books: "MP3 folder · 34 files" / "M4B · 1 file"
-  bool radioLive = false;       // radio: the station's sound is flowing (false while it connects or fills)
-  bool radioFavourite = false;  // radio: the station is one of the favourites
 };
-
-// 7a, a radio station to play (radio::Service): what the screens show of it. The stream itself is the service's;
-// the player holds the state (playing, paused, failed) and starts the engine when the service has sound buffered.
-struct RadioNow {
-  char name[96] = {};   // the station
-  char song[160] = {};  // what it says is on now, when it says
-  char line[96] = {};   // "Jazz · France"
-  CoverRef logo;        // its picture on the card, when one was fetched
-  int index = 0;        // its place among the favourites (0-based), count 0 when it is not one
-  int count = 0;
-  bool favourite = false;
-};
-// The service's side of the player's controls (set once by radio::Service; nullptr in builds without it).
-struct RadioHooks {
-  void (*start)() = nullptr;         // play, or play again after a pause
-  void (*stop)() = nullptr;          // pause, stop, or something else plays: the stream ends
-  void (*skip)(int direction) = nullptr;  // previous / next favourite
-};
-extern RadioHooks radioHooks;
 
 // Called before sound starts, so that others can give memory back for it. May be null.
 extern void (*beforeSoundHook)();
@@ -99,7 +78,7 @@ class Player {
 
   // Main loop, every pass. Also runs the simulator's decoding.
   void tick();
-  bool active() const { return state_ != PlayState::Stopped && source_ != Source::None && source_ != Source::Test; }
+  bool active() const { return state_ != PlayState::Stopped && source_ != Source::None; }
   void snapshot(NowPlaying& out) const;
   // Sound is going out now (not paused, not stopped).
   bool playing() const { return state_ == PlayState::Playing; }
@@ -112,9 +91,6 @@ class Player {
   // playback starts. False without an output stack.
   // `note`: a voice note, which plays on the reader's speaker unless headphones are connected.
   bool ensureOutput(bool note = false);
-  // When an audio app opens: the saved route is chosen and the earbuds route
-  // is started; the wired USB host is NOT (5i: it starts with the first play).
-  void prepareOutput();
 
   // --- Output route (c.9): USB-C earphones or Bluetooth earbuds ---
   // Pauses what plays, switches and remembers the choice (Settings › Sound
@@ -158,8 +134,6 @@ class Player {
   bool playEpisode(const EpisodeToPlay& episode, bool startPaused = false);
   // The episode open in the player (nullptr when it is not a podcast).
   const EpisodeToPlay* episode() const { return source_ == Source::Podcast ? episode_ : nullptr; }
-  // Marks the open episode played (MENU) or not; played also stops it.
-  void markEpisodePlayed(bool played);
 
   // --- Music ---
   // Plays `ids` (library track ids) from `start`; shuffle mixes the rest.
@@ -175,33 +149,6 @@ class Player {
   int queuePosition() const { return queuePos_; }
   uint32_t queueTrack(int position) const;  // library id at a queue position
   uint32_t currentTrack() const;
-
-  // --- Radio (7a) ---
-  // The station chosen: whatever plays stops, the source is Radio and the state Playing while the service connects.
-  void playRadio(const RadioNow& what);
-  // The service has enough buffered (audio/RadioSource.h holds its byte source): the engine starts. codec: "mp3" or
-  // "aac".
-  void radioStreamReady(const char* codec);
-  // The song title, logo or favourite mark changed.
-  void radioInfo(const RadioNow& what);
-  // The service gave up on the station (it could not be opened, or it stayed away).
-  void radioFailed();
-  // The listener wants the station's sound now (Radio, Playing): the service keeps its stream up.
-  bool radioWanted() const { return source_ == Source::Radio && state_ == PlayState::Playing; }
-  // The engine is on the station's stream (started by radioStreamReady() and not ended since).
-  bool radioEngineOn() const { return radioEngineOn_; }
-  // 7a-2: paused with the engine still on the stream: the service keeps buffering, and play goes on from there.
-  bool radioHeld() const { return source_ == Source::Radio && state_ == PlayState::Paused && radioEngineOn_; }
-  unsigned long radioHeldMs() const;
-  // The hold is over (paused too long): the engine leaves the stream; play opens the station again.
-  void radioDrop();
-  // 7a-4: the buffer ran out (the station comes slower than it plays): the sound waits while it fills again, then
-  // goes on. Playing stays the state; the screen shows it as not live meanwhile.
-  void radioRebuffer(bool waiting);
-
-  // --- Settings › Sound ---
-  void playTestSound();
-  void playRadioTest();  // 6t-8 test: the Wi-Fi test's live station
 
   // --- Sleep ---
   // True while sound plays, or was paused less than a minute ago: the Picco
@@ -233,11 +180,6 @@ class Player {
   void bump() { version_++; }
   void loadBookIntoMeta();
   int fileForSerial(uint32_t serial) const;
-  void restoreAfterTest();
-  void leaveRadio();  // something else is about to play
-  void onRadioEngine();
-  bool radioEngineOn_ = false;  // the engine was started on the station's stream and has not ended
-  bool radioLive_ = false;
 
   Source source_ = Source::None;
   PlayState state_ = PlayState::Stopped;
@@ -283,10 +225,6 @@ class Player {
   std::atomic<uint32_t> songStarts_{0};
   std::atomic<bool> everySong_{false};
   Repeat repeat_ = Repeat::All;
-  // Settings › Sound test sound
-  Source testResume_ = Source::None;
-  uint32_t testResumeMs_ = 0;
-  int testResumeItem_ = 0;
 };
 
 const char* sleepTimerLabel(SleepTimer t);

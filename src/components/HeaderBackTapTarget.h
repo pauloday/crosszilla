@@ -2,7 +2,7 @@
 
 #include "components/StripTapTarget.h"
 
-// Tap rect of the back button BaseTheme::drawHeader paints on touch boards.
+// Tap rect of the back button Theme::drawHeader paints on touch boards.
 // The header's FreeInkUI frame is non-interactive, so the rect is recorded
 // here at draw time and consumed by MappedInputManager's Back mapping; every
 // screen that draws a titled header gets tap-to-go-back without its own

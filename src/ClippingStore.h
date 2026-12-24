@@ -15,11 +15,7 @@ inline constexpr size_t CLIPPING_CHAPTER_TITLE_MAX = 48;
 // record. Match the reader's bounded selection-text budget so previews retain
 // a complete multi-paragraph selection without growing the saved-item index.
 inline constexpr size_t CLIPPING_TEXT_MAX = 4U * 1024U;
-#if defined(CONFIG_IDF_TARGET_ESP32S3) && CONFIG_IDF_TARGET_ESP32S3
-inline constexpr uint16_t CLIPPING_MAX_PER_BOOK = 1024;
-#else
 inline constexpr uint16_t CLIPPING_MAX_PER_BOOK = 256;
-#endif
 
 struct Clipping {
   uint16_t spineIndex = 0;

@@ -124,23 +124,12 @@ inline constexpr uint32_t kMaxTiles = 16;
 // this screen pixel on every reset, so the requested fix is both the anchor
 // and the marker's own position.
 //
-// kAnchorScreenY is the style file's value and the default the native
-// preview renders at. On the device the vertical anchor comes off the
+// On the device the vertical anchor comes off the
 // marker-height ladder below instead, which the buttons drive.
 inline constexpr int16_t kAnchorScreenX = kDefaultMapStyle.markerXPx;
 
-// kAnchorScreenX above is only correct on a panel that is actually 480 px
-// wide in portrait logical coordinates -- X4, X4 Pro, de-link, Sticky
-// (freeink-sdk/libs/hardware/BoardConfig/include/BoardConfig.h). X3 is
-// 528 px wide there and the LilyGo T5S3 is 540 px
-// (docs/devices/lilygo-t5-s3-pro.md), both real target devices (root
-// CLAUDE.md, "Target devices: not just X4"). Reading the raw constant on
-// either draws the marker off past one edge instead of near the screen's
-// horizontal middle, because 230 was tuned against a 480 px canvas. Firmware
-// call sites use this instead, scaled to whatever width the active board
-// actually reports (renderer.getScreenWidth()) -- host tools (test/map_preview,
-// test/map_window) keep reading kAnchorScreenX unscaled, because they always
-// render the canonical 480x800 grid this constant is authored against.
+// kAnchorScreenX is authored against a grid 480 px wide. Firmware call sites use this instead, scaled to the
+// width of the screen (renderer.getScreenWidth()).
 inline constexpr int16_t kStyleGridWidthPx = 480;
 inline int16_t anchorScreenX(int screenWidthPx) {
   return static_cast<int16_t>(static_cast<int32_t>(kAnchorScreenX) * screenWidthPx / kStyleGridWidthPx);
@@ -199,11 +188,6 @@ struct TileRange {
   uint32_t colAt(uint32_t index) const { return col0 + index / rowSpan(); }
   uint32_t rowAt(uint32_t index) const { return row0 + index % rowSpan(); }
 };
-
-// mpp / cos(anchorLat) -- the single cosine paid per viewport reset. Mercator
-// metres are not ground metres; at 48.5N one Mercator metre is 0.66 ground
-// metres, and this is where that is paid for.
-double mppMercFor(int zoomStep, double anchorLat);
 
 // Rotate the screen rect by heading (already baked into `proj`), take its
 // axis-aligned Mercator bbox, inflate by kMarginPx, map to the tile grid.

@@ -1,7 +1,5 @@
 #include "SpeechToText.h"
 
-#if CROSSPOINT_VOICE_NOTES
-
 #include <Wav.h>
 #include <tasr_nemo.h>
 #include <tasr_seg.h>
@@ -248,4 +246,3 @@ void tidySentence(std::string& text) {
 
 }  // namespace voice
 
-#endif  // CROSSPOINT_VOICE_NOTES
