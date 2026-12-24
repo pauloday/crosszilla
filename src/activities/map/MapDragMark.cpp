@@ -9,25 +9,24 @@
 
 #include "activities/ActivityManager.h"
 #include "components/MaskIcon.h"
-#include "components/theme/Shade.h"
 
 namespace {
 // Design px (see designToLogical).
 constexpr int CIRCLE_RADIUS = 22;  // a finger covers about this much
 constexpr int DOT = 5;
 constexpr int DOT_STEP = 10;  // from the middle of a dot to the next
-constexpr int EDGE = 2;       // white around each dot, against dark parts of the map
 constexpr int ARROW_LENGTH = 18;
 constexpr int ARROW_HALF_WIDTH = 6;
 
-// The darker of the two grays that a quick frame can draw (see Shade.h).
-constexpr int GRAY = Shade::INK - Shade::INTERACTION_PRESS;
+// Dark becomes white and light becomes black: a quick frame can draw no other levels, and the opposite of a middle gray
+// would not stand out from it.
+constexpr uint8_t INVERTED[16] = {15, 15, 15, 15, 15, 15, 15, 15, 0, 0, 0, 0, 0, 0, 0, 0};
 
 // About half a second on the glass: the frame that shows the moved map takes the rest.
 constexpr uint32_t LANDED_MS = 1100;
 
-// Draws in panel pixels, which keeps the dots even at every angle. The white of the whole mark comes before its gray,
-// so that no dot cuts into the one beside it.
+// Inverts the map, in panel pixels, which keeps the dots even at every angle. What is inverted twice is as it was, so
+// the arrow's head shows in the circle around the end.
 class Pen {
  public:
   explicit Pen(const GfxRenderer& renderer)
@@ -37,18 +36,10 @@ class Pen {
         radius_(CIRCLE_RADIUS * design_),
         physical_(renderer) {}
 
-  void circle(const int x, const int y, const bool ink) const {
-    constexpr float TURN = 6.2831853f;
-    const float middle = radius_ - DOT * design_ / 2;
-    const int dots = round(TURN * middle / (DOT_STEP * design_));
-    for (int i = 0; i < dots; ++i) {
-      const float angle = TURN * i / dots;
-      dot(px(x) + middle * std::cos(angle), px(y) + middle * std::sin(angle), ink);
-    }
-  }
+  void circle(const int x, const int y) const { disc(px(x), px(y), radius_); }
 
   // The dots run from circle to circle, and the head is in the one around the end.
-  void arrow(const int startX, const int startY, const int endX, const int endY, const bool ink) const {
+  void arrow(const int startX, const int startY, const int endX, const int endY) const {
     const float x = px(endX);
     const float y = px(endY);
     const float dx = x - px(startX);
@@ -61,35 +52,29 @@ class Pen {
     const float head = std::min(ARROW_LENGTH * design_, length - radius_);
     const float step = DOT_STEP * design_;
     for (float back = radius_ + step / 2; back <= length - radius_ - step / 2; back += step) {
-      dot(x - ux * back, y - uy * back, ink);
+      disc(x - ux * back, y - uy * back, DOT * design_ / 2);
     }
-    const float grow = ink ? 0.0f : EDGE * design_;
-    const float side = head * ARROW_HALF_WIDTH / ARROW_LENGTH + grow * 1.5f;
-    const float backX = x - ux * (head + grow);
-    const float backY = y - uy * (head + grow);
-    triangle({x + ux * grow * 1.5f, backX - uy * side, backX + uy * side},
-             {y + uy * grow * 1.5f, backY + ux * side, backY - ux * side}, ink);
+    const float side = head * ARROW_HALF_WIDTH / ARROW_LENGTH;
+    const float backX = x - ux * head;
+    const float backY = y - uy * head;
+    triangle({x, backX - uy * side, backX + uy * side}, {y, backY + ux * side, backY - ux * side});
   }
 
  private:
   static int round(const float v) { return static_cast<int>(std::lround(v)); }
   float px(const int logical) const { return logical * scale_; }
 
-  void row(const int x, const int y, const int width, const bool ink) const {
-    renderer_.fillRect(x, y, width, 1, ink);
-    if (ink) renderer_.tintGray(x, y, width, 1, GRAY);
-  }
+  void row(const int x, const int y, const int width) const { renderer_.remapGray(x, y, width, 1, INVERTED); }
 
-  void dot(const float x, const float y, const bool ink) const {
-    const float r = (DOT / 2.0f + (ink ? 0 : EDGE)) * design_;
+  void disc(const float x, const float y, const float r) const {
     const int reach = static_cast<int>(r);
     for (int dy = -reach; dy <= reach; ++dy) {
       const int half = static_cast<int>(std::sqrt(r * r - dy * dy));
-      row(round(x) - half, round(y) + dy, 2 * half + 1, ink);
+      row(round(x) - half, round(y) + dy, 2 * half + 1);
     }
   }
 
-  void triangle(const std::array<float, 3>& xs, const std::array<float, 3>& ys, const bool ink) const {
+  void triangle(const std::array<float, 3>& xs, const std::array<float, 3>& ys) const {
     const auto [top, bottom] = std::minmax_element(ys.begin(), ys.end());
     for (int y = static_cast<int>(std::ceil(*top)); y <= *bottom; ++y) {
       float left = INFINITY;
@@ -101,7 +86,7 @@ class Pen {
         left = std::min(left, x);
         right = std::max(right, x);
       }
-      if (left <= right) row(round(left), y, round(right) - round(left) + 1, ink);
+      if (left <= right) row(round(left), y, round(right) - round(left) + 1);
     }
   }
 
@@ -180,11 +165,9 @@ bool MapDragMark::draw(GfxRenderer& renderer) {
   drawnPhase_ = phase_;
 
   const Pen pen(renderer);
-  for (const bool ink : {false, true}) {
-    if (phase_ != Phase::Landed) pen.circle(start_.x, start_.y, ink);
-    if (phase_ == Phase::Released) pen.arrow(start_.x, start_.y, end_.x, end_.y, ink);
-    if (phase_ != Phase::Following) pen.circle(end_.x, end_.y, ink);
-  }
+  if (phase_ != Phase::Landed) pen.circle(start_.x, start_.y);
+  if (phase_ != Phase::Following) pen.circle(end_.x, end_.y);
+  if (phase_ == Phase::Released) pen.arrow(start_.x, start_.y, end_.x, end_.y);
   return true;
 }
 
