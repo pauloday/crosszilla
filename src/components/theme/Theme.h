@@ -229,13 +229,13 @@ class Theme {
   // The battery, light switches and sliders, and what uses the radio ("control center"); QuickSettings runs the actions.
   struct ControlCenterSpec {
     int top = -1;             // where it starts, -1 = under the icon strip
-    bool switches = false;    // row with the bulb, the two lights, invert and the battery
+    bool switches = false;    // row with the lamp, the two lights, invert and the battery
     bool slider[2] = {};      // of the cool and the warm light; linked, the first is for both
     bool radio = false;       // line with what uses the radio now
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
-    Rect bulb, toggle[2], both, invert;  // the button for both lies between the two lights
+    Rect lamp, toggle[2], both, invert;  // the button for both lies between the two lights
     Rect minus[2], track[2], plus[2];
     Rect radio, radioOff;  // the line, and the X in it
   };

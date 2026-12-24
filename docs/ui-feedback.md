@@ -47,11 +47,11 @@ was changed after a device test and has to be looked at again.
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
-- The quick settings are, below the icon strip: a row with a bulb, the cool light (a snowflake), an "&", the warm light
+- The quick settings are, below the icon strip: a row with a lamp, the cool light (a snowflake), an "&", the warm light
   (a flame), invert and the battery, then a slider for each light that is on (`QuickSettings`). The first four choose what
-  shines, one of them at a time: the bulb both lights linked, with one slider and a brightness of their own; the
+  shines, one of them at a time: the lamp both lights linked, with one slider and a brightness of their own; the
   snowflake or the flame that light alone; the "&" both, each with its own brightness. A tap on what is already chosen
-  turns the light off (`HalFrontlight::toggle()`). The bulb and each light have a ring while chosen, and with the "&" both
+  turns the light off (`HalFrontlight::toggle()`). The lamp and each light have a ring while chosen, and with the "&" both
   lights have it and dots join them. The light button or a double tap on Home turns the light off and brings back what
   was on. Invert has a ring while the screen is inverted. These buttons show no
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
