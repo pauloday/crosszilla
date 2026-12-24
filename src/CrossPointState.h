@@ -27,6 +27,11 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   Content lastContent = Content::None;  // the last one viewed
   Content lastRead = Content::None;     // the same without audio: where the audio screen goes back to
 
+  // The library's list: the shelf it is limited to (a Theme::BookOption, or ALL_BOOKS) and its order.
+  static constexpr uint8_t ALL_BOOKS = 255;
+  uint8_t libraryFilter = ALL_BOOKS;
+  bool libraryByAuthor = false;
+
   // Notes what is on screen now, and saves it when it changed.
   void viewing(Content content);
 

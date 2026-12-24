@@ -69,6 +69,9 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     spec.markColumn = static_cast<bool>(options.mark);
     if (options.cover) spec.cover = options.cover(i, spec.coverPath);
     spec.squareCover = options.squareCovers;
+    spec.compact = options.compact;
+    spec.current = options.currentBar && props.selectedIndex == static_cast<int16_t>(i);
+    spec.inkValue = options.inkValue;
     spec.divider = options.lastDivider || i + 1 < props.count;
     spec.toggle = item.toggle;
     spec.toggleOn = item.toggleChecked;
@@ -105,7 +108,8 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     if (!partial) state = frame.stateFor(props.action, item.actionValue, state);
     // A touch hides the cursor row; a finger's press (focus/active) still shows.
     const bool highlight =
-        !partial && (fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
+        !partial && !options.currentBar &&
+                    (fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
                      (fui::hasState(state, fui::StateSelected) && !focusvis::hidden()));
     GUI.drawRowListRow(renderer, Rect(full.x, full.y, full.width, full.height), spec, highlight);
     if (partial) {
