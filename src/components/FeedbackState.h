@@ -5,8 +5,9 @@
 
 // Which control is shown pressed, and until when. No drawing: InputFeedback.cpp does that.
 //
-// - The mark of a press says that the touch was received and is being worked on. It ends with the work, not with the
-//   touch.
+// - Dots say that the finger is on the control, right angles that its action is being worked on. They end with the work,
+//   not with the touch.
+// - A finger that leaves the control ends its press.
 // - One press is shown at a time. A newer press takes its place, and the older token then ends nothing.
 // - A press ends at the end of the loop pass in which the finger is gone: whatever the tap started has run by then. Its
 //   owner holds it for work that goes on after that pass, and completes it with the work.
@@ -46,6 +47,9 @@ class FeedbackState {
     return state_.compare_exchange_strong(expected, 0, std::memory_order_acq_rel) && takePainted();
   }
   bool cancel() { return state_.exchange(0, std::memory_order_acq_rel) != 0 && takePainted(); }
+
+  // The finger left. The mark stays on the screen until a frame is drawn or the caller takes it off.
+  void drop() { state_.store(0, std::memory_order_release); }
 
   // Both under the render lock: the press is on the screen; a frame is being drawn without it.
   void painted() { painted_.store(true, std::memory_order_release); }

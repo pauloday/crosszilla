@@ -101,7 +101,8 @@ class OptionPopup {
           feedbackRenderer) {
         freeink::ui::Interaction hit;
         if (interactions.hitPublished(snap.touchX, snap.touchY, hit, snap.longPress) && hit.action == ACTION_OPTION) {
-          inputfeedback::show(*feedbackRenderer, Rect(hit.rect.x, hit.rect.y, hit.rect.width, hit.rect.height));
+          inputfeedback::show(*feedbackRenderer, Rect(hit.rect.x, hit.rect.y, hit.rect.width, hit.rect.height),
+                              snap.touchReleased);
         }
       }
       // Interactions are registered on the render task; only route once the

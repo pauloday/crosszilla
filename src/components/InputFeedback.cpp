@@ -6,6 +6,7 @@
 #include <Logging.h>
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
@@ -16,11 +17,22 @@ namespace {
 FeedbackState state;
 const GfxRenderer* shownRenderer = nullptr;
 Rect shownRect{};
+bool shownActing = false;  // with the right angles
+
+// Loop task: where the finger landed, and since when it is gone from the control it landed on.
+int landedX = 0;
+int landedY = 0;
+bool gone = false;
+unsigned long goneAt = 0;
+constexpr unsigned long WIPE_AFTER_MS = 200;
+
 // Design px. A black control has round corners, so the angles sit further in.
 constexpr int LINE = 3;
 constexpr int ARM = 12;
 constexpr int INSET = 4;
 constexpr int DARK_INSET = 8;
+constexpr int LEAVE_MARGIN = 20;  // a finger rolls a little during a tap
+constexpr int LEAVE_TRAVEL = 52;
 
 // What the press covered. Under the render lock.
 struct Saved {
@@ -90,9 +102,9 @@ bool isDark(const GfxRenderer& renderer, const Rect& rect) {
   return dark >= 3;
 }
 
-// Under the render lock. Saves what the control looks like, then draws a right angle inside each of its corners: black,
-// or white on a black control.
-void mark(const GfxRenderer& renderer, const Rect& rect) {
+// Under the render lock. Saves what the control looks like, then draws a dot inside each of its corners, and right angles
+// through the dots once it is `acting`: black, or white on a black control.
+void mark(const GfxRenderer& renderer, const Rect& rect, const bool acting) {
   const auto clip = renderer.getClipRect();
   renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
   savePage(renderer, rect);
@@ -105,6 +117,16 @@ void mark(const GfxRenderer& renderer, const Rect& rect) {
   const int bottom = rect.y + rect.height - inset;
   const int arm = std::min({designToLogical(renderer, ARM), (right - left) / 3, (bottom - top) / 3});
   if (arm > 0) {
+    // Around the middle of the line, so that both have the same corner.
+    const int dot = std::min(line + 2 * designToLogical(renderer, 2), arm);
+    const int out = (dot - line) / 2;
+    for (const int y : {top - out, bottom + out - dot}) {
+      for (const int x : {left - out, right + out - dot}) {
+        renderer.fillRoundedRect(x, y, dot, dot, dot / 2, dark ? Color::White : Color::Black);
+      }
+    }
+  }
+  if (arm > 0 && acting) {
     for (const int y : {top, bottom - line}) {
       renderer.fillRect(left, y, arm, line, !dark);
       renderer.fillRect(right - arm, y, arm, line, !dark);
@@ -117,17 +139,50 @@ void mark(const GfxRenderer& renderer, const Rect& rect) {
   state.painted();
   renderer.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
+
+// The finger is off the control, or went so far on it that its lift is no tap (InputManager::TOUCH_TAP_RELEASE_SLOP_PX).
+bool leftControl(const GfxRenderer& renderer, const int x, const int y) {
+  const int margin = designToLogical(renderer, LEAVE_MARGIN);
+  const int travel = designToLogical(renderer, LEAVE_TRAVEL);
+  return x < shownRect.x - margin || x >= shownRect.x + shownRect.width + margin || y < shownRect.y - margin ||
+         y >= shownRect.y + shownRect.height + margin || std::abs(x - landedX) > travel || std::abs(y - landedY) > travel;
+}
+
+// Takes the dots of a press that the finger left off the panel. Most swipes ask for a frame of their own, which does it
+// without a quick frame before it.
+void wipeLeft(const GfxRenderer& renderer) {
+  if (!gone) return;
+  if (state.visible()) {
+    if (millis() - goneAt < WIPE_AFTER_MS) return;
+    RenderLock lock(RenderLock::Mode::Try);
+    if (!lock.ownsLock()) return;
+    if (state.visible()) {
+      const Rect rect = saved.rect;
+      const bool restored = saved.pixels != nullptr;
+      const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.beginGrayFrame();
+      putBack(renderer);
+      const bool shown = restored && renderer.displayPress(rect.x, rect.y, rect.width, rect.height);
+      if (ownGrayFrame) renderer.endGrayFrame();
+      state.drawn();
+      if (!shown) activityManager.requestUpdate();
+    }
+  }
+  gone = false;
+}
 }  // namespace
 
-Token show(const GfxRenderer& renderer, const Rect& rect) {
+Token show(const GfxRenderer& renderer, const Rect& rect, bool acting) {
   if (rect.width <= 0 || rect.height <= 0) return 0;
+  acting = acting || !state.touching();
   const Token current = state.current();
   const bool same = current != 0 && !state.held() && shownRenderer == &renderer && sameRect(shownRect, rect);
-  if (same && state.visible()) return current;  // still on the screen
+  if (same && state.visible() && (shownActing || !acting)) return current;
+  gone = false;
   renderer.powerUpSoon();
   RenderLock lock;
   shownRenderer = &renderer;
   shownRect = rect;
+  shownActing = acting;
   const Token token = same ? current : state.begin();
   const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.beginGrayFrame();
   Rect changed = rect;
@@ -139,9 +194,10 @@ Token show(const GfxRenderer& renderer, const Rect& rect) {
     changed.height = std::max(rect.y + rect.height, old.y + old.height) - changed.y;
   }
   putBack(renderer);
-  mark(renderer, rect);
-  // The panel draws it while the action already runs. Where it cannot, no whole frame is drawn for the press alone.
-  if (!renderer.displayPress(changed.x, changed.y, changed.width, changed.height)) {
+  mark(renderer, rect, acting);
+  // The panel draws it while the action already runs. Where it cannot, no whole frame is drawn for the press alone. Dots
+  // that are on the panel already still need the frame that takes them off.
+  if (!renderer.displayPress(changed.x, changed.y, changed.width, changed.height) && !same) {
     putBack(renderer);
     state.drawn();
   }
@@ -185,7 +241,7 @@ void restorePage(const GfxRenderer& renderer) {
 void redrawn(const GfxRenderer& renderer, const Rect& rect) {
   // Once in a frame: restorePage() has emptied `saved`.
   if (state.current() == 0 || saved.pixels || shownRenderer != &renderer || !sameRect(shownRect, rect)) return;
-  mark(renderer, rect);
+  mark(renderer, rect, shownActing);
 }
 
 void target(const GfxRenderer& renderer, const Rect& rect) {
@@ -203,14 +259,22 @@ void clearTargets() { targets.count = 0; }
 
 void pressTarget(const GfxRenderer& renderer, const MappedInputManager& input) {
   static bool fingerDown = false;
+  wipeLeft(renderer);
   int x = 0;
   int y = 0;
   if (!input.wasScreenTouchPressed(x, y)) {
+    if (fingerDown && state.current() != 0 && !state.held() && input.lastScreenTouch(x, y) &&
+        leftControl(renderer, x, y)) {
+      input.cancelTap();
+      state.drop();
+      gone = true;
+      goneAt = millis();
+    }
     if (!fingerDown || input.isScreenTouchHeld(x, y)) return;
     fingerDown = false;
     if (state.held() || state.current() == 0) return;
     if (input.wasScreenTapped(x, y) && contains(shownRect, x, y)) {
-      show(renderer, shownRect);  // again, if the panel could not draw it before
+      show(renderer, shownRect, /*acting=*/true);
       return;
     }
     // Lifted somewhere else: nothing was asked for. In a loop that blocks a pass, the press would stay on.
@@ -218,6 +282,8 @@ void pressTarget(const GfxRenderer& renderer, const MappedInputManager& input) {
     return;
   }
   fingerDown = true;
+  landedX = x;
+  landedY = y;
   Rect hit;
   {
     // A frame in progress is about to change the screen: do not wait for it.
