@@ -44,7 +44,8 @@ colors were changed after a device test and have to be looked at again.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
   screens, and the bars of tabs at the bottom of the library and wiki and in the book details. A cell that is on or selected has a black
-  line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
+  line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
+  strip a triangle from the top edge of the screen points down at the open place instead (`placePointer()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - A switch is a black circle on a thin black line, at the right end when it is on and at the left when it is off

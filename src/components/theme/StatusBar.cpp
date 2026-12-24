@@ -464,6 +464,13 @@ int stripPlaces() {
   for (int i = 0; i < navstrip::COUNT; ++i) places += navstrip::available(static_cast<navstrip::Place>(i));
   return places;
 }
+
+// Marks the place that is open: a triangle from the top edge of the screen that points down at its icon. A line under
+// the icon looked like one more switch above those of the quick settings.
+void placePointer(const GfxRenderer& r, const int middle) {
+  const int size = designToLogical(r, 10);
+  for (int y = 0; y < size; ++y) r.fillRect(middle - (size - y), y, 2 * (size - y), 1, true);
+}
 }  // namespace
 
 StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool withMessage) {
@@ -492,7 +499,7 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
     themeCell(r, cell);
     drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - icon / 2, centerY - icon / 2, icon,
                 true);
-    if (place == here) themeUnderline(r, Rect(middle - first, 0, 2 * first, height), icon);
+    if (place == here) placePointer(r, middle);
     row.place[i] = cell;
     inputfeedback::target(r, cell);
   }
