@@ -518,9 +518,14 @@ void themeCell(const GfxRenderer& r, const Rect& rc);
 // Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
 // icon or text in it (`contentWidth`).
 void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
-// A slider's track (ControlCenter.cpp): a line, with a knob on it at `permille` (0..1000) and a needle up from the
+// A slider's track (ControlCenter.cpp): a dotted line, with a knob on it at `permille` (0..1000) and a needle up from the
 // knob, like a radio dial. `left` and `right` are in ink at the track's ends, white where the needle covers them.
 void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
+// The track in the cell of a grid: lower than the cell, so that tracks in cells above each other stay apart.
+Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell);
+// Where the line of a track is, and the line without gaps from one place of the knob to another (DragLine.h).
+Rect themeSliderLine(const GfxRenderer& r, const Rect& track);
+void themeSliderFill(const GfxRenderer& r, const Rect& track, int from, int to);
 // The top row of the screens with the icon strip, in place of the status bar (StatusBar.cpp): a grid with one cell
 // for each place.
 struct StripRow {

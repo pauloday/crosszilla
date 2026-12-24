@@ -65,8 +65,7 @@ void QuickSettings::draw() const {
   Theme::ControlCenterLayout layout;
   GUI.layoutControlCenter(renderer_, what, layout);
   Theme::ControlCenterState state;
-  state.percent[BRIGHTNESS] = std::max<int>(MIN_BRIGHTNESS, Frontlight.brightness());
-  state.percent[WARMTH] = Frontlight.warmth();
+  for (int i = 0; i < SLIDERS; ++i) state.percent[i] = percent(i);
   state.toggleOn[BRIGHTNESS] = Frontlight.isOn();
   state.toggleOn[WARMTH] = Frontlight.warmth() > 0;
   state.autoWarmth = warmthFollowsSchedule();
@@ -85,6 +84,10 @@ void QuickSettings::draw() const {
   for (int i = 0; i < what.tileCount; ++i) {
     inputfeedback::target(renderer_, layout.tile[i]);
   }
+}
+
+int QuickSettings::percent(const int slider) {
+  return slider == WARMTH ? Frontlight.warmth() : std::max<int>(MIN_BRIGHTNESS, Frontlight.brightness());
 }
 
 void QuickSettings::set(const int slider, const int percent) {
@@ -129,6 +132,7 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
     if (input.isScreenTouchHeld(x, y)) {
       // The light follows the finger; the slider is drawn once, when it lifts.
       if (track.width > 0) set(dragging_, ((x - track.x) * 100 + track.width / 2) / track.width);
+      dragline::moveTo(percent(dragging_) * 10);
       return Result::Used;
     }
     dragging_ = -1;
@@ -140,8 +144,8 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
     for (int i = 0; i < SLIDERS; ++i) {
       if (!contains(layout.track[i], x, y) || (i == WARMTH && warmthFollowsSchedule())) continue;
       dragging_ = i;
-      dragline::begin(renderer_, x, y);
       const Rect& track = layout.track[i];
+      dragline::begin(renderer_, themeSliderTrack(renderer_, track), percent(i) * 10);
       set(i, ((x - track.x) * 100 + track.width / 2) / track.width);
       return Result::Used;
     }

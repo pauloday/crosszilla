@@ -41,7 +41,7 @@ class ReaderToolbarUi : public UiAppHost {
     Toggle,  // row with a switch at the right
     Radio,   // picker row: radio icon, label, value; `icon` is a trailing mark
     Pager,   // "Page x of y": two chevron targets (id previous, id2 next)
-    Slider,  // minus (id), plus (id2), drag track (id3); label = min text, value = max text, level = fill 0..1000
+    Slider,  // minus (id), plus (id2), drag track (id3); label = min text, value = max text, level = knob 0..1000, steps
     Button,  // full-width plate button
     Segment, // one option of a segmented control (a run of Segments); `on` = selected; `icon` + empty label = icon only
     Caption, // centred secondary text under a segmented control
@@ -55,7 +55,8 @@ class ReaderToolbarUi : public UiAppHost {
     int id = 0;             // routed id (Pager: previous; Slider: minus)
     int id2 = 0;            // Pager: next; Slider: plus
     int id3 = 0;            // Slider: track, reports a drag position
-    int level = 0;          // Slider: fill in permille 0..1000
+    int level = 0;          // Slider: place of the knob in permille 0..1000
+    int steps = 1;          // Slider: the values it can have, less one
     bool on = false;        // Toggle state, Radio checked, Tile drawn as a switch that is on
     int pressed = -1;       // Keypad: key drawn pressed (grid order), -1 = none
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
@@ -186,4 +187,5 @@ class ReaderToolbarUi : public UiAppHost {
   std::atomic<bool> quickShown_{false};  // set by the render task
   int pendingId_ = 0;
   int pendingPermille_ = -1;
+  int pendingItem_ = 0;  // the slider of pendingPermille_
 };

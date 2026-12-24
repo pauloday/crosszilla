@@ -37,9 +37,15 @@ void iconLevel(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const i
 }
 
 constexpr int SLIDER_LINE = 3;
+constexpr int SLIDER_DOT_STEP = 7;  // from one dot of the line to the next
 constexpr int SLIDER_KNOB = 12;
 constexpr int SLIDER_NEEDLE = 4;
 constexpr int DISABLED_ICON_LEVEL = Shade::TERTIARY;  // the warmth row while auto warmth is on
+
+int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
+  const int knob = D(r, SLIDER_KNOB);
+  return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
+}
 }  // namespace
 
 constexpr int PLATE_LEVEL = Shade::PLACEHOLDER;  // surface/placeholder on paper
@@ -80,6 +86,22 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, const int contentWidth
   r.fillRect(rc.x + (rc.width - width) / 2, rc.y + rc.height - line - D(r, 2), width, line, true);
 }
 
+Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell) {
+  const int inset = D(r, 2);
+  return Rect(cell.x, cell.y + inset, cell.width, cell.height - 2 * inset);
+}
+
+Rect themeSliderLine(const GfxRenderer& r, const Rect& track) {
+  const int line = D(r, SLIDER_LINE);
+  return Rect(track.x, track.y + track.height - D(r, SLIDER_KNOB) / 2 - line / 2, track.width, line);
+}
+
+void themeSliderFill(const GfxRenderer& r, const Rect& track, const int from, const int to) {
+  const Rect line = themeSliderLine(r, track);
+  const int left = sliderKnobX(r, track, std::min(from, to));
+  r.fillRect(left, line.y, sliderKnobX(r, track, std::max(from, to)) - left, line.height, true);
+}
+
 void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const char* left, const char* right,
                  const int permille) {
   const int pad = D(r, 12);
@@ -91,12 +113,16 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
   // The line and the knob on it lie below the text, all inside the track.
   const int knob = D(r, SLIDER_KNOB);
   const int needle = D(r, SLIDER_NEEDLE);
-  const int line = D(r, SLIDER_LINE);
-  const int centerX = track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
+  const int centerX = sliderKnobX(r, track, permille);
   const int centerY = track.y + track.height - knob / 2;
   const int top = track.y + D(r, 8);
   const int x = centerX - needle / 2;
-  r.fillRect(track.x, centerY - line / 2, track.width, line, true);
+  const Rect line = themeSliderLine(r, track);
+  const int gaps = std::max(1, (line.width - line.height) / D(r, SLIDER_DOT_STEP));
+  for (int i = 0; i <= gaps; ++i) {  // a dot at each end
+    r.fillRoundedRect(line.x + (line.width - line.height) * i / gaps, line.y, line.height, line.height, line.height / 2,
+                      Color::Black);
+  }
   r.fillRoundedRect(centerX - knob / 2, centerY - knob / 2, knob, knob, knob / 2, Color::Black);
   labels(true);
   r.fillRoundedRect(x, top, needle, centerY - top, needle / 2, Color::Black);
@@ -159,13 +185,10 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     themeCell(renderer, layout.minus[i]);
     themeCell(renderer, layout.track[i]);
     themeCell(renderer, layout.plus[i]);
-    // Lower than its cell, so that the two tracks stay apart.
-    const int inset = D(renderer, 2);
-    const Rect tr{layout.track[i].x, layout.track[i].y + inset, layout.track[i].width, layout.track[i].height - 2 * inset};
     const bool locked = i == 1 && state.autoWarmth;
     char value[8];
     snprintf(value, sizeof(value), "%d%%", state.percent[i]);
-    themeSlider(renderer, tr, FONT,
+    themeSlider(renderer, themeSliderTrack(renderer, layout.track[i]), FONT,
                 i == 0   ? tr(STR_BRIGHTNESS)
                 : locked ? tr(STR_AUTO_WARMTH)
                          : tr(STR_WARMTH),
