@@ -68,9 +68,6 @@ bool UiTabListActivity::restoreState(const JsonObjectConst state) {
 }
 
 void UiTabListActivity::moveRingTo(const int ringIndex) {
-#if FREEINK_CAP_TOUCH
-  closeSwipeDelete();
-#endif
   activeNav().requestSelection(ringIndex);
   requestUpdate();
 }
@@ -108,7 +105,7 @@ void UiTabListActivity::syncTabListViewport(UiScreen& screen, fui::ListProps& pr
 }
 
 void UiTabListActivity::buildTabBar(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& metrics = UITheme::getMetrics();
 
   // Tabs. The selected pill dims to a dither when the selection is down in
   // the list (the legacy focused/unfocused tab distinction).
