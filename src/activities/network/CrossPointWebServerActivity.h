@@ -30,6 +30,7 @@ enum class WebServerActivityState {
  * - Cleans up the server and shuts down WiFi on exit
  */
 class CrossPointWebServerActivity final : public Activity {
+  const navstrip::Place from_;
   WebServerActivityState state = WebServerActivityState::MODE_SELECTION;
 
   // Network mode
@@ -51,6 +52,7 @@ class CrossPointWebServerActivity final : public Activity {
 
   // Set when Back or Home is seen while an upload holds handleClient().
   bool leaveRequested = false;
+  bool homeRequested = false;
 
   // Sustained WiFi-loss tracking; abandon only after WIFI_ABANDON_MS.
   int consecutiveDisconnects = 0;
@@ -68,14 +70,18 @@ class CrossPointWebServerActivity final : public Activity {
   void onWifiSelectionComplete(bool connected);
   void startAccessPoint();
   void startWebServer();
+  // To the screen that opened this one, also when Wi-Fi restarts the reader on the way out.
+  void leave();
 
  public:
-  explicit CrossPointWebServerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("CrossPointWebServer", renderer, mappedInput) {}
+  // `from`: the place that opened it, where Back leads.
+  CrossPointWebServerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const navstrip::Place from)
+      : Activity("CrossPointWebServer", renderer, mappedInput), from_(from) {}
   void onEnter() override;
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  navstrip::Place place() const override { return from_; }
   const char* wifiUse() const override { return tr(STR_FILE_TRANSFER); }
   bool skipLoopDelay() override { return webServer && webServer->isRunning(); }
   bool preventAutoSleep() override { return webServer && webServer->isRunning(); }
