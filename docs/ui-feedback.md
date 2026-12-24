@@ -50,14 +50,17 @@ colors were changed after a device test and have to be looked at again.
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
-- The quick settings are, below the icon strip: a row with a switch, the cool light (a snowflake), the link (a chain),
-  the warm light (a flame) and the battery, then a slider for each light that is on (`QuickSettings`). A light that is on
-  has a ring; while they are linked, dots go from ring to ring and one slider sets both. A tap on a light turns it on or
-  off. The link turns both on, linked, or takes them apart again. Linked, they have a brightness of their own, and each
-  light keeps the one it has alone. The switch, the light button or a double tap on Home turns both off and brings back
-  what was on. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
+- The quick settings are, below the icon strip: a row with a bulb, the cool light (a snowflake), the link (a chain), the
+  warm light (a flame) and the battery, then a slider for each light that is on (`QuickSettings`). The bulb turns both
+  lights on, linked, with one slider and a brightness of their own; when any light is on, it turns all off. What was
+  tapped has a solid ring and what is on through it a dotted one: with the bulb on, the lights have dotted rings and dots
+  join them; with a light on by itself, the bulb has the dotted ring. A tap on a light while they are linked first
+  brings back what each was before the link, on or off and how bright, and then turns that light on or off. The link
+  links them as the bulb does, or only brings that back. The light button or a double tap on Home turns both off and
+  brings back what was on. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
-- The battery has one place, at the right of the row under the icon strip (`themeBattery()`): in the quick settings,
+- The battery lies on its side with the percentage inside, white over the filled part; a bolt is before it while it
+  charges. It has one place, at the right of the row under the icon strip (`themeBattery()`): in the quick settings,
   on the files and audio screens, in their lists and in the player.
 - Texts, switches, the battery, arrows and the minus and plus of a slider start 16 design px from the side of the screen,
   and so do the 24 px boxes of the other icons. An icon that is narrower than its box is moved to fit

@@ -82,13 +82,12 @@ void QuickSettings::draw() {
     state.on[i] = Frontlight.isToneOn(static_cast<Tone>(i));
     state.percent[i] = Frontlight.tones().level(static_cast<Tone>(i));
   }
-  state.lit = Frontlight.isOn();
   state.linked = Frontlight.isLinked();
   state.tileOn[Theme::CC_TILE_WIFI] = wifiswitch::isOn();
   state.tileOn[Theme::CC_TILE_INVERTED] = SETTINGS.screenInverted != 0;
   state.tileOn[Theme::CC_TILE_BLUETOOTH] = SETTINGS.ble.enabled != 0;
   GUI.drawControlCenter(renderer_, what, layout, state);
-  inputfeedback::target(renderer_, layout.power);
+  inputfeedback::target(renderer_, layout.bulb);
   inputfeedback::target(renderer_, layout.link);
   for (int i = 0; i < TONES; ++i) {
     inputfeedback::target(renderer_, layout.toggle[i]);
@@ -168,10 +167,16 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
 QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   const Theme::ControlCenterLayout layout = shown();
   if (y >= layout.bottom) return Result::None;
-  if (contains(layout.power, x, y)) {
-    inputfeedback::show(renderer_, layout.power);
+  if (contains(layout.bulb, x, y)) {
+    inputfeedback::show(renderer_, layout.bulb);
     haptic_feedback::touchAction();
-    toggleLight();
+    if (Frontlight.isOn()) {
+      toggleLight();
+    } else {
+      Frontlight.link(true);
+      autowarmth::pause();
+      tonesChanged_ = lightChanged_ = true;
+    }
     return Result::Redraw;
   }
   if (contains(layout.link, x, y)) {
@@ -186,8 +191,7 @@ QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
     if (contains(layout.toggle[i], x, y)) {
       inputfeedback::show(renderer_, layout.toggle[i]);
       haptic_feedback::touchAction();
-      const auto tone = static_cast<Tone>(i);
-      Frontlight.setToneOn(tone, !Frontlight.isToneOn(tone));
+      Frontlight.toggleTone(static_cast<Tone>(i));
       autowarmth::pause();
       tonesChanged_ = lightChanged_ = true;
       return Result::Redraw;

@@ -6,6 +6,7 @@
 #include <I18n.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <cstring>
@@ -31,9 +32,9 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
   drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, true);
 }
 
-constexpr int SWITCH_WIDTH = 40;
 constexpr int LIGHT_CELL = 54;  // of a light, and of the link between the two
 constexpr int LIGHT_RING = 38;
+constexpr int LIGHT_RING_DOTS = 16;  // about as far apart as those of a line
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
 constexpr int SLIDER_LINE = 3;
@@ -46,14 +47,26 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
 }
 
-// The icon of a light, with a ring around it when it is on.
-void lightCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool on) {
+enum class Ring : uint8_t { None, Dotted, Solid };
+
+// The bulb or a light, with a ring around it.
+void lightCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const Ring ring) {
   themeCell(r, rc);
   icon(r, art, rc);
-  if (!on) return;
-  const int ring = D(r, LIGHT_RING);
-  r.drawRoundedRect(rc.x + (rc.width - ring) / 2, rc.y + (rc.height - ring) / 2, ring, ring, D(r, 5) / 2,
-                    ring / 2, true);
+  const int size = D(r, LIGHT_RING);
+  if (ring == Ring::Solid) {
+    r.drawRoundedRect(rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, size, D(r, 5) / 2, size / 2,
+                      true);
+  } else if (ring == Ring::Dotted) {
+    const int dot = D(r, SLIDER_LINE);
+    const float radius = (size - dot) / 2.0f;
+    for (int i = 0; i < LIGHT_RING_DOTS; ++i) {
+      const float angle = 2 * static_cast<float>(M_PI) * i / LIGHT_RING_DOTS;
+      const int x = rc.x + static_cast<int>(lroundf((rc.width - dot) / 2.0f + radius * cosf(angle)));
+      const int y = rc.y + static_cast<int>(lroundf((rc.height - dot) / 2.0f + radius * sinf(angle)));
+      r.fillRoundedRect(x, y, dot, dot, dot / 2, Color::Black);
+    }
+  }
 }
 
 // Dots from the link's icon to the rings at both sides while the lights are linked. Drawn after them: the dots begin in
@@ -175,11 +188,12 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    // The lights in the middle between the switch and the battery.
+    // The lights in the middle between the bulb and the battery.
     const int edge = D(renderer, EDGE);
     const int cell = D(renderer, LIGHT_CELL);
-    const int left = (D(renderer, EDGE + SWITCH_WIDTH) + width - edge - themeBatteryWidth(renderer) - 3 * cell) / 2;
-    layout.power = Rect(0, y, left, h);
+    const int bulb = 2 * edge + D(renderer, LIGHT_RING);  // its ring starts at the edge padding
+    const int left = (bulb - edge + width - edge - themeBatteryWidth(renderer) - 3 * cell) / 2;
+    layout.bulb = Rect(0, y, bulb, h);
     layout.toggle[0] = Rect(left, y, cell, h);
     layout.link = Rect(left + cell, y, cell, h);
     layout.toggle[1] = Rect(left + 2 * cell, y, cell, h);
@@ -210,14 +224,12 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
                               const ControlCenterState& state) const {
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
-    themeCell(renderer, layout.power);
-    const int height = D(renderer, 24);
-    readerToggle(renderer,
-                 Rect(layout.power.x + D(renderer, EDGE), layout.power.y + (layout.power.height - height) / 2,
-                      D(renderer, SWITCH_WIDTH), height),
-                 state.lit);
-    lightCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0]);
-    lightCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1]);
+    // Solid: turned on itself. Dotted: on through the other, the lights through the bulb or the bulb through a light.
+    const bool lit = state.on[0] || state.on[1];
+    const Ring own = state.linked ? Ring::Dotted : Ring::Solid;
+    lightCell(renderer, layout.bulb, icon_cc_bulb, state.linked ? Ring::Solid : lit ? Ring::Dotted : Ring::None);
+    lightCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0] ? own : Ring::None);
+    lightCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1] ? own : Ring::None);
     linkCell(renderer, layout.link, state.linked);
     themeCell(renderer, layout.battery);
     themeBattery(renderer, layout.battery.y);
