@@ -13,10 +13,10 @@
 namespace {
 // Design px (see designToLogical).
 constexpr int CIRCLE_RADIUS = 22;  // a finger covers about this much
-constexpr int DOT = 5;
-constexpr int DOT_STEP = 10;  // from the middle of a dot to the next
-constexpr int ARROW_LENGTH = 18;
-constexpr int ARROW_HALF_WIDTH = 6;
+constexpr int DOT = 9;        // smaller ones get lost among the streets
+constexpr int DOT_STEP = 15;  // from the middle of a dot to the next
+constexpr int ARROW_LENGTH = 24;
+constexpr int ARROW_HALF_WIDTH = 11;
 
 // Dark becomes white and light becomes black: a quick frame can draw no other levels, and the opposite of a middle gray
 // would not stand out from it.
@@ -26,7 +26,7 @@ constexpr uint8_t INVERTED[16] = {15, 15, 15, 15, 15, 15, 15, 15, 0, 0, 0, 0, 0,
 constexpr uint32_t LANDED_MS = 1100;
 
 // Inverts the map, in panel pixels, which keeps the dots even at every angle. What is inverted twice is as it was, so
-// the arrow's head shows in the circle around the end.
+// the parts must not overlap; two circles close together may.
 class Pen {
  public:
   explicit Pen(const GfxRenderer& renderer)
@@ -38,26 +38,28 @@ class Pen {
 
   void circle(const int x, const int y) const { disc(px(x), px(y), radius_); }
 
-  // The dots run from circle to circle, and the head is in the one around the end.
+  // From the edge of one circle to the edge of the other.
   void arrow(const int startX, const int startY, const int endX, const int endY) const {
     const float x = px(endX);
     const float y = px(endY);
     const float dx = x - px(startX);
     const float dy = y - px(startY);
     const float length = std::hypot(dx, dy);
-    if (length <= radius_) return;
+    const float room = length - 2 * radius_;
+    if (room <= 0) return;
     const float ux = dx / length;
     const float uy = dy / length;
-    // A short arrow has a smaller head, so that it stays out of the circle.
-    const float head = std::min(ARROW_LENGTH * design_, length - radius_);
+    const float head = std::min(ARROW_LENGTH * design_, room);
     const float step = DOT_STEP * design_;
-    for (float back = radius_ + step / 2; back <= length - radius_ - step / 2; back += step) {
+    for (float back = radius_ + head + step / 2; back <= length - radius_ - step / 2; back += step) {
       disc(x - ux * back, y - uy * back, DOT * design_ / 2);
     }
     const float side = head * ARROW_HALF_WIDTH / ARROW_LENGTH;
-    const float backX = x - ux * head;
-    const float backY = y - uy * head;
-    triangle({x, backX - uy * side, backX + uy * side}, {y, backY + ux * side, backY - ux * side});
+    const float tipX = x - ux * radius_;
+    const float tipY = y - uy * radius_;
+    const float backX = tipX - ux * head;
+    const float backY = tipY - uy * head;
+    triangle({tipX, backX - uy * side, backX + uy * side}, {tipY, backY + ux * side, backY - ux * side});
   }
 
  private:
