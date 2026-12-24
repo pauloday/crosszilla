@@ -101,19 +101,19 @@ void drawChevron(const GfxRenderer& r, const Band& band, const int x) {
 }  // namespace
 
 namespace {
-// Figma "Back Button": a 40 px box at x=8 with the 24 px chevron-left; the
-// title text starts 4 px after the box. Returns where the text starts, and
+// A 40 px box at the edge with the 24 px chevron-left, whose narrow arrow starts at the 16 px padding; the
+// title text starts 12 px after the box. Returns where the text starts, and
 // records the tap rect. Without touch there is no box and the text keeps band.x0.
 int drawBackBox(const GfxRenderer& renderer, const Band& band, const bool backButton) {
   if (backButton && gpio.hasTouch()) {
     const int box = D(renderer, CONTENT);
-    const int boxX = band.x0 - D(renderer, 16) + D(renderer, 8);
+    const int boxX = band.x0 - D(renderer, 16);
     const int icon = D(renderer, 24);
     drawMaskArt(renderer, icon_k_back, UI_ICON_SRC, boxX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon,
                 true);
     HeaderBackTapTarget::set(boxX, band.top, box, box);
     inputfeedback::target(renderer, Rect(boxX, band.top, box, box));
-    return boxX + box + D(renderer, 4);
+    return boxX + box + D(renderer, 12);
   }
   HeaderBackTapTarget::clear();
   return band.x0;
@@ -128,9 +128,9 @@ void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* tit
   int textRight = band.x1 - reserveRight;
   if (subtitle && subtitle[0]) {
     const int w = renderer.getTextWidth(SMALL_FONT_ID, subtitle);
-    renderer.drawText(SMALL_FONT_ID, band.x1 - w, band.top + (band.height - renderer.getLineHeight(SMALL_FONT_ID)) / 2,
+    renderer.drawText(SMALL_FONT_ID, band.x1 - D(renderer, 8) - w, band.top + (band.height - renderer.getLineHeight(SMALL_FONT_ID)) / 2,
                       subtitle);
-    textRight -= w + D(renderer, 12);
+    textRight -= D(renderer, 8) + w + D(renderer, 12);
   }
 
   // A status line message goes to the right of the title, or in its place where it needs the room.
@@ -149,8 +149,11 @@ void drawTitleRow(const GfxRenderer& renderer, const Band& band, const char* tit
 }  // namespace
 
 void Theme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
-                       const bool backButton) const {
-  drawTitleRow(renderer, drawBand(renderer, rect, 0, true, 4), title, subtitle, backButton, 0);
+                       const bool backButton, const bool battery) const {
+  const Band band = drawBand(renderer, rect, 0, true, 4);
+  if (battery) themeBattery(renderer, stripHeaderHeight(renderer));
+  drawTitleRow(renderer, band, title, subtitle, backButton,
+               battery ? D(renderer, 8) + themeBatteryWidth(renderer) + D(renderer, 12) : 0);
 }
 
 // The reader sub-header's value style (16 SemiBold, secondary gray), ending 16

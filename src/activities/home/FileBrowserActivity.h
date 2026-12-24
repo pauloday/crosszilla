@@ -66,22 +66,18 @@ class FileBrowserActivity final : public UiListActivity {
   bool handleCustomInput() override;
   bool handleButtons() override;
   std::string rowKey(int index) const override { return files[index]; }
-  // The top folder has the icon strip; the folders in it, and the firmware picker, have a title and a back arrow.
-  bool hasStrip() const { return mode == Mode::Books && basepath == "/"; }
-  int headerHeight() const;
-  // Header shows the current folder name (battery indicator via GUI.drawHeader);
-  // footer labels depend on path depth and picker mode.
+  // The folders in the top one, and the firmware picker, have a back arrow and the bar with the path.
+  bool atTop() const { return mode == Mode::Books && basepath == "/"; }
+  // The header shows the current folder's name and the battery.
   void drawChrome() override;
   void drawFooter() override;
   void activateSelected();
   // A tap on an ancestor in the breadcrumb bar opens that folder.
   bool handleBreadcrumbTap();
-  bool handleStripTap();
   // Opens `path`; the folder we came from is selected when it is below it.
   void showFolder(const std::string& path);
   // Breadcrumb bar as last drawn (render task writes, loop task reads).
   Theme::BreadcrumbLayout crumbs;
-  Theme::LibraryHeaderLayout stripHits;
   // Under the files.
   enum Tile : int { USB, WIFI, AUDIO, TILES };
   Rect tiles[TILES];

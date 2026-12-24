@@ -725,23 +725,6 @@ bool FileBrowserActivity::handleBreadcrumbTap() {
   return true;
 }
 
-bool FileBrowserActivity::handleStripTap() {
-  int x = 0;
-  int y = 0;
-  if (!mappedInput.wasScreenTapped(x, y)) return false;
-  Theme::LibraryHeaderLayout strip;
-  {
-    RenderLock lock(*this);
-    strip = stripHits;
-  }
-  navstrip::Place place;
-  if (!strip.placeAt(x, y, place)) return false;
-  haptic_feedback::touchAction();
-  app.clearTapFlash();
-  if (place != navstrip::Place::Files) activityManager.goToPlace(place);
-  return true;
-}
-
 bool FileBrowserActivity::handleTileTap() {
   int x = 0;
   int y = 0;
@@ -813,7 +796,6 @@ bool FileBrowserActivity::repeat(const screenstate::Step& step, const std::strin
 bool FileBrowserActivity::handleCustomInput() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
   if (handleTileTap()) return true;
-  if (handleStripTap()) return true;
   if (handleBreadcrumbTap()) return true;
 
   // Long press BACK (1s+) goes to root folder (Books mode only).
@@ -890,7 +872,7 @@ std::string getFileExtension(const std::string& filename) {
 void FileBrowserActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getMetrics();
   const int bottomInset = renderer.getScreenHeight() - bottomTop();
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + headerHeight()), 0,
+  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                 static_cast<int16_t>(bottomInset), 0});
   fui::ListProps props;
   prepareThemedRows(props);
@@ -925,21 +907,15 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   drawRows(screen, props);
 }
 
-// The top folder says where it is at the foot, as the menus do. In the other folders the bar with the
-// path is also the way back up.
+// The bar with the path is also the way back up, so the top folder has none.
 int FileBrowserActivity::footTop() const {
-  if (hasStrip()) return renderer.getScreenHeight() - menuFootHeight(renderer, tr(STR_SD_CARD));
   const Rect content = UITheme::getContentArea(renderer);
-  return content.y + content.height - GUI.breadcrumbBarHeight(renderer);
+  return content.y + content.height - (atTop() ? 0 : GUI.breadcrumbBarHeight(renderer));
 }
 
 int FileBrowserActivity::bottomTop() const {
   if (mode != Mode::Books) return footTop();
   return footTop() - designToLogical(renderer, CELL_HEIGHT) - designToLogical(renderer, 1);
-}
-
-int FileBrowserActivity::headerHeight() const {
-  return hasStrip() ? GUI.libraryHeaderHeight(renderer) : UITheme::getMetrics().headerHeight;
 }
 
 void FileBrowserActivity::drawChrome() {
@@ -949,24 +925,17 @@ void FileBrowserActivity::drawChrome() {
   // The firmware picker looks like the file browser: folder name in the header, path in the bar.
   std::string folderName =
       ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1));
-  // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
-  // indicator; the rest of the screen renders through the app.
-  stripHits = Theme::LibraryHeaderLayout();
-  if (hasStrip()) {
-    GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, pageWidth, headerHeight()}, /*divider=*/true,
-                          navstrip::Place::Files, stripHits);
-  } else {
-    GUI.drawHeader(renderer, band, folderName.c_str());
-  }
+  GUI.drawHeader(renderer, band, folderName.c_str(), nullptr, /*backButton=*/!atTop(),
+                 /*battery=*/mode == Mode::Books);
 
   const Rect content = UITheme::getContentArea(renderer);
   crumbs.count = 0;
-  if (!hasStrip()) {
+  if (!atTop()) {
     GUI.drawBreadcrumbBar(renderer, Rect{0, footTop(), pageWidth, GUI.breadcrumbBarHeight(renderer)}, tr(STR_SD_CARD),
                           basepath.c_str(), crumbs);
   }
   if (files.empty()) {
-    const int top = metrics.topPadding + headerHeight();
+    const int top = metrics.topPadding + metrics.headerHeight;
     GUI.drawEmptyState(renderer, Rect{content.x, top, content.width, bottomTop() - top}, Theme::EmptyIcon::File,
                        mode == Mode::PickFirmware ? tr(STR_NO_BIN_FILES) : tr(STR_NO_FILES_FOUND), nullptr);
   }
@@ -978,7 +947,6 @@ void FileBrowserActivity::drawFooter() {
   const int width = renderer.getScreenWidth();
   const int line = designToLogical(renderer, 1);
   const int top = bottomTop();
-  if (hasStrip()) menuFoot(renderer, footTop(), tr(STR_SD_CARD));
   themeDottedHLine(renderer, 0, top, width, line);
   const struct {
     const MaskArt* icon;

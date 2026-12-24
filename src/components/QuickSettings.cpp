@@ -37,7 +37,8 @@ Theme::ControlCenterSpec QuickSettings::parts(const int menuTop, const bool cool
 }
 
 Theme::ControlCenterSpec QuickSettings::partsNow(const int menuTop) {
-  return parts(menuTop, Frontlight.isToneOn(HalFrontlight::COOL), Frontlight.isToneOn(HalFrontlight::WARM));
+  return parts(menuTop, Frontlight.isToneOn(HalFrontlight::COOL),
+               Frontlight.isToneOn(HalFrontlight::WARM) && !Frontlight.isLinked());
 }
 
 int QuickSettings::bottom(const GfxRenderer& renderer) {
@@ -77,13 +78,16 @@ void QuickSettings::draw() {
   GUI.layoutControlCenter(renderer_, what, layout);
   Theme::ControlCenterState state;
   for (int i = 0; i < TONES; ++i) {
-    sliderShown_[i] = state.on[i] = what.slider[i];
+    sliderShown_[i] = what.slider[i];
+    state.on[i] = Frontlight.isToneOn(static_cast<Tone>(i));
     state.percent[i] = Frontlight.tones().percent[i];
   }
+  state.linked = Frontlight.isLinked();
   state.tileOn[Theme::CC_TILE_WIFI] = wifiswitch::isOn();
   state.tileOn[Theme::CC_TILE_INVERTED] = SETTINGS.screenInverted != 0;
   state.tileOn[Theme::CC_TILE_BLUETOOTH] = SETTINGS.ble.enabled != 0;
   GUI.drawControlCenter(renderer_, what, layout, state);
+  inputfeedback::target(renderer_, layout.link);
   for (int i = 0; i < TONES; ++i) {
     inputfeedback::target(renderer_, layout.toggle[i]);
     if (!what.slider[i]) continue;
@@ -106,7 +110,9 @@ void QuickSettings::stepBrightness(const int delta) {
   if (!Frontlight.isOn()) toggleLight();
   for (int i = 0; i < TONES; ++i) {
     const auto tone = static_cast<Tone>(i);
-    if (Frontlight.isToneOn(tone)) Frontlight.setPercent(tone, Frontlight.tones().percent[i] + delta);
+    if (!Frontlight.isToneOn(tone)) continue;
+    Frontlight.setPercent(tone, Frontlight.tones().percent[i] + delta);
+    if (Frontlight.isLinked()) break;  // that was both
   }
   tonesChanged_ = true;
 }
@@ -159,6 +165,18 @@ QuickSettings::Result QuickSettings::handleInput(const MappedInputManager& input
 QuickSettings::Result QuickSettings::tapped(const int x, const int y) {
   const Theme::ControlCenterLayout layout = shown();
   if (y >= layout.bottom) return Result::None;
+  if (contains(layout.link, x, y)) {
+    inputfeedback::show(renderer_, layout.link);
+    haptic_feedback::touchAction();
+    if (Frontlight.isLinked()) {
+      Frontlight.setOn(false);  // both
+    } else {
+      Frontlight.link();
+    }
+    autowarmth::pause();
+    tonesChanged_ = lightChanged_ = true;
+    return Result::Redraw;
+  }
   for (int i = 0; i < TONES; ++i) {
     if (contains(layout.toggle[i], x, y)) {
       inputfeedback::show(renderer_, layout.toggle[i]);
@@ -226,6 +244,7 @@ void QuickSettings::save() {
     SETTINGS.frontlightWarm = tones.percent[HalFrontlight::WARM];
     SETTINGS.frontlightCoolOn = tones.on[HalFrontlight::COOL] ? 1 : 0;
     SETTINGS.frontlightWarmOn = tones.on[HalFrontlight::WARM] ? 1 : 0;
+    SETTINGS.frontlightLinked = tones.linked ? 1 : 0;
   }
   if (lightChanged_) SETTINGS.frontlightOn = Frontlight.isOn() ? 1 : 0;
   tonesChanged_ = lightChanged_ = false;

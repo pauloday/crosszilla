@@ -874,8 +874,8 @@ Rect OfflineMapActivity::nameBar() const {
 
 Rect OfflineMapActivity::detailsButton() const {
   const Rect bar = nameBar();
-  const Rect back = readerBackRect(renderer, bar);
-  return Rect(bar.x + bar.width - (back.x - bar.x) - back.width, back.y, back.width, back.height);
+  const int size = designToLogical(renderer, 40);  // the 24 px icon in it ends at the 16 px padding
+  return Rect(bar.x + bar.width - designToLogical(renderer, 8) - size, bar.y, size, size);
 }
 
 // The icon strip, the back arrow and the details, also while the details are open. True when the tap was up there.

@@ -29,6 +29,7 @@ HalFrontlight::Tones HalFrontlight::Tones::atWarmth(const uint8_t warmPercent) c
   const int share[TONES] = {std::min(100, 2 * (100 - warmth)), std::min(100, 2 * warmth)};
   const int top = brightest(*this);
   Tones out = *this;
+  out.linked = false;
   for (int i = 0; i < TONES; ++i) {
     out.on[i] = share[i] > 0;
     if (out.on[i]) out.percent[i] = static_cast<uint8_t>(std::max(1, (top * share[i] + 50) / 100));
@@ -52,17 +53,30 @@ void HalFrontlight::setTones(const Tones& tones) {
   selected = tones;
   for (uint8_t& percent : selected.percent) percent = std::clamp<uint8_t>(percent, 1, 100);
   if (!selected.on[COOL] && !selected.on[WARM]) selected.on[COOL] = selected.on[WARM] = true;
+  if (selected.linked) {
+    selected.percent[COOL] = selected.percent[WARM] = static_cast<uint8_t>(brightest(selected));
+    selected.on[COOL] = selected.on[WARM] = true;
+  }
   apply();
 }
 
 void HalFrontlight::setPercent(const Tone tone, const int percent) {
   selected.percent[tone] = static_cast<uint8_t>(std::clamp(percent, 1, 100));
+  if (selected.linked) selected.percent[COOL] = selected.percent[WARM] = selected.percent[tone];
   apply();
+}
+
+void HalFrontlight::link() {
+  lit = true;
+  Tones tones = selected;
+  tones.linked = true;
+  setTones(tones);
 }
 
 void HalFrontlight::setToneOn(const Tone tone, const bool on) {
   if (on == isToneOn(tone)) return;
   const Tone other = tone == COOL ? WARM : COOL;
+  selected.linked = false;
   if (on) {
     if (!lit) selected.on[other] = false;
     selected.on[tone] = lit = true;
