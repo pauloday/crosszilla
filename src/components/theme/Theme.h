@@ -188,7 +188,7 @@ class Theme {
   // A tappable back button leads the band (see HeaderBackTapTarget); root
   // screens that own their stack bottom pass backButton = false.
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
-                  bool backButton = true) const;
+                  bool backButton = true, bool battery = false) const;
   // A header with a secondary value at the right of the title row.
   void drawValueHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* value) const;
   // Top of the status row, on every screen.
@@ -243,18 +243,19 @@ class Theme {
   struct ControlCenterSpec {
     int top = -1;             // where it starts, -1 = under the icon strip
     bool switches = false;    // row with the battery and the switches of the lights
-    bool slider[2] = {};      // of the cool and the warm light
+    bool slider[2] = {};      // of the cool and the warm light; linked, the first is for both
     int tileCount = 0;        // 0 = no quick tiles
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
-    Rect battery, toggle[2];
+    Rect battery, toggle[2], link;
     Rect minus[2], track[2], plus[2];
     Rect tile[CC_TILES];
   };
   struct ControlCenterState {
     int percent[2] = {0, 0};
     bool on[2] = {false, false};
+    bool linked = false;
     bool tileOn[CC_TILES] = {};
   };
   void layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
@@ -521,6 +522,8 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
 // knob, like a radio dial. `left` and `right` are in ink at the track's ends, white where the needle covers them.
 void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
 // The track in the cell of a grid: lower than the cell, so that tracks in cells above each other stay apart.
+// Minus, track and plus of a slider that fills `rc`, which goes to the sides of the screen or, for two, its middle.
+void themeSliderCells(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus);
 Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell);
 // Where the line of a track is, and the line without gaps from one place of the knob to another (DragLine.h).
 Rect themeSliderLine(const GfxRenderer& r, const Rect& track);
@@ -531,15 +534,16 @@ struct StripRow {
   Rect place[navstrip::COUNT];  // by navstrip::Place; empty for a part this build leaves out
 };
 // The columns of the icon strip, one for each place. On a portrait screen the light sliders share them.
-int themeColumns();
 int stripRowTop(const GfxRenderer& r);
 int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 // `withMessage`: draws the status line message, which takes the place of what it covers while it lasts.
 StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage = true);
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
-// The battery icon and percentage, centred in `rc`.
-void themeBattery(const GfxRenderer& r, const Rect& rc);
+// The battery icon and percentage at the right of the row that starts at `top`: the one under the icon strip, so that it
+// has the same place on every screen.
+void themeBattery(const GfxRenderer& r, int top);
+int themeBatteryWidth(const GfxRenderer& r);  // of a full one
 int footLineHeight();  // one line of text at the foot of the screen
 // `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
 int menuFootHeight(const GfxRenderer& r, const std::string& title);

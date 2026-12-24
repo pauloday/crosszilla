@@ -198,7 +198,7 @@ void UiListActivity::drawChrome() {
   if (!title) return;
   const auto& metrics = UITheme::getMetrics();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title,
-                 nullptr);
+                 nullptr, /*backButton=*/true, headerBattery());
 }
 
 void UiListActivity::prepareThemedRows(fui::ListProps& props) { prepareThemedRowList(renderer, props); }

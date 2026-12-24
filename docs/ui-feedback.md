@@ -30,6 +30,7 @@ colors were changed after a device test and have to be looked at again.
   level and takes 11 phases; only level 3 is exact, and takes 17.
 - A frame that found the panel without power is drawn again as it was, not as a clear of the whole screen. The processor
   goes back to full speed before the panel's power comes up (`loop()`): a clock change in between can break the power-up.
+  It stays at full speed while a finger is down, however long, because the panel cannot be fed at the low one.
 - FreeInkUI controls get this from `UiAppHost`. Everything else registers its rect with `inputfeedback::target()` while
   it draws, after drawing the control: the icon strip, header buttons, segments and breadcrumbs, the library, wide list buttons, the keyboard's
   header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
@@ -39,18 +40,26 @@ colors were changed after a device test and have to be looked at again.
   fills in from the knob to where the knob will be after the lift, and it stays so until the frame with the new value.
   A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its track and
   `dragline::moveTo()` while it is down, and asks for a frame when it lifts; `ActivityManager` does the rest.
+  A frame can still be drawn during a drag, and it moves the knob: `themeSlider()` reports where, and the line starts there.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
   screens, and the bars of tabs at the bottom of the library and wiki and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
-- The quick settings are, below the icon strip: a row with the battery, the "Cool" switch and the "Warm" switch, then a
-  slider for each light that is on (`QuickSettings`). The two lights have their own brightness and there is no other
-  one. The light button, or a double tap on Home, turns both off and brings back what was on. Auto warmth keeps the
-  brightness of the brighter light and sets the other; a switch or slider pauses it until its next step.
-- On a portrait screen the sliders share the columns of the icon strip (`themeColumns()`): minus and plus have one each,
-  the track the rest. On a landscape screen two sliders stand side by side in 12 columns.
+- A switch is a black circle on a thin black line, at the right end when it is on and at the left when it is off
+  (`readerToggle()`).
+- The quick settings are, below the icon strip: a row with three switches with an icon, link (a chain), cool (a
+  snowflake) and warm (a flame), and the battery, then a slider for each light that is on (`QuickSettings`). The two
+  lights have their own brightness. Link turns both on, with one slider that sets them alike, and turns both off.
+  Turning one light off ends the link. The light button, or a double tap on Home, turns both off and brings back what
+  was on. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
+  until its next step.
+- The battery has one place, at the right of the row under the icon strip (`themeBattery()`): in the quick settings,
+  on the files and audio screens, in their lists and in the player.
+- Texts, switches, the battery, arrows and the minus and plus of a slider start 16 design px from the side of the screen,
+  and so do the 24 px boxes of the other icons. An icon that is narrower than its box is moved to fit
+  (`themeSliderCells()`, `readerBackRect()`). On a landscape screen two light sliders stand side by side.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings without tiles, the
   page, its tiles, a line with the progress, and the title below that. A title that is too long for one line goes on
   below it. The book and the wiki article always have a progress bar at the very bottom, in the same style: the thickness
@@ -72,8 +81,9 @@ colors were changed after a device test and have to be looked at again.
   circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a
   quick frame can draw, with white around them against dark parts of the map.
-  Nothing follows the finger. Letting go inside the circle leaves the map where it was. A pinch has
-  the same circle where each finger landed. After zooming out, in any way, a dotted box shows for a moment what
+  Nothing follows the finger, but a small arrow in the first circle turns to point at it. The quick frames that turn it
+  cannot put back grays, so the map in that circle is black and white until the next whole frame. Letting go inside the circle leaves the map where it was. A pinch has
+  the same circle and arrow where each finger landed. It begins when a second finger lands, also during a drag, which it ends. After zooming out, in any way, a dotted box shows for a moment what
   filled the screen before. This is `MapDragMark`, separate from the global feedback token.
 
 ### The rules of a press

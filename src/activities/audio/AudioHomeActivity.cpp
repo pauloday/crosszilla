@@ -345,6 +345,7 @@ void AudioHomeActivity::render(RenderLock&&) {
 
   hits_.record = Rect{0, top, width, recordHeight};
   drawRecord(hits_.record);
+  themeBattery(renderer, top);
   int y = top + recordHeight;
   themeDottedHLine(renderer, 0, y, width, line);
   y += line;

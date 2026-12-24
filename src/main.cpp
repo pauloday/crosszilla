@@ -1108,7 +1108,8 @@ void loop() {
 #else
     const bool radioHoldsCpu = pageturner::holdsCpu.load();
 #endif
-    if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS && !radioHoldsCpu) {
+    if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS && !radioHoldsCpu &&
+        !gpio.isTouchDown()) {  // what follows a finger is drawn straight away, and the panel needs the full clock
       // If we've been inactive for a while, increase the delay to save power
       powerManager.setPowerSaving(true);  // Lower CPU frequency after extended inactivity
       // Sleep in short slices and wake the poll as soon as a button contact closes

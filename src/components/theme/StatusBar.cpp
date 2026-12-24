@@ -31,6 +31,8 @@ constexpr int ROW = 24;         // 18
 constexpr int ROW_BAR_GAP = 8;  // 6, text row to progress bar
 constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
+constexpr int BATTERY_WIDTH = 14;  // design px, as the gap to the percentage
+constexpr int BATTERY_GAP = 4;
 constexpr int BOLT_GAP = 3;     // 2, bolt to the percentage
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
 // Under a text (themeTitleFoot) and in the foot of a menu.
@@ -146,9 +148,8 @@ int iconWidth(const MaskArt& art) {
   return scaled(box.right + 1) - scaled(box.left);
 }
 
-// How full the battery is, from `x` and centred on `centerY`: a small battery filled that far, or a bolt while it
-// charges, and the percentage. Returns the width; without `draw`
-// it only measures.
+// How full the battery is, from `x` and centred on `centerY`: an upright battery filled that far, or a bolt while it
+// charges, and the percentage. Returns the width; without `draw` it only measures.
 int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const bool draw) {
   const int percent = std::min<int>(powerManager.getBatteryPercentage(), 100);
   char text[8];
@@ -159,18 +160,21 @@ int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const boo
     width = iconWidth(icon_bolt) + BOLT_GAP;
   } else {
     const auto D = [&r](const int px) { return designToLogical(r, px); };
-    const int w = D(20);
-    const int h = D(11);
-    const int cap = D(2);
+    const int w = D(BATTERY_WIDTH);
+    const int h = D(22);
+    const int cap = D(3);
     if (draw) {
       const int line = std::max(1, D(3) / 2);
-      const int y = centerY - h / 2;
+      const int y = centerY - (h + cap) / 2 + cap;
+      const int empty = (h - 2 * line) * (100 - percent) / 100;
+      r.fillRect(x + (w - D(6)) / 2, y - cap, D(6), cap, true);
       r.fillRoundedRect(x, y, w, h, D(3), Color::Black);
-      r.fillRoundedRect(x + line, y + line, w - 2 * line, h - 2 * line, D(2), Color::White);
-      r.fillRect(x + w, centerY - D(2), cap, D(4), true);
-      r.fillRect(x + 2 * line, y + 2 * line, (w - 4 * line) * percent / 100, h - 4 * line, true);
+      if (empty > 0) {
+        const int radius = std::min(D(2), empty / 2);
+        r.fillRoundedRect(x + line, y + line, w - 2 * line, empty, radius, true, true, false, false, Color::White);
+      }
     }
-    width = w + cap + D(4);
+    width = w + D(BATTERY_GAP);
   }
   if (draw) drawText(r, x + width, textTop(r, centerY), text);
   return width + textWidth(r, text);
@@ -244,9 +248,13 @@ int Theme::statusBarReserve(const bool textLane, const int barPx) const {
   return PAD + (textLane ? ROW : 0) + (textLane && barPx > 0 ? ROW_BAR_GAP : 0) + bar + PAD;
 }
 
-void themeBattery(const GfxRenderer& r, const Rect& rc) {
-  const int width = batteryLabel(r, 0, 0, /*draw=*/false);
-  batteryLabel(r, rc.x + (rc.width - width) / 2, rc.y + rc.height / 2, /*draw=*/true);
+int themeBatteryWidth(const GfxRenderer& r) {
+  return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, BATTERY_GAP) + textWidth(r, "100%");
+}
+
+void themeBattery(const GfxRenderer& r, const int top) {
+  const int right = r.getScreenWidth() - designToLogical(r, 16);
+  batteryLabel(r, right - batteryLabel(r, 0, 0, /*draw=*/false), top + designToLogical(r, 48) / 2, /*draw=*/true);
 }
 
 int footLineHeight() { return PAD + ROW + PAD; }
@@ -458,8 +466,6 @@ int stripPlaces() {
 }
 }  // namespace
 
-int themeColumns() { return stripPlaces(); }
-
 StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool withMessage) {
   using navstrip::Place;
   const auto D = [&r](const int px) { return designToLogical(r, px); };
@@ -467,17 +473,26 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   const int height = stripHeaderHeight(r);
   const int centerY = stripRowTop(r) + D(20);
   const int icon = D(24);
-  const auto columnX = [&](const int column) { return r.getScreenWidth() * column / themeColumns(); };
+  // Upright each place has the same width. On a wide screen the first and the last icon keep the same distance to the
+  // edge, and the others spread between them.
+  const int places = stripPlaces();
+  const int width = r.getScreenWidth();
+  const int first = D(57) / 2;
+  const auto iconX = [&](const int column) { return first + (width - 2 * first) * column / std::max(1, places - 1); };
+  const auto columnX = [&](const int column) {
+    return column <= 0 ? 0 : column >= places ? width : (iconX(column - 1) + iconX(column)) / 2;
+  };
   int column = 0;
   for (int i = 0; i < navstrip::COUNT; ++i) {
     const auto place = static_cast<Place>(i);
     if (!navstrip::available(place)) continue;
-    const int x = columnX(column++);
+    const int x = columnX(column);
+    const int middle = iconX(column++);
     const Rect cell(x, 0, columnX(column) - x, height);
     themeCell(r, cell);
-    drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, cell.x + (cell.width - icon) / 2, centerY - icon / 2, icon,
+    drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - icon / 2, centerY - icon / 2, icon,
                 true);
-    if (place == here) themeUnderline(r, cell, icon);
+    if (place == here) themeUnderline(r, Rect(middle - first, 0, 2 * first, height), icon);
     row.place[i] = cell;
     inputfeedback::target(r, cell);
   }

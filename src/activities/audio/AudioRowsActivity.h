@@ -44,6 +44,7 @@ class AudioRowsActivity : public UiListActivity {
   virtual void playerChanged() {}
   // From metrics.topPadding down.
   virtual int headerHeight() const;
+  bool headerBattery() const override { return true; }
   // Drawn in the list's place when there are no rows.
   virtual void drawEmpty(const Rect& area) {}
   // A band under the list, above the foot.

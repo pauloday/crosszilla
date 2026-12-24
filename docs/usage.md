@@ -28,7 +28,7 @@ Tap Record to record a voice note and Stop to end it. Leaving the screen also en
 
 ## Maps
 
-Drag to pan: when the finger lifts, an arrow shows how far the map will move until the moved map is drawn. Letting go inside the circle cancels the drag. Zoom with the slider below the map, its + and −, the page keys, or a pinch (one level each). The map opens at its last position; it does not provide GPS location. Hold a place to add a marker, or use Add in the map menu. Tap places and markers for their details. The areas menu jumps between installed regions.
+Drag to pan: an arrow in the circle where the drag began points to the finger, and when it lifts, an arrow shows how far the map will move until the moved map is drawn. Letting go inside the circle cancels the drag. Zoom with the slider below the map, its + and −, the page keys, or a pinch (one level each). A second finger turns a drag into a pinch. The map opens at its last position; it does not provide GPS location. Add in the map menu puts a marker in the middle of the map. Tap places and markers for their details. The areas menu jumps between installed regions.
 
 A crosshatched tile is missing from the card. Map data must include the OpenStreetMap attribution shown in the areas menu.
 
@@ -38,7 +38,7 @@ The wiki opens the last-read article. Its menu provides sections, bookmarks, and
 
 ## Tools and power
 
-Tools includes system, display, controls, library, and network settings. Quick settings show the battery and provide a switch and a brightness slider for the cool and the warm light, Wi-Fi, inversion, and Bluetooth. Auto warmth uses the clock after it has been set.
+Tools includes system, display, controls, library, and network settings. Quick settings show the battery and provide a switch and a brightness slider for the cool and the warm light, a link that turns both on or off at the same brightness, Wi-Fi, inversion, and Bluetooth. Auto warmth uses the clock after it has been set.
 
 The power button sleeps the device while preserving the displayed page and interface state. Hold it to wake the Metalio. Network jobs, active recordings, and incomplete internet results are not resumed after sleep.
 

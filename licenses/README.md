@@ -7,7 +7,7 @@ The root `LICENSE` contains the MIT terms for original project code. Third-party
 | Material | Notices |
 | --- | --- |
 | GPL, LGPL, and Apache license texts | `GPL-3.0.txt`, `LGPL-2.1.txt`, `LGPL-3.0.txt`, `Apache-2.0.txt` |
-| Copied utilities, browser code, and Unicode data | `borrowed-code.txt` |
+| Copied utilities, browser code, Unicode data, and Phosphor icons | `borrowed-code.txt` |
 | Built-in and SD-card fonts | `fonts.txt` |
 | Hyphenation data | `hyphenation.txt` |
 | ESP-IDF, C/C++ runtime, and framework components | `platform.txt` |
