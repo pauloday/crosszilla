@@ -54,6 +54,9 @@ void CalibreConnectActivity::onEnter() {
   }
 }
 
+// Wi-Fi restarts the reader on the way out: to the place that file transfer was opened from.
+void CalibreConnectActivity::leave() { activityManager.leaveFor(activityManager.place()); }
+
 void CalibreConnectActivity::onExit() {
   Activity::onExit();
   if (ownsStatusLine) statusline::clear();
@@ -71,7 +74,7 @@ void CalibreConnectActivity::onExit() {
 
 void CalibreConnectActivity::onWifiSelectionComplete(const bool connected) {
   if (!connected) {
-    finish();
+    leave();
     return;
   }
 
@@ -170,7 +173,7 @@ void CalibreConnectActivity::loop() {
   }
 
   if (exitRequested) {
-    finish();
+    leave();
     return;
   }
 }

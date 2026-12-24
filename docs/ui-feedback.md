@@ -40,7 +40,7 @@ was changed after a device test and has to be looked at again.
   A frame can still be drawn during a drag, and it moves the knob: `themeSlider()` reports where, and the line starts there.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
-  screens, and the bars of tabs at the bottom of the library and wiki and in the book details. A cell that is on or selected has a black
+  screens, and the bars of tabs at the bottom of the wiki and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
   strip a triangle from the top edge of the screen points down at the open place instead (`placePointer()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
@@ -57,8 +57,8 @@ was changed after a device test and has to be looked at again.
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
 - The battery lies on its side with the percentage inside, white over the filled part; a bolt is before it while it
-  charges. It has one place, in the row under the icon strip below the book: in the quick settings, on the files and
-  audio screens, in their lists and in the player. It is part of the book's cell and opens the book too, so the strip
+  charges. It has one place, in the row under the icon strip below the book: in the quick settings, on the files,
+  library and audio screens, in their lists and in the player. It is part of the book's cell and opens the book too, so the strip
   draws it (`stripRow()`). The buttons in the row of the lights are in the other columns of the strip.
 - While the radio is on, the quick settings have a line under the sliders: what uses it (an open screen for Wi-Fi, the
   headphones, or the page turner), when it goes off by itself, and an X that ends it (`RadioUse`). Only one of the three
@@ -76,6 +76,8 @@ was changed after a device test and has to be looked at again.
   is above the title, with a bar at the very bottom. The text settings sheets, which need the page
   above them, have no strip.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
+- The library has the cover of the selected book at the top and the list under it (`drawBookPanel()`). The selected book
+  has a black bar at the left edge of its row. The options beside the cover have the black line under them while on.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line
   along their edge sets them apart.
 - A quick frame could draw only black and white, so gray on white paper did not show on the panel.

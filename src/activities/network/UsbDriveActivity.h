@@ -7,13 +7,15 @@
 
 class UsbDriveActivity final : public Activity, private UiAppHost {
  public:
-  UsbDriveActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("UsbDrive", renderer, mappedInput), UiAppHost(renderer) {}
+  // `from`: the place that opened it, where it leads back.
+  UsbDriveActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const navstrip::Place from)
+      : Activity("UsbDrive", renderer, mappedInput), UiAppHost(renderer), returnTo_(from) {}
 
   void onEnter() override;
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  navstrip::Place place() const override { return returnTo_; }
   bool preventAutoSleep() override { return state == State::Connected || (!startFailed && state == State::IoError); }
   bool requiresExclusiveStorageLoop() const override { return true; }
 
@@ -31,8 +33,10 @@ class UsbDriveActivity final : public Activity, private UiAppHost {
   static void driveScreen(UiScreen& screen, void* user);
   void buildDriveScreen(UiScreen& screen) const;
   void drawMessage() const;
-  void restartToHome();
+  // Only a restart gives the card back to the reader.
+  void leave();
 
+  navstrip::Place returnTo_;
   State state = State::Unsupported;
   bool preparing = true;
   bool startFailed = false;

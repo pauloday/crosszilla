@@ -342,18 +342,18 @@ void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
   }
 }
 
-void ActivityManager::goToFileTransfer() {
-  replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput));
+void ActivityManager::goToFileTransfer(const navstrip::Place from) {
+  replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput, from));
 }
 
-void ActivityManager::goToUsbDrive() {
+void ActivityManager::goToUsbDrive(const navstrip::Place from) {
 #if FREEINK_CAP_USB_MSC
   // Earphones have used the USB port as a host: only a restart gives it back to a computer.
   if (audioservice::releaseForUsbDrive()) {
     silentRestartToUsbDrive();
     return;
   }
-  auto activity = makeUniqueNoThrow<UsbDriveActivity>(renderer, mappedInput);
+  auto activity = makeUniqueNoThrow<UsbDriveActivity>(renderer, mappedInput, from);
   if (!activity) {
     LOG_ERR("ACT", "OOM: USB Drive activity");
     return;
