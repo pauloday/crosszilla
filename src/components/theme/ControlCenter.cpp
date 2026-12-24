@@ -6,7 +6,6 @@
 #include <I18n.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <string>
 #include <cstring>
@@ -34,7 +33,6 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
 
 constexpr int LIGHT_CELL = 54;  // of each button in the row of the lights
 constexpr int LIGHT_RING = 38;
-constexpr int LIGHT_RING_DOTS = 16;  // about as far apart as those of a line
 constexpr int RADIO_LINE = 60;
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
@@ -48,31 +46,18 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
 }
 
-enum class Ring : uint8_t { None, Dotted, Solid };
-
 // A button in the row of the lights, with a ring around it.
-void ringCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const Ring ring) {
+void ringCell(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool ring) {
   icon(r, art, rc);
+  if (!ring) return;
   const int size = D(r, LIGHT_RING);
-  if (ring == Ring::Solid) {
-    r.drawRoundedRect(rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, size, D(r, 5) / 2, size / 2,
-                      true);
-  } else if (ring == Ring::Dotted) {
-    const int dot = D(r, SLIDER_LINE);
-    const float radius = (size - dot) / 2.0f;
-    for (int i = 0; i < LIGHT_RING_DOTS; ++i) {
-      const float angle = 2 * static_cast<float>(M_PI) * i / LIGHT_RING_DOTS;
-      const int x = rc.x + static_cast<int>(lroundf((rc.width - dot) / 2.0f + radius * cosf(angle)));
-      const int y = rc.y + static_cast<int>(lroundf((rc.height - dot) / 2.0f + radius * sinf(angle)));
-      r.fillRoundedRect(x, y, dot, dot, dot / 2, Color::Black);
-    }
-  }
+  r.drawRoundedRect(rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, size, D(r, 5) / 2, size / 2, true);
 }
 
-// Dots from the link's icon to the rings at both sides while the lights are linked.
-void linkCell(const GfxRenderer& r, const Rect& rc, const bool linked) {
-  icon(r, icon_cc_link, rc);
-  if (!linked) return;
+// The button for both lights, with dots to their rings while both are on.
+void bothCell(const GfxRenderer& r, const Rect& rc, const bool on) {
+  icon(r, icon_cc_and, rc);
+  if (!on) return;
   const int dot = D(r, SLIDER_LINE);
   const int space = D(r, 3);  // to the icon and the ring
   const int from = D(r, LIGHT_CELL - LIGHT_RING) / 2;  // the ring's edge to this cell
@@ -204,7 +189,7 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    // The bulb, the lights with their link, invert and the battery, with the same space between their rings.
+    // The bulb, the lights with the button for both, invert and the battery, with the same space between their rings.
     const int edge = D(renderer, EDGE);
     const int cell = D(renderer, LIGHT_CELL);
     const int beside = (cell - D(renderer, LIGHT_RING)) / 2;  // a ring to the side of its cell
@@ -214,7 +199,7 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
     const int invert = left + 3 * cell - 2 * beside + space;
     layout.bulb = Rect(0, y, bulb + cell, h);
     layout.toggle[0] = Rect(left, y, cell, h);
-    layout.link = Rect(left + cell, y, cell, h);
+    layout.both = Rect(left + cell, y, cell, h);
     layout.toggle[1] = Rect(left + 2 * cell, y, cell, h);
     layout.invert = Rect(invert, y, cell, h);
     layout.battery = Rect(invert + cell, y, width - invert - cell, h);
@@ -241,16 +226,13 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
                               const ControlCenterState& state) const {
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
-    // Solid: turned on itself. Dotted: on through the other, the lights through the bulb or the bulb through a light.
-    const bool lit = state.on[0] || state.on[1];
-    const Ring own = state.linked ? Ring::Dotted : Ring::Solid;
     // Also between the cells: the panel opens over another screen.
     themeCell(renderer, Rect(0, layout.bulb.y, renderer.getScreenWidth(), layout.bulb.height));
-    ringCell(renderer, layout.bulb, icon_cc_bulb, state.linked ? Ring::Solid : lit ? Ring::Dotted : Ring::None);
-    ringCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0] ? own : Ring::None);
-    ringCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1] ? own : Ring::None);
-    linkCell(renderer, layout.link, state.linked);
-    ringCell(renderer, layout.invert, icon_cc_inverted, state.inverted ? Ring::Solid : Ring::None);
+    ringCell(renderer, layout.bulb, icon_cc_bulb, state.linked);
+    ringCell(renderer, layout.toggle[0], icon_cc_snowflake, state.on[0] && !state.linked);
+    ringCell(renderer, layout.toggle[1], icon_cc_flame, state.on[1] && !state.linked);
+    bothCell(renderer, layout.both, state.on[0] && state.on[1] && !state.linked);
+    ringCell(renderer, layout.invert, icon_cc_inverted, state.inverted);
     themeBattery(renderer, layout.battery.y);
   }
   for (int i = 0; i < 2; ++i) {

@@ -47,14 +47,13 @@ was changed after a device test and has to be looked at again.
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
-- The quick settings are, below the icon strip: a row with a bulb, the cool light (a snowflake), the link (a chain), the
-  warm light (a flame), invert and the battery, then a slider for each light that is on (`QuickSettings`). The bulb turns both
-  lights on, linked, with one slider and a brightness of their own; when any light is on, it turns all off. What was
-  tapped has a solid ring and what is on through it a dotted one: with the bulb on, the lights have dotted rings and dots
-  join them; with a light on by itself, the bulb has the dotted ring. A tap on a light while they are linked first
-  brings back what each was before the link, on or off and how bright, and then turns that light on or off. The link
-  links them as the bulb does, or only brings that back. The light button or a double tap on Home turns both off and
-  brings back what was on. Invert has a solid ring while the screen is inverted. These buttons show no
+- The quick settings are, below the icon strip: a row with a bulb, the cool light (a snowflake), an "&", the warm light
+  (a flame), invert and the battery, then a slider for each light that is on (`QuickSettings`). The first four choose what
+  shines, one of them at a time: the bulb both lights linked, with one slider and a brightness of their own; the
+  snowflake or the flame that light alone; the "&" both, each with its own brightness. A tap on what is already chosen
+  turns the light off (`HalFrontlight::toggle()`). The bulb and each light have a ring while chosen, and with the "&" both
+  lights have it and dots join them. The light button or a double tap on Home turns the light off and brings back what
+  was on. Invert has a ring while the screen is inverted. These buttons show no
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
 - The battery lies on its side with the percentage inside, white over the filled part; a bolt is before it while it

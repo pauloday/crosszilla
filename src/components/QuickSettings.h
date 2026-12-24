@@ -10,7 +10,7 @@
 class GfxRenderer;
 class MappedInputManager;
 
-// Under the icon strip: a row with the bulb, the cool and the warm light with their link between them,
+// Under the icon strip: a row with the bulb, the cool and the warm light with the button for both between them,
 // invert and the battery, then a slider for each light that is on, or one for both when they
 // are linked, and a line with what uses the radio while it is on. Part of the main settings, of every menu over a book,
 // map or wiki article, and what a swipe down from the top edge shows over the other screens.
@@ -57,6 +57,8 @@ class QuickSettings {
   Theme::ControlCenterLayout shown() const;
   void setPercent(int tone, int percent);
   Result tapped(int x, int y);
+  // Changes what shines, or turns it off when that is on already.
+  Result setLight(HalFrontlight::Mode mode);
 
   GfxRenderer& renderer_;
   std::atomic<int> menuTop_{-1};

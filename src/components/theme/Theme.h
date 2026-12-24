@@ -242,7 +242,7 @@ class Theme {
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
-    Rect bulb, toggle[2], link, invert, battery;  // the link lies between the two lights
+    Rect bulb, toggle[2], both, invert, battery;  // the button for both lies between the two lights
     Rect minus[2], track[2], plus[2];
     Rect radio, radioOff;  // the line, and the X in it
   };

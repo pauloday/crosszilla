@@ -72,20 +72,26 @@ void HalFrontlight::setPercent(const Tone tone, const int percent) {
   apply();
 }
 
-void HalFrontlight::link(const bool linked) {
-  lit = true;
-  Tones tones = selected;
-  tones.linked = linked;
-  if (!linked && !tones.on[COOL] && !tones.on[WARM]) tones.on[COOL] = tones.on[WARM] = true;
-  setTones(tones);
+HalFrontlight::Mode HalFrontlight::mode() const {
+  if (!lit) return Mode::Off;
+  if (selected.linked) return Mode::Linked;
+  if (selected.on[COOL] && selected.on[WARM]) return Mode::Both;
+  return selected.on[COOL] ? Mode::Cool : Mode::Warm;
 }
 
-void HalFrontlight::toggleTone(const Tone tone) {
-  if (!lit) selected.on[COOL] = selected.on[WARM] = false;
-  selected.linked = false;
-  selected.on[tone] = !selected.on[tone];
-  lit = selected.on[COOL] || selected.on[WARM];
-  apply();
+void HalFrontlight::toggle(const Mode mode) {
+  if (mode == Mode::Off || mode == this->mode()) {
+    setOn(false);
+    return;
+  }
+  Tones tones = selected;
+  tones.linked = mode == Mode::Linked;
+  if (!tones.linked) {
+    tones.on[COOL] = mode != Mode::Warm;
+    tones.on[WARM] = mode != Mode::Cool;
+  }
+  lit = true;
+  setTones(tones);
 }
 
 void HalFrontlight::setOn(const bool on) {
