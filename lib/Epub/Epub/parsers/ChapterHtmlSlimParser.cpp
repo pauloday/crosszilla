@@ -911,7 +911,10 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
   if (effectiveSmallCaps) {
     fontStyle = static_cast<EpdFontFamily::Style>(fontStyle | EpdFontFamily::SMALL_CAPS);
   }
-  if (effectiveSup) {
+  const bool isNoteMark = effectiveSup && insideFootnoteLink;
+  if (isNoteMark) {
+    fontStyle = static_cast<EpdFontFamily::Style>(fontStyle | EpdFontFamily::NOTE_MARK);
+  } else if (effectiveSup) {
     fontStyle = static_cast<EpdFontFamily::Style>(fontStyle | EpdFontFamily::SUP);
   } else if (effectiveSub) {
     fontStyle = static_cast<EpdFontFamily::Style>(fontStyle | EpdFontFamily::SUB);
@@ -942,6 +945,10 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
     if (!entry.hasFontScale) continue;
     const float base = inlineScale > 0.0f ? inlineScale : currentTextBlock->getBlockStyle().fontScale;
     inlineScale = entry.fontScaleRem ? entry.fontScale : base * entry.fontScale;
+  }
+  // Books often shrink the number of a note themselves, on top of the scale that NOTE_MARK draws with.
+  if (isNoteMark && inlineScale > 0.0f) {
+    inlineScale = std::max(inlineScale, currentTextBlock->getBlockStyle().fontScale);
   }
   // The paragraph's first word picks the block's family; words in another family get a slot.
   BlockStyle& blockStyle = currentTextBlock->getBlockStyle();
