@@ -272,6 +272,7 @@ const char* layoutCode(const fui::KeyboardLayoutId id) {
 
 void KeyboardEntryActivity::onEnter() {
   Activity::onEnter();
+  renderer.setQuickSettles(false);  // the frame after the typing (flashPending) settles the pixels
   if (hasVoice()) voice::recorder::prepare();
   cursorPos = text.length();
   // URL layers are EN-arranged app tables; everything else opens on the UI
@@ -319,6 +320,7 @@ void KeyboardEntryActivity::onExit() {
   if (voiceBusy()) voice::dictation::cancel();
   // The caller holds the render lock (ActivityManager::exitActivity).
   renderer.setOrientation(entryOrientation);
+  renderer.setQuickSettles(true);
   Activity::onExit();
 }
 

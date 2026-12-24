@@ -72,6 +72,10 @@ colors were changed after a device test and have to be looked at again.
   `EpdiyDriver.cpp` now draws the press gray in it as well. The calibration table reaches that gray through black, which
   showed as a black flash, so the quick frame has its own way: one to three pushes from whatever is on the glass straight
   toward the gray. Their number (`kQuickGrayLightPushes`, `kQuickGrayDarkPushes`) is an estimate that only the device can confirm.
+  Every quick frame ends with a phase that drives nothing (`kQuickPhases`): a frame that ends on a push leaves the pixels
+  charged, and the whole screen turns grayer.
+  The keyboard leaves that phase out so that typing is not slower (`setQuickSettles()`). The normal frame that it draws
+  about a second after the last key ends with one, and so does the next screen's first frame.
 - The map ends above a bar with the zoom slider, in the style of the light sliders (`themeSlider()`). The map is drawn
   once, when the finger lifts; after a tap on the slider the knob moves first, in a quick
   frame of its own. After a drag the filled line of the slider stays until the new map is there.
