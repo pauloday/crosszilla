@@ -30,6 +30,8 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
   drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, true);
 }
 
+constexpr int SWITCH_WIDTH = 40;
+constexpr int SWITCH_GAP = 6;  // to its label
 constexpr int SLIDER_LINE = 3;
 constexpr int SLIDER_DOT_STEP = 7;  // from one dot of the line to the next
 constexpr int SLIDER_KNOB = 12;
@@ -40,13 +42,17 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
 }
 
+int switchWidth(const GfxRenderer& r, const char* label) {
+  return r.getTextWidth(FONT, label, BOLD) + D(r, SWITCH_GAP) + D(r, SWITCH_WIDTH);
+}
+
 // The label and the switch, centred in the cell.
 void switchCell(const GfxRenderer& r, const Rect& rc, const char* label, const bool on) {
   themeCell(r, rc);
-  const int width = D(r, 40);
+  const int width = D(r, SWITCH_WIDTH);
   const int height = D(r, 24);
-  const int gap = D(r, 8);
-  const std::string text = r.truncatedText(FONT, label, rc.width - width - 2 * gap, BOLD);
+  const int gap = D(r, SWITCH_GAP);
+  const std::string text = r.truncatedText(FONT, label, rc.width - width - gap, BOLD);
   const int textWidth = r.getTextWidth(FONT, text.c_str(), BOLD);
   const int x = rc.x + (rc.width - textWidth - gap - width) / 2;
   r.drawText(FONT, x, rc.y + (rc.height - r.getLineHeight(FONT)) / 2, text.c_str(), true, BOLD);
@@ -146,10 +152,15 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
-    Rect* const cells[3] = {&layout.battery, &layout.toggle[0], &layout.toggle[1]};
-    for (int i = 0; i < 3; ++i) {
-      const int x = width * i / 3;
-      *cells[i] = Rect(x, y, width * (i + 1) / 3 - x, h);
+    // Each part gets the width it needs, and the same share of what is left.
+    Rect* const cells[4] = {&layout.battery, &layout.toggle[0], &layout.toggle[1], &layout.link};
+    const int need[4] = {themeBatteryWidth(renderer), switchWidth(renderer, tr(STR_COOL)),
+                         switchWidth(renderer, tr(STR_WARM)), switchWidth(renderer, tr(STR_LINK))};
+    const int spare = width - (need[0] + need[1] + need[2] + need[3]);
+    for (int i = 0, x = 0; i < 4; ++i) {
+      const int right = i == 3 ? width : x + need[i] + spare / 4;
+      *cells[i] = Rect(x, y, right - x, h);
+      x = right;
     }
     y += h;
   }
@@ -189,6 +200,7 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     themeCell(renderer, layout.battery);
     themeBattery(renderer, layout.battery);
     for (int i = 0; i < 2; ++i) switchCell(renderer, layout.toggle[i], lights[i], state.on[i]);
+    switchCell(renderer, layout.link, tr(STR_LINK), state.linked);
   }
   for (int i = 0; i < 2; ++i) {
     if (!spec.slider[i]) continue;
@@ -197,7 +209,8 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     themeCell(renderer, layout.plus[i]);
     char value[8];
     snprintf(value, sizeof(value), "%d%%", state.percent[i]);
-    themeSlider(renderer, themeSliderTrack(renderer, layout.track[i]), FONT, lights[i], value, state.percent[i] * 10);
+    themeSlider(renderer, themeSliderTrack(renderer, layout.track[i]), FONT,
+                state.linked ? tr(STR_BRIGHTNESS) : lights[i], value, state.percent[i] * 10);
     icon(renderer, icon_cc_minus, layout.minus[i]);
     icon(renderer, icon_cc_plus, layout.plus[i]);
   }

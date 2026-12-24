@@ -31,6 +31,8 @@ constexpr int ROW = 24;         // 18
 constexpr int ROW_BAR_GAP = 8;  // 6, text row to progress bar
 constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
+constexpr int BATTERY_WIDTH = 14;  // design px, as the gap to the percentage
+constexpr int BATTERY_GAP = 4;
 constexpr int BOLT_GAP = 3;     // 2, bolt to the percentage
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
 // Under a text (themeTitleFoot) and in the foot of a menu.
@@ -146,9 +148,8 @@ int iconWidth(const MaskArt& art) {
   return scaled(box.right + 1) - scaled(box.left);
 }
 
-// How full the battery is, from `x` and centred on `centerY`: a small battery filled that far, or a bolt while it
-// charges, and the percentage. Returns the width; without `draw`
-// it only measures.
+// How full the battery is, from `x` and centred on `centerY`: an upright battery filled that far, or a bolt while it
+// charges, and the percentage. Returns the width; without `draw` it only measures.
 int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const bool draw) {
   const int percent = std::min<int>(powerManager.getBatteryPercentage(), 100);
   char text[8];
@@ -159,18 +160,19 @@ int batteryLabel(const GfxRenderer& r, const int x, const int centerY, const boo
     width = iconWidth(icon_bolt) + BOLT_GAP;
   } else {
     const auto D = [&r](const int px) { return designToLogical(r, px); };
-    const int w = D(20);
-    const int h = D(11);
-    const int cap = D(2);
+    const int w = D(BATTERY_WIDTH);
+    const int h = D(22);
+    const int cap = D(3);
     if (draw) {
       const int line = std::max(1, D(3) / 2);
-      const int y = centerY - h / 2;
+      const int y = centerY - (h + cap) / 2 + cap;
+      const int fill = (h - 4 * line) * percent / 100;
+      r.fillRect(x + (w - D(6)) / 2, y - cap, D(6), cap, true);
       r.fillRoundedRect(x, y, w, h, D(3), Color::Black);
       r.fillRoundedRect(x + line, y + line, w - 2 * line, h - 2 * line, D(2), Color::White);
-      r.fillRect(x + w, centerY - D(2), cap, D(4), true);
-      r.fillRect(x + 2 * line, y + 2 * line, (w - 4 * line) * percent / 100, h - 4 * line, true);
+      r.fillRect(x + 2 * line, y + h - 2 * line - fill, w - 4 * line, fill, true);
     }
-    width = w + cap + D(4);
+    width = w + D(BATTERY_GAP);
   }
   if (draw) drawText(r, x + width, textTop(r, centerY), text);
   return width + textWidth(r, text);
@@ -242,6 +244,10 @@ int Theme::statusBarReserve(const bool textLane, const int barPx) const {
   // area and the book is not laid out again. Thick takes 3 px of the gap above.
   const int bar = barPx > 0 ? barThickness((CrossPointSettings::PROGRESS_BAR_NORMAL + 1) * 2) : 0;
   return PAD + (textLane ? ROW : 0) + (textLane && barPx > 0 ? ROW_BAR_GAP : 0) + bar + PAD;
+}
+
+int themeBatteryWidth(const GfxRenderer& r) {
+  return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, BATTERY_GAP) + textWidth(r, "100%");
 }
 
 void themeBattery(const GfxRenderer& r, const Rect& rc) {

@@ -330,13 +330,11 @@ Rect readerToggleRect(const GfxRenderer& r, const Rect& row) {
 }
 
 void readerToggle(const GfxRenderer& r, const Rect& rc, const bool on) {
-  const int radius = rc.height / 2;
-  themePlate(r, rc, radius, true, true, on);
-  const int knob = rc.height - 2 * readerPx(r, 3);
-  const int inset = readerPx(r, 3);
-  // On: light knob at the right on the dark pill. Off: dark knob at the left on the light pill.
-  const int kx = on ? rc.x + rc.width - inset - knob : rc.x + inset;
-  r.fillRoundedRect(kx, rc.y + inset, knob, knob, knob / 2, on ? Color::White : Color::Black);
+  const int line = std::max(1, readerPx(r, 3));  // as the line of a slider
+  const int knob = readerPx(r, 18);
+  r.fillRoundedRect(rc.x, rc.y + (rc.height - line) / 2, rc.width, line, line / 2, Color::Black);
+  r.fillRoundedRect(on ? rc.x + rc.width - knob : rc.x, rc.y + (rc.height - knob) / 2, knob, knob, knob / 2,
+                    Color::Black);
 }
 
 void readerRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const MaskArt* trailing,

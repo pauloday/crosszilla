@@ -12,9 +12,10 @@
 class GfxRenderer;
 class MappedInputManager;
 
-// Under the icon strip: a row with the battery and the switches of the cool and the warm light, a slider for each light
-// that is on, and the quick tiles (Wi-Fi, invert, Bluetooth). Part of the main settings, and what a swipe down from the
-// top edge shows over the other screens. Every menu over a book, map or wiki article has it without the tiles.
+// Under the icon strip: a row with the battery and the switches of the cool light, the warm light and their link, a
+// slider for each light that is on, or one for both when they are linked, and the quick tiles (Wi-Fi, invert,
+// Bluetooth). Part of the main settings, and what a swipe down from the top edge shows over the other screens. Every
+// menu over a book, map or wiki article has it without the tiles.
 class QuickSettings {
  public:
   enum class Result : uint8_t {
@@ -67,7 +68,7 @@ class QuickSettings {
   GfxRenderer& renderer_;
   std::atomic<int> menuTop_{-1};
   std::atomic<bool> sliderShown_[TONES] = {};
-  int dragging_ = -1;                 // the Tone of a slider
+  int dragging_ = -1;                 // the Tone of a slider; COOL has the one of both
   inputfeedback::Token joining_ = 0;  // the press of the Wi-Fi tile while the network is being joined
   bool tonesChanged_ = false;  // auto warmth moves them too, which is not saved
   bool lightChanged_ = false;  // the light may be off while the saved choice is on

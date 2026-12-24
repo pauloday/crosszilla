@@ -63,7 +63,7 @@ int readerDetailRowHeight(const GfxRenderer& r, const char* detail, int rowWidth
 void readerDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const char* detail,
                      bool toggle, bool on, bool divider, bool child = false);
 
-// 40x24 toggle pill at the right edge of `rc`, vertically centred.
+// A switch, 40x24: a black circle on a thin black line, at the right end when on and at the left when off.
 void readerToggle(const GfxRenderer& r, const Rect& rc, bool on);
 // Rect of the toggle inside a row rect.
 Rect readerToggleRect(const GfxRenderer& r, const Rect& row);

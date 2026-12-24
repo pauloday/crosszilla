@@ -11,6 +11,7 @@ class HalFrontlight {
   struct Tones {
     uint8_t percent[TONES];  // 1-100, kept for a tone that is off
     bool on[TONES];
+    bool linked;  // both on, at the same brightness
     // The colour: 0 = cool only, 50 = both alike, 100 = warm only.
     uint8_t warmth() const;
     // The same brightness at another colour.
@@ -25,13 +26,16 @@ class HalFrontlight {
 
   void setTones(const Tones& tones);
   void setPercent(Tone tone, int percent);
-  // Turning one on turns the light on; turning the last one off turns it off.
+  // Turns both on, at the brightness of the brighter one that shines. Unlinked, both stay as they are.
+  void setLinked(bool linked);
+  // Turning one on turns the light on; turning the last one off turns it off. Turning one off ends a link.
   void setToneOn(Tone tone, bool on);
   // On brings back what was on before.
   void setOn(bool on);
 
   const Tones& tones() const { return selected; }
   bool isToneOn(Tone tone) const { return lit && selected.on[tone]; }
+  bool isLinked() const { return lit && selected.linked; }
   bool isOn() const { return lit; }
 
  private:
@@ -39,7 +43,7 @@ class HalFrontlight {
   void apply();
 
   FrontlightManager manager;
-  Tones selected{{30, 60}, {true, true}};
+  Tones selected{{30, 60}, {true, true}, false};
   bool lit = false;
 
   static HalFrontlight instance;

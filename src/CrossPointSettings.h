@@ -425,6 +425,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontlightWarm = 60;  // and of the warm one
   uint8_t frontlightCoolOn = 1;  // which of them shine when the light is on
   uint8_t frontlightWarmOn = 1;
+  uint8_t frontlightLinked = 0;  // both at the same brightness
   uint8_t frontlightOn = 0;
   // Auto warmth (Settings > Display > Auto warmth, src/util/AutoWarmth.h): the warmth follows the
   // clock. Hours are 0-23 local time; levels 0 = cool .. 100 = warm.

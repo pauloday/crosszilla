@@ -243,18 +243,19 @@ class Theme {
   struct ControlCenterSpec {
     int top = -1;             // where it starts, -1 = under the icon strip
     bool switches = false;    // row with the battery and the switches of the lights
-    bool slider[2] = {};      // of the cool and the warm light
+    bool slider[2] = {};      // of the cool and the warm light; linked, the first is for both
     int tileCount = 0;        // 0 = no quick tiles
   };
   struct ControlCenterLayout {
     int bottom = 0;  // first y below the panel
-    Rect battery, toggle[2];
+    Rect battery, toggle[2], link;
     Rect minus[2], track[2], plus[2];
     Rect tile[CC_TILES];
   };
   struct ControlCenterState {
     int percent[2] = {0, 0};
     bool on[2] = {false, false};
+    bool linked = false;
     bool tileOn[CC_TILES] = {};
   };
   void layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
@@ -540,6 +541,7 @@ StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage =
 void setStatusSlots(const Rect& beside, const Rect& over);
 // The battery icon and percentage, centred in `rc`.
 void themeBattery(const GfxRenderer& r, const Rect& rc);
+int themeBatteryWidth(const GfxRenderer& r);  // of a full one
 int footLineHeight();  // one line of text at the foot of the screen
 // `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
 int menuFootHeight(const GfxRenderer& r, const std::string& title);

@@ -226,6 +226,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                           StrId::STR_FRONTLIGHT));
   emit(SettingInfo::Toggle(StrId::STR_COOL, &CrossPointSettings::frontlightCoolOn, "frontlightCoolOn"));
   emit(SettingInfo::Toggle(StrId::STR_WARM, &CrossPointSettings::frontlightWarmOn, "frontlightWarmOn"));
+  emit(SettingInfo::Toggle(StrId::STR_LINK, &CrossPointSettings::frontlightLinked, "frontlightLinked"));
   // Auto warmth: persisted and web-exposed; its device rows live on the Display > Auto warmth screen.
   emit(SettingInfo::Toggle(StrId::STR_AUTO_WARMTH_ENABLE, &CrossPointSettings::autoWarmthEnabled, "autoWarmthEnabled"));
   emit(SettingInfo::Value(StrId::STR_AUTO_WARMTH_DAY_LEVEL, &CrossPointSettings::autoWarmthDayLevel, {0, 100, 10},
