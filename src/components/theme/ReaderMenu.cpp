@@ -321,8 +321,8 @@ Rect readerToggleRect(const GfxRenderer& r, const Rect& row) {
 }
 
 void readerToggle(const GfxRenderer& r, const Rect& rc, const bool on) {
-  const int thick = std::max(1, readerPx(r, 3));  // as the line of a slider
-  const int knob = readerPx(r, 18);
+  const int thick = std::max(1, readerPx(r, DOT_SMALL));
+  const int knob = readerPx(r, DOT_LARGE);
   const Rect line(rc.x, rc.y + (rc.height - thick) / 2, rc.width, thick);
   if (on) {
     r.fillRoundedRect(line.x, line.y, line.width, line.height, line.height / 2, Color::Black);

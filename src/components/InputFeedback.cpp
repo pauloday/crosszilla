@@ -6,11 +6,13 @@
 #include <Logging.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
 #include "activities/RenderLock.h"
+#include "components/theme/Theme.h"
 
 namespace inputfeedback {
 namespace {
@@ -27,7 +29,6 @@ unsigned long goneAt = 0;
 constexpr unsigned long WIPE_AFTER_MS = 200;
 
 // Design px. A black control has round corners, so the angles sit further in.
-constexpr int LINE = 3;
 constexpr int ARM = 12;
 constexpr int INSET = 4;
 constexpr int DARK_INSET = 8;
@@ -103,23 +104,23 @@ bool isDark(const GfxRenderer& renderer, const Rect& rect) {
 }
 
 // Under the render lock. Saves what the control looks like, then draws a dot inside each of its corners, and right angles
-// through the dots once it is `acting`: black, or white on a black control.
+// around the dots once it is `acting`: black, or white on a black control.
 void mark(const GfxRenderer& renderer, const Rect& rect, const bool acting) {
   const auto clip = renderer.getClipRect();
   renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
   savePage(renderer, rect);
   const bool dark = isDark(renderer, rect);
   const int inset = designToLogical(renderer, dark ? DARK_INSET : INSET);
-  const int line = designToLogical(renderer, LINE);
+  const int line = designToLogical(renderer, DOT_SMALL);
   const int left = rect.x + inset;
   const int top = rect.y + inset;
   const int right = rect.x + rect.width - inset;
   const int bottom = rect.y + rect.height - inset;
   const int arm = std::min({designToLogical(renderer, ARM), (right - left) / 3, (bottom - top) / 3});
   if (arm > 0) {
-    // Around the middle of the line, so that both have the same corner.
-    const int dot = std::min(line + 2 * designToLogical(renderer, 2), arm);
-    const int out = (dot - line) / 2;
+    // The corner of the angle lies on the edge of the dot.
+    const int dot = std::min(designToLogical(renderer, DOT_MEDIUM), arm);
+    const int out = static_cast<int>(lroundf(dot * 0.146f));  // (1 - 1 / sqrt(2)) / 2
     for (const int y : {top - out, bottom + out - dot}) {
       for (const int x : {left - out, right + out - dot}) {
         renderer.fillRoundedRect(x, y, dot, dot, dot / 2, dark ? Color::White : Color::Black);

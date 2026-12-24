@@ -337,9 +337,9 @@ void chapterLine(const GfxRenderer& r, const int left, const int right, const in
   constexpr int SHOWN = 5;
   constexpr int MORE_DOTS = 3;
   const auto D = [&r](const int px) { return designToLogical(r, px); };
-  const int small = D(3);  // the dots and the thickness are those of a slider's line
+  const int small = D(DOT_SMALL);
   const int step = D(7);
-  int big = D(8);
+  int big = D(DOT_MEDIUM);
   big += (big - small) & 1;  // so that both have the same middle
   const int least = D(22);   // of a chapter, so that a short one still has small dots
   const auto dot = [&](const int x, const int size) {
@@ -467,11 +467,11 @@ int stripPlaces() {
   return places;
 }
 
-// Marks the place that is open: a triangle from the top edge of the screen that points down at its icon. A line under
-// the icon looked like one more switch above those of the quick settings.
-void placePointer(const GfxRenderer& r, const int middle) {
-  const int size = designToLogical(r, 10);
-  for (int y = 0; y < size; ++y) r.fillRect(middle - (size - y), y, 2 * (size - y), 1, true);
+// Marks the place that is open: a dot above its icon, like the handle of a slider. A line under the icon looked like one
+// more switch above those of the quick settings.
+void placeDot(const GfxRenderer& r, const int middle) {
+  const int size = designToLogical(r, DOT_LARGE);
+  r.fillRoundedRect(middle - size / 2, designToLogical(r, 2), size, size, size / 2, Color::Black);
 }
 }  // namespace
 
@@ -501,7 +501,7 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
     themeCell(r, cell);
     drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - icon / 2, centerY - icon / 2, icon,
                 true);
-    if (place == here) placePointer(r, middle);
+    if (place == here) placeDot(r, middle);
     row.place[i] = cell;
     inputfeedback::target(r, cell);
   }

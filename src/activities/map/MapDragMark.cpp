@@ -11,12 +11,13 @@
 #include "activities/ActivityManager.h"
 #include "components/MaskIcon.h"
 #include "components/theme/Shade.h"
+#include "components/theme/Theme.h"
 
 namespace {
 // Design px (see designToLogical).
 constexpr int CIRCLE_RADIUS = 22;  // a finger covers about this much
-constexpr int DOT = 5;
-constexpr int DOT_STEP = 10;  // from the middle of a dot to the next
+constexpr int DOT = DOT_SMALL;
+constexpr int DOT_STEP = 7;  // from the middle of a dot to the next
 constexpr int EDGE = 2;       // white around each dot, against dark parts of the map
 constexpr int ARROW_LENGTH = 18;
 constexpr int ARROW_HALF_WIDTH = 6;
@@ -148,11 +149,14 @@ class Pen {
   }
 
   void dot(const float x, const float y, const bool ink, const float growth = 1.0f) const {
-    const float r = (DOT / 2.0f * growth + (ink ? 0 : EDGE)) * design_;
-    const int reach = static_cast<int>(r);
-    for (int dy = -reach; dy <= reach; ++dy) {
-      const int half = static_cast<int>(std::sqrt(r * r - dy * dy));
-      row(round(x) - half, round(y) + dy, 2 * half + 1, ink);
+    const int size = round((DOT * growth + (ink ? 0 : 2 * EDGE)) * design_);
+    const float r = size / 2.0f;
+    const int left = round(x - r);
+    const int top = round(y - r);
+    for (int i = 0; i < size; ++i) {
+      const float dy = i + 0.5f - r;
+      const int indent = round(r - std::sqrt(r * r - dy * dy));
+      row(left + indent, top + i, size - 2 * indent, ink);
     }
   }
 

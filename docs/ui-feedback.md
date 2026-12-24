@@ -15,7 +15,7 @@ was changed after a device test and has to be looked at again.
 ### Interaction feedback
 
 - While the finger is on a control, it has a dot in each corner, just inside its touch area. When the finger lifts and the
-  action starts, a right angle is added to each dot, 3 design px thick, and both stay until the action is finished: that
+  action starts, a right angle is added around each dot, 3 design px thick, its corner on the edge of the dot, and both stay until the action is finished: that
   means "the input was received and is being worked on". They are black, or white on a black control, and each of the two
   takes one quick frame. `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it. There is no gray in it:
   large gray areas come out uneven on the panel.
@@ -47,9 +47,12 @@ was changed after a device test and has to be looked at again.
   (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
   screens, and the bars of tabs at the bottom of the wiki and in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
-  strip a triangle from the top edge of the screen points down at the open place instead (`placePointer()`). The sliders
+  strip a dot above its icon marks the open place instead (`placeDot()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
+- Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
+  corners of a pressed control or the ends of a chapter, and large (12) for a handle and the open place. Use one of these
+  for a new dot. Only the 1 px dots of the lines between rows and the places on the map are not among them.
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
 - The quick settings are, below the icon strip: a row with a bulb, the cool light (a snowflake), an "&", the warm light
