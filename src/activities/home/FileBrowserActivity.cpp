@@ -984,7 +984,7 @@ void FileBrowserActivity::drawFooter() {
     const MaskArt* icon;
     const char* label;
   } items[TILES] = {
-      {&icon_k_usb, tr(STR_USB_DRIVE)}, {&icon_k_wifi, tr(STR_WIFI)}, {&icon_k_podcast, tr(STR_AUDIO_GET)}};
+      {&icon_k_usb, tr(STR_USB_DRIVE)}, {&icon_k_wifi, tr(STR_WIFI)}, {&icon_k_download, tr(STR_AUDIO_GET)}};
   for (int i = 0; i < TILES; ++i) {
     const int x = width * i / TILES;
     tiles[i] = Rect{x, top + line, width * (i + 1) / TILES - x, designToLogical(renderer, CELL_HEIGHT)};

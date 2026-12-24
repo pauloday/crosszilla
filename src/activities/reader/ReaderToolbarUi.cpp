@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "MappedInputManager.h"
+#include "components/DragLine.h"
 #include "components/MaskIcon.h"
 #include "components/StripTapTarget.h"
 #include "components/UITheme.h"
@@ -84,6 +85,7 @@ ReaderToolbarUi::Routed ReaderToolbarUi::route(const MappedInputManager& input) 
   out.id = pendingId_;
   out.permille = pendingPermille_;
   out.released = touch.snap.touchReleased;
+  if (out.permille >= 0 && touch.snap.touchHeld) dragline::begin(gfx_, touch.snap.touchX, touch.snap.touchY);
   pendingId_ = 0;
   pendingPermille_ = -1;
   return out;

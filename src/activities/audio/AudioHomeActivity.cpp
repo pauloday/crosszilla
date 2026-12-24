@@ -221,6 +221,18 @@ void AudioHomeActivity::loop() {
   using B = MappedInputManager::Button;
   watchRecorder();
   if (popup_.handleInput(mappedInput, [this] { requestUpdate(); })) return;
+  Rect track;
+  {
+    RenderLock lock(*this);
+    track = hits_.controls.volumeTrack();
+  }
+  if (volumeDrag_.update(renderer, mappedInput, track)) {
+    if (!volumeDrag_.held()) {
+      version_ = audio::Player::get().version();
+      requestUpdate();
+    }
+    return;
+  }
   if (keys_.update(mappedInput)) requestUpdate();
   if (mappedInput.wasReleased(B::Back)) {
     activityManager.goBackFromAudio();
@@ -309,7 +321,11 @@ void AudioHomeActivity::render(RenderLock&&) {
   const int width = renderer.getScreenWidth();
   audio::NowPlaying np;
   audio::Player::get().snapshot(np);
-  if (!audio::Player::get().active()) np = audio::NowPlaying{.volume = np.volume};
+  if (!audio::Player::get().active()) {
+    const auto volume = np.volume;
+    np = audio::NowPlaying{};
+    np.volume = volume;
+  }
 
   renderer.clearScreen();
   GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, GUI.libraryHeaderHeight(renderer)},

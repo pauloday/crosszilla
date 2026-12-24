@@ -35,6 +35,7 @@ class AudioPlayerActivity final : public Activity {
   OptionPopup popup_;
   audioart::Maker covers_;
   VolumeKeys keys_;
+  VolumeDrag volumeDrag_;
   uint32_t version_ = 0;
   uint32_t drawnAt_ = 0;
   uint32_t drawAgainMs_ = 60000;

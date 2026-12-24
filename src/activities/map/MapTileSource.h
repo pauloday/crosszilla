@@ -133,7 +133,7 @@ class MapTileSource : public IMapSource {
   uint32_t contentIdAt(uint32_t index) const { return index < kMaxTrackedTiles ? contentIds_[index] : 0; }
 
   // Tile indices contentIdAt() can answer for. Matches unavailableMask()'s own
-  // 32-bit cap; the range is never wider (MapViewport::kMaxTiles is 16).
+  // 32-bit cap; the range is never wider (MapViewport::kMaxTiles is 32).
   static constexpr uint32_t kMaxTrackedTiles = 32;
 
   // Records handed out since begin(), summed across passes. The renderer walks
@@ -306,8 +306,8 @@ class MapTileSource : public IMapSource {
   bool screenBoxValid_ = false;
 
   // One bit per (tile index, layer id) pair that has passed its crc32 in this
-  // frame. 16 tiles at most (MapViewport::kMaxTiles) and a layer id can be
-  // 1..15 (MapTileReader::kMaxLayers), so 16 x 16 = 256 bits -- four words, held
+  // frame. 32 tiles at most (MapViewport::kMaxTiles) and a layer id can be
+  // 1..15 (MapTileReader::kMaxLayers), so 32 x 16 = 512 bits -- eight words, held
   // by MapLayerBits, which says why it is not one. Cleared in begin(), exactly
   // like unavailableMask_.
   //

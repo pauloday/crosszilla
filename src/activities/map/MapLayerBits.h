@@ -18,21 +18,15 @@
 // failures land exactly on the tiles a coarse rung adds, and neither is visible
 // -- the frame still draws, just slower and re-reading known-bad bytes.
 //
-// So: an explicit 128-bit set, sized by static_assert against the tile cap, and
+// So: an explicit 512-bit set, sized by static_assert against the tile cap, and
 // no guard at the call sites beyond what this offers.
 struct MapLayerBits {
   // Layer ids run 1..15 (MapTileReader::kMaxLayers), so 16 slots per tile
   // including the unused 0. Same layout crcBitFor() has always produced.
-  //
-  // 16 tiles x 16 slots is 256, which is kBitCount exactly -- and unlike the
-  // 8-slot version this is not a coincidence to be nervous about: the slot count
-  // was raised to 15 layers precisely so a future layer id needs no format
-  // change, and this table is what pays for that. 32 bytes per instance against
-  // 16, which is the whole cost of the guarantee.
   static constexpr uint32_t kSlotsPerTile = 16;
-  static constexpr uint32_t kBitCount = 256;
+  static constexpr uint32_t kBitCount = 512;
 
-  uint64_t w[4] = {0, 0, 0, 0};
+  uint64_t w[kBitCount / 64] = {};
 
   bool test(uint32_t bit) const {
     if (bit >= kBitCount) return false;
@@ -44,13 +38,15 @@ struct MapLayerBits {
     w[bit >> 6] |= 1ull << (bit & 63);
   }
 
-  bool any() const { return w[0] != 0 || w[1] != 0 || w[2] != 0 || w[3] != 0; }
+  bool any() const {
+    for (const uint64_t word : w) {
+      if (word != 0) return true;
+    }
+    return false;
+  }
 
   void clear() {
-    w[0] = 0;
-    w[1] = 0;
-    w[2] = 0;
-    w[3] = 0;
+    for (uint64_t& word : w) word = 0;
   }
 };
 

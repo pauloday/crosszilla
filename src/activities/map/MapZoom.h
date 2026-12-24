@@ -6,7 +6,7 @@
 
 #include "MapViewport.h"
 
-// The map screen's zoom levels, closest first. ExplorInk's ladder starts at 1 m per pixel; the levels
+// The map screen's zoom levels, closest first. ExplorInk's ladder goes from 1 to 45 m per pixel; the levels
 // marked * are added here and borrow the look and the tiles of the ladder's nearest rung.
 namespace MapZoom {
 
@@ -29,6 +29,7 @@ inline constexpr Level LEVELS[] = {
     {20.0, 4, 1.0f},
     {32.0, 5, 1.0f},
     {45.0, 6, 1.0f},
+    {67.5, 6, 1.0f},  // *
 };
 inline constexpr int COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
 inline constexpr int START = 4;

@@ -2,11 +2,11 @@
 
 ## Moving around
 
-The firmware reopens the book, map, article, or audio screen that was last active. A tap opens the current screen's menu; the icon strip at its top leads to tools, files, recording, maps, wiki, audio, and the library.
+The firmware reopens the book, map, article, or audio screen that was last active. A tap opens the current screen's menu; the icon strip at its top leads to tools, files, maps, wiki, audio, and the library.
 
-Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag shows a circle where it started and a line that follows the finger. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
+Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag draws a dotted circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
 
-The lower-right button performs the screen's primary action, such as adding a book, starting a recording, or searching. Physical buttons can be reassigned under Tools > Controls.
+In the library and the wiki, the lower-right button adds a book or searches. Physical buttons can be reassigned under Tools > Controls.
 
 ## Books
 
@@ -16,15 +16,19 @@ A book with an [X-Ray file](data.md#x-ray-files) has X-Ray under Navigation in t
 
 Copy EPUB or TXT files to visible folders on the SD card, or add them over Wi-Fi, OPDS, or Calibre. Copy TTF or OTF fonts to `/fonts`; variable fonts are supported.
 
+## Files
+
+The files screen lists what is on the SD card. The tiles under the list add to it: USB drive shows the card on a computer, Wi-Fi opens file transfer in a browser, and Get audio finds podcasts and audiobooks and updates podcasts.
+
 ## Audio and recordings
 
-The audio screen provides music, audiobooks, and podcasts. Choose the speaker, USB audio, or Bluetooth in audio settings. Playback position and library state are kept on the card.
+The audio screen has the recorder, music, audiobooks, podcasts, recordings, and the playback controls with the volume. Play goes on with what was heard last. Tap the title at the bottom to open the player with shuffle, repeat, speed, sleep timer, queue, and output. Playback position and library state are kept on the card.
 
-The microphone icon opens voice notes. Use + to record and the same control to stop. Dictation is available from supported keyboards when the required `/speech` data is installed; it currently recognizes English and does not add punctuation.
+Tap Record to record a voice note and Stop to end it. Leaving the screen also ends the recording. Dictation is available from supported keyboards when the required `/speech` data is installed; it currently recognizes English and does not add punctuation.
 
 ## Maps
 
-Drag to pan: when the finger lifts, an arrow shows how far the map will move until the moved map is drawn. Letting go inside the circle cancels the drag. Use +, −, page keys, or pinch to zoom. The map opens at its last position; it does not provide GPS location. Hold a place to add a marker, or use Add in the map menu. Tap places and markers for their details. The areas menu jumps between installed regions.
+Drag to pan: when the finger lifts, an arrow shows how far the map will move until the moved map is drawn. Letting go inside the circle cancels the drag. Zoom with the slider below the map, its + and −, the page keys, or a pinch (one level each). The map opens at its last position; it does not provide GPS location. Hold a place to add a marker, or use Add in the map menu. Tap places and markers for their details. The areas menu jumps between installed regions.
 
 A crosshatched tile is missing from the card. Map data must include the OpenStreetMap attribution shown in the areas menu.
 

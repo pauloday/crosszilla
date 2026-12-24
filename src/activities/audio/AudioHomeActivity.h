@@ -36,6 +36,7 @@ class AudioHomeActivity final : public Activity {
 
   OptionPopup popup_;
   VolumeKeys keys_;
+  VolumeDrag volumeDrag_;
   // What was heard last, while nothing is loaded.
   audio::recent::Item last_;
   voice::recorder::State recording_ = voice::recorder::State::Idle;

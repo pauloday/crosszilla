@@ -11,6 +11,7 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "UiFontIds.h"
+#include "components/DragLine.h"
 #include "components/InputFeedback.h"
 #include "components/icons/uiIcons.h"
 #include "components/theme/ReaderMenu.h"
@@ -92,14 +93,16 @@ void AudioControls::draw(const GfxRenderer& r, const audio::NowPlaying& np, cons
   inputfeedback::target(r, plus_);
 }
 
-// With nothing loaded, play goes on with what was heard last.
+// With nothing loaded, play goes on with what was heard last, at the volume that the slider shows.
 void AudioControls::togglePlay() {
   auto& player = audio::Player::get();
   if (!player.playing()) voice::recorder::stop();
   if (player.active()) {
     player.togglePause();
   } else {
-    audiomodel::resumeLast();
+    audio::NowPlaying np;
+    player.snapshot(np);
+    if (audiomodel::resumeLast()) player.setVolume(np.volume);
   }
 }
 
@@ -139,8 +142,6 @@ bool AudioControls::tap(const int x, const int y) const {
     player.volumeStep(-VOLUME_STEP);
   } else if (contains(plus_, x, y)) {
     player.volumeStep(VOLUME_STEP);
-  } else if (contains(track_, x, y)) {
-    player.setVolume((x - track_.x) * 100 / std::max(1, track_.width));
   } else {
     return false;
   }
@@ -160,5 +161,24 @@ bool VolumeKeys::update(const MappedInputManager& input) {
   }
   if (!changedAt_ || now - changedAt_ < VOLUME_SETTLE_MS) return false;
   changedAt_ = 0;
+  return true;
+}
+
+bool VolumeDrag::update(const GfxRenderer& r, const MappedInputManager& input, const Rect& track) {
+  int x = 0;
+  int y = 0;
+  if (held_ && !input.isScreenTouchHeld(x, y)) {
+    held_ = false;
+    return true;
+  }
+  if (!held_) {
+    if (!input.wasScreenTouchPressed(x, y) || !audioui::contains(track, x, y)) return false;
+    held_ = true;
+    haptic_feedback::touchAction();
+    dragline::begin(r, x, y);
+  }
+  auto& player = audio::Player::get();
+  const int volume = std::clamp((x - track.x) * 100 / std::max(1, track.width), 0, 100);
+  if (volume != player.volume()) player.setVolume(volume);
   return true;
 }

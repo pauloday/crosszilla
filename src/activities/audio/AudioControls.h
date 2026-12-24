@@ -18,6 +18,7 @@ class AudioControls {
   void draw(const GfxRenderer& r, const audio::NowPlaying& np, int top, bool ready);
   // Loop task, on a copy taken under the render lock. True when a control was there.
   bool tap(int x, int y) const;
+  const Rect& volumeTrack() const { return track_; }
 
   static void togglePlay();
 
@@ -40,4 +41,15 @@ class VolumeKeys {
  private:
   KeyRepeat repeats_[2];
   uint32_t changedAt_ = 0;
+};
+
+// The volume follows a finger on the slider, which is drawn once, when the finger lifts.
+class VolumeDrag {
+ public:
+  // True: this pass is the drag's. Draw the volume once held() is false.
+  bool update(const GfxRenderer& r, const MappedInputManager& input, const Rect& track);
+  bool held() const { return held_; }
+
+ private:
+  bool held_ = false;
 };

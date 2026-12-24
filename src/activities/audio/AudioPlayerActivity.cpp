@@ -179,6 +179,19 @@ void AudioPlayerActivity::loop() {
   }
   if (popup_.handleInput(mappedInput, [this] { requestUpdate(); })) return;
 
+  Rect track;
+  {
+    RenderLock lock(*this);
+    track = hits_.controls.volumeTrack();
+  }
+  if (volumeDrag_.update(renderer, mappedInput, track)) {
+    if (!volumeDrag_.held()) {
+      version_ = audio::Player::get().version();
+      requestUpdate();
+    }
+    return;
+  }
+
   using B = MappedInputManager::Button;
   if (keys_.update(mappedInput)) requestUpdate();
   if (mappedInput.wasReleased(B::Back)) {
