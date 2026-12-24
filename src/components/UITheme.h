@@ -40,8 +40,6 @@ class UITheme {
   // board's UI scale. getCoverThumbPath() names the file by that size too.
   static int coverThumbPixels(int coverHeight);
   static std::string getCoverThumbPath(std::string coverBmpPath, int coverHeight);
-  static int getStatusBarHeight();
-  static int getProgressBarHeight();
 
  private:
   static const Theme theme;

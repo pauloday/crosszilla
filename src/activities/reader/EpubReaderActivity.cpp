@@ -321,7 +321,7 @@ bool EpubReaderActivity::loadBook() {
   }
   epub = std::move(loadedEpub);
   spineEndsLoaded = false;
-  chapterMarksLoaded = false;
+  chaptersLoaded = false;
   vocabularyMetadata.reset();
   xrayFile.reset();
   xrayPath = xray::XRayFile::find(epub->getPath());
@@ -1758,9 +1758,6 @@ void EpubReaderActivity::toggleAutoPageTurn(const uint8_t selectedPageTurnOption
   lastPageTurnTime = millis();
   pageTurnDuration = (1UL * 60 * 1000) / PAGE_TURN_RATES[selectedPageTurnOption];
   automaticPageTurnActive = true;
-
-  // Room for the note about it, which Crossguide shows in the menu only.
-  const uint8_t statusBarHeight = UITheme::getStatusBarHeight();
 }
 
 bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
@@ -2725,12 +2722,9 @@ void EpubReaderActivity::renderStatusBar() const {
 }
 
 int EpubReaderActivity::menuStatusBar(const bool draw) const {
-  const int currentPage = section ? section->currentPage + 1 : 1;
-  const float pageCount = section ? section->estimatedTotalPages() : 1;
-  const float sectionChapterProg = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) : 0;
   const float bookProgress = !epub     ? 0
                              : section ? static_cast<float>(pageEndPercent())
-                                       : epub->calculateProgress(currentSpineIndex, sectionChapterProg) * 100;
+                                       : epub->calculateProgress(currentSpineIndex, 1.0f) * 100;
 
   std::string title;
   const auto sb = SETTINGS.statusBarSpec();
@@ -2749,22 +2743,12 @@ int EpubReaderActivity::menuStatusBar(const bool draw) const {
     title = epub ? epub->getTitle() : "";
   }
 
-  Theme::StatusBarExtras extras;
-  if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
-    if (SETTINGS.statusBarChapterMarks != 0) {
-      if (!chapterMarksLoaded) loadChapterMarks();
-      extras.chapterMarks = &chapterMarks;
-    }
-  }
-  if (sb.bookPageNumbers) {
-    const auto [bookPage, bookPages] = estimatedBookPage(currentPage, static_cast<int>(pageCount));
-    extras.bookPage = bookPage;
-    extras.bookPageCount = bookPages;
-  }
+  if (!chaptersLoaded) loadChapters();
+  const auto next = std::upper_bound(chapterStarts.begin(), chapterStarts.end(), currentSpineIndex);
+  chapters.current = std::max(0, static_cast<int>(next - chapterStarts.begin()) - 1);
   // What is above the text keeps a little clearance.
   constexpr int CLEARANCE = 4;
-  return CLEARANCE + GUI.menuStatusBar(renderer, bookProgress, currentPage, pageCount, title,
-                                       section ? section->isBuilding() : false, extras, draw);
+  return CLEARANCE + GUI.menuStatusBar(renderer, bookProgress, title, chapters, draw);
 }
 
 bool EpubReaderActivity::loadSpineEnds() const {
@@ -2783,48 +2767,50 @@ bool EpubReaderActivity::loadSpineEnds() const {
   return true;
 }
 
-void EpubReaderActivity::loadChapterMarks() const {
-  chapterMarks.clear();
+void EpubReaderActivity::loadChapters() const {
+  chapterStarts.clear();
+  chapters.sizes.clear();
   if (!loadSpineEnds()) return;
-  chapterMarksLoaded = true;
+  chaptersLoaded = true;
   const int spines = static_cast<int>(spineEnds.size());
-  const uint32_t bookSize = spineEnds.back();
   // Each contents entry is a read from book.bin, under the render lock.
   constexpr int kMaxTocEntries = 1000;
   const int tocCount = epub->getTocItemsCount();
-  if (bookSize == 0 || tocCount <= 0 || tocCount > kMaxTocEntries) return;
 
   // Chapters start at their spine item (a chapter that starts mid-file has no
   // position before that file is laid out). Books split into parts would show
   // only the parts at the top level, so the deepest contents level that still
-  // gives at most kMaxMarks segments is used.
-  constexpr size_t kMaxMarks = 40;
-  std::vector<std::pair<uint8_t, uint16_t>> entries;  // level, mark
-  entries.reserve(tocCount);
-  for (int i = 0; i < tocCount; ++i) {
-    const auto entry = epub->getTocItem(i);
-    if (entry.spineIndex <= 0 || entry.spineIndex >= spines) continue;
-    const auto mark = static_cast<uint16_t>(static_cast<uint64_t>(spineEnds[entry.spineIndex - 1]) * 1000 / bookSize);
-    if (mark > 0 && mark < 1000) entries.emplace_back(entry.level, mark);
+  // gives at most kMaxChapters is used.
+  constexpr size_t kMaxChapters = 100;
+  std::vector<std::pair<uint8_t, int>> entries;  // level, spine item
+  if (tocCount > 0 && tocCount <= kMaxTocEntries) {
+    entries.reserve(tocCount);
+    for (int i = 0; i < tocCount; ++i) {
+      const auto entry = epub->getTocItem(i);
+      if (entry.spineIndex >= 0 && entry.spineIndex < spines) entries.emplace_back(entry.level, entry.spineIndex);
+    }
   }
   std::vector<uint8_t> levels;
   for (const auto& entry : entries) levels.push_back(entry.first);
   std::sort(levels.begin(), levels.end());
   levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
-  std::vector<uint16_t> marks;
   for (const uint8_t maxLevel : levels) {
-    marks.clear();
-    for (const auto& [level, mark] : entries) {
-      if (level <= maxLevel) marks.push_back(mark);
+    std::vector<int> starts;
+    for (const auto& [level, spine] : entries) {
+      if (level <= maxLevel) starts.push_back(spine);
     }
-    std::sort(marks.begin(), marks.end());
-    marks.erase(std::unique(marks.begin(), marks.end()), marks.end());
-    if (marks.size() > kMaxMarks) {
-      // Still show a long top level, down to segments of about 7 px.
-      if (chapterMarks.empty() && marks.size() <= 100) chapterMarks = marks;
-      break;
-    }
-    chapterMarks = marks;
+    std::sort(starts.begin(), starts.end());
+    starts.erase(std::unique(starts.begin(), starts.end()), starts.end());
+    if (!chapterStarts.empty() && starts.size() > kMaxChapters) break;
+    chapterStarts = std::move(starts);
+  }
+  // What is before the first entry, such as a cover, belongs to the first chapter.
+  if (chapterStarts.empty()) chapterStarts.push_back(0);
+  chapterStarts.front() = 0;
+  for (size_t i = 0; i < chapterStarts.size(); ++i) {
+    const int last = (i + 1 < chapterStarts.size() ? chapterStarts[i + 1] : spines) - 1;
+    const uint32_t before = chapterStarts[i] > 0 ? spineEnds[chapterStarts[i] - 1] : 0;
+    chapters.sizes.push_back(spineEnds[last] - before);
   }
 }
 
@@ -2949,10 +2935,6 @@ enum MenuId : int {
   ID_PAGE_TURNING,
   ID_STATUS_BAR,
   ID_STATUS_BOOK_PERCENT,
-  ID_STATUS_CHAPTER_MARKS,
-  ID_STATUS_THICKNESS,  // + 0..2: the thickness segments of the Progress bar screen
-  ID_STATUS_THICKNESS_1,
-  ID_STATUS_THICKNESS_2,
   ID_PAGE_TURN_OPTION,
   ID_STATUS_BAR_OPTION = ID_PAGE_TURN_OPTION + 16,
   ID_AUTO_OPTION = ID_STATUS_BAR_OPTION + 16,
@@ -3019,30 +3001,16 @@ constexpr OptionSheet kPageTurnOptions[] = {
 static_assert(std::size(kPageTurnOptions) < ID_STATUS_BAR_OPTION - ID_PAGE_TURN_OPTION,
               "page turn option ids run over");
 
-constexpr StrId kPageNumberIds[] = {StrId::STR_HIDE, StrId::STR_CHAPTERS, StrId::STR_BOOK};
-// Display order of the radio rows; the saved values follow in the matching *Values tables.
-constexpr StrId kStatusProgressIds[] = {StrId::STR_CHAPTER, StrId::STR_BOOK};
-constexpr uint8_t kStatusProgressValues[] = {CrossPointSettings::CHAPTER_PROGRESS, CrossPointSettings::BOOK_PROGRESS};
-constexpr StrId kThicknessIds[] = {StrId::STR_PROGRESS_BAR_THIN, StrId::STR_PROGRESS_BAR_MEDIUM,
-                                   StrId::STR_PROGRESS_BAR_THICK};
 constexpr StrId kStatusTitleIds[] = {StrId::STR_BOOK, StrId::STR_CHAPTERS, StrId::STR_HIDE};
 constexpr StrId kClockIds[] = {StrId::STR_DIR_LEFT, StrId::STR_DIR_RIGHT, StrId::STR_HIDE};
 constexpr uint8_t kClockValues[] = {CrossPointSettings::STATUS_BAR_CLOCK_LEFT,
                                     CrossPointSettings::STATUS_BAR_CLOCK_RIGHT,
                                     CrossPointSettings::STATUS_BAR_CLOCK_HIDE};
 static_assert(std::size(kClockIds) == CrossPointSettings::STATUS_BAR_CLOCK_MODE_COUNT, "clock labels");
-static_assert(std::size(kThicknessIds) == CrossPointSettings::STATUS_BAR_PROGRESS_BAR_THICKNESS_COUNT,
-              "thickness labels");
 
 // Status bar option screens, indexed by statusBarOption; the Status bar rows that
-// open them are ID_STATUS_BAR_OPTION + index. Index 0 page numbers, 1 progress
-// bar (its thickness segments and chapter markers are drawn by buildMenuSheet),
-// 2 title, 3 clock. Values are applied with a re-layout.
+// open them are ID_STATUS_BAR_OPTION + index. Index 0 title, 1 clock.
 constexpr OptionSheet kStatusBarOptions[] = {
-    {StrId::STR_PAGE_NUMBERS, &CrossPointSettings::statusBarChapterPageCount, kPageNumberIds,
-     static_cast<uint8_t>(std::size(kPageNumberIds)), false},
-    {StrId::STR_PROGRESS_BAR, &CrossPointSettings::statusBarProgressBar, kStatusProgressIds,
-     static_cast<uint8_t>(std::size(kStatusProgressIds)), false, kStatusProgressValues},
     {StrId::STR_TITLE, &CrossPointSettings::statusBarTitle, kStatusTitleIds,
      static_cast<uint8_t>(std::size(kStatusTitleIds)), false},
     {StrId::STR_CLOCK, &CrossPointSettings::statusBarClock, kClockIds, static_cast<uint8_t>(std::size(kClockIds)),
@@ -3815,31 +3783,16 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     case Overlay::StatusBar: {
       back(StrId::STR_STATUS_BAR);
       // Rows in order; the clock needs an RTC. Hidden rows keep their saved values.
-      int rows[5];
+      int rows[3];
       int n = 0;
-      rows[n++] = ID_STATUS_BAR_OPTION;
       rows[n++] = ID_STATUS_BOOK_PERCENT;
-      rows[n++] = ID_STATUS_BAR_OPTION + 1;
-      rows[n++] = ID_STATUS_BAR_OPTION + 2;
-      if (halClock.isAvailable()) rows[n++] = ID_STATUS_BAR_OPTION + 3;
+      rows[n++] = ID_STATUS_BAR_OPTION;
+      if (halClock.isAvailable()) rows[n++] = ID_STATUS_BAR_OPTION + 1;
       pagedRows(n, statusBarPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         const int rowId = rows[i];
         if (rowId == ID_STATUS_BOOK_PERCENT) {
           setRow(it, Kind::Toggle, rowId, StrId::STR_BOOK_PROGRESS_PERCENTAGE, {},
                  SETTINGS.statusBarBookProgressPercentage != 0);
-        } else if (rowId == ID_STATUS_BAR_OPTION + 1) {
-          // "Book, chapter markers, thin": the bar, its marks (book bar only) and thickness.
-          std::string summary = optionValue(kStatusBarOptions[1]);
-          if (SETTINGS.statusBarProgressBar == CrossPointSettings::BOOK_PROGRESS && SETTINGS.statusBarChapterMarks) {
-            std::string marks = I18N.get(StrId::STR_CHAPTER_MARKS);
-            for (char& c : marks) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-            summary += ", " + marks;
-          }
-          std::string thickness =
-              I18N.get(kThicknessIds[SETTINGS.statusBarProgressBarThickness % std::size(kThicknessIds)]);
-          for (char& c : thickness) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-          summary += ", " + thickness;
-          setRow(it, Kind::Row, rowId, StrId::STR_PROGRESS_BAR, std::move(summary));
         } else {
           const OptionSheet& opt = kStatusBarOptions[rowId - ID_STATUS_BAR_OPTION];
           setRow(it, Kind::Row, rowId, opt.title, optionValue(opt));
@@ -3852,98 +3805,11 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       const OptionSheet& opt = kStatusBarOptions[statusBarOption];
       back(opt.title);
       const int cur = optionIndexOf(opt);
-      if (statusBarOption == 1) {
-        // Progress bar: Chapter / Book, a Chapter markers child under Book when it is
-        // chosen, and the thickness segments. Entries are paged by height
-        // like other sheets (landscape needs it); the segment block counts as one entry.
-        enum Entry : uint8_t { RADIO0, RADIO1, MARKS, THICKNESS };
-        Entry entries[4];
-        int count = 0;
-        int focus = 0;
-        for (int i = 0; i < opt.count; ++i) {
-          entries[count++] = static_cast<Entry>(RADIO0 + i);
-          if (i == cur) focus = count - 1;
-          if (optionValueOf(opt, i) == CrossPointSettings::BOOK_PROGRESS && i == cur) entries[count++] = MARKS;
-        }
-        entries[count++] = THICKNESS;
-        const int rowH = ReaderToolbarUi::rowHeight(renderer, ReaderToolbarUi::Item{});
-        const auto heightOf = [&](const Entry e) {
-          return e == THICKNESS ? ReaderToolbarUi::segmentBlockHeight(renderer, true) : rowH;
-        };
-        int total = 0;
-        for (int k = 0; k < count; ++k) total += heightOf(entries[k]);
-        int start = 0, end = count, pages = 1, shown = 0;
-        if (total > budgetOf(false)) {
-          const int budget = budgetOf(true);
-          const int want = pickerPage;  // -1: the page holding the current choice
-          pages = 0;
-          int pageStart = 0, used = 0, lastStart = 0;
-          bool found = false;
-          for (int k = 0; k <= count; ++k) {
-            const int h = k < count ? heightOf(entries[k]) : 0;
-            if (k == count || (k > pageStart && used + h > budget)) {
-              const bool wanted = want >= 0 ? pages == want : (focus >= pageStart && focus < k);
-              if (wanted && !found) {
-                start = pageStart;
-                end = k;
-                shown = pages;
-                found = true;
-              }
-              lastStart = pageStart;
-              ++pages;
-              pageStart = k;
-              used = 0;
-            }
-            used += h;
-          }
-          if (!found) {
-            start = lastStart;
-            end = count;
-            shown = pages - 1;
-          }
-        }
-        for (int k = start; k < end; ++k) {
-          const Entry e = entries[k];
-          if (e == MARKS) {
-            auto& marks = sheet.add(Kind::Toggle, ID_STATUS_CHAPTER_MARKS);
-            marks.label = I18N.get(StrId::STR_CHAPTER_MARKS);
-            marks.on = SETTINGS.statusBarChapterMarks != 0;
-            marks.child = true;
-          } else if (e == THICKNESS) {
-            for (int i = 0; i < static_cast<int>(std::size(kThicknessIds)); ++i) {
-              auto& seg = sheet.add(Kind::Segment, ID_STATUS_THICKNESS + i);
-              seg.label = I18N.get(kThicknessIds[i]);
-              seg.on = i == SETTINGS.statusBarProgressBarThickness;
-            }
-          } else {
-            const int i = e - RADIO0;
-            auto& radio = sheet.add(Kind::Radio, ID_VALUE_OPTION + i);
-            radio.label = I18N.get(opt.labels[i]);
-            radio.on = i == cur;
-          }
-        }
-        shownPage = shown;
-        sheetPages = pages;
-        pagedOverlay = current;
-        if (pages > 1) {
-          auto& p = sheet.add(Kind::Pager, ID_PAGE_PREV);
-          p.id2 = ID_PAGE_NEXT;
-          char text[32];
-          snprintf(text, sizeof(text), I18N.get(StrId::STR_PAGE_OF), shown + 1, pages);
-          p.label = text;
-          p.enabled = shown > 0;
-          p.enabled2 = shown < pages - 1;
-        }
-        break;
-      }
       pagedRows(
           opt.count, pickerPage, cur,
           [&](ReaderToolbarUi::Item& it, const int i) {
-            setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur,
-                   // Book page numbers are an estimate.
-                   statusBarOption == 0 && i == 2 ? I18N.get(StrId::STR_PAGE_NUMBERS_ESTIMATED) : nullptr);
-          },
-          statusBarOption != 0);
+            setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur);
+          });
       break;
     }
 
@@ -4538,20 +4404,6 @@ void EpubReaderActivity::activateMenuId(const int id) {
       SETTINGS.saveToFile();
       repaintOverlay();
       return;
-    case ID_STATUS_THICKNESS:
-    case ID_STATUS_THICKNESS_1:
-    case ID_STATUS_THICKNESS_2:
-      if (SETTINGS.statusBarProgressBarThickness != id - ID_STATUS_THICKNESS) {
-        SETTINGS.statusBarProgressBarThickness = static_cast<uint8_t>(id - ID_STATUS_THICKNESS);
-        SETTINGS.saveToFile();
-        repaintOverlay();
-      }
-      return;
-    case ID_STATUS_CHAPTER_MARKS:
-      SETTINGS.statusBarChapterMarks = SETTINGS.statusBarChapterMarks ? 0 : 1;
-      SETTINGS.saveToFile();
-      repaintOverlay();
-      return;
     case ID_IMAGE_DISPLAY:
       openOverlay(Overlay::ImageDisplay);
       return;
@@ -4886,7 +4738,8 @@ bool EpubReaderActivity::restoreState(const JsonObjectConst state) {
   pageTurningPage = pages[3] | 0;
   statusBarPage = pages[4] | 0;
   pageTurnOption = state["turnOption"] | 0;
-  statusBarOption = state["barOption"] | 0;
+  // An older firmware had more of them.
+  statusBarOption = std::clamp(state["barOption"] | 0, 0, static_cast<int>(std::size(kStatusBarOptions)) - 1);
   goToPercentDraft = state["percent"] | -1;
   if (!state["cursor"].isNull()) {
     panelCursorShown = true;

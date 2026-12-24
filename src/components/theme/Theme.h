@@ -212,21 +212,15 @@ class Theme {
   int selectionHandleSize(const GfxRenderer& renderer) const;
   // Highlight over a run of words. Gray frames darken the paper by the design's 30% overlay.
   void drawSelectionFill(const GfxRenderer& renderer, Rect rect) const;
-  // Reader-only status bar data: chapter starts (per mille of the book) cut
-  // the book progress bar into segments; a book page count replaces the
-  // chapter one when the Page Numbers setting asks for it.
-  struct StatusBarExtras {
-    const std::vector<uint16_t>* chapterMarks = nullptr;
-    int bookPage = 0;
-    int bookPageCount = 0;  // 0 = unknown
+  // The chapters of a book for its status bar: how long each one is, and which one is read.
+  struct BookChapters {
+    std::vector<uint32_t> sizes;
+    int current = 0;
   };
-  // The status bar at the foot of the book's menu, an info line above the title. A long
-  // title takes more lines. Returns the height; without `draw` it only measures.
-  int menuStatusBar(const GfxRenderer& renderer, float bookProgress, int currentPage, int pageCount,
-                    const std::string& title, bool pageCountEstimated, const StatusBarExtras& extras, bool draw) const;
-  // Height the reader's status bar takes: a text row, a progress bar of
-  // `barPx` (0 = none), or both.
-  int statusBarReserve(bool textLane, int barPx) const;
+  // The status bar at the foot of the book's menu: the title over a row with the percentage, a line of the chapters and
+  // the chapter's number. A long title takes more lines. Returns the height; without `draw` it only measures.
+  int menuStatusBar(const GfxRenderer& renderer, float bookProgress, const std::string& title,
+                    const BookChapters& chapters, bool draw) const;
   // Status line (components/StatusLine.h): the strip in the header status row where a short
   // message replaces the clock, and its font.
   Rect statusLineSlot(const GfxRenderer& renderer) const;
