@@ -328,7 +328,7 @@ bool LibraryListActivity::handleCustomInput() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
   if (addButton.tapped(renderer, mappedInput)) {
     app.clearTapFlash();
-    activityManager.goToFileTransfer();
+    activityManager.goToFileTransfer(navstrip::Place::Books);
     return true;
   }
   if (handleScreenTap()) return true;
@@ -882,7 +882,7 @@ bool LibraryListActivity::handleScreenTap() {
   if (readingTab()) {
     if (hit(shelf.addLine)) {
       app.clearTapFlash();
-      activityManager.goToFileTransfer();
+      activityManager.goToFileTransfer(navstrip::Place::Books);
       haptic_feedback::touchAction();
       return true;
     }
