@@ -14,8 +14,9 @@ colors were changed after a device test and have to be looked at again.
 
 ### Interaction feedback
 
-- The gray means "the input was received and is being worked on", not "the finger is down". A control turns gray in its
-  exact touch area when the finger lands, in one quick frame, and stays gray until its action is finished. A white
+- While the finger is on a control, it has a gray outline, 3 design px wide, along the inside of its exact touch area. When
+  the finger lifts and the action starts, the whole area turns gray and stays gray until the action is finished: that
+  means "the input was received and is being worked on". Each of the two is one quick frame. A white
   control turns light gray (level 5) with its text and icon in black, a black one dark gray (level 10) with them in white.
   `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it.
 - The panel redraws as little as it can (`EpdiyDriver.cpp`). A press changes only the pixels of its control

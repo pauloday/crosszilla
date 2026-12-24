@@ -62,7 +62,7 @@ fui::ActionEvent UiAppHost::route(const fui::InputSnapshot& snap, inputfeedback:
     fui::Interaction hit;
     if (app.hitPublished(snap.touchX, snap.touchY, hit, snap.longPress) && showsPress(hit)) {
       token = inputfeedback::show(renderer_,
-                                  Rect(hit.rect.x, hit.rect.y, hit.rect.width, hit.rect.height));
+                                  Rect(hit.rect.x, hit.rect.y, hit.rect.width, hit.rect.height), snap.touchReleased);
     }
   }
   if (feedback) *feedback = token;

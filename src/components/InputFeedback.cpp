@@ -17,6 +17,8 @@ namespace {
 FeedbackState state;
 const GfxRenderer* shownRenderer = nullptr;
 Rect shownRect{};
+bool shownFull = false;     // all of it, not the outline
+constexpr int OUTLINE = 3;  // design px
 
 // What the press covered. Under the render lock.
 struct Saved {
@@ -97,9 +99,23 @@ bool isDark(const GfxRenderer& renderer, const Rect& rect) {
   return dark >= 3;
 }
 
-// Under the render lock. Saves what the control looks like, then grays it: its background turns to the press gray, and
-// its text and icon stay black, or white on a black control.
-void tint(const GfxRenderer& renderer, const Rect& rect) {
+// Under the render lock. Saves what the control looks like, then grays it, or with `full` false only its edge: the
+// background turns to the press gray, and text and icon stay black, or white on a black control.
+void tint(const GfxRenderer& renderer, const Rect& rect, const bool full) {
+  const int line = std::min({designToLogical(renderer, OUTLINE), rect.width / 2, rect.height / 2});
+  const Rect edges[] = {
+      Rect(rect.x, rect.y, rect.width, line), Rect(rect.x, rect.y + rect.height - line, rect.width, line),
+      Rect(rect.x, rect.y + line, line, rect.height - 2 * line),
+      Rect(rect.x + rect.width - line, rect.y + line, line, rect.height - 2 * line)};
+  const auto eachPart = [&](const auto& gray) {
+    if (full) {
+      gray(rect);
+    } else {
+      for (const Rect& edge : edges) {
+        if (edge.width > 0 && edge.height > 0) gray(edge);
+      }
+    }
+  };
   const auto clip = renderer.getClipRect();
   renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
   savePage(renderer, rect);
@@ -115,26 +131,29 @@ void tint(const GfxRenderer& renderer, const Rect& rect) {
             static_cast<uint8_t>(level >= Shade::SECONDARY ? Shade::INK : std::max(level, Shade::INTERACTION_PRESS));
       }
     }
-    renderer.remapGray(rect.x, rect.y, rect.width, rect.height, lut);
-  } else
-  {
-    renderer.fillRectDither(rect.x, rect.y, rect.width, rect.height, Color::LightGray,
-                            GfxRenderer::DitherMode::PreserveInk);
+    eachPart([&](const Rect& r) { renderer.remapGray(r.x, r.y, r.width, r.height, lut); });
+  } else {
+    eachPart([&](const Rect& r) {
+      renderer.fillRectDither(r.x, r.y, r.width, r.height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);
+    });
   }
   state.painted();
   renderer.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
 }  // namespace
 
-Token show(const GfxRenderer& renderer, const Rect& rect) {
+Token show(const GfxRenderer& renderer, const Rect& rect, const bool acting) {
   if (rect.width <= 0 || rect.height <= 0) return 0;
+  const bool full = acting || !state.touching();
   const Token current = state.current();
-  if (current != 0 && !state.held() && shownRenderer == &renderer && sameRect(shownRect, rect)) return current;
+  const bool same = current != 0 && !state.held() && shownRenderer == &renderer && sameRect(shownRect, rect);
+  if (same && (shownFull || !full)) return current;
   renderer.powerUpSoon();
   RenderLock lock;
   shownRenderer = &renderer;
   shownRect = rect;
-  const Token token = state.begin();
+  shownFull = full;
+  const Token token = same ? current : state.begin();
   const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.beginGrayFrame();
   Rect changed = rect;
   if (saved.pixels) {  // a press that this one replaces
@@ -145,9 +164,10 @@ Token show(const GfxRenderer& renderer, const Rect& rect) {
     changed.height = std::max(rect.y + rect.height, old.y + old.height) - changed.y;
   }
   putBack(renderer);
-  tint(renderer, rect);
-  // The panel draws it while the action already runs. Where it cannot, no whole frame is drawn for the gray alone.
-  if (!renderer.displayPress(changed.x, changed.y, changed.width, changed.height)) {
+  tint(renderer, rect, full);
+  // The panel draws it while the action already runs. Where it cannot, no whole frame is drawn for the gray alone. An
+  // outline that is on the panel already still needs the frame that takes it off.
+  if (!renderer.displayPress(changed.x, changed.y, changed.width, changed.height) && !same) {
     putBack(renderer);
     state.drawn();
   }
@@ -191,7 +211,7 @@ void restorePage(const GfxRenderer& renderer) {
 void redrawn(const GfxRenderer& renderer, const Rect& rect) {
   // Once in a frame: restorePage() has emptied `saved`.
   if (state.current() == 0 || saved.pixels || shownRenderer != &renderer || !sameRect(shownRect, rect)) return;
-  tint(renderer, rect);
+  tint(renderer, rect, shownFull);
 }
 
 void target(const GfxRenderer& renderer, const Rect& rect) {
@@ -214,8 +234,12 @@ void pressTarget(const GfxRenderer& renderer, const MappedInputManager& input) {
   if (!input.wasScreenTouchPressed(x, y)) {
     if (!fingerDown || input.isScreenTouchHeld(x, y)) return;
     fingerDown = false;
+    if (state.held() || state.current() == 0) return;
+    if (input.wasScreenTapped(x, y) && contains(shownRect, x, y)) {
+      show(renderer, shownRect, /*acting=*/true);
+      return;
+    }
     // Lifted somewhere else: nothing was asked for. In a loop that blocks a pass, the gray would stay on.
-    if (state.held() || state.current() == 0 || (input.wasScreenTapped(x, y) && contains(shownRect, x, y))) return;
     cancel();
     return;
   }

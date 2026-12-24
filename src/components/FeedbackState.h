@@ -5,7 +5,8 @@
 
 // Which control is shown pressed, and until when. No drawing: InputFeedback.cpp does that.
 //
-// - The gray says that the input was received and is being worked on. It ends with the work, not with the touch.
+// - A gray outline says that the finger is on the control, the control all in gray that its action is being worked on. The
+//   gray ends with the work, not with the touch.
 // - One press is shown at a time. A newer press takes its place, and the older token then ends nothing.
 // - A press ends at the end of the loop pass in which the finger is gone: whatever the tap started has run by then. Its
 //   owner holds it for work that goes on after that pass, and completes it with the work.
@@ -57,6 +58,7 @@ class FeedbackState {
     painted_.store(false, std::memory_order_release);
   }
 
+  bool touching() const { return touching_.load(std::memory_order_acquire); }
   void beginPass(const bool touching) { touching_.store(touching, std::memory_order_release); }
   // True when the screen needs a frame.
   bool endPass() {

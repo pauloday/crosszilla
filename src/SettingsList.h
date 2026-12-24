@@ -295,7 +295,6 @@ inline bool isHiddenOnDevice(const SettingInfo& s) {
     case StrId::STR_CLOCK_FORMAT:
     case StrId::STR_TIMEZONE:
     case StrId::STR_CLOCK_DST:
-    case StrId::STR_CLOCK_IN_HEADER:
     case StrId::STR_CLOCK_SYNCED:
       return !halClock.isAvailable();
     // Only on the web page: the Home key actions cover these shortcuts.

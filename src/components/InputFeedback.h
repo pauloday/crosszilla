@@ -8,11 +8,13 @@ class GfxRenderer;
 class MappedInputManager;
 struct Rect;
 
-// The gray shown on a control from the moment the finger lands until what the tap started is finished. FeedbackState.h
+// The gray shown on a control: an outline while the finger is on it, all of it from the lift until what the tap started
+// is finished. FeedbackState.h
 // has the rules, docs/ui-feedback.md the ways to use it.
 namespace inputfeedback {
-// Loop task. Paints the press at once; the same rect again keeps its token.
-Token show(const GfxRenderer& renderer, const Rect& rect);
+// Loop task. Paints the press at once; the same rect again keeps its token. The control is outlined while the finger is
+// down and all gray afterwards, or before that when its action starts under the finger (`acting`, a long press).
+Token show(const GfxRenderer& renderer, const Rect& rect, bool acting = false);
 // Keeps the current press until complete(), for work that goes on after this loop pass.
 Token hold();
 void complete(Token token);  // any task
