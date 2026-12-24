@@ -124,6 +124,8 @@ class HalDisplay {
   bool displayGray16Press(const uint8_t* levels, uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
     return einkDisplay.displayGray16Press(levels, x, y, w, h);
   }
+  // False while someone types: both of the above are then a phase shorter, and a normal image settles the pixels.
+  void setQuickSettles(bool settles) { einkDisplay.setQuickSettles(settles); }
   bool displayGray16ImageAsync(const uint8_t* levels, bool fast) {
     return einkDisplay.displayGray16ImageAsync(levels, true, fast);
   }

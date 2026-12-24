@@ -335,6 +335,9 @@ class GfxRenderer {
   // For a pressed control: like displayBufferQuick(), for the pixels in this rectangle, and it does not wait for the
   // panel. False: the panel cannot do it now, and nothing was drawn.
   bool displayPress(int x, int y, int width, int height) const;
+  // False while someone types: the two above then skip the phase that lets the pixels settle, and are sooner on the
+  // panel. A displayBuffer() has to follow when the typing stops.
+  void setQuickSettles(bool settles) const;
   // storeBwBuffer() kept the page's gray levels too: a restored page needs no new render.
   bool storedGrays() const;
   // A frame is about to be drawn (a finger just landed): lets the panel's power come up while it is.
