@@ -50,13 +50,16 @@ class Pen {
         radius_(CIRCLE_RADIUS * design_),
         physical_(renderer) {}
 
-  void circle(const int x, const int y, const bool ink) const {
+  // `growth` enlarges the dots as well. None goes below `bottom`.
+  void circle(const int x, const int y, const bool ink, const float growth = 1.0f, const int bottom = INT16_MAX) const {
     constexpr float TURN = 6.2831853f;
     const float middle = radius_ - DOT * design_ / 2;
     const int dots = round(TURN * middle / (DOT_STEP * design_));
+    const float lowest = px(bottom) - (DOT / 2.0f * growth + EDGE) * design_;
     for (int i = 0; i < dots; ++i) {
       const float angle = TURN * i / dots;
-      dot(px(x) + middle * std::cos(angle), px(y) + middle * std::sin(angle), ink);
+      const float dotY = px(y) + growth * middle * std::sin(angle);
+      if (dotY <= lowest) dot(px(x) + growth * middle * std::cos(angle), dotY, ink, growth);
     }
   }
 
@@ -144,8 +147,8 @@ class Pen {
     if (ink) renderer_.tintGray(x, y, width, 1, GRAY);
   }
 
-  void dot(const float x, const float y, const bool ink) const {
-    const float r = (DOT / 2.0f + (ink ? 0 : EDGE)) * design_;
+  void dot(const float x, const float y, const bool ink, const float growth = 1.0f) const {
+    const float r = (DOT / 2.0f * growth + (ink ? 0 : EDGE)) * design_;
     const int reach = static_cast<int>(r);
     for (int dy = -reach; dy <= reach; ++dy) {
       const int half = static_cast<int>(std::sqrt(r * r - dy * dy));
@@ -235,6 +238,35 @@ void MapDragMark::frame(const int left, const int top, const int right, const in
   landedAt_ = millis();
 }
 
+void MapDragMark::keepPinch() {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  pinchKept_ = phase_ == Phase::Pinching;
+  pinched_[0] = start_;
+  pinched_[1] = end_;
+}
+
+void MapDragMark::grow(const int fromX, const int fromY, const int toX, const int toY, const float scale,
+                       const int bottom) {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  if (!pinchKept_ || phase_ != Phase::None) return;
+  phase_ = Phase::Grown;
+  if (++drag_ == 0) ++drag_;
+  const auto moved = [&](const Point& p) {
+    return Point{static_cast<int16_t>(std::lround(toX + (p.x - fromX) * scale)),
+                 static_cast<int16_t>(std::lround(toY + (p.y - fromY) * scale))};
+  };
+  start_ = moved(pinched_[0]);
+  end_ = moved(pinched_[1]);
+  growth_ = scale;
+  bottom_ = bottom;
+  landedAt_ = millis();
+}
+
+void MapDragMark::forgetPinch() {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  pinchKept_ = false;
+}
+
 void MapDragMark::cancel() {
   const std::lock_guard<std::mutex> lock(mutex_);
   phase_ = Phase::None;
@@ -265,14 +297,14 @@ void MapDragMark::finish(const uint32_t drag) {
   if (phase_ == Phase::Released && drag_ == drag) {
     phase_ = Phase::Landed;
     landedAt_ = millis();
-  } else if (phase_ == Phase::Landed || phase_ == Phase::Framed) {
+  } else if (passing()) {
     phase_ = Phase::None;  // the map changed once more, for another reason
   }
 }
 
 bool MapDragMark::expired() const {
   const std::lock_guard<std::mutex> lock(mutex_);
-  return (phase_ == Phase::Landed || phase_ == Phase::Framed) && millis() - landedAt_ >= LANDED_MS;
+  return passing() && millis() - landedAt_ >= LANDED_MS;
 }
 
 bool MapDragMark::draw(GfxRenderer& renderer) {
@@ -294,6 +326,10 @@ bool MapDragMark::draw(GfxRenderer& renderer) {
   for (const bool ink : {false, true}) {
     if (phase_ == Phase::Framed) {
       pen.box(start_.x, start_.y, end_.x, end_.y, ink);
+      continue;
+    }
+    if (phase_ == Phase::Grown) {
+      for (const Point& p : {start_, end_}) pen.circle(p.x, p.y, ink, growth_, bottom_);
       continue;
     }
     if (phase_ != Phase::Landed) pen.circle(start_.x, start_.y, ink);

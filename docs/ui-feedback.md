@@ -80,9 +80,12 @@ colors were changed after a device test and have to be looked at again.
   moment, over the place that was grabbed. All of it is dots, in the darker gray that a
   quick frame can draw, with white around them against dark parts of the map.
   Nothing follows the finger, but a small arrow in the first circle turns to point at it. The quick frames that turn it
-  cannot put back grays, so the map in that circle is black and white until the next whole frame. Letting go inside the circle leaves the map where it was. A pinch has
-  the same circle and arrow where each finger landed. It begins when a second finger lands, also during a drag, which it ends. The map zooms when both fingers are up. After zooming out, in any way, a dotted box shows for a moment what
-  filled the screen before. This is `MapDragMark`, separate from the global feedback token.
+  cannot put back grays, so the map in that circle is black and white until the next whole frame. Letting go inside the
+  circle leaves the map where it was. A pinch has the same circle and arrow where each finger landed. It begins when a
+  second finger lands, also during a drag, which it ends. The map zooms when both fingers are up. After zooming out, in
+  any way, a dotted box shows for a moment what filled the screen before. After a pinch that zooms in, its circles stay
+  for a moment over the same places on the map, as much larger as the map. This is `MapDragMark`, separate from the
+  global feedback token.
 
 ### The rules of a press
 
