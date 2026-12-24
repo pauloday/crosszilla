@@ -392,8 +392,8 @@ void AudioPlayerActivity::drawChoices(const audio::NowPlaying& np, const Rect& b
   for (int i = 0; i < count; ++i) {
     const int x = band.width * i / count;
     const Rect rc{band.x + x, band.y, band.width * (i + 1) / count - x, band.height};
-    themeCell(renderer, rc, items[i].on);
-    readerSegmentLabel(renderer, rc, items[i].label, items[i].art);
+    themeCell(renderer, rc);
+    readerSegment(renderer, rc, items[i].label, items[i].on, items[i].art);
     hits_.choice[i] = rc;
     hits_.what[i] = items[i].what;
     inputfeedback::target(renderer, hits_.choice[i]);

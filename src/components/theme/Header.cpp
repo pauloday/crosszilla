@@ -168,7 +168,7 @@ void Theme::drawValueHeader(const GfxRenderer& r, Rect rect, const char* title, 
 
 namespace {
 // One row of a grid that fills `band` from edge to edge, a cell for each label, the selected one
-// outlined in gray, a ring in the one with the button cursor.
+// underlined, a ring in the one with the button cursor.
 void drawSegments(const GfxRenderer& r, const Rect& band, const Theme::SegmentedHeaderSpec& spec,
                   Theme::SegmentedHeaderLayout& layout) {
   const int count = std::min(spec.count, Theme::SEGMENTED_HEADER_MAX);
@@ -193,18 +193,20 @@ void drawSegments(const GfxRenderer& r, const Rect& band, const Theme::Segmented
     const int ex = band.x + (byLabel ? before + spare * (i + 1) / count : band.width * (i + 1) / count);
     const Rect rc(sx, band.y, ex - sx, band.height);
     layout.segment[i] = rc;
-    const bool selected = i == spec.selected;
-    themeCell(r, rc, selected);
+    themeCell(r, rc);
     const int textW = rc.width - 2 * D(r, 8);
     const auto lines = r.wrappedText(PILL_FONT, spec.labels[i], textW, 2, BOLD);
     const int lineH = r.getLineHeight(PILL_FONT);
     const int textH = lineH * static_cast<int>(lines.size());
     const int startY = rc.y + (rc.height - textH) / 2;
+    int widest = 0;
     for (size_t j = 0; j < lines.size(); ++j) {
       const int lineW = r.getTextWidth(PILL_FONT, lines[j].c_str(), BOLD);
       r.drawText(PILL_FONT, rc.x + (rc.width - lineW) / 2, startY + static_cast<int>(j) * lineH, lines[j].c_str(), true,
                  BOLD);
+      widest = std::max(widest, lineW);
     }
+    if (i == spec.selected) themeUnderline(r, rc, widest);
     inputfeedback::target(r, rc);
     if (i == spec.focused) {
       r.drawRoundedRect(rc.x + ring, rc.y + ring, rc.width - 2 * ring, rc.height - 2 * ring, 2, D(r, 8), true);
@@ -269,18 +271,13 @@ int Theme::libraryHeaderHeight(const GfxRenderer& r) const {
 }
 
 // The top row of the screens the icon strip leads to. It takes the status bar's place.
-void Theme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const char* title, const bool divider,
+void Theme::drawLibraryHeader(const GfxRenderer& r, Rect rect, const bool divider,
                               const navstrip::Place here, LibraryHeaderLayout& layout) const {
   layout = LibraryHeaderLayout();
   HeaderBackTapTarget::clear();
   StripTapTarget::clear();  // these screens take the taps themselves
-  const Band band{0, 0, stripRowTop(r), D(r, CONTENT)};
   const StripRow row = stripRow(r, here);
   std::copy(std::begin(row.place), std::end(row.place), layout.place);
-  // Left out where it is too long: better than a word cut to a letter.
-  if (title && row.freeLeft + D(r, 16) + r.getTextWidth(TITLE_FONT, title, BOLD) <= row.freeRight) {
-    r.drawText(TITLE_FONT, row.freeLeft + D(r, 16), band.textTop(r, TITLE_FONT), title, true, BOLD);
-  }
 }
 
 // Bottom band of the Library, in the tab bar's place: a grid as high as the icon strip. Only the segments are drawn; the

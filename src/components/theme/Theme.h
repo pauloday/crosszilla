@@ -185,9 +185,7 @@ class Theme {
   static void drawCoverPlaceholder(const GfxRenderer& renderer, Rect rect);
   static constexpr int PROGRESS_LABEL_GAP = 15;
   static void drawProgressBar(const GfxRenderer& renderer, Rect rect, size_t current, size_t total);
-  // Also draws the wall clock opposite the battery when the user enabled
-  // SETTINGS.clockShowInHeader and an RTC is present. A
-  // tappable back button leads the band (see HeaderBackTapTarget); root
+  // A tappable back button leads the band (see HeaderBackTapTarget); root
   // screens that own their stack bottom pass backButton = false.
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
                   bool backButton = true) const;
@@ -383,7 +381,7 @@ class Theme {
   int libraryHeaderHeight(const GfxRenderer& renderer) const;
   // `title` may be null and is left out where it does not fit. `divider`: the line under the title row (the lists have
   // it, Reading not). `here` is the strip icon of this screen.
-  void drawLibraryHeader(const GfxRenderer& renderer, Rect rect, const char* title, bool divider, navstrip::Place here,
+  void drawLibraryHeader(const GfxRenderer& renderer, Rect rect, bool divider, navstrip::Place here,
                          LibraryHeaderLayout& layout) const;
   // Height of the bottom band drawSegmentedFooter fills (the SegmentedHeaderSpec
   // title is ignored; labels, count, selected and focused are used).
@@ -514,24 +512,23 @@ class Theme {
 void themePlate(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right, bool dark);
 // The same at a panel gray level.
 void plateLevel(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right, int level);
-// One cell of a grid that runs to the edges of the screen (ControlCenter.cpp): paper, with a gray outline when `on`.
-// There are no lines between the cells.
-void themeCell(const GfxRenderer& r, const Rect& rc, bool on);
-// The outline of a selected button along the inside of `rc`, on paper. The second is the paper alone, over a plate that
-// is already gray.
-void themeSelection(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right);
-void themeSelectionInside(const GfxRenderer& r, const Rect& rc, int radius, bool left, bool right);
+// One cell of a grid that runs to the edges of the screen (ControlCenter.cpp): paper. There are no lines between the
+// cells.
+void themeCell(const GfxRenderer& r, const Rect& rc);
+// Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
+// icon or text in it (`contentWidth`).
+void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
+// A slider's track (ControlCenter.cpp): a line, with a knob on it at `permille` (0..1000) and a needle up from the
+// knob, like a radio dial. `left` and `right` are in ink at the track's ends, white where the needle covers them.
+void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
 // The top row of the screens with the icon strip, in place of the status bar (StatusBar.cpp): a grid with one cell
-// for each place, the first with the battery. On a landscape screen the free cell after it holds the clock and the
-// title.
+// for each place, the first with the battery.
 struct StripRow {
-  Rect place[navstrip::COUNT];      // by navstrip::Place; empty for a part this build leaves out
-  int freeLeft = 0, freeRight = 0;  // what is left of the free cell
+  Rect place[navstrip::COUNT];  // by navstrip::Place; empty for a part this build leaves out
 };
-// The columns that the icon strip and the light sliders share: one for each place, the battery and wrench cell takes
-// two. A landscape screen has more, for the free cell.
-int themeColumns(const GfxRenderer& r);
-int themeColumnX(const GfxRenderer& r, int column);  // its left edge; themeColumns() = the screen's right edge
+// The columns that the icon strip and the light sliders share on a portrait screen: one for each place, the battery and
+// wrench cell takes two.
+int themeColumns();
 int stripRowTop(const GfxRenderer& r);
 int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 // `withMessage`: draws the status line message, which takes the place of what it covers while it lasts.

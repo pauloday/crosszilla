@@ -148,29 +148,27 @@ void Theme::drawOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec
     const int index = spec.first + row;
     if (index >= spec.optionCount) break;
     const Rect& rc = layout.option[row];
-    const bool current = index == spec.current;
-    if (current) {
-      themeSelection(renderer, rc, radius, true, true);
-    } else if (spec.current < 0) {  // actions, not a choice
-      themePlate(renderer, rc, radius, true, true, false);
-    }
+    if (spec.current < 0) themePlate(renderer, rc, radius, true, true, false);  // actions, not a choice
     const int textY = rc.y + (rc.height - renderer.getLineHeight(PILL_FONT)) / 2;
+    int contentW;
     if (isDeleteAction(spec.options[index])) {
       // 18 px icon, 4 px gap, label: centred as one group.
       const int icon = D(renderer, 18);
       const int gap = D(renderer, 4);
       const std::string label = renderer.truncatedText(PILL_FONT, spec.options[index].c_str(),
                                                        labelWidth - icon - gap, EpdFontFamily::BOLD);
-      const int groupW = icon + gap + renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
-      const int gx = rc.x + (rc.width - groupW) / 2;
+      contentW = icon + gap + renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
+      const int gx = rc.x + (rc.width - contentW) / 2;
       drawMaskArt(renderer, icon_k_trash, UI_ICON_SRC, gx, rc.y + (rc.height - icon) / 2, icon, true);
       renderer.drawText(PILL_FONT, gx + icon + gap, textY, label.c_str(), true, EpdFontFamily::BOLD);
     } else {
       const std::string label =
           renderer.truncatedText(PILL_FONT, spec.options[index].c_str(), labelWidth, EpdFontFamily::BOLD);
       centered(renderer, PILL_FONT, rc.x, rc.width, textY, label, true, EpdFontFamily::BOLD);
+      contentW = renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
     }
-    // The cursor rings the pill from outside, so it also shows on the current one.
+    if (index == spec.current) themeUnderline(renderer, rc, contentW);
+    // The cursor rings the option from outside, so it also shows on the current one.
     if (index == spec.cursor) {
       renderer.drawRoundedRect(rc.x - ring, rc.y - ring, rc.width + 2 * ring, rc.height + 2 * ring, 2, radius + ring,
                                true);

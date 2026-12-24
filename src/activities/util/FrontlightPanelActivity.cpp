@@ -88,7 +88,7 @@ void FrontlightPanelActivity::render(RenderLock&&) {
   const int top = UITheme::getMetrics().topPadding;
   const Rect strip{0, top, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)};
   renderer.fillRect(0, 0, strip.width, top + strip.height, false);
-  GUI.drawLibraryHeader(renderer, strip, nullptr, /*divider=*/false, navstrip::NOWHERE, stripHits_);
+  GUI.drawLibraryHeader(renderer, strip, /*divider=*/false, navstrip::NOWHERE, stripHits_);
   quick_.draw();
   renderer.displayBuffer();
 }

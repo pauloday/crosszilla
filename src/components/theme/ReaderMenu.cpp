@@ -30,7 +30,6 @@ constexpr int PAD = 16;
 constexpr int ROW_H = 56;
 constexpr int SUB_ROW = 40;  // sub-header first line; the header is this + 8 padding + 1 border
 constexpr int PLATE_RADIUS = 8;
-constexpr int SECONDARY_LEVEL = Shade::SECONDARY;  // text/secondary
 constexpr int DISABLED_LEVEL = Shade::TERTIARY;    // text/tertiary
 constexpr int SLIDER_PAD_X = 16;  // Figma 255:41841 / 261:54866: 16 left and right, 12 above and below
 constexpr int SLIDER_PAD_Y = 12;
@@ -117,25 +116,6 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& slot, const int 
   }
 }
 
-// Paper over the half of `rc` at the control's end, then that half with the 8 px
-// outer radius: a group clipped to 8 px with 2 px between parts.
-void groupPlate(const GfxRenderer& r, const Rect& rc, const bool first, const bool last, const int level) {
-  const int outer = readerPx(r, PLATE_RADIUS);
-  const int inner = std::max(1, readerPx(r, 2));
-  plateLevel(r, rc, inner, true, true, level);
-  const int half = rc.width / 2;
-  if (first) {
-    const Rect side(rc.x, rc.y, half, rc.height);
-    readerPaper(r, side);
-    plateLevel(r, side, outer, true, false, level);
-  }
-  if (last) {
-    const Rect side(rc.x + half, rc.y, rc.width - half, rc.height);
-    readerPaper(r, side);
-    plateLevel(r, side, outer, false, true, level);
-  }
-}
-
 }  // namespace
 
 int readerPx(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
@@ -143,8 +123,8 @@ int readerPx(const GfxRenderer& r, const int px) { return designToLogical(r, px)
 void readerPaper(const GfxRenderer& r, const Rect& rc) { r.fillRect(rc.x, rc.y, rc.width, rc.height, false); }
 
 namespace {
-// Icon over label, centred.
-void tileContent(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label, const bool enabled) {
+// Icon over label, centred. Returns the width of the wider one.
+int tileContent(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label, const bool enabled) {
   const int textW = rc.width - 2 * readerPx(r, 8);
   // One long word may run closer to the edge rather than break.
   const bool wideWord = !strchr(label, ' ') && r.getTextWidth(TILE_FONT, label, BOLD) > textW;
@@ -161,12 +141,15 @@ void tileContent(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const
     icon(r, solid, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : DISABLED_LEVEL);
   }
   y += iconSize + gap;
+  int widest = art ? iconSize : 0;
   for (int i = 0; i < labelLines.count; ++i) {
     const char* line = labelLines.line[i];
-    levelText(r, TILE_FONT, rc.x + (rc.width - r.getTextWidth(TILE_FONT, line, BOLD)) / 2, y, line,
-              enabled ? 0 : DISABLED_LEVEL, BOLD);
+    const int lineW = r.getTextWidth(TILE_FONT, line, BOLD);
+    levelText(r, TILE_FONT, rc.x + (rc.width - lineW) / 2, y, line, enabled ? 0 : DISABLED_LEVEL, BOLD);
+    widest = std::max(widest, lineW);
     y += lh;
   }
+  return widest;
 }
 }  // namespace
 
@@ -176,8 +159,9 @@ void readerTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const 
 }
 
 void menuCell(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label, const bool on) {
-  themeCell(r, rc, on);
-  tileContent(r, rc, art, label, true);
+  themeCell(r, rc);
+  const int width = tileContent(r, rc, art, label, true);
+  if (on) themeUnderline(r, rc, width);
 }
 
 // Header block: a 40 px first line, 8 px padding, then the 1 px border. The
@@ -200,8 +184,8 @@ void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, co
   const int textX = rc.x + readerPx(r, PAD) + readerPx(r, 24) + readerPx(r, 12);
   centredY(r, TITLE_FONT, text, textX, title, 0, BOLD);
   if (value && *value) {
-    const int w = r.getTextWidth(HEADER_VALUE_FONT, value, BOLD);
-    centredY(r, HEADER_VALUE_FONT, text, rc.x + rc.width - readerPx(r, 12) - w, value, SECONDARY_LEVEL, BOLD);
+    const int w = r.getTextWidth(HEADER_VALUE_FONT, value, REGULAR);
+    centredY(r, HEADER_VALUE_FONT, text, rc.x + rc.width - readerPx(r, 12) - w, value, 0, REGULAR);
   }
   themeDottedHLine(r, rc.x, rc.y + rc.height - divider, rc.width, divider);
 }
@@ -220,8 +204,8 @@ void readerSliderRects(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& 
   track = Rect(left + btn + gap, top, (right - btn - gap) - (left + btn + gap), btn);
 }
 
-// A sliding vertical black line at the value position, with the static min
-// label at the track's left and the max label at the right end, in ink.
+// Minus and plus beside the track, which has the static min label at its left
+// and the max label at its right end.
 void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, const char* maxLabel, const int permille,
                   const bool divider) {
   Rect minus, track, plus;
@@ -229,16 +213,7 @@ void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, co
   icon(r, icon_cc_minus, minus, 0);
   icon(r, icon_cc_plus, plus, 0);
 
-  const int pad = readerPx(r, 12);
-  const int maxW = r.getTextWidth(SMALL, maxLabel, BOLD);
-  const int v = std::clamp(permille, 0, 1000);
-  const int lineW = std::max(1, readerPx(r, 2));
-  const int lineX = track.x + std::min(track.width - lineW, track.width * v / 1000);
-  r.fillRect(lineX, track.y, lineW, track.height, true);
-
-  const int ty = track.y + (track.height - r.getLineHeight(SMALL)) / 2;
-  r.drawText(SMALL, track.x + pad, ty, minLabel, true, BOLD);
-  r.drawText(SMALL, track.x + track.width - pad - maxW, ty, maxLabel, true, BOLD);
+  themeSlider(r, track, SMALL, minLabel, maxLabel, permille);
 
   if (divider) {
     const int line = std::max(1, readerPx(r, 1));
@@ -281,9 +256,9 @@ void readerRow(const GfxRenderer& r, const Rect& rc, const char* label, const ch
     // A long value is shortened before it reaches the label.
     char buf[96];
     const int room = rc.x + rc.width - pad - (labelX + r.getTextWidth(LABEL_FONT, label, BOLD) + readerPx(r, 12));
-    const char* shown = fitValue(r, VALUE_FONT, value, std::max(0, room), buf, sizeof(buf), BOLD);
-    const int w = r.getTextWidth(VALUE_FONT, shown, BOLD);
-    centredY(r, VALUE_FONT, text, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
+    const char* shown = fitValue(r, VALUE_FONT, value, std::max(0, room), buf, sizeof(buf), REGULAR);
+    const int w = r.getTextWidth(VALUE_FONT, shown, REGULAR);
+    centredY(r, VALUE_FONT, text, rc.x + rc.width - pad - w, shown, 0, REGULAR);
   }
   if (divider) themeDottedHLine(r, rc.x, rc.y + body, rc.width, line);
 }
@@ -337,9 +312,9 @@ void readerDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, co
   } else if (value && *value) {
     char buf[96];
     const int room = rc.x + rc.width - pad - (labelX + r.getTextWidth(LABEL_FONT, label, BOLD) + readerPx(r, 12));
-    const char* shown = fitValue(r, VALUE_FONT, value, std::max(0, room), buf, sizeof(buf), BOLD);
-    const int w = r.getTextWidth(VALUE_FONT, shown, BOLD);
-    centredY(r, VALUE_FONT, first, rc.x + rc.width - pad - w, shown, SECONDARY_LEVEL, BOLD);
+    const char* shown = fitValue(r, VALUE_FONT, value, std::max(0, room), buf, sizeof(buf), REGULAR);
+    const int w = r.getTextWidth(VALUE_FONT, shown, REGULAR);
+    centredY(r, VALUE_FONT, first, rc.x + rc.width - pad - w, shown, 0, REGULAR);
   }
   detailLines(r, rc, first.y + first.height, detail, toggle, child);
   if (divider) {
@@ -379,16 +354,16 @@ void readerRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, con
   int right = rc.x + rc.width - pad;
   if (trailing) {
     // The trailing mark is drawn in secondary gray.
-    icon(r, *trailing, Rect(right - size, text.y, size, text.height), SECONDARY_LEVEL);
+    icon(r, *trailing, Rect(right - size, text.y, size, text.height), 0);
     right -= size + gap;
   }
   if (value && *value) {
-    const int w = r.getTextWidth(VALUE_FONT, value, BOLD);
-    centredY(r, VALUE_FONT, text, right - w, value, SECONDARY_LEVEL, BOLD);
+    const int w = r.getTextWidth(VALUE_FONT, value, REGULAR);
+    centredY(r, VALUE_FONT, text, right - w, value, 0, REGULAR);
   }
   // A long name is clipped before the value, never drawn over it.
   const int labelX = rc.x + pad + size + gap;
-  const int labelRight = (value && *value) ? right - r.getTextWidth(VALUE_FONT, value, BOLD) - gap : right;
+  const int labelRight = (value && *value) ? right - r.getTextWidth(VALUE_FONT, value, REGULAR) - gap : right;
   const auto clip = r.getClipRect();
   r.setClipRect(labelX, text.y, std::max(0, labelRight - labelX), text.height);
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
@@ -425,34 +400,27 @@ void readerPager(const GfxRenderer& r, const Rect& rc, const char* text, const b
   const Rect prev = readerPagerPrevRect(r, rc, compact);
   const Rect next = readerPagerNextRect(r, rc, compact);
   // Enabled chevron in ink; the end of the run is light gray.
-  icon(r, icon_k_chevronLeft, prev, prevEnabled ? 0 : DISABLED_LEVEL);
-  icon(r, icon_k_chevronRight, next, nextEnabled ? 0 : DISABLED_LEVEL);
+  icon(r, icon_k_back, prev, prevEnabled ? 0 : DISABLED_LEVEL);
+  icon(r, icon_k_forward, next, nextEnabled ? 0 : DISABLED_LEVEL);
   const int w = r.getTextWidth(LABEL_FONT, text, BOLD);
   centredY(r, LABEL_FONT, rc, rc.x + (rc.width - w) / 2, text, 0, BOLD);
 }
 
-void readerSegment(const GfxRenderer& r, const Rect& rc, const char* label, const bool selected, const bool first,
-                   const bool last, const MaskArt* art) {
-  if (selected) {
-    groupPlate(r, rc, first, last, Shade::SELECTED);
-    themeSelectionInside(r, rc, readerPx(r, PLATE_RADIUS), first, last);
-  }
-  readerSegmentLabel(r, rc, label, art);
-}
-
-void readerSegmentLabel(const GfxRenderer& r, const Rect& rc, const char* label, const MaskArt* art) {
-  if (art && (!label || !*label)) {
+void readerSegment(const GfxRenderer& r, const Rect& rc, const char* label, const bool selected, const MaskArt* art) {
+  const bool iconOnly = art && (!label || !*label);
+  const int width = iconOnly ? readerPx(r, 24) : r.getTextWidth(SMALL, label, BOLD);
+  if (iconOnly) {
     icon(r, *art, rc, 0);
-    return;
+  } else {
+    r.drawText(SMALL, rc.x + (rc.width - width) / 2, rc.y + (rc.height - r.getLineHeight(SMALL)) / 2, label, true,
+               BOLD);
   }
-  const int w = r.getTextWidth(SMALL, label, BOLD);
-  const int x = rc.x + (rc.width - w) / 2;
-  r.drawText(SMALL, x, rc.y + (rc.height - r.getLineHeight(SMALL)) / 2, label, true, BOLD);
+  if (selected) themeUnderline(r, rc, width);
 }
 
 void readerCaption(const GfxRenderer& r, const Rect& rc, const char* text) {
-  const int w = r.getTextWidth(LABEL_FONT, text, BOLD);
-  centredY(r, LABEL_FONT, rc, rc.x + (rc.width - w) / 2, text, SECONDARY_LEVEL, BOLD);
+  const int w = r.getTextWidth(LABEL_FONT, text, REGULAR);
+  centredY(r, LABEL_FONT, rc, rc.x + (rc.width - w) / 2, text, 0, REGULAR);
 }
 
 void readerRule(const GfxRenderer& r, const Rect& rc) {

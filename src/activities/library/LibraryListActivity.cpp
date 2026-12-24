@@ -967,7 +967,7 @@ void LibraryListActivity::drawChrome() {
   const int footerH = GUI.segmentedFooterHeight(renderer);
   const int footerY = content.y + content.height - footerH;
 
-  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, headerH}, tr(STR_LIBRARY), !readingTab(),
+  GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, headerH}, !readingTab(),
                         navstrip::Place::Books, libraryHits);
 
   const char* labels[3] = {tr(STR_LIBRARY_TAB_READING), tr(STR_LIBRARY_TAB_UNREAD), tr(STR_LIBRARY_TAB_FINISHED)};

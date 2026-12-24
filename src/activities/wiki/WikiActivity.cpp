@@ -194,7 +194,7 @@ void WikiActivity::drawChrome() {
   searchHit_ = Rect();
   if (hasStrip()) {
     GUI.drawLibraryHeader(
-        renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)}, nullptr,
+        renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)},
         /*divider=*/true, navstrip::Place::Wiki, headerHits_);
   } else {
     drawTitle(header);

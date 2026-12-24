@@ -36,24 +36,10 @@ void iconLevel(const GfxRenderer& r, const MaskArt& art, const Rect& rc, const i
                true, level);
 }
 
-void textAt(const GfxRenderer& r, const int x, const Rect& rc, const char* text) {
-  r.drawText(FONT, x, rc.y + (rc.height - r.getLineHeight(FONT)) / 2, text, true, BOLD);
-}
-
+constexpr int SLIDER_LINE = 3;
+constexpr int SLIDER_KNOB = 12;
+constexpr int SLIDER_NEEDLE = 4;
 constexpr int DISABLED_ICON_LEVEL = Shade::TERTIARY;  // the warmth row while auto warmth is on
-
-// A light slider: a vertical black line at the value position, the label and
-// value in ink at the track's ends.
-void lightTrack(const GfxRenderer& r, const Rect& tr, const char* label, const int percent) {
-  char value[8];
-  snprintf(value, sizeof(value), "%d%%", percent);
-  const int pad = D(r, 12);
-  const int lineW = std::max(1, D(r, 2));
-  const int lineX = tr.x + std::min(tr.width - lineW, tr.width * std::clamp(percent, 0, 100) / 100);
-  r.fillRect(lineX, tr.y, lineW, tr.height, true);
-  textAt(r, tr.x + pad, tr, label);
-  textAt(r, tr.x + tr.width - pad - r.getTextWidth(FONT, value, BOLD), tr, value);
-}
 }  // namespace
 
 constexpr int PLATE_LEVEL = Shade::PLACEHOLDER;  // surface/placeholder on paper
@@ -86,28 +72,38 @@ void themePlate(const GfxRenderer& r, const Rect& rc, const int radius, const bo
   plateLevel(r, rc, radius, left, right, dark ? Shade::INK : PLATE_LEVEL);
 }
 
-void themeCell(const GfxRenderer& r, const Rect& rc, const bool on) {
-  if (on) {
-    themeSelection(r, rc, 0, false, false);
-  } else {
-    plateLevel(r, rc, 0, false, false, Shade::PAPER);
-  }
+void themeCell(const GfxRenderer& r, const Rect& rc) { plateLevel(r, rc, 0, false, false, Shade::PAPER); }
+
+void themeUnderline(const GfxRenderer& r, const Rect& rc, const int contentWidth) {
+  const int line = std::max(1, D(r, 2));
+  const int width = std::min(rc.width, contentWidth + D(r, 8));
+  r.fillRect(rc.x + (rc.width - width) / 2, rc.y + rc.height - line - D(r, 2), width, line, true);
 }
 
-void themeSelection(const GfxRenderer& r, const Rect& rc, const int radius, const bool left, const bool right) {
-  plateLevel(r, rc, radius, left, right, Shade::SELECTED);
-  themeSelectionInside(r, rc, radius, left, right);
-}
-
-void themeSelectionInside(const GfxRenderer& r, const Rect& rc, const int radius, const bool left, const bool right) {
-  const int line = std::max(1, D(r, 3));
-  const Rect in(rc.x + line, rc.y + line, rc.width - 2 * line, rc.height - 2 * line);
-  if (in.width <= 0 || in.height <= 0) return;
-  if ((left || right) && radius > line) {
-    r.fillRoundedRect(in.x, in.y, in.width, in.height, radius - line, left, right, left, right, Color::White);
-  } else {
-    r.fillRect(in.x, in.y, in.width, in.height, false);
-  }
+void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const char* left, const char* right,
+                 const int permille) {
+  const int pad = D(r, 12);
+  const int y = track.y + (track.height - r.getLineHeight(font)) / 2;
+  const auto labels = [&](const bool ink) {
+    r.drawText(font, track.x + pad, y, left, ink, BOLD);
+    r.drawText(font, track.x + track.width - pad - r.getTextWidth(font, right, BOLD), y, right, ink, BOLD);
+  };
+  // The line and the knob on it lie below the text, all inside the track.
+  const int knob = D(r, SLIDER_KNOB);
+  const int needle = D(r, SLIDER_NEEDLE);
+  const int line = D(r, SLIDER_LINE);
+  const int centerX = track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
+  const int centerY = track.y + track.height - knob / 2;
+  const int top = track.y + D(r, 4);
+  const int x = centerX - needle / 2;
+  r.fillRect(track.x, centerY - line / 2, track.width, line, true);
+  r.fillRoundedRect(centerX - knob / 2, centerY - knob / 2, knob, knob, knob / 2, Color::Black);
+  labels(true);
+  r.fillRoundedRect(x, top, needle, centerY - top, needle / 2, Color::Black);
+  const auto clip = r.getClipRect();
+  r.setClipRect(x, track.y, needle, track.height);
+  labels(false);
+  r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
 
 void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
@@ -118,7 +114,8 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
 
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   const bool landscape = renderer.getScreenWidth() > renderer.getScreenHeight();  // the two sliders side by side
-  const int columns = themeColumns(renderer);  // the buttons take one each, the track the rest
+  // The buttons take a column each, the track the rest. Upright they stand under the icons of the strip.
+  const int columns = landscape ? 12 : themeColumns();
   const int rowColumns = landscape && spec.brightness && spec.warmth ? columns / 2 : columns;
   int first = 0;
   const bool want[2] = {spec.brightness, spec.warmth};
@@ -126,8 +123,8 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
     if (!want[i]) continue;
     const bool toggle = i == 1 || spec.lamp;
     const auto cell = [&](const int from, const int to) {
-      const int x = themeColumnX(renderer, from);
-      return Rect(x, y, themeColumnX(renderer, to) - x, h);
+      const int x = width * from / columns;
+      return Rect(x, y, width * to / columns - x, h);
     };
     const bool beside = i == 0 && rowColumns < columns;
     const int end = beside ? rowColumns : columns;
@@ -159,18 +156,20 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
   const MaskArt rowIcon[2] = {icon_cc_light, icon_cc_warmth};
   for (int i = 0; i < 2; ++i) {
     if (layout.track[i].width <= 0) continue;
-    themeCell(renderer, layout.minus[i], false);
-    themeCell(renderer, layout.track[i], false);
-    themeCell(renderer, layout.plus[i], false);
+    themeCell(renderer, layout.minus[i]);
+    themeCell(renderer, layout.track[i]);
+    themeCell(renderer, layout.plus[i]);
     // Lower than its cell, so that the two tracks stay apart.
-    const int inset = D(renderer, 6);
+    const int inset = D(renderer, 2);
     const Rect tr{layout.track[i].x, layout.track[i].y + inset, layout.track[i].width, layout.track[i].height - 2 * inset};
     const bool locked = i == 1 && state.autoWarmth;
-    lightTrack(renderer, tr,
-               i == 0   ? tr(STR_BRIGHTNESS)
-               : locked ? tr(STR_AUTO_WARMTH)
-                        : tr(STR_WARMTH),
-               state.percent[i]);
+    char value[8];
+    snprintf(value, sizeof(value), "%d%%", state.percent[i]);
+    themeSlider(renderer, tr, FONT,
+                i == 0   ? tr(STR_BRIGHTNESS)
+                : locked ? tr(STR_AUTO_WARMTH)
+                         : tr(STR_WARMTH),
+                value, state.percent[i] * 10);
     if (locked) {
       iconLevel(renderer, icon_cc_minus, layout.minus[i], DISABLED_ICON_LEVEL);
       iconLevel(renderer, icon_cc_plus, layout.plus[i], DISABLED_ICON_LEVEL);
@@ -180,14 +179,15 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     }
     const auto& tg = layout.toggle[i];
     if (tg.width > 0) {
-      // Off, and with auto warmth: paper, like the tiles.
-      themeCell(renderer, tg, state.toggleOn[i] && !locked);
+      // Off, and with auto warmth: no line, like the tiles.
+      themeCell(renderer, tg);
       icon(renderer, locked ? icon_cc_autoWarmth : rowIcon[i], tg);
+      if (state.toggleOn[i] && !locked) themeUnderline(renderer, tg, D(renderer, 24));
     }
   }
 
   const char* labels[CC_TILES] = {tr(STR_WIFI), tr(STR_INVERT), tr(STR_BLUETOOTH)};
-  // A radio that is off is gray, hollow (Wi-Fi) or crossed out (Bluetooth), and its cell is not gray.
+  // A radio that is off is gray, hollow (Wi-Fi) or crossed out (Bluetooth), and its cell has no line.
   const MaskArt wifiOff{icon_wifiOff.gray, nullptr, nullptr};
   const MaskArt bluetoothOff{icon_bluetoothOff.gray, nullptr, nullptr};
   const MaskArt tileIcon[CC_TILES] = {state.tileOn[CC_TILE_WIFI] ? icon_k_wifi : wifiOff, icon_cc_inverted,

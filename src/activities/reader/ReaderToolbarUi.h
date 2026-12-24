@@ -74,7 +74,6 @@ class ReaderToolbarUi : public UiAppHost {
   static constexpr int kMaxItems = 20;
 
   struct Sheet {
-    std::string headerTitle;  // book title, beside the strip when there is room (landscape)
     navstrip::Place here = navstrip::Place::Books;  // the strip's place that is open
     bool sub = false;      // sub-sheet: back header with `title`
     bool overPage = false; // no header band: the page stays visible above the sheet
@@ -94,7 +93,6 @@ class ReaderToolbarUi : public UiAppHost {
     int count = 0;
     int cursor = -1;       // button cursor item index, -1 = none shown (kept across clear())
     void clear() {
-      headerTitle.clear();
       sub = false;
       overPage = false;
       fullScreen = false;

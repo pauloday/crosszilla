@@ -19,7 +19,7 @@ void readerPaper(const GfxRenderer& r, const Rect& rc);
 // Tile: 24 px icon, label (Medium 14).
 // `enabled` false draws the icon and label in the tertiary gray (a tile that does nothing now).
 void readerTile(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label, bool enabled = true);
-// The same content in a cell of a grid (themeCell). `on` is a switch that is on: a gray outline.
+// The same content in a cell of a grid (themeCell). `on` is a switch that is on: underlined.
 void menuCell(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label, bool on = false);
 
 // Sub-sheet header: back chevron button on the left, title (SemiBold 18), divider.
@@ -30,8 +30,7 @@ Rect readerBackRect(const GfxRenderer& r, const Rect& header);
 void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, const char* value = nullptr);
 
 // Slider row for Go to %: [-] [track] [+], 32 px padding, 40 px controls, divider below if asked.
-// The track fills from the left (permille 0..1000) with the gray of the light sliders; static min and max
-// labels sit in it.
+// The track (themeSlider) has its handle at the value (permille 0..1000); static min and max labels sit in it.
 int readerSliderHeight(const GfxRenderer& r);
 void readerSliderRects(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus);
 void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, const char* maxLabel, int permille,
@@ -85,13 +84,9 @@ Rect readerPagerNextRect(const GfxRenderer& r, const Rect& pager, bool compact =
 // Place of the compact pager in a sub-sheet header block: sized to its text, 8 px from the right edge.
 Rect readerCompactPagerRect(const GfxRenderer& r, const Rect& header, const char* text);
 
-// One option of a segmented control (40 tall): selected = dark plate with paper
-// text, else the light plate. `first`/`last` round the control's outer corners.
+// One option of a segmented control: its text, underlined when selected.
 // With `art` and an empty label the 24 px icon is drawn centred instead of text.
-void readerSegment(const GfxRenderer& r, const Rect& rc, const char* label, bool selected, bool first, bool last,
-                   const MaskArt* art = nullptr);
-// Its text or icon alone, for a cell that draws its own background.
-void readerSegmentLabel(const GfxRenderer& r, const Rect& rc, const char* label, const MaskArt* art);
+void readerSegment(const GfxRenderer& r, const Rect& rc, const char* label, bool selected, const MaskArt* art = nullptr);
 
 // Centred secondary text (Medium 15) in `rc`.
 void readerCaption(const GfxRenderer& r, const Rect& rc, const char* text);
