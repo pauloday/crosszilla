@@ -41,17 +41,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     INVERTED_BLACK_AND_WHITE = 2,
     SLEEP_SCREEN_COVER_FILTER_COUNT
   };
-  enum STATUS_BAR_PROGRESS_BAR {
-    BOOK_PROGRESS = 0,
-    CHAPTER_PROGRESS = 1,
-    STATUS_BAR_PROGRESS_BAR_COUNT
-  };
-  enum STATUS_BAR_PROGRESS_BAR_THICKNESS {
-    PROGRESS_BAR_THIN = 0,
-    PROGRESS_BAR_NORMAL = 1,
-    PROGRESS_BAR_THICK = 2,
-    STATUS_BAR_PROGRESS_BAR_THICKNESS_COUNT
-  };
   enum STATUS_BAR_TITLE { BOOK_TITLE = 0, CHAPTER_TITLE = 1, HIDE_TITLE = 2, STATUS_BAR_TITLE_COUNT };
 
   enum STATUS_BAR_CLOCK_MODE {
@@ -259,14 +248,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Return to the reader screen on wake/poweroff instead of restoring the last-viewed screen (0 = off, 1 = on)
   uint8_t returnToReaderOnWake = 0;
   // Status bar settings
-  // Page numbers in the status bar: 0 hidden, 1 chapter, PAGE_NUMBERS_BOOK book.
-  static constexpr uint8_t PAGE_NUMBERS_BOOK = 2;
-  uint8_t statusBarChapterPageCount = 1;
   uint8_t statusBarBookProgressPercentage = 1;
-  uint8_t statusBarProgressBar = BOOK_PROGRESS;
-  uint8_t statusBarProgressBarThickness = PROGRESS_BAR_NORMAL;
-  // Chapter boundary ticks on the book progress bar (1 = on). Kept while the bar is chapter.
-  uint8_t statusBarChapterMarks = 1;
   uint8_t statusBarTitle = CHAPTER_TITLE;
   uint8_t statusBarBattery = 1;
   // Clock display in status bar (any board whose RTC probe succeeds)
@@ -490,24 +472,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // refresh. Locking here would instead put a mutex on the render path and
   // stall it behind the SD write inside saveToFile(). Don't add one back.
   struct StatusBarSpec {
-    bool showChapterPageCount = false;  // any page numbers
-    bool bookPageNumbers = false;       // estimated book pages instead of the chapter's
     bool showBookProgressPercent = false;
     uint8_t titleMode = HIDE_TITLE;  // STATUS_BAR_TITLE
     bool showBattery = false;
     uint8_t clockMode = STATUS_BAR_CLOCK_HIDE;  // STATUS_BAR_CLOCK_MODE
     bool clock12h = false;
-    uint8_t progressBarMode = BOOK_PROGRESS;  // STATUS_BAR_PROGRESS_BAR
-    uint8_t progressBarHeightPx = 0;          // (thickness+1)*2
-
     bool showsTitle() const { return titleMode != HIDE_TITLE; }
     bool showsClock() const { return clockMode != STATUS_BAR_CLOCK_HIDE; }
-    // Visibility of the text lane. Clock hardware presence is the caller's
-    // concern: pass halClock.isAvailable(), or true for layout reservation.
-    bool textLaneVisible(bool clockAvailable) const {
-      return showChapterPageCount || showBookProgressPercent || showsTitle() || showBattery ||
-             (showsClock() && clockAvailable);
-    }
   };
   StatusBarSpec statusBarSpec() const;
 

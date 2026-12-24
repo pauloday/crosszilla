@@ -179,12 +179,12 @@ class EpubReaderActivity final : public ReaderActivity {
   mutable int statusTitleSpine = -1;
   mutable std::string statusTitle;
   // Status bar data, loaded once per book when a status bar item needs it:
-  // each spine item's cumulative size, chapter starts in per mille of the
-  // book, and the page counts of spine items laid out at spinePagesSpec's
+  // each spine item's cumulative size, the chapters, and the page counts of spine items laid out at spinePagesSpec's
   // settings.
   mutable bool spineEndsLoaded = false;
-  mutable bool chapterMarksLoaded = false;
-  mutable std::vector<uint16_t> chapterMarks;
+  mutable bool chaptersLoaded = false;
+  mutable std::vector<int> chapterStarts;  // the first spine item of each
+  mutable Theme::BookChapters chapters;
   mutable std::vector<uint32_t> spineEnds;
   mutable std::vector<uint16_t> spinePages;
   mutable uint32_t spinePagesSpec = 0;
@@ -325,7 +325,7 @@ class EpubReaderActivity final : public ReaderActivity {
   // Returns its height; without `draw` it only measures.
   int menuStatusBar(bool draw) const;
   bool loadSpineEnds() const;
-  void loadChapterMarks() const;
+  void loadChapters() const;
   // Book page and page count, estimated from the chapters laid out so far;
   // {0, 0} when nothing is known yet.
   std::pair<int, int> estimatedBookPage(int currentPage, int chapterPages) const;

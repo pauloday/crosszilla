@@ -36,13 +36,13 @@ constexpr int BATTERY_GAP = 3;
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
 // Under a text (themeTitleFoot) and in the foot of a menu.
 constexpr int FOOT_LINE_GAP = 5;  // 4
+constexpr int MENU_BAR = 4;      // the bar in a menu: 6
 constexpr int INFO_ITEM_GAP = 24;  // 18, between the items of a menu's info line
 constexpr int INFO_GAP = 8;       // 6, a menu's info line to the title below it
 constexpr int PAGE_BAR = 1;       // the bar under a page: thickness, as progressBarHeightPx: 3 Figma px
 // A title that is too long for one line goes on below it. No title needs this many lines; it keeps a broken one from
 // filling the screen.
 constexpr int TITLE_LINES = 8;
-constexpr int MARK_PX = 2;        // chapter mark: 2 panel px (1 design px)
 constexpr int HEADER_PAD = 21;    // 16, from the side edges
 // The icon strip above a title row (stripHeaderHeight). A header band starts at HEADER_STATUS_TOP, so its strip is
 // what is left of the 57 Figma px below that.
@@ -54,7 +54,6 @@ constexpr int SLASH_LEVEL = Shade::TERTIARY;  // text/tertiary
 constexpr int TRACK_LEVEL = Shade::TRACK;     // fill/track
 constexpr int FILL_LEVEL = Shade::STRONG;     // fill/strong
 
-// Thin, Medium, Thick (progressBarHeightPx 2, 4, 6) are 4, 6, 8 Figma px.
 int barThickness(const int barPx) { return ((barPx + 2) * 4 + 1) / 3; }
 
 // A progress bar, `fillW` of its `w` filled.
@@ -237,14 +236,6 @@ int pageTitle(const GfxRenderer& r, const int top, const std::string& title, con
 }
 }  // namespace
 
-int Theme::statusBarReserve(const bool textLane, const int barPx) const {
-  if (!textLane && barPx <= 0) return 0;
-  // Every thickness reserves the Medium bar, so a new thickness keeps the page
-  // area and the book is not laid out again. Thick takes 3 px of the gap above.
-  const int bar = barPx > 0 ? barThickness((CrossPointSettings::PROGRESS_BAR_NORMAL + 1) * 2) : 0;
-  return PAD + (textLane ? ROW : 0) + (textLane && barPx > 0 ? ROW_BAR_GAP : 0) + bar + PAD;
-}
-
 int themeBatteryWidth(const GfxRenderer& r) {
   return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, 3);
 }
@@ -266,7 +257,7 @@ void menuFoot(const GfxRenderer& r, const int footTop, const std::string& title)
 
 int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot) {
   if (foot.inMenu) {
-    return GUI.statusBarReserve(/*textLane=*/true, SETTINGS.statusBarSpec().progressBarHeightPx) +
+    return PAD + ROW + ROW_BAR_GAP + barThickness(MENU_BAR) + PAD +
            menuTitle(r, 0, foot.title, /*draw=*/false) + menuSection(r, 0, foot.sub, /*draw=*/false);
   }
   return PAD + std::max(ROW, pageTitle(r, 0, foot.title, /*draw=*/false)) + ROW_BAR_GAP + barThickness(PAGE_BAR) + PAD;
@@ -274,8 +265,7 @@ int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot) {
 
 void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& foot) {
   const FootSpan span = footSpan(r);
-  const int thickness = barThickness(foot.inMenu ? SETTINGS.statusBarSpec().progressBarHeightPx : PAGE_BAR);
-  // The bar has its place from the bottom, as in the book's menu, so its thickness moves only what is above it.
+  const int thickness = barThickness(foot.inMenu ? MENU_BAR : PAGE_BAR);
   const int barY = footTop + titleFootHeight(r, foot) - PAD - thickness;
   if (foot.inMenu) {
     const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
@@ -339,87 +329,103 @@ void bookmarkCorner(const GfxRenderer& renderer) {
   }
 }
 
-int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, const int currentPage,
-                         const int pageCount, const std::string& title, const bool pageCountEstimated,
-                         const StatusBarExtras& extras, const bool draw) const {
-  const auto sb = SETTINGS.statusBarSpec();
-  const bool clockOn = sb.showsClock() && halClock.isAvailable();
-  const int thickness = barThickness(sb.progressBarHeightPx);
-  const auto [x0, x1] = footSpan(renderer);
-  // Measured from the glass edge: the board's bottom inset would lift it above the design's 8 px padding.
-  const int barY = renderer.getScreenHeight() - PAD - thickness;
-
-  const auto drawProgress = [&]() {
-    size_t progress;
-    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS) {
-      progress = static_cast<size_t>(bookProgress);
-    } else {
-      progress = (pageCount > 0) ? (static_cast<float>(currentPage) / pageCount) * 100 : 0;
-    }
-    const int barW = x1 - x0;
-    const int fillW = barW * static_cast<int>(std::min<size_t>(progress, 100)) / 100;
-    progressTrack(renderer, x0, barY, barW, thickness, fillW);
-    if (sb.progressBarMode == CrossPointSettings::STATUS_BAR_PROGRESS_BAR::BOOK_PROGRESS && extras.chapterMarks) {
-      // No segment narrower than the bar is thick: a short first or last
-      // chapter would otherwise cut into the round ends, and close marks into
-      // slivers. Marks are drawn in physical pixels so every one is as wide.
-      int px = x0, py = barY, pw = barW, ph = thickness;
-      renderer.physicalRect(px, py, pw, ph);
-      const int minSegment = ph;
-      const GfxRenderer::PhysicalScope physical(renderer);
-      int lastEdge = px;
-      for (const uint16_t mark : *extras.chapterMarks) {
-        const int gapX = px + pw * mark / 1000 - MARK_PX / 2;
-        if (gapX - lastEdge < minSegment || px + pw - (gapX + MARK_PX) < minSegment) continue;
-        renderer.fillRect(gapX, py, MARK_PX, ph, false);
-        lastEdge = gapX + MARK_PX;
-      }
-    }
+namespace {
+// The chapters around the one that is read, as a dotted line with a big dot where a chapter starts or ends; the one that
+// is read is solid. Small dots beyond the outer big ones: the book goes on there.
+void chapterLine(const GfxRenderer& r, const int left, const int right, const int centerY,
+                 const Theme::BookChapters& chapters) {
+  constexpr int SHOWN = 5;
+  constexpr int MORE_DOTS = 3;
+  const auto D = [&r](const int px) { return designToLogical(r, px); };
+  const int small = D(3);  // the dots and the thickness are those of a slider's line
+  const int step = D(7);
+  int big = D(8);
+  big += (big - small) & 1;  // so that both have the same middle
+  const int least = D(22);   // of a chapter, so that a short one still has small dots
+  const auto dot = [&](const int x, const int size) {
+    r.fillRoundedRect(x - size / 2, centerY - size / 2, size, size, size / 2, Color::Black);
   };
 
-  const int titleHeight = menuTitle(renderer, 0, title, /*draw=*/false);
-  const int height = statusBarReserve(/*textLane=*/true, sb.progressBarHeightPx) + titleHeight;
+  const int count = static_cast<int>(chapters.sizes.size());
+  const int shown = std::min(SHOWN, count);
+  const int first = std::clamp(chapters.current - SHOWN / 2, 0, count - shown);
+  int from = left + big / 2;
+  int to = right - big / 2;
+  if (first > 0) {
+    for (int i = 0; i < MORE_DOTS; ++i) dot(left + small / 2 + i * step, small);
+    from += MORE_DOTS * step;
+  }
+  if (first + shown < count) {
+    for (int i = 0; i < MORE_DOTS; ++i) dot(right - small / 2 - i * step, small);
+    to -= MORE_DOTS * step;
+  }
+
+  uint64_t total = 0;
+  for (int i = 0; i < shown; ++i) total += chapters.sizes[first + i];
+  const int spare = std::max(0, to - from - least * shown);
+  uint64_t before = 0;
+  int x = from;
+  dot(x, big);
+  for (int i = 0; i < shown; ++i) {
+    before += chapters.sizes[first + i];
+    const int next = i + 1 == shown ? to
+                                    : from + least * (i + 1) +
+                                          static_cast<int>(total ? spare * before / total : spare * (i + 1) / shown);
+    if (first + i == chapters.current) {
+      r.fillRect(x, centerY - small / 2, next - x, small, true);
+    } else {
+      const int gaps = std::max(1, (next - x) / step);
+      for (int k = 1; k < gaps; ++k) {
+        const int at = x + (next - x) * k / gaps;
+        if (std::min(at - x, next - at) > (big + small) / 2) dot(at, small);
+      }
+    }
+    dot(next, big);
+    x = next;
+  }
+}
+}  // namespace
+
+int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, const std::string& title,
+                         const BookChapters& chapters, const bool draw) const {
+  const auto sb = SETTINGS.statusBarSpec();
+  const bool clockOn = sb.showsClock() && halClock.isAvailable();
+  const FootSpan span = footSpan(renderer);
+  const int clockHeight = clockOn ? ROW + FOOT_LINE_GAP : 0;
+  const int titleHeight = titleBlock(renderer, span, 0, 0, title, BOLD, /*draw=*/false);
+  const int titleGap = titleHeight > 0 ? FOOT_LINE_GAP : 0;
+  const int height = PAD + clockHeight + titleHeight + titleGap + ROW + PAD;
   if (!draw) return height;
 
-  // The info line: the clock at the left, or the clock, book percentage and page count at the right, laid out
-  // right to left. Items that are off leave no gap.
-  const int rowY = barY - ROW_BAR_GAP - titleHeight - ROW;
-  const int top = textTop(renderer, rowY + ROW / 2);
-  const auto text = [&](const int x, const char* s) { drawText(renderer, x, top, s); };
+  // Measured from the glass edge: the board's bottom inset would lift it above the design's 8 px padding.
+  const int rowY = renderer.getScreenHeight() - PAD - ROW;
+  const int titleY = rowY - titleGap - titleHeight;
+  titleBlock(renderer, span, titleY, 0, title, BOLD, /*draw=*/true);
   char clock[9];
-  const bool showClock = clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h);
-  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT) text(x0, clock);
-
-  int right = x1;
-  if (sb.showChapterPageCount) {
-    const bool bookPages = sb.bookPageNumbers && extras.bookPageCount > 0;
-    char cur[16];
-    char total[12];
-    if (sb.bookPageNumbers && !bookPages) {
-      // Book estimate not ready yet: show "…/…" rather than hiding the slot.
-      strcpy(cur, "\u2026");
-      strcpy(total, "\u2026");
-    } else {
-      const int shownPage = bookPages ? extras.bookPage : currentPage;
-      const int shownCount = bookPages ? extras.bookPageCount : pageCount;
-      snprintf(cur, sizeof(cur), "%s%d", (pageCountEstimated || bookPages) ? "~" : "", shownPage);
-      snprintf(total, sizeof(total), "%d", shownCount);
-    }
-    right = positionLabel(renderer, x1, rowY, std::string(cur) + "/" + total) - INFO_ITEM_GAP;
+  if (clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h)) {
+    const bool atLeft = sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT;
+    drawText(renderer, atLeft ? span.left : span.right - textWidth(renderer, clock),
+             textTop(renderer, titleY - clockHeight + ROW / 2), clock);
   }
+
+  // The percentage, the line and the chapter. The numbers have the same room on every page, so the line stays in place.
+  const int top = textTop(renderer, rowY + ROW / 2);
+  const int gap = designToLogical(renderer, 10);
+  int left = span.left;
+  int right = span.right;
   if (sb.showBookProgressPercent) {
     char percent[8];
     snprintf(percent, sizeof(percent), "%.0f%%", bookProgress);
-    const int x = right - textWidth(renderer, percent);
-    text(x, percent);
-    right = x - INFO_ITEM_GAP;
+    left += std::max(drawText(renderer, left, top, percent), textWidth(renderer, "99%")) + gap;
   }
-  if (showClock && sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_RIGHT) {
-    text(right - textWidth(renderer, clock), clock);
+  const std::string count = std::to_string(chapters.sizes.size());
+  if (chapters.sizes.size() > 1) {
+    const std::string position = std::to_string(chapters.current + 1) + "/" + count;
+    const int width = textWidth(renderer, position.c_str());
+    drawText(renderer, right - width, top, position.c_str());
+    right -= std::max(width, textWidth(renderer, (count + "/" + count).c_str())) + gap;
   }
-
-  menuTitle(renderer, rowY + ROW, title, /*draw=*/true);
-  drawProgress();
+  if (!chapters.sizes.empty()) chapterLine(renderer, left, right, rowY + ROW / 2, chapters);
   return height;
 }
 

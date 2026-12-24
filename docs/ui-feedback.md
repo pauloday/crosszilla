@@ -69,9 +69,11 @@ was changed after a device test and has to be looked at again.
   and so do the 24 px boxes of the other icons. An icon that is narrower than its box is moved to fit
   (`themeSliderCells()`, `readerBackRect()`). On a landscape screen two light sliders stand side by side.
 - The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings, the
-  page, its tiles, a line with the progress, and the title below that. A title that is too long for one line goes on
-  below it. The book and the wiki article always have a progress bar at the very bottom, in the same style: the thickness
-  set in the reader's status bar settings is for both. The text settings sheets, which need the page
+  page, its tiles, and the title with the progress. A title that is too long for one line goes on below it. Under the
+  title of a book is one row (`Theme::menuStatusBar()`): the percentage, a line of the chapters, and the chapter's number.
+  The line is dotted, with a big dot where a chapter starts or ends, and solid for the chapter that is read. It shows
+  five chapters; three small dots beyond an outer big one mean that the book goes on there. In a wiki article the progress
+  is above the title, with a bar at the very bottom. The text settings sheets, which need the page
   above them, have no strip.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line

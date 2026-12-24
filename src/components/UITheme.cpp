@@ -37,19 +37,6 @@ std::string UITheme::getCoverThumbPath(std::string coverBmpPath, int coverHeight
   return coverBmpPath;
 }
 
-int UITheme::getStatusBarHeight() {
-  const auto sb = SETTINGS.statusBarSpec();
-
-  // Layout reservation is hardware-agnostic: pass clockAvailable=true so the
-  // reserved height does not depend on whether an RTC is present.
-  return GUI.statusBarReserve(sb.textLaneVisible(true), sb.progressBarHeightPx);
-}
-
-int UITheme::getProgressBarHeight() {
-  const auto sb = SETTINGS.statusBarSpec();
-  return GUI.statusBarReserve(false, sb.progressBarHeightPx);
-}
-
 // Centered text implementation that takes the safe area into account
 void UITheme::drawCenteredText(const GfxRenderer& renderer, Rect screen, int fontId, int y, const char* text,
                                bool black, EpdFontFamily::Style style) {
