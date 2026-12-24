@@ -105,7 +105,7 @@ class MappedInputManager {
   bool wasScreenLongPress(int& x, int& y) const;
   // Two-finger pinch on release (multi-touch boards): scale < 1 in, > 1 out.
   bool wasPinch(float& scale) const { return gpio.wasPinch(scale); }
-  // From when a second finger joins one that is down, also one that was dragging, until either lifts: where they were at
+  // From when a second finger joins one that is down, also one that was dragging, until both are up: where they were at
   // first, the one that was there before first. wasPinch() wants both to land together.
   bool isTouchPairHeld(int& x1, int& y1, int& x2, int& y2) const;
   // The same, but where they are now.

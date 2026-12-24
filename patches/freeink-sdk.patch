@@ -1265,7 +1265,7 @@ index 901352db..c123b1f7 100644
    return true;
  }
 diff --git a/libs/hardware/InputManager/include/InputManager.h b/libs/hardware/InputManager/include/InputManager.h
-index 5024d470..d5c8a7af 100644
+index 5024d470..6d1668d0 100644
 --- a/libs/hardware/InputManager/include/InputManager.h
 +++ b/libs/hardware/InputManager/include/InputManager.h
 @@ -166,6 +166,12 @@ class InputManager {
@@ -1281,25 +1281,27 @@ index 5024d470..d5c8a7af 100644
    // True while a touch is down; writes the CURRENT contact position normalized
    // to 0..1 in the panel's native frame. Unlike #isTouchTapCandidate there is
    // no tap-slop gate — the position follows the moving finger, for drag
-@@ -196,6 +202,17 @@ class InputManager {
+@@ -196,6 +202,19 @@ class InputManager {
    // normalized to 0..1. Rotations, tiny scale changes, and ambiguous contacts
    // are rejected, and an accepted pinch cannot also become a translation.
    bool wasMultiTouchPinch(float& scale, float& nxCenter, float& nyCenter, unsigned long& durationMs) const;
 +  // True from the moment that a second finger joins one on the screen, however
-+  // long that one is down and wherever it moved, until either lifts. Writes
++  // long that one is down and wherever it moved, until both are up. Writes
 +  // where each was at that moment, the one that was there before first. Apart
-+  // from the gestures above, which want both fingers to land together.
++  // from the gestures above, which want both fingers to land together. The
++  // controller loses a finger now and then, or sees two close ones as one: the
++  // pair goes on when it is back.
 +  bool isTouchPairHeld(float& nxFirst, float& nyFirst, float& nxSecond, float& nySecond) const;
 +  // The same, but where each finger is now.
 +  bool touchPairAt(float& nxFirst, float& nyFirst, float& nxSecond, float& nySecond) const;
-+  // One-shot when either finger of that pair lifts. `scale` is their last
-+  // separation divided by the first, or 1 when it changed by less than the
++  // One-shot when both are up. `scale` is the last separation of the pair
++  // divided by the first, or 1 when it changed by less than the
 +  // movement of a tap. Any duration and any turn count.
 +  bool wasTouchPairReleased(float& scale) const;
    // One-shot long-press: fires WHILE the finger is still down, once a
    // stationary contact (within tap slop) has been held TOUCH_LONG_PRESS_MS.
    // Uses the same position selection and normalization as wasTouchTap. Fires at
-@@ -395,6 +412,11 @@ class InputManager {
+@@ -395,6 +414,11 @@ class InputManager {
    void pollGt911(unsigned long now);    // GT911 polled read
    void beginCst816s();
    void pollCst816s(unsigned long now);
@@ -1311,7 +1313,7 @@ index 5024d470..d5c8a7af 100644
  #if FREEINK_TOUCH_CST816S && (FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS)
    struct BufferedTouchSample {
      uint32_t atMs;
-@@ -436,6 +458,36 @@ class InputManager {
+@@ -436,6 +460,39 @@ class InputManager {
    bool plusContactConfirmed = false;
    bool plusSwipeAwaitingLift = false;
    uint8_t plusContactId = 0;
@@ -1335,21 +1337,24 @@ index 5024d470..d5c8a7af 100644
 +  uint8_t plusLandingCount = 0;
 +  void trackPlusContacts(const uint8_t* data);
 +  void forgetPlusContacts();
-+  // isTouchPairHeld() and wasTouchPairReleased(), both by slot of plusContacts.
++  // isTouchPairHeld() and wasTouchPairReleased(). The order of the two stays as they landed.
 +  bool plusPairHeld = false;
 +  bool plusPairReleasedEvent = false;
-+  uint8_t plusPairFirst = 0;  // the slot of the finger that was there before
++  uint8_t plusPairFirst = 0;  // of plusPairStart, the finger that was there before
 +  TouchPoint plusPairStart[2] = {};
 +  TouchPoint plusPairLast[2] = {};
 +  float plusPairScale = 1.0f;
-+  void updatePlusPair();
++  static constexpr unsigned long PLUS_PAIR_LIFT_MS = 100;  // no finger for this long: they are up
++  bool plusPairMuted = false;  // suppressTouchContact(), until all fingers are up
++  unsigned long plusPairSeenAt = 0;
++  void updatePlusPair(unsigned long now);
 +  bool plusPairPoints(const TouchPoint (&points)[2], float& nxFirst, float& nyFirst, float& nxSecond,
 +                      float& nySecond) const;
  #endif
    void beginFt5x06();
    void pollFt5x06(unsigned long now);
 diff --git a/libs/hardware/InputManager/src/InputManager.cpp b/libs/hardware/InputManager/src/InputManager.cpp
-index deb4fddc..965c07c7 100644
+index deb4fddc..259b46e1 100644
 --- a/libs/hardware/InputManager/src/InputManager.cpp
 +++ b/libs/hardware/InputManager/src/InputManager.cpp
 @@ -427,6 +427,9 @@ void InputManager::discardBufferedTouch() {
@@ -1357,7 +1362,7 @@ index deb4fddc..965c07c7 100644
  #if FREEINK_DEVICE_METALIO_EINK4_PLUS
    plusSwipeAwaitingLift = false;
 +  forgetPlusContacts();
-+  plusPairReleasedEvent = false;
++  plusPairHeld = plusPairReleasedEvent = plusPairMuted = false;
 +  plusLandingCount = 0;
  #endif
    resetMultiTouchGesture();
@@ -1372,7 +1377,17 @@ index deb4fddc..965c07c7 100644
    BufferedTouchSample sample{};
    sample.generation = touchGeneration.load();
    sample.ok = ft5x06ReadReg(0x02, sample.data, BoardConfig::isMetalioEInk4Plus() ? 11 : 5);
-@@ -509,6 +515,9 @@ uint8_t InputManager::serviceBufferedTouch() {
+@@ -501,6 +507,9 @@ uint8_t InputManager::serviceBufferedTouch() {
+     }
+     const uint8_t previousButtons = cstVirtualButtons;
+     processCst816s(sample.atMs, sample.data, sample.ok);
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++    updatePlusPair(sample.atMs);
++#endif
+     classifyTouchLongPress(sample.atMs);
+     if (cstVirtualButtons != previousButtons) {
+       bufferedPageButtons |= cstVirtualButtons;
+@@ -509,6 +518,9 @@ uint8_t InputManager::serviceBufferedTouch() {
      if (touchPressedEvent || touchReleasedEvent || touchLongPressEvent || touchHomeKeyEvent || touchHomeKeyTapEvent ||
          touchHomeKeyLongEvent || multiTouchSwipeEvent || multiTouchRotationEvent || multiTouchPinchEvent ||
          cstVirtualButtons != previousButtons) break;
@@ -1382,7 +1397,7 @@ index deb4fddc..965c07c7 100644
    }
    return cstVirtualButtons;
  }
-@@ -849,6 +858,9 @@ void InputManager::update() {
+@@ -849,6 +861,9 @@ void InputManager::update() {
    touchHomeKeyEvent = false;
    touchHomeKeyTapEvent = false;
    touchHomeKeyLongEvent = false;
@@ -1392,7 +1407,7 @@ index deb4fddc..965c07c7 100644
    updateToggleSwitch(currentTime);
  
    if (BoardConfig::ACTIVE.inputStyle == BoardConfig::InputStyle::DigitalConfirmBackHold) {
-@@ -1130,6 +1142,20 @@ bool InputManager::isTouchTapCandidate(float& nx, float& ny, unsigned long& held
+@@ -1130,6 +1145,20 @@ bool InputManager::isTouchTapCandidate(float& nx, float& ny, unsigned long& held
  #endif
  }
  
@@ -1413,14 +1428,14 @@ index deb4fddc..965c07c7 100644
  bool InputManager::isTouchHeldAt(float& nx, float& ny) const {
  #if FREEINK_CAP_TOUCH
    // Live drag tracking: the latest contact sample (touchUpPoint is refreshed on
-@@ -1225,6 +1251,53 @@ bool InputManager::wasMultiTouchRotation(float& degrees, float& nxCenter, float&
+@@ -1225,6 +1254,53 @@ bool InputManager::wasMultiTouchRotation(float& degrees, float& nxCenter, float&
  #endif
  }
  
 +#if FREEINK_TOUCH_CST816S && FREEINK_DEVICE_METALIO_EINK4_PLUS
 +bool InputManager::plusPairPoints(const TouchPoint (&points)[2], float& nxFirst, float& nyFirst, float& nxSecond,
 +                                  float& nySecond) const {
-+  if (!plusPairHeld || touchSuppressed) return false;
++  if (!plusPairHeld) return false;
 +  const TouchPoint& first = points[plusPairFirst];
 +  const TouchPoint& second = points[1 - plusPairFirst];
 +  normalizeTouchPoint(first.x, first.y, nxFirst, nyFirst);
@@ -1455,7 +1470,7 @@ index deb4fddc..965c07c7 100644
 +
 +bool InputManager::wasTouchPairReleased(float& scale) const {
 +#if FREEINK_TOUCH_CST816S && FREEINK_DEVICE_METALIO_EINK4_PLUS
-+  if (!plusPairReleasedEvent || touchSuppressed) return false;
++  if (!plusPairReleasedEvent) return false;
 +  scale = plusPairScale;
 +  return true;
 +#else
@@ -1467,7 +1482,18 @@ index deb4fddc..965c07c7 100644
  bool InputManager::wasMultiTouchPinch(float& scale, float& nxCenter, float& nyCenter, unsigned long& durationMs) const {
  #if FREEINK_CAP_TOUCH
    if (!multiTouchPinchEvent || touchSuppressed) return false;
-@@ -2052,8 +2125,8 @@ void InputManager::beginCst816s() {
+@@ -1258,6 +1334,10 @@ void InputManager::suppressTouchContact() {
+   // Only meaningful mid-contact (or on its release-edge frame); the latch
+   // self-clears in serviceTouch() once the contact is fully over.
+   if (touchPressed || touchReleasedEvent) touchSuppressed = true;
++#if FREEINK_TOUCH_CST816S && FREEINK_DEVICE_METALIO_EINK4_PLUS
++  plusPairMuted = plusPairHeld || touchPressed;
++  plusPairHeld = plusPairReleasedEvent = false;
++#endif
+   cancelMultiTouchGesture();
+   if (_asyncMultiTouchSwipeQueue) xQueueReset(_asyncMultiTouchSwipeQueue);
+   if (_asyncMultiTouchRotationQueue) xQueueReset(_asyncMultiTouchRotationQueue);
+@@ -2052,8 +2132,8 @@ void InputManager::beginCst816s() {
    if (!Wire.begin(t.sda, t.scl, 400000)) return;
    Wire.setTimeOut(10);
  #if FREEINK_DEVICE_METALIO_EINK4_PLUS
@@ -1478,7 +1504,7 @@ index deb4fddc..965c07c7 100644
  #endif
    cstVirtualButtons = 0;
    cstInterrupt = false;
-@@ -2064,7 +2137,21 @@ void InputManager::beginCst816s() {
+@@ -2064,7 +2144,21 @@ void InputManager::beginCst816s() {
    touchDataEnabled = true;
  }
  
@@ -1500,41 +1526,59 @@ index deb4fddc..965c07c7 100644
    if (static_cast<int32_t>(now - touchReadAt) < 0) return;
    touchReadAt = now + TOUCH_SAMPLE_DELAY_MS;
    cstInterrupt = false;
-@@ -2074,6 +2161,95 @@ void InputManager::pollCst816s(const unsigned long now) {
+@@ -2072,8 +2166,112 @@ void InputManager::pollCst816s(const unsigned long now) {
+   const uint8_t readLen = BoardConfig::isMetalioEInk4Plus() ? 11 : 5;
+   const bool ok = ft5x06ReadReg(0x02, data, readLen);
    processCst816s(now, data, ok);
- }
- 
++#if FREEINK_DEVICE_METALIO_EINK4_PLUS
++  updatePlusPair(now);
++#endif
++}
++
 +#if FREEINK_DEVICE_METALIO_EINK4_PLUS
 +void InputManager::forgetPlusContacts() {
 +  for (auto& contact : plusContacts) contact.active = false;
-+  updatePlusPair();
 +}
 +
-+void InputManager::updatePlusPair() {
++// After every report, also an empty or failed one.
++void InputManager::updatePlusPair(const unsigned long now) {
 +  const PlusContact& a = plusContacts[0];
 +  const PlusContact& b = plusContacts[1];
-+  if (a.active && b.active && a.onScreen && b.onScreen) {
-+    plusPairLast[0] = a.now;
-+    plusPairLast[1] = b.now;
-+    if (plusPairHeld) return;
-+    plusPairHeld = true;
-+    plusPairStart[0] = a.now;
-+    plusPairStart[1] = b.now;
-+    // The later one is still waiting for its second report. When both are, either will do.
-+    plusPairFirst = a.waiting && !b.waiting ? 1 : 0;
++  if (a.active || b.active) {
++    plusPairSeenAt = now;
++  } else {
++    plusPairMuted = false;
++  }
++  if (plusPairMuted) {
++    plusPairHeld = false;
 +    return;
 +  }
-+  if (!plusPairHeld) return;
++  const auto separation = [](const TouchPoint& from, const TouchPoint& to) {
++    return std::hypot(float(to.x) - float(from.x), float(to.y) - float(from.y));
++  };
++  if (a.active && b.active && a.onScreen && b.onScreen) {
++    bool swapped = false;
++    if (!plusPairHeld) {
++      plusPairHeld = true;
++      plusPairStart[0] = a.now;
++      plusPairStart[1] = b.now;
++      // The later one is still waiting for its second report. When both are, either will do.
++      plusPairFirst = a.waiting && !b.waiting ? 1 : 0;
++    } else {  // slots and IDs can change when a finger was lost: each is the one that it is closer to
++      swapped = separation(a.now, plusPairLast[1]) + separation(b.now, plusPairLast[0]) <
++                separation(a.now, plusPairLast[0]) + separation(b.now, plusPairLast[1]);
++    }
++    plusPairLast[swapped ? 1 : 0] = a.now;
++    plusPairLast[swapped ? 0 : 1] = b.now;
++  }
++  if (!plusPairHeld || now - plusPairSeenAt < PLUS_PAIR_LIFT_MS) return;
 +  plusPairHeld = false;
 +  plusPairReleasedEvent = true;
-+  const auto separation = [](const TouchPoint(&pair)[2]) {
-+    return std::hypot(float(pair[1].x) - float(pair[0].x), float(pair[1].y) - float(pair[0].y));
-+  };
-+  const float start = std::max(1.0f, separation(plusPairStart));
-+  const float end = separation(plusPairLast);
++  const float start = std::max(1.0f, separation(plusPairStart[0], plusPairStart[1]));
++  const float end = separation(plusPairLast[0], plusPairLast[1]);
 +  plusPairScale = std::fabs(end - start) < TOUCH_TAP_SLOP_PX ? 1.0f : end / start;
-+}
-+
+ }
+ 
 +// Follows both contact records of one report for takeTouchContact(). Apart from
 +// the tap and gesture state, which gives up on two fingers that overlap.
 +void InputManager::trackPlusContacts(const uint8_t* data) {
@@ -1589,14 +1633,13 @@ index deb4fddc..965c07c7 100644
 +  for (int i = 0; i < 2; ++i) {
 +    if (!seen[i]) plusContacts[i].active = false;
 +  }
-+  updatePlusPair();
 +}
 +#endif
 +
  void InputManager::processCst816s(const unsigned long now, const uint8_t* data, const bool ok) {
    const auto& t = BoardConfig::ACTIVE.touch;
    const bool active = touchPressed || touchHomeKeyDown || cstVirtualButtons;
-@@ -2105,6 +2281,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2105,6 +2303,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
        if (BoardConfig::isMetalioEInk4Plus()) {
          float sx, sy, ex, ey;
          plusSwipeAwaitingLift = wasSwipe(sx, sy, ex, ey);
@@ -1604,7 +1647,7 @@ index deb4fddc..965c07c7 100644
        }
  #endif
      }
-@@ -2114,6 +2291,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2114,6 +2313,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
    if (!(data[0] & 0x0F)) {
  #if FREEINK_DEVICE_METALIO_EINK4_PLUS
      plusSwipeAwaitingLift = false;
@@ -1612,7 +1655,7 @@ index deb4fddc..965c07c7 100644
  #endif
      release();
      return;
-@@ -2132,6 +2310,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
+@@ -2132,6 +2332,7 @@ void InputManager::processCst816s(const unsigned long now, const uint8_t* data,
      // A lift, fresh DOWN, or different contact starts normal routing again.
      plusSwipeAwaitingLift = false;
    }
