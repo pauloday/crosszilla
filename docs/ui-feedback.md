@@ -60,7 +60,7 @@ was changed after a device test and has to be looked at again.
   shines, one of them at a time: the sun both lights linked, with one slider and a brightness of their own; the
   flame or the icicle that light alone; the "&" both, each with its own brightness. A tap on what is already chosen
   turns the light off (`HalFrontlight::toggle()`). The one that is chosen has a ring. A
-  line joins the "&" to both lights: dotted, and solid while the "&" is chosen. The light button or a double tap on Home turns the light off and brings back what
+  line joins the "&" to both lights: dotted, and solid while the "&" is chosen, when both lights have a dotted ring. The light button or a double tap on Home turns the light off and brings back what
   was on. Invert has a ring while the screen is inverted. These buttons show no
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.

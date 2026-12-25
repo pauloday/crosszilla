@@ -6,6 +6,7 @@
 #include <I18n.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <cstring>
@@ -65,20 +66,37 @@ void ringCell(const GfxRenderer& r, const int column, const Rect& cell, const Ma
   if (ring) r.drawRoundedRect(rc.x, rc.y, rc.width, rc.height, D(r, 5) / 2, rc.width / 2, true);
 }
 
-// The button for both lights, with a line to each light: dots, and solid from its ring while both are on. `chosen` is
-// the light that is on alone and has the ring, or BOTH, or COLUMNS for none.
+// A ring of dots, as wide as the solid one.
+void dottedRing(const GfxRenderer& r, const Rect& rc) {
+  constexpr int DOTS = 20;
+  const int dot = D(r, DOT_SMALL);
+  const float radius = (rc.width - dot) / 2.0f;
+  for (int i = 0; i < DOTS; ++i) {
+    const float angle = 2 * static_cast<float>(M_PI) * i / DOTS;
+    r.fillRoundedRect(rc.x + std::lround(radius * (1 + std::cos(angle))),
+                      rc.y + std::lround(radius * (1 + std::sin(angle))), dot, dot, dot / 2, Color::Black);
+  }
+}
+
+// The button for both lights, with a dotted line to each light. While both are on it has a ring, the lights have dotted
+// rings and the lines are solid. `chosen` is the light that is on alone and has the ring, or BOTH, or COLUMNS for none.
 void bothCell(const GfxRenderer& r, const Rect& cell, const int chosen) {
   const bool on = chosen == BOTH;
   ringCell(r, BOTH, cell, icon_cc_and, on);
+  if (on) {
+    dottedRing(r, ringRect(r, WARM, cell));
+    dottedRing(r, ringRect(r, COOL, cell));
+  }
   const int thick = D(r, DOT_SMALL);
   const int y = cell.y + (cell.height - thick) / 2;
   const auto middle = [&](const int column) {
     const Rect rc = ringRect(r, column, cell);
     return rc.x + rc.width / 2;
   };
-  // From the middle of a button to the end of the line; the line begins inside the ring of the "&".
+  // From the middle of a button to the end of the line; a solid line begins and ends inside the rings.
   const auto reach = [&](const int column) {
-    if (column == BOTH) return on ? D(r, LIGHT_RING - 2) / 2 : D(r, AND_WIDTH) / 2 + D(r, 3);
+    if (on) return D(r, LIGHT_RING - 2) / 2;
+    if (column == BOTH) return D(r, AND_WIDTH) / 2 + D(r, 3);
     return column == chosen ? D(r, LIGHT_RING) / 2 + D(r, 3) : D(r, LIGHT_WIDTH) / 2 + D(r, 4);
   };
   for (const int first : {WARM, BOTH}) {
