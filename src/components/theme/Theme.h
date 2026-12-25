@@ -503,6 +503,9 @@ void themeCell(const GfxRenderer& r, const Rect& rc);
 // Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
 // icon or text in it (`contentWidth`).
 void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
+// A text button: its label centred in `rc`, bold, with no plate and no underline. Shared by the keyboard's Done key
+// and the settings list's updates row (ControlCenter.cpp).
+void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, int font);
 // The sizes of the dots, in design px. There is no other size on the screens, apart from the 1 px dots of the lines
 // between rows (themeDottedHLine) and the places on the map.
 constexpr int DOT_SMALL = 3;   // of a dotted line; a solid line is as thick

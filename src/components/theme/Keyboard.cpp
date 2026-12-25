@@ -81,10 +81,13 @@ ToolCells splitForTools(const Rect& pan, const Rect& key, const int count) {
 
 void drawLabel(const GfxRenderer& r, const Rect& rc, const char* text, const int font, const bool bold) {
   if (!text || !*text) return;
-  const EpdFontFamily::Style style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-  const int x = rc.x + (rc.width - r.getTextWidth(font, text, style)) / 2;
+  if (bold) {
+    themeTextButton(r, rc, text, font);
+    return;
+  }
+  const int x = rc.x + (rc.width - r.getTextWidth(font, text, EpdFontFamily::REGULAR)) / 2;
   const int y = rc.y + (rc.height - r.getLineHeight(font)) / 2;
-  r.drawText(font, x, y, text, true, style);
+  r.drawText(font, x, y, text, true, EpdFontFamily::REGULAR);
 }
 
 void drawGlyph(const GfxRenderer& r, const Rect& rc, const MaskArt& art) {
@@ -113,7 +116,7 @@ struct Face {
   int font = CHAR_FONT;
   bool bold = false;
   bool space = false;
-  bool underlined = false;  // Done, and shift, 123 and the microphone while they are on
+  bool underlined = false;  // shift, 123 and the microphone while they are on
 };
 
 bool isOneCharacter(const char* text) {
@@ -134,7 +137,6 @@ Face faceFor(const fui::KeyboardKey& key, const Theme::KeyboardDrawSpec& spec) {
     case fui::KeyKind::Ok:
       control(spec.okLabel);
       face.font = TEXT_FONT;
-      face.underlined = true;
       break;
     case fui::KeyKind::Shift:
       control(nullptr);

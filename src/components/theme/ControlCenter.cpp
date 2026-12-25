@@ -167,6 +167,13 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, const int contentWidth
   r.fillRect(rc.x + (rc.width - width) / 2, rc.y + rc.height - line - D(r, 2), width, line, true);
 }
 
+void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, const int font) {
+  const int width = r.getTextWidth(font, text, BOLD);
+  const int x = rc.x + (rc.width - width) / 2;
+  const int y = rc.y + (rc.height - r.getLineHeight(font)) / 2;
+  r.drawText(font, x, y, text, true, BOLD);
+}
+
 void themeSliderCells(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus) {
   const int cell = D(r, 2 * (EDGE + SIGN_WIDTH / 2));
   minus = Rect(rc.x, rc.y, cell, rc.height);

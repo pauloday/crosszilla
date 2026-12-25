@@ -114,7 +114,7 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   drawUpdateButton(screen);
 }
 
-// Underlined, in the middle of the room between the tiles and the version.
+// A text button, in the middle of the room between the tiles and the version.
 void SettingsListActivity::drawUpdateButton(UiScreen& screen) {
   const int index = rowCount_ - 1;
   const int pad = designToLogical(renderer, UPDATE_PAD);
@@ -132,12 +132,8 @@ void SettingsListActivity::drawUpdateButton(UiScreen& screen) {
   const bool highlight = fui::hasState(state, fui::StateActive) || fui::hasState(state, fui::StateFocused) ||
                          (selected && !focusvis::hidden());
   const Rect rect{button.x, button.y, button.width, button.height};
-  // Plain text like the labels of the tiles, without a plate.
-  const int lineH = renderer.getLineHeight(UI_TILE_FONT_ID);
-  const int width = renderer.getTextWidth(UI_TILE_FONT_ID, rowItems_[index].label, EpdFontFamily::BOLD);
-  renderer.drawText(UI_TILE_FONT_ID, rect.x + (rect.width - width) / 2, rect.y + (rect.height - lineH) / 2,
-                    rowItems_[index].label, true, EpdFontFamily::BOLD);
-  themeUnderline(renderer, rect, width);
+  // Plain bold text like the labels of the tiles, without a plate or an underline.
+  themeTextButton(renderer, rect, rowItems_[index].label, UI_TILE_FONT_ID);
   if (highlight) readerFocus(renderer, rect);
 }
 
