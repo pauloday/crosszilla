@@ -121,7 +121,6 @@ class ActivityManager {
   // The audio screen: what plays, recording, and the way to music, audiobooks, podcasts and recordings.
   void goToAudio();
   void goToBrowser();
-  void goToPlugins();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
   // The name of the book, area or sound on screen; empty for the other screens.
   std::string contentTitle() const;

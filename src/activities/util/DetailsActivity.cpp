@@ -185,19 +185,9 @@ void DetailsActivity::buildScreen(UiScreen& screen) {
   props.book.titleText = theme.bodyText;
   props.book.detailText = theme.bodyText;
   props.book.seriesLines = 1;
-  if (spec.showCover) {
-    // Component default hero height, sized for the cover.
-    props.book.coverPainter = &DetailsActivity::paintCover;
-    props.book.coverPainterUserData = this;
-  } else {
-    props.book.coverSize = fui::Size{0, 0};  // text-only hero
-    props.book.titleLines = 2;
-    props.book.authorLines = 1;
-    // Title (2 lines) and author each end with titleGap; the source line with textGap.
-    const bool hasSource = !spec.source.empty();
-    props.heroHeight = static_cast<int16_t>((hasSource ? 4 : 3) * line + 2 * props.book.titleGap +
-                                            (hasSource ? props.book.textGap : 0));
-  }
+  // Component default hero height, sized for the cover.
+  props.book.coverPainter = &DetailsActivity::paintCover;
+  props.book.coverPainterUserData = this;
   props.availability.status = asPtr(spec.status);
   props.availability.copies = asPtr(spec.copies);
   props.availability.holds = asPtr(spec.holds);
@@ -259,10 +249,6 @@ void DetailsActivity::buildExcerpt() {
 // it the title (18 SemiBold) and author (14, secondary), 4 further the excerpt (15, two lines, ellipsis),
 // all centred in a 278 wide column. Buttons: Details (gray plate) 10 above the primary (black plate).
 void DetailsActivity::renderDesigned() {
-  if (!spec.showCover) {
-    renderFacts();
-    return;
-  }
   const auto& metrics = UITheme::getMetrics();
   const int pageWidth = renderer.getScreenWidth();
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
@@ -337,47 +323,6 @@ void DetailsActivity::drawButtons() {
 
   const char* moreLabel = spec.description.empty() ? "" : tr(STR_DETAILS);
   renderer.displayBuffer();
-}
-
-// Figma "Plugin details" (509:40128): the item's name in the header, a list row per fact (label 15
-// SemiBold, value 15 Regular), then the description (15, up to four lines) 16 px in, and the buttons.
-void DetailsActivity::renderFacts() {
-  const auto& metrics = UITheme::getMetrics();
-  const int pageWidth = renderer.getScreenWidth();
-  const auto D = [this](const int px) { return designToLogical(renderer, px); };
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, spec.title.c_str());
-
-  const Rect safe = UITheme::getContentArea(renderer);
-  int y = metrics.topPadding + metrics.headerHeight;
-  for (const auto& fact : spec.facts) {
-    Theme::ListRowSpec row;
-    row.title = fact.first.c_str();
-    row.description = fact.second.c_str();
-    row.descriptionLines = 1;
-    const int h = GUI.rowListHeight(renderer, row, safe.width);
-    GUI.drawRowListRow(renderer, Rect{safe.x, y, safe.width, h}, row, false);
-    y += h;
-  }
-
-  // The buttons' band ends the description: Details sits above the primary when there is one.
-  const Rect primary = statusButtonRect(renderer);
-  const int buttonsTop =
-      spec.description.empty() ? primary.y : primary.y - designToLogical(renderer, 10) - primary.height;
-  if (!excerpt.empty()) {
-    const int pad = D(16);
-    const int lineH = D(20);
-    const int room = (buttonsTop - D(16) - (y + pad)) / lineH;
-    const int maxLines = std::min(4, room);
-    if (maxLines > 0) {
-      int ty = y + pad;
-      for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, excerpt.c_str(), safe.width - 2 * pad, maxLines)) {
-        renderer.drawText(UI_10_FONT_ID, safe.x + pad, ty + (lineH - renderer.getLineHeight(UI_10_FONT_ID)) / 2,
-                          line.c_str());
-        ty += lineH;
-      }
-    }
-  }
-  drawButtons();
 }
 
 void DetailsActivity::render(RenderLock&&) {

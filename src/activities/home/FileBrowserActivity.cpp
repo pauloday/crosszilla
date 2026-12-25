@@ -539,8 +539,8 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
     return;
   }
   // Sidecars travel with the book: a protected book separated from its key no
-  // longer opens, and sync reads the plugin metadata next to the book.
-  static constexpr const char* SIDECARS[] = {".key", ".rights", ".meta.json"};
+  // longer opens.
+  static constexpr const char* SIDECARS[] = {".key", ".rights"};
   bool sidecarMoved[std::size(SIDECARS)] = {};
   bool sidecarsOk = true;
   for (size_t i = 0; sidecarsOk && i < std::size(SIDECARS); i++) {

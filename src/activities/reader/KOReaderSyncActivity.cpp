@@ -29,8 +29,6 @@
 #include "fontIds.h"
 #include "network/WifiPowerSaveGuard.h"
 #include "sync/SyncEngine.h"
-#include "util/PluginEvents.h"
-#include "util/PluginHttp.h"
 
 namespace fui = freeink::ui;
 
@@ -43,8 +41,7 @@ constexpr fui::ActionId ACTION_ROW = 1;
 
 KOReaderSyncActivity::KOReaderSyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const std::string& epubPath, CrossPointPosition localPosition,
-                                           SavedProgressPosition localKoPos, std::string localChapterName,
-                                           const bool pluginEventsOnly)
+                                           SavedProgressPosition localKoPos, std::string localChapterName)
     : Activity("KOReaderSync", renderer, mappedInput),
       UiAppHost(renderer),
       epubPath(epubPath),
@@ -52,8 +49,7 @@ KOReaderSyncActivity::KOReaderSyncActivity(GfxRenderer& renderer, MappedInputMan
       localPosition(localPosition),
       remoteProgress{},
       remotePosition{},
-      localProgress(std::move(localKoPos)),
-      pluginEventsOnly(pluginEventsOnly) {}
+      localProgress(std::move(localKoPos)) {}
 
 void KOReaderSyncActivity::ensureEpubLoaded() {
   if (!epub) {
@@ -129,12 +125,6 @@ void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
   LOG_DBG("KOSync", "WiFi sleep disabled for sync");
 
   showStatus(SYNCING, tr(STR_STATUS_SYNCING), statusline::Tone::Working);
-
-  if (pluginEventsOnly) {
-    pluginevents::drain(&renderer);
-    completeAlreadySynced();
-    return;
-  }
 
   // KOSync requests from CrossPoint do not include a client timestamp.
   performSync();
@@ -328,8 +318,8 @@ void KOReaderSyncActivity::onEnter() {
   app.on(ACTION_ROW, &KOReaderSyncActivity::onResultRow, this);
   app.setScreen(&KOReaderSyncActivity::resultScreen, this);
 
-  // Check for credentials first (plugin-events-only mode needs none).
-  if (!pluginEventsOnly && !KOREADER_STORE.hasCredentials()) {
+  // Check for credentials first.
+  if (!KOREADER_STORE.hasCredentials()) {
     state = NO_CREDENTIALS;
     requestUpdate();
     return;

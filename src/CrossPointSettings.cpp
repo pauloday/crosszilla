@@ -19,7 +19,6 @@
 #include "SettingsList.h"
 #include "fontIds.h"
 #include "util/ParagraphIndentMigration.h"
-#include "util/PluginLocations.h"
 
 namespace {
 
@@ -272,14 +271,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   // Keeping the page became the sleep screen of choice: older files change once. A picture of one's own stays.
   if (doc["sleepKeepsPage"].isNull()) {
     if (sleepScreen != CUSTOM && sleepScreen != TRANSPARENT_CUSTOM) sleepScreen = QUICK_RESUME;
-    needsResave = true;
-  }
-
-  // Plugin System did not exist in older settings files. Preserve the behavior
-  // of users who already have SD plugins installed, while keeping the new
-  // default disabled on clean installs.
-  if (doc["pluginsEnabled"].isNull()) {
-    pluginsEnabled = PluginLocations::anyPluginInstalledOnDisk() ? 1 : 0;
     needsResave = true;
   }
 

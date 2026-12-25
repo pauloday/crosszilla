@@ -36,15 +36,7 @@ class ReaderActivity : public Activity {
   std::string contentTitle() const override { return getBookTitle(); }
   virtual std::string getBookAuthor() const { return ""; }
   virtual std::string getBookThumbBmpPath() const { return ""; }
-  // Whole-book progress for the reader.exit plugin event, reusing the
-  // per-reader ScreenshotInfo implementations.
-  //
-  // Upstream added this helper in d3e55c53 with an earlier slice of this
-  // feature, then removed it in c1e1fec3 as dead code once no caller remained
-  // ("removes unnecessary wrapper structs"). It is reinstated here because this
-  // change reintroduces the callers: ReaderActivity.cpp uses it for the progress
-  // string and for the session's render-complete basis points, and
-  // EpubReaderActivity overrides getProgressBasisPoints() and falls back to it.
+  // Whole-book progress, from the per-reader ScreenshotInfo.
   int getProgressPercent() const { return getScreenshotInfo().progressPercent; }
   virtual int getProgressBasisPoints() const { return getProgressPercent() * 100; }
 

@@ -7,8 +7,8 @@
 // Per-book content keys, stored next to the book as "<book>.key" and wrapped
 // (AES-256-GCM) with a key derived from this device's secret: a copied card
 // does not open on another reader, and the authenticated header keeps the
-// expiry from being edited. Whoever fulfils a book derives its key (ADEPT
-// plugin, LCP passphrase unlock — whatever the scheme) and stores it here;
+// expiry from being edited. Whoever fulfils a book derives its key (LCP
+// passphrase unlock — whatever the scheme) and stores it here;
 // the reader then needs no scheme knowledge.
 namespace bookkey {
 

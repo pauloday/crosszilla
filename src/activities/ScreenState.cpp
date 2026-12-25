@@ -38,7 +38,6 @@ bool canReturnTo(const std::string& screen) {
                                                     "KOReaderSync",
                                                     "NetworkModeSelection",
                                                     "OtaUpdate",
-                                                    "PluginHubInstall",
                                                     "SdFirmwareUpdate",
                                                     "Sleep",
                                                     "UsbDrive",

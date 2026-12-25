@@ -37,8 +37,7 @@ struct AesGcm {
   }
 };
 
-// sha256("book-key:" || secret): distinct from every plugin device ID, which
-// hashes the secret first.
+// sha256("book-key:" || secret)
 bool wrapKey(uint8_t (&out)[32]) {
   uint8_t secret[32];
   if (!deviceSecret(secret)) return false;

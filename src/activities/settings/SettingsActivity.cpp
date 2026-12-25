@@ -44,7 +44,6 @@
 #include "fontIds.h"
 #include "util/AutoWarmth.h"
 #include "util/BookCacheUtils.h"
-#include "util/PluginEvents.h"
 #include "util/ScreenInsets.h"
 
 namespace fui = freeink::ui;
@@ -261,7 +260,6 @@ void SettingsActivity::rebuildSettings() {
       addAction(StrId::STR_LANGUAGE, SettingAction::Language);
       addAction(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts);
       addAction(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
-      takeAny(&CrossPointSettings::pluginsEnabled);
       addAction(StrId::STR_ABOUT, SettingAction::About);
       addAction(StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
       takeRest();
@@ -549,12 +547,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
     SETTINGS.*(setting.valuePtr) = !(SETTINGS.*(setting.valuePtr));
     if (setting.valuePtr == &CrossPointSettings::autoWarmthEnabled) autowarmth::onSettingsChanged();
-    if (setting.valuePtr == &CrossPointSettings::pluginsEnabled) {
-      // Turning plugins on brings back a dismissed Plugin Hub install row.
-      if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;
-      // Applies to event delivery now, not after a reboot.
-      pluginevents::refreshSubscriptions();
-    }
   } else if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     const uint8_t currentValue = SETTINGS.*(setting.valuePtr);
     const auto enumLabels = setting.enumLabels();

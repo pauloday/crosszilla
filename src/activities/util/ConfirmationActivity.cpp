@@ -3,7 +3,6 @@
 #include <I18n.h>
 
 #include "HalDisplay.h"
-#include "components/StatusMessage.h"
 #include "components/UITheme.h"
 
 ConfirmationActivity::ConfirmationActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -15,15 +14,8 @@ ConfirmationActivity::ConfirmationActivity(GfxRenderer& renderer, MappedInputMan
       cancelLabel(cancelLabel),
       confirmLabel(confirmLabel) {}
 
-bool ConfirmationActivity::asPage() const { return pageTitle; }
-
 void ConfirmationActivity::onEnter() {
   Activity::onEnter();
-  if (asPage()) {
-    requestUpdate(true);
-    return;
-  }
-
   // Both texts live inside the dialog: the heading as its caption and the
   // subject (a book title) as the wrapping headline beneath it. No
   // pre-truncation — the dialog wraps both to its own width.
@@ -45,30 +37,12 @@ void ConfirmationActivity::onEnter() {
 void ConfirmationActivity::render(RenderLock&& lock) {
   renderer.clearScreen();
 
-  if (asPage()) {
-    const auto& metrics = UITheme::getMetrics();
-    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, pageTitle);
-    drawMessageScreen(renderer, pageIcon, heading.c_str(), body.c_str(),
-                      confirmLabel.empty() ? I18N.get(StrId::STR_CONFIRM) : confirmLabel.c_str(), true);
-    renderer.displayBuffer(HalDisplay::RefreshMode::FAST_REFRESH);
-    return;
-  }
-
   if (confirmPopup.processRender(renderer, mappedInput)) return;
 
   renderer.displayBuffer(HalDisplay::RefreshMode::FAST_REFRESH);
 }
 
 void ConfirmationActivity::loop() {
-  if (asPage()) {
-    const StatusConfirm choice = statusConfirmInput(renderer, mappedInput);
-    if (choice == StatusConfirm::None) return;
-    ActivityResult res;
-    res.isCancelled = choice == StatusConfirm::Cancel;
-    setResult(std::move(res));
-    finish();
-    return;
-  }
   if (confirmPopup.handleInput(mappedInput, [this] {
         if (confirmPopup.isActive()) requestUpdate();
       }))

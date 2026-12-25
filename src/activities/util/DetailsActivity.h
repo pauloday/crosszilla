@@ -20,7 +20,6 @@ struct DetailsSpec {
   std::string metadata;  // short facts (version, status, ...)
   // Portrait cover slot: draws the image at coverPath, or the home screen's
   // placeholder when empty. The caller owns (and deletes) the file.
-  bool showCover = false;
   std::string coverPath;
   // Availability block under the hero; each line is optional.
   std::string status, copies, holds;
@@ -28,9 +27,6 @@ struct DetailsSpec {
   std::string description;         // plain text, or HTML when descriptionHtml
   bool descriptionHtml = false;
   std::string actionLabel;  // primary button; confirming finishes with a non-cancelled result
-  // The page without a cover (Figma "Plugin details" 509:40128): label and value rows under a header
-  // with `title`, then the description.
-  std::vector<std::pair<std::string, std::string>> facts;
 };
 
 // Title, metadata and the start of the description, with the primary action
@@ -60,7 +56,6 @@ class DetailsActivity final : public Activity, private UiAppHost {
   void openMore();
 
   void renderDesigned();
-  void renderFacts();
   void drawButtons();
   void buildExcerpt();
   std::string excerpt;

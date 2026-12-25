@@ -348,12 +348,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   char dictionaryName[128] = "";
   // Save successful dictionary lookups to vocabulary history (default off).
   uint8_t vocabularyHistoryEnabled = 0;
-  // Master switch for all SD-card plugin discovery/execution. New installs keep
-  // this disabled; settings migration enables it when pre-existing plugin files
-  // are found so a firmware update never silently disables an existing setup.
-  uint8_t pluginsEnabled = 0;
-  // User hid the Plugin Hub install row; cleared when plugins are turned back on.
-  uint8_t pluginHubPromptHidden = 0;
   // Show the title and author read from inside each book rather than its
   // filename. Users can disable this to make index rebuilds skip EPUB parsing.
   uint8_t libraryUseMetadata = 1;

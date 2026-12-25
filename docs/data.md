@@ -16,7 +16,6 @@ Paths below are absolute from the microSD root. Hidden files and folders are gen
 | `/maps/base/` | Offline map tiles |
 | `/maps/points/` | Searchable places and place details |
 | `/pocketwiki/` | PocketWiki `.pwa` article archives |
-| `/plugins/` | Installed plugins; legacy plugin locations are also recognized |
 | `/crossguide.ini` | The address of the [library](library.md) |
 | `/.crosspoint/` | Application indexes, reading state, bookmarks, and other persistent state |
 
@@ -62,4 +61,4 @@ Voice notes are written to `/voice-notes`. Each recording can have a matching `.
 
 ## Backup and updates
 
-Back up the whole card before experimenting with new maps, archives, plugins, or firmware. Firmware upload does not format the card. Application indexes can be rebuilt from books and media, but reading positions, markers, saved articles, recordings, and settings should be copied as part of a backup.
+Back up the whole card before experimenting with new maps, archives, or firmware. Firmware upload does not format the card. Application indexes can be rebuilt from books and media, but reading positions, markers, saved articles, recordings, and settings should be copied as part of a backup.

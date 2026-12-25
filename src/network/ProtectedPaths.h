@@ -5,8 +5,7 @@
 
 #include <string>
 
-// Files no web request (file manager, WebDAV, plugin endpoints) or plugin
-// manifest may read, list, write or delete: credential stores, and the podcast
+// Files no web request (file manager, WebDAV) may read, list, write or delete: credential stores, and the podcast
 // files that can hold a private feed address. Each entry is a prefix, so a
 // store's temp/backup siblings and a folder's contents are covered too; "*"
 // stands for one path component.
@@ -103,12 +102,6 @@ inline bool isSensitivePath(const char* path) {
     if (matchEntry(canon.c_str(), file) == Match::Covered) return true;
   }
   return false;
-}
-
-// A plugin-supplied path (web request or device.json): absolute, no parent
-// refs, not a protected file.
-inline bool isPluginPath(const std::string& p) {
-  return p.size() > 1 && p[0] == '/' && p.find("..") == std::string::npos && !isSensitivePath(p.c_str());
 }
 
 }  // namespace protectedpaths

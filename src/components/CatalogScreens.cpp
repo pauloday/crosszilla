@@ -5,9 +5,6 @@
 #include <HalGPIO.h>
 #include <I18n.h>
 
-#include <algorithm>
-#include <numeric>
-
 #include "HeaderBackTapTarget.h"
 #include "UITheme.h"
 
@@ -33,34 +30,3 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
   screen.setContentMarginFromScreen(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing), 0, 0, 0});
 }
-
-void catalogCenteredBlock(UiAppHost::UiScreen& screen, const std::initializer_list<CatalogLine> lines) {
-  const int count = static_cast<int>(lines.size());
-  if (count == 0) return;
-  // Long lines (sign-in hints, server errors) wrap instead of clipping.
-  fui::TextStyle centered = screen.theme().bodyText;
-  centered.align = fui::TextAlign::Center;
-  centered.maxLines = 4;
-  const int16_t gap = screen.theme().spaceMd;
-  const int16_t pad = static_cast<int16_t>(UITheme::getMetrics().contentSidePadding);
-  const int16_t width = static_cast<int16_t>(screen.body().width - 2 * pad);
-  const auto styleOf = [&](const CatalogLine& line) {
-    fui::TextStyle style = centered;
-    style.bold = line.bold;
-    return style;
-  };
-  const auto heightOf = [&](const CatalogLine& line) {
-    const int16_t h = fui::measureWrappedText(screen.target(), line.text ? line.text : "", styleOf(line), width).height;
-    return std::max(h, screen.target().lineHeight(centered.font));
-  };
-  const int blockH = std::accumulate(lines.begin(), lines.end(), gap * (count - 1),
-                                     [&](const int sum, const CatalogLine& line) { return sum + heightOf(line); });
-  const fui::Rect body = screen.body();
-  if (body.height > blockH) screen.spacer(static_cast<int16_t>((body.height - blockH) / 2));
-  int i = 0;
-  for (const CatalogLine& line : lines) {
-    const fui::Rect rect = screen.takeTop(heightOf(line), ++i < count ? gap : 0).inset(fui::Insets{0, pad, 0, pad});
-    screen.target().text(rect, line.text ? line.text : "", styleOf(line));
-  }
-}
-

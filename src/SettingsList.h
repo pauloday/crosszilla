@@ -309,17 +309,14 @@ inline void buildFontOptions(SettingInfo& s, const SdCardFontRegistry* registry)
 }
 
 // Visits the settings shown on this device in list order, one at a time, for
-// callers that need not hold the whole list in memory. Entries whose key
-// wants(key) rejects are skipped before their options are built; wants gets
-// nullptr for entries without a key (actions). The visited entry is valid only
+// callers that need not hold the whole list in memory. The visited entry is valid only
 // during the callback; move from it to keep it.
-template <typename Wants, typename Visit>
-void forEachSetting(const SdCardFontRegistry* registry, const std::vector<DictionaryEntry>* dictionaries, Wants wants,
+template <typename Visit>
+void forEachSetting(const SdCardFontRegistry* registry, const std::vector<DictionaryEntry>* dictionaries,
                     Visit visit) {
   bool dictionaryPending = dictionaries && !dictionaries->empty();
   const auto visitDictionary = [&] {
     dictionaryPending = false;
-    if (!wants(DICTIONARY_SETTING_KEY)) return;
     SettingInfo s = buildDictionarySetting(*dictionaries);
     visit(s);
   };
@@ -330,7 +327,6 @@ void forEachSetting(const SdCardFontRegistry* registry, const std::vector<Dictio
       visitDictionary();
     }
     if (dictionaryPending && s.category == StrId::STR_CAT_CONTROLS) visitDictionary();
-    if (!wants(s.key)) return;
     buildFontOptions(s, registry);
     visit(s);
   };
@@ -344,7 +340,6 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
   std::vector<SettingInfo> v;
   // Room for every base entry and the dictionary, so the list never reallocates.
   v.reserve(countBaseSettings() + (dictionaries && !dictionaries->empty() ? 1 : 0));
-  forEachSetting(
-      registry, dictionaries, [](const char*) { return true; }, [&v](SettingInfo& s) { v.push_back(std::move(s)); });
+  forEachSetting(registry, dictionaries, [&v](SettingInfo& s) { v.push_back(std::move(s)); });
   return v;
 }
