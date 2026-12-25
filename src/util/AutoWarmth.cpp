@@ -4,12 +4,11 @@
 #include <HalClock.h>
 #include <Logging.h>
 
-#include <I18n.h>
-
 #include <cstdio>
 #include <ctime>
 
 #include "CrossPointSettings.h"
+#include "util/AutoClock.h"
 
 namespace autowarmth {
 namespace {
@@ -27,7 +26,7 @@ Phase overridden = NONE;      // phase in which the user took over, NONE = no ov
 int forward(const int from, const int to) { return ((to - from) % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES; }
 
 bool nowMinutes(int& minutes) {
-  if (!SETTINGS.clockHasBeenSynced) return false;
+  if (!autoclock::known()) return false;
   struct tm t {};
   if (!halClock.localTime(t)) return false;
   minutes = t.tm_hour * 60 + t.tm_min;
@@ -125,12 +124,7 @@ void tick() {
 }
 
 void formatHour(const uint8_t hour, char* buf, const int size) {
-  if (SETTINGS.clockFormat == 1) {
-    const int h12 = hour % 12 == 0 ? 12 : hour % 12;
-    snprintf(buf, size, hour < 12 ? tr(STR_HOUR_AM) : tr(STR_HOUR_PM), h12);
-  } else {
-    snprintf(buf, size, "%02d:00", hour);
-  }
+  snprintf(buf, size, "%02d:00", hour);
 }
 
 }  // namespace autowarmth

@@ -1,17 +1,14 @@
 #include "WifiSelectionActivity.h"
 
 #include <GfxRenderer.h>
-#include <HalClock.h>
 #include <I18n.h>
 #include <Logging.h>
-#include <TrustedTime.h>
 #include <WiFi.h>
 #include <esp_heap_caps.h>
 #include <esp_mac.h>
 
 #include <algorithm>
 
-#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
@@ -25,6 +22,7 @@
 #include "components/theme/Theme.h"
 #include "fontIds.h"
 #include "network/WifiSwitch.h"
+#include "util/AutoClock.h"
 #include "util/PluginEvents.h"
 
 namespace fui = freeink::ui;
@@ -685,19 +683,7 @@ void WifiSelectionActivity::checkConnectionStatus() {
             WiFi.RSSI());
 #endif
 
-    // Sync RTC from NTP on the first successful WiFi connection only. The DS3231
-    // drifts ~2 ppm so one sync is enough; users can force a re-sync from
-    // Settings > System > Clock > Sync clock now.
-    if (halClock.isAvailable() && !SETTINGS.clockHasBeenSynced) {
-      if (halClock.syncFromNTP()) {
-        SETTINGS.clockHasBeenSynced = 1;
-        SETTINGS.saveToFile();
-      }
-    }
-
-    // Every station join is a chance to snap the loan-clock floor to real
-    // time (non-blocking; see TrustedTime).
-    trustedtime::startSync();
+    autoclock::onWifiJoined();
 
     // Save this as the last connected network - SD card operations need lock as
     // we use SPI for both
@@ -945,7 +931,7 @@ void WifiSelectionActivity::render(RenderLock&&) {
 
   // Draw header
   // STR_NETWORKS_FOUND is ~37 bytes once the Arabic translation is substituted,
-  // so 32 truncated it. See ClockSyncActivity for the same class of bug.
+  // so 32 truncated it.
   char countStr[64];
   snprintf(countStr, sizeof(countStr), tr(STR_NETWORKS_FOUND), realNetworkCount);
   // drawHeader self-insets by the board's viewable margins, so it takes the
