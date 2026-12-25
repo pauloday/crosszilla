@@ -1834,7 +1834,7 @@ bool EpubReaderActivity::handleLoadFailure() {
     msg = StrId::STR_LOAN_TIME_UNVERIFIED;
     offerSync = true;
   }
-  const char* options[2] = {I18N.get(offerSync ? StrId::STR_CLOCK_SYNC_NOW : StrId::STR_OK_BUTTON),
+  const char* options[2] = {I18N.get(offerSync ? StrId::STR_CONNECT_TO_WIFI : StrId::STR_OK_BUTTON),
                             I18N.get(StrId::STR_OK_BUTTON)};
   loadFailurePopup.showMessage("", I18N.get(msg), options, offerSync ? 2 : 1, -1, [this, offerSync](const int index) {
     if (offerSync && index == 0) {
@@ -1860,20 +1860,21 @@ void EpubReaderActivity::beginLoanTimeSync() {
       finish();
       return;
     }
-    statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK), statusline::Tone::Working, statusline::Where::Reader);
+    statusline::show(renderer, tr(STR_STATUS_ONE_MOMENT), statusline::Tone::Working, statusline::Where::Reader);
     const bool synced = trustedtime::syncNow(5000);
     statusline::clear();
     wifiswitch::turnOff();
     if (!synced) {
       // Reopening would hit the same unverified-time refusal: offer a retry.
       const char* options[2] = {I18N.get(StrId::STR_RETRY), I18N.get(StrId::STR_OK_BUTTON)};
-      loadFailurePopup.showMessage("", I18N.get(StrId::STR_CLOCK_SYNC_FAIL), options, 2, 0, [this](const int index) {
-        if (index == 0) {
-          beginLoanTimeSync();
-          return;
-        }
-        finish();
-      });
+      loadFailurePopup.showMessage("", I18N.get(StrId::STR_LOAN_TIME_UNVERIFIED), options, 2, 0,
+                                   [this](const int index) {
+                                     if (index == 0) {
+                                       beginLoanTimeSync();
+                                       return;
+                                     }
+                                     finish();
+                                   });
       requestUpdate();
       return;
     }

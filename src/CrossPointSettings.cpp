@@ -430,8 +430,6 @@ CrossPointSettings::StatusBarSpec CrossPointSettings::statusBarSpec() const {
   spec.showBookProgressPercent = statusBarBookProgressPercentage != 0;
   spec.titleMode = statusBarTitle;
   spec.showBattery = statusBarBattery != 0;
-  spec.clockMode = statusBarClock;
-  spec.clock12h = clockFormat == 1;
   return spec;
 }
 

@@ -330,8 +330,8 @@ class EpubReaderActivity final : public ReaderActivity {
   uint8_t appliedOrientation = 0;
 
   // Modal shown when a protected book refuses to open (loan expired /
-  // date unverified); OK exits, "Sync time" (when offered) verifies the
-  // clock over Wi-Fi and reopens the book.
+  // date unverified); OK exits, "Connect to Wi-Fi" (when offered) gets
+  // the date and reopens the book.
   OptionPopup loadFailurePopup;
   // Protection error captured by loadBook() for handleLoadFailure(); the
   // failed Epub itself does not outlive loadBook().

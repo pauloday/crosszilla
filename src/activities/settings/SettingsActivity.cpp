@@ -3,7 +3,6 @@
 #include <BlePageTurner.h>
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
-#include <HalClock.h>
 #include <HalDisplay.h>
 #include <HalFrontlight.h>
 #include <LibraryBuilder.h>
@@ -22,7 +21,6 @@
 #include "BleSettingsActivity.h"
 #include "ButtonChoiceActivity.h"
 #include "ButtonMapping.h"
-#include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
 #include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
@@ -262,8 +260,6 @@ void SettingsActivity::rebuildSettings() {
       // Language leads so a user stuck in an unfamiliar language finds it first.
       addAction(StrId::STR_LANGUAGE, SettingAction::Language);
       addAction(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts);
-      // Clock configuration only exists where the RTC probe found hardware.
-      if (halClock.isAvailable()) addAction(StrId::STR_CLOCK, SettingAction::ClockSettings);
       addAction(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
       takeAny(&CrossPointSettings::pluginsEnabled);
       addAction(StrId::STR_ABOUT, SettingAction::About);
@@ -636,13 +632,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           LOG_ERR("SETTINGS", "OOM: ScreenOffsetActivity");
         }
         return;
-      case SettingAction::ClockSettings:
-        if (auto activity = makeUniqueNoThrow<ClockSettingsActivity>(renderer, mappedInput)) {
-          startActivityForResult(std::move(activity), resultHandler);
-        } else {
-          LOG_ERR("SETTINGS", "OOM: ClockSettingsActivity");
-        }
-        break;
       case SettingAction::KOReaderSync:
         startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
         break;
@@ -1042,9 +1031,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       }
       return list;
     }
-    case SettingAction::ClockSettings:
-      snprintf(buf, sizeof(buf), tr(STR_N_OPTIONS), ClockSettingsActivity::ITEM_COUNT);
-      return buf;
     case SettingAction::ButtonShortcut:
     case SettingAction::ButtonVolume:
     case SettingAction::ButtonPower:

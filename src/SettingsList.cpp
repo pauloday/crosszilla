@@ -23,13 +23,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
     values[CrossPointSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;
     return values;
   }();
-  static constexpr auto STATUS_BAR_CLOCK_VALUES = [] {
-    std::array<StrId, CrossPointSettings::STATUS_BAR_CLOCK_MODE_COUNT> values{};
-    values[CrossPointSettings::STATUS_BAR_CLOCK_HIDE] = StrId::STR_HIDE;
-    values[CrossPointSettings::STATUS_BAR_CLOCK_RIGHT] = StrId::STR_DIR_RIGHT;
-    values[CrossPointSettings::STATUS_BAR_CLOCK_LEFT] = StrId::STR_DIR_LEFT;
-    return values;
-  }();
 
   const auto emit = [visit, context](auto&& info) { visit(context, info); };
   // For settings the reader menu owns now: persisted and on the web page, no
@@ -351,30 +344,6 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          {StrId::STR_BOOK, StrId::STR_CHAPTER, StrId::STR_HIDE}, "statusBarTitle",
                          StrId::STR_CUSTOMISE_STATUS_BAR));
   emit(SettingInfo::Toggle(StrId::STR_BATTERY, &CrossPointSettings::statusBarBattery, "statusBarBattery",
-                           StrId::STR_CUSTOMISE_STATUS_BAR));
-  // Clock entries (persistence + web settings; the device UI is
-  // ClockSettingsActivity under System settings).
-  emit(SettingInfo::StaticEnum(StrId::STR_CLOCK, &CrossPointSettings::statusBarClock, STATUS_BAR_CLOCK_VALUES,
-                               "statusBarClock", StrId::STR_CUSTOMISE_STATUS_BAR));
-  // LEGACY: retired quarter-hour UTC offset (biased by 48). Persisted so
-  // timezones::activeIndex() can migrate it into clockTimezone.
-  emit(SettingInfo::Value(StrId::STR_CLOCK, &CrossPointSettings::clockUtcOffsetQ, {0, 104, 1}, "clockUtcOffsetQ",
-                          StrId::STR_CUSTOMISE_STATUS_BAR)
-           .withWebHidden());
-  emit(SettingInfo::Enum(StrId::STR_CLOCK_FORMAT, &CrossPointSettings::clockFormat,
-                         {StrId::STR_CLOCK_FORMAT_24H, StrId::STR_CLOCK_FORMAT_12H}, "clockFormat",
-                         StrId::STR_CUSTOMISE_STATUS_BAR));
-  // Index into the append-only table in src/util/Timezones.cpp; 255 = unset.
-  // Web-hidden: a raw index is unusable there; the device has a picker.
-  emit(SettingInfo::Value(StrId::STR_TIMEZONE, &CrossPointSettings::clockTimezone, {0, 255, 1}, "clockTimezone",
-                          StrId::STR_CUSTOMISE_STATUS_BAR)
-           .withWebHidden());
-  emit(SettingInfo::Enum(StrId::STR_CLOCK_DST, &CrossPointSettings::clockDst,
-                         {StrId::STR_CLOCK_DST_AUTO, StrId::STR_STATE_ON, StrId::STR_STATE_OFF}, "clockDst",
-                         StrId::STR_CUSTOMISE_STATUS_BAR));
-  // Persistence flag for NTP debounce. Resetting from the web UI forces a re-sync
-  // on next WiFi connect, which is useful when crossing time zones.
-  emit(SettingInfo::Toggle(StrId::STR_CLOCK_SYNCED, &CrossPointSettings::clockHasBeenSynced, "clockHasBeenSynced",
                            StrId::STR_CUSTOMISE_STATUS_BAR));
   // Settings > Controls has the rows on the device. Saved by CrossPointSettings, as the lists are shorter than the actions.
   const auto emitKey = [&emit](const StrId label, uint8_t CrossPointSettings::* const field, const char* const key,

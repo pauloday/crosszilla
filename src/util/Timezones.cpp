@@ -1,182 +1,133 @@
 #include "Timezones.h"
 
-#include <HalClock.h>
-
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
-
-#include "CrossPointSettings.h"
 
 namespace timezones {
 namespace {
 
-// Ordered west to east by standard offset. APPEND ONLY (see header).
-constexpr TimezoneInfo TABLE[] = {
-    {"Midway", "SST11", -44},
-    {"Honolulu", "HST10", -40},
-    {"Anchorage", "AKST9AKDT,M3.2.0,M11.1.0", -36},
-    {"Los Angeles / Vancouver", "PST8PDT,M3.2.0,M11.1.0", -32},
-    {"Denver / Edmonton", "MST7MDT,M3.2.0,M11.1.0", -28},
-    {"Phoenix", "MST7", -28},
-    {"Chicago / Winnipeg", "CST6CDT,M3.2.0,M11.1.0", -24},
-    {"Mexico City", "CST6", -24},
-    {"New York / Toronto", "EST5EDT,M3.2.0,M11.1.0", -20},
-    {"Bogota / Lima", "COT5", -20},
-    {"Halifax", "AST4ADT,M3.2.0,M11.1.0", -16},
-    {"Caracas / La Paz", "VET4", -16},
-    {"Santiago", "CLT4CLST,M9.1.6/24,M4.1.6/24", -16},
-    {"St. John's", "NST3:30NDT,M3.2.0,M11.1.0", -14},
-    {"Buenos Aires / Montevideo", "ART3", -12},
-    {"Sao Paulo", "BRT3", -12},
-    {"Azores", "AZOT1AZOST,M3.5.0/0,M10.5.0/1", -4},
-    {"UTC", "UTC0", 0},
-    {"London / Dublin / Lisbon", "GMT0BST,M3.5.0/1,M10.5.0", 0},
-    {"Berlin / Paris / Madrid / Rome", "CET-1CEST,M3.5.0,M10.5.0/3", 4},
-    {"Lagos / Algiers", "WAT-1", 4},
-    {"Athens / Helsinki / Kyiv", "EET-2EEST,M3.5.0/3,M10.5.0/4", 8},
-    {"Cairo", "EET-2EEST,M4.5.5/0,M10.5.4/24", 8},
-    {"Jerusalem", "IST-2IDT,M3.4.4/26,M10.5.0", 8},
-    {"Johannesburg", "SAST-2", 8},
-    {"Moscow / Istanbul / Riyadh", "MSK-3", 12},
-    {"Nairobi", "EAT-3", 12},
-    {"Tehran", "IRST-3:30", 14},
-    {"Dubai / Tbilisi", "GST-4", 16},
-    {"Kabul", "AFT-4:30", 18},
-    {"Karachi / Tashkent", "PKT-5", 20},
-    {"India / Colombo", "IST-5:30", 22},
-    {"Kathmandu", "NPT-5:45", 23},
-    {"Dhaka / Almaty", "BST-6", 24},
-    {"Yangon", "MMT-6:30", 26},
-    {"Bangkok / Jakarta / Hanoi", "ICT-7", 28},
-    {"China / Hong Kong / Taipei", "CST-8", 32},
-    {"Singapore / Manila / Kuala Lumpur", "SGT-8", 32},
-    {"Perth", "AWST-8", 32},
-    {"Tokyo / Seoul", "JST-9", 36},
-    {"Darwin", "ACST-9:30", 38},
-    {"Adelaide", "ACST-9:30ACDT,M10.1.0,M4.1.0/3", 38},
-    {"Brisbane / Guam", "AEST-10", 40},
-    {"Sydney / Melbourne", "AEST-10AEDT,M10.1.0,M4.1.0/3", 40},
-    {"Honiara / Noumea", "SBT-11", 44},
-    {"Auckland", "NZST-12NZDT,M9.5.0,M4.1.0/3", 48},
-    {"Fiji", "FJT-12", 48},
-    {"Nuku'alofa", "TOT-13", 52},
-    {"Kiritimati", "LINT-14", 56},
-    // Fixed offsets, no DST — the manual fallback for zones the named list
-    // misses. Note the POSIX offset sign is inverted relative to the label.
-    {"UTC-12:00", "UTC12", -48},
-    {"UTC-11:30", "UTC11:30", -46},
-    {"UTC-11:00", "UTC11", -44},
-    {"UTC-10:30", "UTC10:30", -42},
-    {"UTC-10:00", "UTC10", -40},
-    {"UTC-09:30", "UTC9:30", -38},
-    {"UTC-09:00", "UTC9", -36},
-    {"UTC-08:30", "UTC8:30", -34},
-    {"UTC-08:00", "UTC8", -32},
-    {"UTC-07:30", "UTC7:30", -30},
-    {"UTC-07:00", "UTC7", -28},
-    {"UTC-06:30", "UTC6:30", -26},
-    {"UTC-06:00", "UTC6", -24},
-    {"UTC-05:30", "UTC5:30", -22},
-    {"UTC-05:00", "UTC5", -20},
-    {"UTC-04:30", "UTC4:30", -18},
-    {"UTC-04:00", "UTC4", -16},
-    {"UTC-03:30", "UTC3:30", -14},
-    {"UTC-03:00", "UTC3", -12},
-    {"UTC-02:30", "UTC2:30", -10},
-    {"UTC-02:00", "UTC2", -8},
-    {"UTC-01:30", "UTC1:30", -6},
-    {"UTC-01:00", "UTC1", -4},
-    {"UTC-00:30", "UTC0:30", -2},
-    {"UTC+00:30", "UTC-0:30", 2},
-    {"UTC+01:00", "UTC-1", 4},
-    {"UTC+01:30", "UTC-1:30", 6},
-    {"UTC+02:00", "UTC-2", 8},
-    {"UTC+02:30", "UTC-2:30", 10},
-    {"UTC+03:00", "UTC-3", 12},
-    {"UTC+03:30", "UTC-3:30", 14},
-    {"UTC+04:00", "UTC-4", 16},
-    {"UTC+04:30", "UTC-4:30", 18},
-    {"UTC+05:00", "UTC-5", 20},
-    {"UTC+05:30", "UTC-5:30", 22},
-    {"UTC+05:45", "UTC-5:45", 23},
-    {"UTC+06:00", "UTC-6", 24},
-    {"UTC+06:30", "UTC-6:30", 26},
-    {"UTC+07:00", "UTC-7", 28},
-    {"UTC+07:30", "UTC-7:30", 30},
-    {"UTC+08:00", "UTC-8", 32},
-    {"UTC+08:30", "UTC-8:30", 34},
-    {"UTC+08:45", "UTC-8:45", 35},
-    {"UTC+09:00", "UTC-9", 36},
-    {"UTC+09:30", "UTC-9:30", 38},
-    {"UTC+10:00", "UTC-10", 40},
-    {"UTC+10:30", "UTC-10:30", 42},
-    {"UTC+11:00", "UTC-11", 44},
-    {"UTC+11:30", "UTC-11:30", 46},
-    {"UTC+12:00", "UTC-12", 48},
-    {"UTC+12:30", "UTC-12:30", 50},
-    {"UTC+12:45", "UTC-12:45", 51},
-    {"UTC+13:00", "UTC-13", 52},
-    {"UTC+13:30", "UTC-13:30", 54},
-    {"UTC+14:00", "UTC-14", 56},
+struct DstRule {
+  const char* posixTz;
+  const char* names;  // ",name,name,"
 };
-constexpr size_t TABLE_COUNT = sizeof(TABLE) / sizeof(TABLE[0]);
-constexpr uint8_t UTC_INDEX = 17;
-static_assert(TABLE[UTC_INDEX].stdOffsetQ == 0, "UTC_INDEX must point at the UTC entry");
-static_assert(TABLE_COUNT < 255, "255 is the 'never chosen' sentinel in clockTimezone");
+
+// Every zone with daylight saving in tzdata 2026.6, with old names such as Europe/Kiev but not US/Pacific and the like. The abbreviations are letters only, and
+// Greenland's change is an hour late, because not every C library reads "<-02>" and "/-1".
+constexpr DstRule RULES[] = {
+    {"GMT0CEST-2,M3.5.0/1,M10.5.0/3",
+     ",Antarctica/Troll,"},
+    {"LHST-10:30LHDT-11,M10.1.0,M4.1.0",
+     ",Australia/LHI,Australia/Lord_Howe,"},
+    {"NFT-11NFDT,M10.1.0,M4.1.0/3",
+     ",Pacific/Norfolk,"},
+    {"CHAST-12:45CHADT,M9.5.0/2:45,M4.1.0/3:45",
+     ",Pacific/Chatham,"},
+    {"AZOT1AZOST,M3.5.0/0,M10.5.0/1",
+     ",Atlantic/Azores,"},
+    {"WGT2WGST,M3.5.0/0,M10.5.0/0",
+     ",America/Godthab,America/Nuuk,America/Scoresbysund,"},
+    {"PMST3PMDT,M3.2.0,M11.1.0",
+     ",America/Miquelon,"},
+    {"CLT4CLST,M9.1.6/24,M4.1.6/24",
+     ",America/Santiago,"},
+    {"EAST6EASST,M9.1.6/22,M4.1.6/22",
+     ",Pacific/Easter,"},
+    {"ACST-9:30ACDT,M10.1.0,M4.1.0/3",
+     ",Australia/Adelaide,Australia/Broken_Hill,Australia/South,Australia/Yancowinna,"},
+    {"AEST-10AEDT,M10.1.0,M4.1.0/3",
+     ",Antarctica/Macquarie,Australia/ACT,Australia/Canberra,Australia/Currie,Australia/Hobart,"
+     "Australia/Melbourne,Australia/NSW,Australia/Sydney,Australia/Tasmania,Australia/Victoria,"},
+    {"AKST9AKDT,M3.2.0,M11.1.0",
+     ",America/Anchorage,America/Juneau,America/Metlakatla,America/Nome,America/Sitka,"
+     "America/Yakutat,"},
+    {"AST4ADT,M3.2.0,M11.1.0",
+     ",America/Glace_Bay,America/Goose_Bay,America/Halifax,America/Moncton,America/Thule,"
+     "Atlantic/Bermuda,"},
+    {"CET-1CEST,M3.5.0,M10.5.0/3",
+     ",Africa/Ceuta,Arctic/Longyearbyen,Atlantic/Jan_Mayen,Europe/Amsterdam,Europe/Andorra,"
+     "Europe/Belgrade,Europe/Berlin,Europe/Bratislava,Europe/Brussels,Europe/Budapest,"
+     "Europe/Busingen,Europe/Copenhagen,Europe/Gibraltar,Europe/Ljubljana,Europe/Luxembourg,"
+     "Europe/Madrid,Europe/Malta,Europe/Monaco,Europe/Oslo,Europe/Paris,Europe/Podgorica,"
+     "Europe/Prague,Europe/Rome,Europe/San_Marino,Europe/Sarajevo,Europe/Skopje,Europe/Stockholm,"
+     "Europe/Tirane,Europe/Vaduz,Europe/Vatican,Europe/Vienna,Europe/Warsaw,Europe/Zagreb,"
+     "Europe/Zurich,"},
+    {"CST5CDT,M3.2.0/0,M11.1.0/1",
+     ",America/Havana,"},
+    {"CST6CDT,M3.2.0,M11.1.0",
+     ",America/Chicago,America/Indiana/Knox,America/Indiana/Tell_City,America/Knox_IN,"
+     "America/Matamoros,America/Menominee,America/North_Dakota/Beulah,America/North_Dakota/Center,"
+     "America/North_Dakota/New_Salem,America/Ojinaga,America/Rankin_Inlet,America/Resolute,"},
+    {"EET-2EEST,M3.4.4/50,M10.4.4/50",
+     ",Asia/Gaza,Asia/Hebron,"},
+    {"EET-2EEST,M3.5.0/0,M10.5.0/0",
+     ",Asia/Beirut,"},
+    {"EET-2EEST,M3.5.0/3,M10.5.0/4",
+     ",Asia/Famagusta,Asia/Nicosia,Europe/Athens,Europe/Bucharest,Europe/Chisinau,Europe/Helsinki,"
+     "Europe/Kiev,Europe/Kyiv,Europe/Mariehamn,Europe/Nicosia,Europe/Riga,Europe/Sofia,"
+     "Europe/Tallinn,Europe/Tiraspol,Europe/Uzhgorod,Europe/Vilnius,Europe/Zaporozhye,"},
+    {"EET-2EEST,M4.5.5/0,M10.5.4/24",
+     ",Africa/Cairo,"},
+    {"EST5EDT,M3.2.0,M11.1.0",
+     ",America/Detroit,America/Fort_Wayne,America/Grand_Turk,America/Indiana/Indianapolis,"
+     "America/Indiana/Marengo,America/Indiana/Petersburg,America/Indiana/Vevay,"
+     "America/Indiana/Vincennes,America/Indiana/Winamac,America/Indianapolis,America/Iqaluit,"
+     "America/Kentucky/Louisville,America/Kentucky/Monticello,America/Louisville,America/Montreal,"
+     "America/Nassau,America/New_York,America/Nipigon,America/Pangnirtung,America/Port-au-Prince,"
+     "America/Thunder_Bay,America/Toronto,"},
+    {"GMT0BST,M3.5.0/1,M10.5.0",
+     ",Europe/Belfast,Europe/Guernsey,Europe/Isle_of_Man,Europe/Jersey,Europe/London,"},
+    {"HST10HDT,M3.2.0,M11.1.0",
+     ",America/Adak,America/Atka,"},
+    {"GMT0IST,M3.5.0/1,M10.5.0",
+     ",Europe/Dublin,"},
+    {"IST-2IDT,M3.4.4/26,M10.5.0",
+     ",Asia/Jerusalem,Asia/Tel_Aviv,"},
+    {"MST7MDT,M3.2.0,M11.1.0",
+     ",America/Boise,America/Cambridge_Bay,America/Ciudad_Juarez,America/Denver,America/Shiprock,"},
+    {"NST3:30NDT,M3.2.0,M11.1.0",
+     ",America/St_Johns,"},
+    {"NZST-12NZDT,M9.5.0,M4.1.0/3",
+     ",Antarctica/McMurdo,Antarctica/South_Pole,Pacific/Auckland,"},
+    {"PST8PDT,M3.2.0,M11.1.0",
+     ",America/Ensenada,America/Los_Angeles,America/Santa_Isabel,America/Tijuana,"},
+    {"WET0WEST,M3.5.0/1,M10.5.0",
+     ",Atlantic/Canary,Atlantic/Faeroe,Atlantic/Faroe,Atlantic/Madeira,Europe/Lisbon,"},
+};
+
+// The offset from UTC that `posixTz` gives at `now`. Leaves that rule set.
+long offsetOf(const char* posixTz, const time_t now) {
+  setenv("TZ", posixTz, 1);
+  tzset();
+  struct tm local;
+  struct tm utc;
+  localtime_r(&now, &local);
+  gmtime_r(&now, &utc);
+  int days = local.tm_yday - utc.tm_yday;
+  if (local.tm_year != utc.tm_year) days = local.tm_year > utc.tm_year ? 1 : -1;
+  return ((days * 24L + local.tm_hour - utc.tm_hour) * 60L + local.tm_min - utc.tm_min) * 60L;
+}
 
 }  // namespace
 
-const TimezoneInfo* table() { return TABLE; }
-size_t count() { return TABLE_COUNT; }
+void rule(const char* name, const long offsetSeconds, const time_t now, char* out, const size_t size) {
+  const long minutes = labs(offsetSeconds) / 60;
+  // POSIX counts west of Greenwich as positive.
+  snprintf(out, size, "UTC%c%ld:%02ld", offsetSeconds > 0 ? '-' : '+', minutes / 60, minutes % 60);
 
-uint8_t activeIndex() {
-  if (SETTINGS.clockTimezone < TABLE_COUNT) return SETTINGS.clockTimezone;
-  // Legacy migration: the retired quarter-hour setting was a FIXED offset,
-  // and users in DST regions set their current wall offset (the daylight one,
-  // half the year), so it must map to a fixed "UTC±HH:MM" entry — matching a
-  // region by standard offset could land a summer-configured device one zone
-  // over and shift the clock. A real zone is chosen in the picker.
-  if (SETTINGS.clockUtcOffsetQ <= 104 && SETTINGS.clockUtcOffsetQ != 48) {
-    const int legacyQ = static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48;
-    for (size_t i = 0; i < TABLE_COUNT; i++) {
-      if (TABLE[i].stdOffsetQ == legacyQ && strncmp(TABLE[i].name, "UTC", 3) == 0) return static_cast<uint8_t>(i);
-    }
-    // No fixed entry for this offset (only possible for future named-only
-    // appends): first match keeps the clock closest to the old value.
-    for (size_t i = 0; i < TABLE_COUNT; i++) {
-      if (TABLE[i].stdOffsetQ == legacyQ) return static_cast<uint8_t>(i);
-    }
-  }
-  return UTC_INDEX;
-}
-
-void formatOffset(const uint8_t index, char* buf, const size_t bufSize) {
-  if (index >= TABLE_COUNT) {
-    snprintf(buf, bufSize, "UTC");
+  char key[64];
+  const int length = snprintf(key, sizeof(key), ",%s,", name);
+  if (length <= 2 || length >= static_cast<int>(sizeof(key)) || strchr(name, ',')) return;
+  for (const DstRule& entry : RULES) {
+    if (!strstr(entry.names, key)) continue;
+    char before[64];
+    const char* tz = getenv("TZ");
+    snprintf(before, sizeof(before), "%s", tz ? tz : "UTC0");
+    if (offsetOf(entry.posixTz, now) == offsetSeconds) snprintf(out, size, "%s", entry.posixTz);
+    setenv("TZ", before, 1);
+    tzset();
     return;
   }
-  const int q = TABLE[index].stdOffsetQ;
-  if (q == 0) {
-    snprintf(buf, bufSize, "UTC");
-    return;
-  }
-  const int absQ = q < 0 ? -q : q;
-  snprintf(buf, bufSize, "UTC%c%d:%02d", q < 0 ? '-' : '+', absQ / 4, (absQ % 4) * 15);
-}
-
-void applyToClock() {
-  const TimezoneInfo& tz = TABLE[activeIndex()];
-  if (SETTINGS.clockDst == CrossPointSettings::CLOCK_DST_AUTO) {
-    halClock.setTimezone(tz.posixTz);
-    return;
-  }
-  // Forced DST: replace the zone's rule with a fixed offset — the standard
-  // offset, plus one hour when forced on. POSIX offset sign is inverted.
-  const int q = tz.stdOffsetQ + (SETTINGS.clockDst == CrossPointSettings::CLOCK_DST_ON ? 4 : 0);
-  const int absQ = q < 0 ? -q : q;
-  char fixed[16];
-  snprintf(fixed, sizeof(fixed), "UTC%c%d:%02d", q < 0 ? '+' : '-', absQ / 4, (absQ % 4) * 15);
-  halClock.setTimezone(fixed);
 }
 
 }  // namespace timezones
