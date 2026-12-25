@@ -22,6 +22,8 @@ constexpr uint32_t BLOCK_MAX = 512 * 1024;
 // Titles are a few words; longer ones would not fit a row anyway.
 constexpr uint16_t TITLE_MAX = 512;
 constexpr uint32_t SCAN_RECORDS = 200;
+// Of the text with its markup.
+constexpr uint32_t BYTES_PER_WORD = 6;
 
 uint16_t le16(const uint8_t* p) { return static_cast<uint16_t>(p[0] | p[1] << 8); }
 uint32_t le32(const uint8_t* p) {
@@ -43,6 +45,10 @@ bool laterWordStartsWith(const std::string& key, const std::string& prefix) {
   return false;
 }
 }  // namespace
+
+bool startsWord(const std::string& key, const std::string& prefix) {
+  return !prefix.empty() && (startsWith(key, prefix) || laterWordStartsWith(key, prefix));
+}
 
 bool PwaReader::open() {
   count_ = 0;
@@ -68,6 +74,13 @@ bool PwaReader::title(const uint32_t articleId, std::string& out) {
   if (articleId >= count_ || !source_.read(directory_ + articleId * ARTICLE_SIZE, rec, sizeof(rec))) return false;
   out.resize(std::min(le16(rec + 4), TITLE_MAX));
   return out.empty() || source_.read(le32(rec), out.data(), out.size());
+}
+
+uint32_t PwaReader::words(const uint32_t articleId) {
+  uint8_t rec[ARTICLE_SIZE];
+  if (articleId >= count_ || !source_.read(directory_ + articleId * ARTICLE_SIZE, rec, sizeof(rec))) return 0;
+  const uint32_t words = le32(rec + 12) / BYTES_PER_WORD;
+  return words == 0 ? 0 : std::max<uint32_t>(100, (words + 50) / 100 * 100);
 }
 
 bool PwaReader::record(const uint32_t position, Record& out) {
@@ -141,40 +154,43 @@ std::vector<Hit> PwaReader::search(const std::string& query, const size_t limit)
   for (; hits.size() < limit && key(position, at, hit.articleId) && startsWith(at, prefix); ++position) {
     if (title(hit.articleId, hit.title)) hits.push_back(hit);
   }
-  searchLaterWords(prefix, limit, hits);
   return hits;
 }
 
+LaterWords PwaReader::laterWords(const std::string& query) { return LaterWords{foldKey(query)}; }
+
 // Reads the index in runs of records, each with its keys in one go: the companion writes the keys in the order of the
 // records, so this is two sequential reads for each run.
-void PwaReader::searchLaterWords(const std::string& prefix, const size_t limit, std::vector<Hit>& hits) {
-  std::vector<uint8_t> records;
-  std::string keys;
+bool PwaReader::searchLaterWords(LaterWords& search, const size_t limit, std::vector<Hit>& hits) {
+  if (search.prefix.empty() || search.next >= count_ || hits.size() >= limit || search.scanned >= INDEX_SCAN_MAX) {
+    return false;
+  }
+  const uint32_t first = search.next;
+  const uint32_t n = std::min(SCAN_RECORDS, count_ - first);
+  search.next = count_;  // a read error ends the search
+  std::vector<uint8_t> records(n * TITLE_RECORD_SIZE);
+  if (!source_.read(titleTable_ + first * TITLE_RECORD_SIZE, records.data(), records.size())) return false;
+  const uint32_t start = le32(records.data());
+  const uint8_t* last = records.data() + (n - 1) * TITLE_RECORD_SIZE;
+  const uint64_t end = static_cast<uint64_t>(le32(last)) + le16(last + 4);
+  if (end < start || end - start > INDEX_SCAN_MAX) return false;
+  std::string keys(static_cast<size_t>(end - start), '\0');
+  if (!keys.empty() && !source_.read(start, keys.data(), keys.size())) return false;
+  search.next = first + n;
+  search.scanned += static_cast<uint32_t>(records.size() + keys.size());
   std::string at;
   Hit hit;
-  uint32_t scanned = 0;
-  for (uint32_t first = 0; first < count_ && hits.size() < limit && scanned < INDEX_SCAN_MAX; first += SCAN_RECORDS) {
-    const uint32_t n = std::min(SCAN_RECORDS, count_ - first);
-    records.resize(n * TITLE_RECORD_SIZE);
-    if (!source_.read(titleTable_ + first * TITLE_RECORD_SIZE, records.data(), records.size())) return;
-    const uint32_t start = le32(records.data());
-    const uint8_t* last = records.data() + (n - 1) * TITLE_RECORD_SIZE;
-    const uint64_t end = static_cast<uint64_t>(le32(last)) + le16(last + 4);
-    if (end < start || end - start > INDEX_SCAN_MAX) return;
-    keys.resize(static_cast<size_t>(end - start));
-    if (!keys.empty() && !source_.read(start, keys.data(), keys.size())) return;
-    scanned += static_cast<uint32_t>(records.size() + keys.size());
-    for (uint32_t i = 0; i < n && hits.size() < limit; ++i) {
-      const uint8_t* rec = records.data() + i * TITLE_RECORD_SIZE;
-      const uint32_t offset = le32(rec);
-      const uint16_t length = le16(rec + 4);
-      if (offset < start || static_cast<uint64_t>(offset) + length > end) continue;
-      at.assign(keys, offset - start, length);
-      if (startsWith(at, prefix) || !laterWordStartsWith(at, prefix)) continue;
-      hit.articleId = le32(rec + 6);
-      if (title(hit.articleId, hit.title)) hits.push_back(hit);
-    }
+  for (uint32_t i = 0; i < n && hits.size() < limit; ++i) {
+    const uint8_t* rec = records.data() + i * TITLE_RECORD_SIZE;
+    const uint32_t offset = le32(rec);
+    const uint16_t length = le16(rec + 4);
+    if (offset < start || static_cast<uint64_t>(offset) + length > end) continue;
+    at.assign(keys, offset - start, length);
+    if (startsWith(at, search.prefix) || !laterWordStartsWith(at, search.prefix)) continue;
+    hit.articleId = le32(rec + 6);
+    if (title(hit.articleId, hit.title)) hits.push_back(hit);
   }
+  return search.next < count_ && hits.size() < limit && search.scanned < INDEX_SCAN_MAX;
 }
 
 bool PwaReader::readArticle(const uint32_t articleId, RenderSink& sink) {

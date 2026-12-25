@@ -85,7 +85,7 @@ void WikiArticleActivity::open(const Place& place) {
     requestUpdate();
     return;
   }
-  archive_->marks().read(place.article, title_, place.position);
+  archive_->read(place.article, title_, place.position);
   APP_STATE.viewing(CrossPointState::Content::Wiki);
 }
 

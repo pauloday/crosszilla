@@ -627,6 +627,44 @@ DictLocation Dictionary::locateByOrdinal(LookupSession& session, uint32_t ordina
   return result;
 }
 
+uint32_t Dictionary::entryCount() {
+  LookupSession session;
+  return openSession(session) ? session.entryCount : 0;
+}
+
+std::vector<Dictionary::Headword> Dictionary::headwords(const uint32_t first, const size_t limit) {
+  std::vector<Headword> out;
+  LookupSession session;
+  if (!openSession(session) || session.sampleCount == 0 || first >= session.entryCount) return out;
+  uint32_t offset = 0;
+  const uint32_t sample = std::min(first / SAMPLE_INTERVAL, session.sampleCount - 1);
+  if (!readSampleOffset(session.qidx, sample, &offset) || !session.idx.seekSet(offset)) return out;
+  uint8_t suffix[8];
+  for (uint32_t at = sample * SAMPLE_INTERVAL; out.size() < limit && at < session.entryCount; ++at) {
+    if (readWordInto(session.idx, wordBuf, sizeof(wordBuf)) < 0 || session.idx.read(suffix, 8) != 8) break;
+    if (at < first || (!out.empty() && out.back().word == wordBuf)) continue;
+    out.push_back(Headword{wordBuf, DictLocation{readBe32(suffix), readBe32(suffix + 4), true}, at});
+  }
+  return out;
+}
+
+std::vector<Dictionary::Headword> Dictionary::headwordsWith(const std::string& prefix, const size_t limit) {
+  std::vector<Headword> out;
+  LookupSession session;
+  if (prefix.empty() || !openSession(session)) return out;
+  if (!session.idx.seekSet(bisectSamples(session.qidx, session.idx, session.sampleCount, prefix.c_str()))) return out;
+  uint8_t suffix[8];
+  while (out.size() < limit && readWordInto(session.idx, wordBuf, sizeof(wordBuf)) >= 0 &&
+         session.idx.read(suffix, 8) == 8) {
+    const std::string start = std::string(wordBuf).substr(0, prefix.size());
+    const int order = StringUtils::asciiCaseCmp(start.c_str(), prefix.c_str());
+    if (order > 0) break;
+    if (order < 0 || (!out.empty() && out.back().word == wordBuf)) continue;
+    out.push_back(Headword{wordBuf, DictLocation{readBe32(suffix), readBe32(suffix + 4), true}, 0});
+  }
+  return out;
+}
+
 bool Dictionary::locateSynonyms(LookupSession& session, const char* target, DictEntryList& out, bool* readError) {
   if (readError) *readError = false;
   if (!openSynonyms(session)) {
@@ -668,14 +706,14 @@ bool Dictionary::locateSynonyms(LookupSession& session, const char* target, Dict
 }
 
 bool Dictionary::readDefinition(const DictLocation& location, std::string& out, LookupResult* outResult, bool append,
-                                bool* exceedsLimit) {
+                                bool* exceedsLimit, const uint32_t maxBytes) {
   if (exceedsLimit) *exceedsLimit = false;
   const auto fail = [outResult](LookupResult r) {
     if (outResult) *outResult = r;
     return false;
   };
   if (!location.found) return fail(LookupResult::NotFound);
-  const uint32_t size = std::min(location.size, MAX_DEFINITION_BYTES);
+  const uint32_t size = std::min(location.size, maxBytes);
   if (size == 0) {
     LOG_ERR("DICT", "Zero-length definition entry");
     return fail(LookupResult::ReadError);

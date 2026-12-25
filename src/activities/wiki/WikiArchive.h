@@ -30,6 +30,8 @@ class WikiArchive {
   // The id of a recent or saved article; false when the archive no longer has it.
   bool locate(const wiki::Mark& mark, uint32_t& articleId);
   void saveMarks() const;
+  // Puts an article first among the recent ones of all archives that were opened since the start.
+  void read(uint32_t articleId, const std::string& title, uint32_t position);
 
  private:
   class File final : public wiki::Source {
