@@ -10,9 +10,12 @@
 // The now-playing screen is shown and drawn again only when what it shows changes. The light is off and touch is
 // ignored. Up / Down change the volume, twice quickly skips; Power wakes. It ends in the full sleep when the sleep
 // timer runs out, or when nothing has played for audio::rules::kScreenSleepQuietMs.
+//
+// The same while a timer runs (timers/Timers.h), which nothing could wake from the full sleep: without sound under the
+// usual sleep screen, and it ends when the timer is up.
 namespace audiosleep {
 
-// Sound is playing now: a sleep request becomes a screen sleep.
+// Sound is playing now, or a timer runs: a sleep request becomes a screen sleep.
 bool wanted();
 void enter(bool fromTimeout);
 bool active();

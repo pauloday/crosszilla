@@ -7,12 +7,14 @@
 #include <Preferences.h>
 #include <TrustedTime.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 
+#include "timers/Timers.h"
 #include "util/Timezones.h"
 
 namespace autoclock {
@@ -20,15 +22,19 @@ namespace {
 
 constexpr const char* PREFS_NAMESPACE = "autoclock";
 constexpr const char* PREFS_KEY = "tz";
+constexpr const char* PREFS_KEY_HAND = "hand";
 
 constexpr const char* ZONE_HOST = "ip-api.com";  // free for personal use, without a key; plain HTTP only
 constexpr int TIMEOUT_MS = 5000;
 constexpr int TRIES = 2;
 constexpr uint32_t TASK_STACK = 6144;
 
+constexpr time_t EARLIEST = 1735689600;  // 2025; a chip that lost its power starts long before it
+
 constexpr long MAX_OFFSET = 14 * 3600;
 
 char savedRule[64] = "";  // "" = no network has given the zone yet
+bool byHand = false;      // the time was set by hand before that
 
 // The lookup runs in a task of its own. It owns zoneName and zoneOffset while the state is Running, the main task
 // in every other state.
@@ -38,6 +44,7 @@ char zoneName[48] = "";
 long zoneOffset = 0;
 
 bool timeArrived = false;  // NTP answered since the start
+bool timeAwaited = false;  // and since onWifiJoined()
 
 // Reads the answer, "success,Europe/Berlin,3600".
 bool parseZone(char* line) {
@@ -90,6 +97,7 @@ void save() {
   Preferences prefs;
   if (!prefs.begin(PREFS_NAMESPACE, /*readOnly=*/false)) return;
   prefs.putString(PREFS_KEY, savedRule);
+  prefs.putBool(PREFS_KEY_HAND, byHand);
   prefs.end();
 }
 
@@ -99,12 +107,14 @@ void begin() {
   Preferences prefs;
   if (prefs.begin(PREFS_NAMESPACE, /*readOnly=*/true)) {
     prefs.getString(PREFS_KEY, savedRule, sizeof(savedRule));
+    byHand = prefs.getBool(PREFS_KEY_HAND, false);
     prefs.end();
   }
   halClock.setTimezone(savedRule);
 }
 
 void onWifiJoined() {
+  timeAwaited = true;
   if (trustedtime::trustedNow() == 0) {
     trustedtime::syncNow(TIMEOUT_MS);
   } else {
@@ -118,10 +128,14 @@ void onWifiJoined() {
   }
 }
 
+bool syncing() { return timeAwaited || lookup.load() != Lookup::Idle; }
+
 void tick() {
   if (trustedtime::takeSynced()) {
     timeArrived = true;
+    timeAwaited = false;
     halClock.set(time(nullptr));
+    timers::clockChanged();
   }
   // The zone's rule is checked against the time, so it waits for it.
   if (!timeArrived || lookup.load() != Lookup::Done) return;
@@ -135,6 +149,33 @@ void tick() {
   save();
 }
 
-bool known() { return savedRule[0] != '\0'; }
+bool known() { return byHand || savedRule[0] != '\0'; }
+
+bool now(struct tm& out) {
+  time_t utc;
+  if (!known() || !halClock.utcNow(utc) || utc < EARLIEST) return false;
+  return localtime_r(&utc, &out) != nullptr;
+}
+
+void setByHand(const int hour, const int minute) {
+  time_t utc;
+  if (!halClock.utcNow(utc) || utc < EARLIEST) utc = std::max<time_t>(time(nullptr), EARLIEST);
+  struct tm t;
+  localtime_r(&utc, &t);
+  t.tm_hour = hour;
+  t.tm_min = minute;
+  t.tm_sec = 0;
+  t.tm_isdst = -1;
+  time_t to = mktime(&t);
+  // Around midnight the other side is meant, not a day ago or ahead.
+  constexpr time_t DAY = 24 * 3600;
+  if (to - utc > DAY / 2) to -= DAY;
+  if (utc - to > DAY / 2) to += DAY;
+  halClock.set(to);
+  timers::clockChanged();
+  if (byHand) return;
+  byHand = true;
+  save();
+}
 
 }  // namespace autoclock

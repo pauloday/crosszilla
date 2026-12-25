@@ -16,7 +16,7 @@
 
 namespace {
 constexpr int ID_PLACE = 1;  // + navstrip::Place
-constexpr int ID_PREVIOUS = ID_PLACE + navstrip::COUNT;
+constexpr int ID_PREVIOUS = ID_PLACE + navstrip::PLACES;
 constexpr int ID_NEXT = ID_PREVIOUS + 1;
 constexpr int ID_BACK = ID_NEXT + 1;
 constexpr int ID_TILE = ID_BACK + 1;  // + tile
@@ -47,7 +47,7 @@ int ContentMenu::rowsPerPage() const {
   const int rest = caption + (sheet_.tiles.empty() ? 0 : ReaderToolbarUi::tileRowHeight(renderer_));
   if (count * rowHeight <= ReaderToolbarUi::bandRowBudget(renderer_, false) - rest) return std::max(1, count);
   // The fewest pages, filled evenly.
-  constexpr int ITEMS = ReaderToolbarUi::kMaxItems - navstrip::COUNT - 3;  // back, pager, caption
+  constexpr int ITEMS = ReaderToolbarUi::kMaxItems - navstrip::PLACES - 3;  // back, pager, caption
   const int fit = std::clamp((ReaderToolbarUi::bandRowBudget(renderer_, true) - rest) / rowHeight, 1, ITEMS);
   const int pages = (count + fit - 1) / fit;
   return (count + pages - 1) / pages;

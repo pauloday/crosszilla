@@ -53,6 +53,7 @@ void target(const GfxRenderer& renderer, const Rect& rect);
 // The same with the corners marked around `marked`, a part of what can be touched.
 void target(const GfxRenderer& renderer, const Rect& rect, const Rect& marked);
 void clearTargets();  // for an overlay: what lies under it cannot be pressed
+void coverTargets(const Rect& rect);  // the same for an overlay on a part of the screen, before it adds its own
 // Loop task. ActivityManager calls it on every pass, so only loops that block a pass need to.
 void pressTarget(const GfxRenderer& renderer, const MappedInputManager& input);
 }  // namespace inputfeedback

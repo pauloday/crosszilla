@@ -14,6 +14,8 @@
 
 #include "CrossPointSettings.h"
 #include "UiFontIds.h"
+#include "activities/RenderLock.h"
+#include "components/ClockFace.h"
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
@@ -24,6 +26,8 @@
 #include "components/icons/uiIcons.h"
 #include "components/theme/Theme.h"
 #include "fontIds.h"
+#include "timers/Timers.h"
+#include "util/AutoClock.h"
 
 namespace {
 constexpr int PAD = 11;         // 8 Figma px, around the bar
@@ -150,23 +154,37 @@ int iconWidth(const MaskArt& art) {
 }
 
 // A battery on its side that ends at `right` and is filled as far as it is full, with the percentage inside: white over
-// the filled part. While it charges, a bolt is before it.
-void batteryLabel(const GfxRenderer& r, const int right, const int centerY) {
-  const int percent = std::clamp<int>(powerManager.getBatteryPercentage(), 0, 100);
-  char text[4];
-  snprintf(text, sizeof(text), "%d", percent);
+// the filled part. While it charges, a bolt is before it. On the clock screen, where nothing else shows that this is a
+// battery and not the time, it is larger and has the percent sign.
+struct BatterySize {
+  int width, height, radius;
+};
+constexpr BatterySize BATTERY = {BATTERY_WIDTH, BATTERY_HEIGHT, 4};
+constexpr BatterySize LARGE_BATTERY = {34, 23, 5};
+
+int batteryPercent() { return std::clamp<int>(powerManager.getBatteryPercentage(), 0, 100); }
+
+void chargingBolt(const GfxRenderer& r, const int right, const int centerY, const int percent) {
+  if (!gpio.isUsbConnected() || percent >= 100) return;
+  drawIcon(r, icon_bolt, right - designToLogical(r, BATTERY_GAP) - iconWidth(icon_bolt), centerY - ROW / 2);
+}
+
+void batteryLabel(const GfxRenderer& r, const int right, const int centerY, const bool large) {
+  const BatterySize& size = large ? LARGE_BATTERY : BATTERY;
+  const int percent = batteryPercent();
+  char text[5];
+  snprintf(text, sizeof(text), large && percent < 100 ? "%d%%" : "%d", percent);  // "100%" is too wide
   const auto D = [&r](const int px) { return designToLogical(r, px); };
-  const int w = D(BATTERY_WIDTH);
-  const int h = D(BATTERY_HEIGHT);
+  const int w = D(size.width);
+  const int h = D(size.height);
   const int cap = D(BATTERY_CAP);
   const int line = std::max(1, D(2));
+  const int radius = D(size.radius);
   const int x = right - cap - w;
   const int y = centerY - h / 2;
-  if (gpio.isUsbConnected() && percent < 100) {
-    drawIcon(r, icon_bolt, x - D(BATTERY_GAP) - iconWidth(icon_bolt), centerY - ROW / 2);
-  }
+  chargingBolt(r, x, centerY, percent);
   r.fillRect(x + w, centerY - D(6) / 2, cap, D(6), true);
-  r.drawRoundedRect(x, y, w, h, line, D(4), true);
+  r.drawRoundedRect(x, y, w, h, line, radius, true);
   const int textX = x + (w - r.getTextWidth(BATTERY_FONT, text, BOLD)) / 2;
   const int top = centerY - r.getLineHeight(BATTERY_FONT) / 2;
   r.drawText(BATTERY_FONT, textX, top, text, true, BOLD);
@@ -174,7 +192,7 @@ void batteryLabel(const GfxRenderer& r, const int right, const int centerY) {
   if (full <= line) return;
   const auto clip = r.getClipRect();
   r.setClipRect(x, y, full, h);
-  r.fillRoundedRect(x, y, w, h, D(4), Color::Black);
+  r.fillRoundedRect(x, y, w, h, radius, Color::Black);
   r.drawText(BATTERY_FONT, textX, top, text, false, BOLD);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
@@ -447,12 +465,106 @@ int stripPlaces() {
 }
 
 // Marks the place that is open: a dot above its icon, halfway to the edge of the screen. A line under the icon looked
-// like one more switch above those of the quick settings.
-void placeDot(const GfxRenderer& r, const int middle) {
+// like one more switch above those of the quick settings. While the stopwatch runs its time is there instead.
+constexpr int STOPWATCH_FONT = UI_CAPTION_FONT_ID;
+constexpr int STOPWATCH_TOP = 1;  // design px
+
+void placeMark(const GfxRenderer& r, const int middle, const timers::Snapshot& timers) {
+  if (timers.stopwatchRuns) {
+    char text[16];
+    timers::formatSeconds(text, sizeof(text), timers.stopwatch);
+    const int width = r.getTextWidth(STOPWATCH_FONT, text, BOLD);
+    // Above the first icon there is less room to the left of it than hours take.
+    const int x = std::clamp(middle - width / 2, designToLogical(r, 4),
+                             r.getScreenWidth() - designToLogical(r, 4) - width);
+    r.drawText(STOPWATCH_FONT, x, designToLogical(r, STOPWATCH_TOP), text, true, BOLD);
+    return;
+  }
   const int size = designToLogical(r, DOT_MEDIUM);
   r.fillRoundedRect(middle - size / 2, designToLogical(r, 6), size, size, size / 2, Color::Black);
 }
+
+// What the strip on show has that changes by itself. The render task writes it, both under the render lock.
+struct LiveStrip {
+  bool drawn = false;  // in the last render
+  uint32_t page = 0;   // GfxRenderer::inkResetCount() when it was drawn
+  GfxRenderer::Orientation orientation = GfxRenderer::Portrait;
+  Rect mark;   // where the stopwatch goes; empty when no place is marked
+  int middle = 0;
+  Rect clock;  // the cell of the clock; empty without one
+  uint32_t seconds = 0;
+  bool stopwatch = false;
+  int shown = 0;  // of the clock, clockState()
+} live;
+
+// Everything the clock shows, as one number.
+int clockState(const timers::Snapshot& timers, clockface::Face& face, bool& known) {
+  struct tm t;
+  known = autoclock::now(t);
+  face.percent = batteryPercent();
+  if (known) {
+    face.hour = t.tm_hour;
+    face.minute = t.tm_min;
+    const int left = timers.count > 0 ? (timers.timer[0].left + 59) / 60 : 0;
+    face.timerLeft = left <= 60 ? left : 0;
+  }
+  return ((face.percent * 61 + face.timerLeft) * 1440 + face.hour * 60 + face.minute) * 4 + (known ? 2 : 0) +
+         (gpio.isUsbConnected() ? 1 : 0);
+}
+
+// The clock, in the row under the last icon: a battery while the time is not known, and on the clock screen.
+int stripClock(const GfxRenderer& r, const Rect& cell, const bool clockScreen, const timers::Snapshot& timers) {
+  clockface::Face face;
+  bool known = false;
+  const int state = clockState(timers, face, known);
+  const int centerY = cell.y + cell.height / 2;
+  if (known && !clockScreen) {
+    const int centerX = stripIconX(r, stripPlaces() - 1);
+    chargingBolt(r, centerX - designToLogical(r, clockface::SIZE) / 2, centerY, face.percent);
+    clockface::draw(r, centerX, centerY, face);
+  } else {
+    batteryLabel(r, themeBatteryLeft(r) + batteryWidth(r), centerY, clockScreen);
+  }
+  return state;
+}
 }  // namespace
+
+void stripBeforeRender() { live.drawn = false; }
+
+void stripAfterRender() {
+  if (!live.drawn) live.mark = live.clock = Rect();
+}
+
+void stripTick(const GfxRenderer& r) {
+  static uint32_t checkedAt = 0;
+  const timers::Snapshot timers = timers::snapshot();
+  if (!timers.stopwatchRuns && !live.stopwatch && millis() - checkedAt < 1000) return;
+  checkedAt = millis();
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock() || live.page != r.inkResetCount() || live.orientation != r.getOrientation()) return;
+  // Without the grays of the page the frame would drop them.
+  if (!r.hasFrameBuffer() || r.isGrayFrame() || !r.grayLevelsCurrent()) return;
+  const auto draw = [&](const Rect& rect, const auto& paint) {
+    HalPowerManager::Lock powerLock;
+    if (!r.beginGrayFrame()) return;
+    themeCell(r, rect);
+    paint();
+    r.displayPress(rect.x, rect.y, rect.width, rect.height);
+    r.endGrayFrame();
+  };
+  if (live.mark.width > 0 && !statusline::text() &&
+      (live.stopwatch != timers.stopwatchRuns || (live.stopwatch && live.seconds != timers.stopwatch))) {
+    live.stopwatch = timers.stopwatchRuns;
+    live.seconds = timers.stopwatch;
+    draw(live.mark, [&] { placeMark(r, live.middle, timers); });
+  }
+  if (live.clock.width > 0) {
+    clockface::Face face;
+    bool known = false;
+    if (clockState(timers, face, known) == live.shown) return;
+    draw(live.clock, [&] { live.shown = stripClock(r, live.clock, navstrip::here() == navstrip::Place::Clock, timers); });
+  }
+}
 
 int stripIconX(const GfxRenderer& r, const int column) {
   // Upright each place has the same width. On a wide screen the first and the last icon keep the same distance to the
@@ -493,22 +605,43 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   const int height = stripHeaderHeight(r);
   const int centerY = stripRowTop(r) + D(20);
   const int icon = D(24);
+  const timers::Snapshot timers = timers::snapshot();
+  live = LiveStrip();  // LiveStrip{} fails: Rect has an explicit constructor
+  live.drawn = true;
+  live.page = r.inkResetCount();
+  live.orientation = r.getOrientation();
+  live.stopwatch = timers.stopwatchRuns;
+  live.seconds = timers.stopwatch;
   int column = 0;
   for (int i = 0; i < navstrip::COUNT; ++i) {
     const auto place = static_cast<Place>(i);
     if (!navstrip::available(place)) continue;
     const int x = stripColumnX(r, column);
     const int middle = stripIconX(r, column++);
-    // The battery is part of the icon above it.
-    const bool withBattery = battery && column == stripPlaces();
-    const Rect cell(x, 0, stripColumnX(r, column) - x, height + (withBattery ? D(ROW_UNDER_STRIP) : 0));
+    const Rect cell(x, 0, stripColumnX(r, column) - x, height);
     themeCell(r, cell);
     drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - icon / 2, centerY - icon / 2, icon,
                 true);
-    if (withBattery) batteryLabel(r, themeBatteryLeft(r) + batteryWidth(r), height + D(ROW_UNDER_STRIP) / 2);
-    if (place == here) placeDot(r, middle);
+    if (place == here) {
+      // Wide enough for hours, and above the icon.
+      const int width = D(72);
+      const int left = std::clamp(middle - width / 2, 0, r.getScreenWidth() - width);
+      live.mark = Rect(left, 0, width, centerY - icon / 2);
+      live.middle = middle;
+    }
     row.place[i] = cell;
-    inputfeedback::target(r, cell, Rect(cell.x, cell.y, cell.width, height));
+    inputfeedback::target(r, cell);
+  }
+  if (live.mark.width > 0) placeMark(r, live.middle, timers);
+  if (battery) {
+    const int x = stripColumnX(r, stripPlaces() - 1);
+    const Rect cell(x, height, r.getScreenWidth() - x, D(ROW_UNDER_STRIP));
+    themeCell(r, cell);
+    live.shown = stripClock(r, cell, here == Place::Clock, timers);
+    row.place[static_cast<int>(Place::Clock)] = cell;
+    // With the bolt, which reaches a little into the column before it.
+    live.clock = Rect(cell.x - D(6), cell.y, cell.width + D(6), cell.height);
+    inputfeedback::target(r, cell);
   }
 
   const int slotTop = stripRowTop(r);

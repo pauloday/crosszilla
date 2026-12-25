@@ -42,9 +42,23 @@ The calculator keeps the last two sums. Swipe back from the left edge to leave i
 
 The menu of an article provides sections and bookmarks. Underlined text follows links, and Back returns to the previous article.
 
+## Clock and timers
+
+The battery is also the clock: once the reader knows the time, it is a round clock that fills up to the charge like a cup. Tap it, clock or battery, for the clock screen. There the battery shows the percent.
+
+The clock screen is a line from now down through the next hour. Choose a length with the slider, a quick time, or + for more than an hour, then tap Start. Each timer shows the time that is left and when it ends. Tap one to change or stop it. The three round buttons turn sound, vibration, and flashing on for a timer. While a timer runs, the clock has a wedge to the minute it ends, in the last hour.
+
+When a timer is up, a bar comes up at the foot of any screen. A touch on it ends the noise, Stop puts it away, and the slider gives more time. The noise ends by itself after five minutes, and the bar stays.
+
+The stopwatch is at the top of the screen. While it runs, its time stands above the icon of the open screen.
+
+Tap the time to set it by hand, and the two arrows to get it over Wi-Fi.
+
+While a timer runs, the reader does not turn off fully: the power button puts only the screen to sleep, and the timer wakes it. This takes more battery than sleep.
+
 ## Tools and power
 
-Tools includes system, display, controls, library, and network settings. Quick settings show the battery, which opens the book when tapped, and provide a sun that turns both lights on at the same brightness or all off, a button and a brightness slider for the warm and the cool light on their own, and inversion. Wi-Fi, Bluetooth headphones, and the Bluetooth page turner turn on and off by themselves with what needs them. While one of them is on, quick settings have a line that says what uses it and when it goes off, with an X that turns it off now. The page turner is switched on for good under Network. The clock has no settings: each time the reader joins a Wi-Fi network, it gets the time from an NTP server and the time zone from ip-api.com, which sees the public address of the network. Auto warmth starts to work after the first time.
+Tools includes system, display, controls, library, and network settings. Quick settings show the [clock](#clock-and-timers), and provide a sun that turns both lights on at the same brightness or all off, a button and a brightness slider for the warm and the cool light on their own, and inversion. Wi-Fi, Bluetooth headphones, and the Bluetooth page turner turn on and off by themselves with what needs them. While one of them is on, quick settings have a line that says what uses it and when it goes off, with an X that turns it off now. The page turner is switched on for good under Network. Each time the reader joins a Wi-Fi network, it gets the time from an NTP server and the time zone from ip-api.com, which sees the public address of the network. Auto warmth starts to work after the first time.
 
 The power button sleeps the device while preserving the displayed page and interface state. Hold it to wake the Metalio. Network jobs, active recordings, and incomplete internet results are not resumed after sleep.
 

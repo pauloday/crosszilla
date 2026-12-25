@@ -22,11 +22,13 @@
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
+#include "clock/ClockActivity.h"
 #include "components/DragLine.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/InputFeedback.h"
 #include "components/OptionPopup.h"
 #include "components/StripTapTarget.h"
+#include "components/TimerAlert.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "home/CrashActivity.h"
@@ -39,6 +41,7 @@
 #include "reader/RemoteTurnGate.h"
 #include "settings/OpdsServerListActivity.h"
 #include "settings/SettingsListActivity.h"
+#include "timers/Timers.h"
 #include "util/BmpViewerActivity.h"
 #include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
@@ -99,17 +102,24 @@ void ActivityManager::renderTaskLoop() {
       HalPowerManager::Lock powerLock;  // Ensure we don't go into low-power mode while rendering
       // Night mode is a global output polarity applied to every activity.
       // The sleep screen forces normal polarity itself (SleepActivity).
-      display.setInverted(SETTINGS.screenInverted != 0);
+      // A timer that is up turns it around for a moment.
+      display.setInverted((SETTINGS.screenInverted != 0) != timers::flashed());
       sdFontSystem.applyTextWeights();
       const uint32_t renderingVisit = screenVisit;
       // Frames this render shows go out as 16-level images.
       const bool grayFrame = currentActivity->wantsGrayFrame() && renderer.beginGrayFrame();
       dragline::restorePage(renderer);
       inputfeedback::restorePage(renderer);
+      const std::string& name = currentActivity->name;
+      timeralert::beforeRender(renderer, name != "Boot" && name != "Sleep" && name != "AudioSleep",
+                               currentActivity->keyboardHeight());
       navstrip::setHere(place());
+      stripBeforeRender();
       currentActivity->render(std::move(lock));
+      stripAfterRender();
       StripTapTarget::dropStale(renderer.inkResetCount());
       if (grayFrame) renderer.endGrayFrame();
+      timeralert::afterRender(renderer);
       paintedVisit.store(renderingVisit, std::memory_order_release);
     }
     // Notify any task blocked in requestUpdateAndWait() that the render is done.
@@ -152,6 +162,14 @@ void ActivityManager::loop() {
   if (currentActivity && mappedInput.hasTouch()) {
     inputfeedback::pressTarget(renderer, mappedInput);
     dragline::follow(renderer, mappedInput);
+  }
+  if (currentActivity && !restoring) {
+    stripTick(renderer);
+    timeralert::tick(renderer);
+    if (mappedInput.hasTouch() && timeralert::handleTouch(renderer, mappedInput)) {
+      if (requestedUpdate.exchange(false) && renderTaskHandle) xTaskNotify(renderTaskHandle, 1, eIncrement);
+      return;
+    }
   }
 
   // Radio shutdown can defer a screen change after the outgoing activity has released its resources.
@@ -341,6 +359,15 @@ void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
   }
 }
 
+void ActivityManager::goToClock() {
+  auto clock = makeUniqueNoThrow<ClockActivity>(renderer, mappedInput);
+  if (!clock) {
+    LOG_ERR("ACT", "OOM: clock");
+    return;
+  }
+  replaceActivity(std::move(clock));
+}
+
 void ActivityManager::goToFileTransfer(const navstrip::Place from) {
   replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput, from));
 }
@@ -522,6 +549,9 @@ void ActivityManager::goToPlace(const navstrip::Place place) {
       break;
     case Place::Settings:
       goToSettings();
+      break;
+    case Place::Clock:
+      goToClock();
       break;
   }
 }
@@ -739,6 +769,8 @@ bool ActivityManager::openKeptRoot(const std::string& name, const std::string& p
     goToWiki();
   } else if (name == "AudioHome") {
     goToAudio();
+  } else if (name == "Clock") {
+    goToClock();
   } else {
     return false;
   }

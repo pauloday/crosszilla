@@ -11,14 +11,14 @@
 // HeaderBackTapTarget.h). The screens the strip leads to and the menus over content route their own.
 // Written while drawing and read by the loop task: at worst one tap goes wrong on a row that is being redrawn.
 namespace StripTapTarget {
-inline Rect place[navstrip::COUNT];
+inline Rect place[navstrip::PLACES];
 inline uint32_t page = 0;  // GfxRenderer::inkResetCount() when the strip was drawn
 
 inline void clear() {
   for (Rect& rect : place) rect = Rect();
 }
 
-inline void set(const Rect (&places)[navstrip::COUNT], const uint32_t newPage) {
+inline void set(const Rect (&places)[navstrip::PLACES], const uint32_t newPage) {
   std::copy(std::begin(places), std::end(places), std::begin(place));
   page = newPage;
 }
@@ -29,7 +29,7 @@ inline void dropStale(const uint32_t currentPage) {
 }
 
 inline bool hit(const int x, const int y, navstrip::Place& tapped) {
-  for (int i = 0; i < navstrip::COUNT; ++i) {
+  for (int i = 0; i < navstrip::PLACES; ++i) {
     const Rect& r = place[i];
     if (r.width <= 0 || x < r.x || x >= r.x + r.width || y < r.y || y >= r.y + r.height) continue;
     tapped = static_cast<navstrip::Place>(i);

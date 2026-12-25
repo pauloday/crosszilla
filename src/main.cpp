@@ -57,6 +57,7 @@
 #include <HalWiredAudioPort.h>
 #endif
 #include "components/StatusLine.h"
+#include "components/TimerAlert.h"
 #include "components/UITheme.h"
 #include "components/icons/hiResIcons.h"
 #include "UiFontIds.h"
@@ -65,6 +66,7 @@
 #include "platform/S31TlsMemory.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
+#include "timers/Timers.h"
 #include "util/AutoClock.h"
 #include "util/AutoWarmth.h"
 #include "util/BackgroundService.h"
@@ -111,7 +113,7 @@ constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS_LIST = 4;
 constexpr uint32_t SILENT_REBOOT_TARGET_USB_DRIVE = 5;
 constexpr uint32_t SILENT_REBOOT_TARGET_AUDIO = 6;
 constexpr uint32_t SILENT_REBOOT_TARGET_PLACE = 7;  // plus a navstrip::Place
-constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_PLACE + navstrip::COUNT - 1;
+constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_PLACE + navstrip::PLACES - 1;
 constexpr uint32_t SILENT_REBOOT_LIGHT_ON = 1U << 0;
 constexpr uint32_t SILENT_REBOOT_SUPPRESS_POWER = 1U << 1;
 
@@ -393,6 +395,7 @@ static void syncBookOnSleep(const bool allowNetwork) {
 // `audioDone`: the screen sleep with sound on is over (activities/audio/AudioSleep.h) and has already saved what it
 // interrupted.
 void enterDeepSleep(bool fromTimeout = false, const bool audioDone = false) {
+  timers::silence();  // it was heard
   // Sound playing: the screen sleeps and the sound goes on. It hands over to this full sleep once the sound stops.
   if (!audioDone && audiosleep::wanted()) {
     audiosleep::enter(fromTimeout);
@@ -400,6 +403,7 @@ void enterDeepSleep(bool fromTimeout = false, const bool audioDone = false) {
   }
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   background::shutdown();
+  timeralert::hide(renderer);
   if (!audioDone) APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
   // Before anything below closes a screen or a sheet.
   activityManager.keepScreens();
@@ -459,6 +463,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   }
   renderer.begin();
   activityManager.begin();
+  timeralert::begin(renderer);
   LOG_DBG("MAIN", "Display initialized");
 
   renderer.setFontCacheManager(&fontCacheManager);
@@ -568,6 +573,7 @@ void setup() {
   SETTINGS.keepOfferedSleepScreen();
   screeninsets::applyFromSettings();
   autoclock::begin();
+  timers::begin();
   RECENT_BOOKS.loadFromFile();
   READ_STATE.loadFromFile();
   I18N.setLanguage(static_cast<Language>(SETTINGS.language));
@@ -786,6 +792,7 @@ void loop() {
 
   // After the exclusive-storage return: services may use the SD card.
   background::tick();
+  timers::tick();
   static bool audioJustWoke = false;
   // While the screen sleeps with sound on, its own loop runs instead of the rest (input, sleep, navigation).
   switch (audiosleep::loop()) {
@@ -884,7 +891,7 @@ void loop() {
                          halTiltSensor.hadActivity() || remoteActed || mappedInputManager.hasRemoteClick();
   if (userInput) lastInputTime = millis();
   idleDisplayWhileAwake();
-  if (userInput || activityManager.preventAutoSleep() || background::keepsAwake() || debugWifiConnecting ||
+  if (userInput || activityManager.preventAutoSleep() || background::keepsAwake() || timers::ringing() || debugWifiConnecting ||
       (debugWebServer && debugWebServer->isRunning())) {
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity

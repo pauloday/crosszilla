@@ -9,9 +9,11 @@
 namespace navstrip {
 
 // In the order shown, left to right.
-enum class Place : uint8_t { Settings, Files, Map, Wiki, Audio, Books };
-constexpr int COUNT = 6;
-constexpr Place NOWHERE = static_cast<Place>(COUNT);  // no icon is marked
+// The clock has no icon in the strip: it is under the last one, in place of the battery.
+enum class Place : uint8_t { Settings, Files, Map, Wiki, Audio, Books, Clock };
+constexpr int COUNT = 6;                               // the icons of the strip
+constexpr int PLACES = COUNT + 1;                      // with the clock
+constexpr Place NOWHERE = static_cast<Place>(PLACES);  // no icon is marked
 
 // False for a part this build leaves out.
 bool available(Place place);

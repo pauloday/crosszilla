@@ -120,6 +120,11 @@ class GfxRenderer {
   // Display entry points are const but must consume the flag.
   mutable bool promotedRefreshPending_ = false;
   bool displayHeld_ = false;
+  void (*overlay_)(const GfxRenderer&) = nullptr;
+  void (*liftOverlay_)(const GfxRenderer&) = nullptr;
+  void drawOverlay() const {
+    if (overlay_ && !displayHeld_ && frameBuffer && !_stripActive && renderMode == BW) overlay_(*this);
+  }
   mutable HalDisplay::RefreshMode promotedRefresh_ = HalDisplay::FAST_REFRESH;
   // Swap in (and clear) the promoted mode, if one is pending.
   HalDisplay::RefreshMode applyPromotedRefresh(HalDisplay::RefreshMode refreshMode) const;
@@ -325,6 +330,17 @@ class GfxRenderer {
   int getScreenHeight() const;
   // Always returns logical UI units, independent of the render task's PhysicalScope.
   void tapToLogical(float nx, float ny, int& outX, int& outY) const;
+  // Called before a frame goes to the panel, for what lies over every screen (TimerAlert.h): it draws into the
+  // framebuffer. Not before displayPress() and displayWindow(), which show a part of it.
+  void setOverlay(void (*draw)(const GfxRenderer&), void (*lift)(const GfxRenderer&)) {
+    overlay_ = draw;
+    liftOverlay_ = lift;
+  }
+  // Takes the overlay off the framebuffer, for a screen that draws on a page it has shown already. storeBwBuffer() does
+  // it too, so the overlay is never in a stored page.
+  void liftOverlay() const {
+    if (liftOverlay_) liftOverlay_(*this);
+  }
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
   // displayBuffer() for a menu that opens, changes or closes over a page: a shorter frame, whose grays are less exact.
   void displayMenu() const;

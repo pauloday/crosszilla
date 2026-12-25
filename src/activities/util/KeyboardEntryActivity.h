@@ -43,6 +43,8 @@ class KeyboardEntryActivity : public Activity {
   // (Landscape has no header: the value follows the title in the small line above the field.)
   void setHeaderValue(std::string value) { headerValue = std::move(value); }
 
+  int keyboardHeight() const override { return keysOpen_ ? renderer.getScreenHeight() - keyboardRect().y : 0; }
+
  protected:
   // For a screen that has a search line and the keys around content of its own: WikiActivity. It draws and handles
   // everything else. The keys can be closed with Done, and a tap on the line opens them.

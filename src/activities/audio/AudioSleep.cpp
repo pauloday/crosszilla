@@ -23,17 +23,20 @@
 #include "UiFontIds.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/boot_sleep/SleepActivity.h"
 #include "activities/boot_sleep/SleepPage.h"
 #include "audio/AudioDevice.h"
 #include "audio/AudioLog.h"
 #include "audio/AudioPlayer.h"
 #include "audio/ListenRules.h"
 #include "components/MaskIcon.h"
+#include "components/TimerAlert.h"
 #include "components/UITheme.h"
 #include "components/icons/uiIcons.h"
 #include "components/theme/Theme.h"
 #include "fontIds.h"
 #include "network/WifiSwitch.h"
+#include "timers/Timers.h"
 #include "util/KeyRepeat.h"
 
 // The firmware's renderer and input, defined in main.cpp.
@@ -60,6 +63,8 @@ audioart::Maker covers;
 SleepFace shown;
 bool shownArt = false;
 bool keepsPage = false;  // the screen that was open stays, over a line with the title of the sound
+bool forTimer = false;   // no sound: only a timer runs, under the usual sleep screen
+std::string pageTitle;   // then the title of what was open
 
 SleepFace faceOf(const audio::NowPlaying& np) {
   SleepFace f;
@@ -99,7 +104,7 @@ class AudioSleepActivity final : public Activity {
       audio::Player::get().snapshot(np);
       shown = faceOf(np);
       shownArt = true;  // no picture to wait for
-      sleeppage::show(renderer, np.title, sleeppage::State::Asleep);
+      sleeppage::show(renderer, forTimer ? pageTitle : np.title, sleeppage::State::Asleep);
       display.controllerIdle();
       return;
     }
@@ -274,6 +279,8 @@ void follow(const uint32_t now) {
 // Not while a screen uses Wi-Fi: the Wi-Fi screens restart the device as they close, which the swap to the sleep screen would set
 // off; that sleep stays the full one.
 bool wanted() {
+  // Also with Wi-Fi: after that restart the timer still runs, but nothing could end the full sleep for it.
+  if (timers::keepsAwake()) return true;
   return audio::deviceSupported() && audio::Player::get().playing() &&
          !wifiswitch::isOn();
 }
@@ -283,7 +290,14 @@ bool fromTimeout() { return g.fromTimeout; }
 bool active() { return g.active; }
 
 void enter(const bool fromTimeout) {
-  auto screen = makeUniqueNoThrow<AudioSleepActivity>(renderer, mappedInputManager);
+  forTimer = !audio::Player::get().playing();
+  keepsPage = sleeppage::wanted(fromTimeout);
+  std::unique_ptr<Activity> screen;
+  if (forTimer && !keepsPage) {
+    screen = makeUniqueNoThrow<SleepActivity>(renderer, mappedInputManager, activityManager.contentTitle(), fromTimeout);
+  } else {
+    screen = makeUniqueNoThrow<AudioSleepActivity>(renderer, mappedInputManager);
+  }
   if (!screen) {
     LOG_ERR("AUDIO", "OOM: audio sleep screen");
     return;
@@ -302,7 +316,8 @@ void enter(const bool fromTimeout) {
     RenderLock lock;
     g.orientation = renderer.getOrientation();
   }
-  keepsPage = sleeppage::wanted(fromTimeout);
+  pageTitle = activityManager.contentTitle();
+  timeralert::hide(renderer);
   activityManager.keepScreens();
   // The screen that was open goes (it saves as on any exit); the now-playing one holds its place.
   activityManager.replaceActivity(std::move(screen));
@@ -315,7 +330,12 @@ void enter(const bool fromTimeout) {
   g.sideKeys.begin();
   g.active = true;
   g.lastSoundMs = millis();
-  draw(false);
+  if (forTimer && !keepsPage) {
+    activityIn = true;  // it drew as it opened
+    display.controllerIdle();
+  } else {
+    draw(false);
+  }
 }
 
 Pass loop() {
@@ -325,11 +345,16 @@ Pass loop() {
   if (!activityIn) activityManager.loop();
   const uint32_t now = millis();
 
+  if (timers::ringing()) {
+    wake();
+    return Pass::Woke;
+  }
+
   using B = MappedInputManager::Button;
   const B buttons[2] = {B::Up, B::Down};
   const bool both = mappedInputManager.isPressed(B::Up) && mappedInputManager.isPressed(B::Down);
   for (int i = 0; i < 2; i++) {
-    if (both) {
+    if (both || forTimer) {
       g.repeats[i].cancel();
       continue;
     }
@@ -344,13 +369,13 @@ Pass loop() {
   }
 
   // The full sleep: the sleep timer ran out, or nothing played for a while.
-  if (player.playing()) g.lastSoundMs = now;
-  if (audio::rules::screenSleepEnds(player.playing(), now - g.lastSoundMs, player.takeSleepRequest())) {
+  if (player.playing() || timers::keepsAwake()) g.lastSoundMs = now;
+  if (audio::rules::screenSleepEnds(player.playing(), now - g.lastSoundMs, player.takeSleepRequest() && !timers::keepsAwake())) {
     leave();
     return Pass::FullSleep;
   }
 
-  follow(now);
+  if (!forTimer) follow(now);
 
   // The CPU runs at full speed only while sound plays; the loop polls less often when quiet.
   powerManager.setPowerSaving(!player.playing());

@@ -2853,7 +2853,7 @@ namespace {
 // current option sheet, so those three must stay last.
 enum MenuId : int {
   ID_PLACE = 1,  // the icon strip: + navstrip::Place
-  ID_NAVIGATION = ID_PLACE + navstrip::COUNT,
+  ID_NAVIGATION = ID_PLACE + navstrip::PLACES,
   ID_TYPOGRAPHY,
   ID_SPACING,
   ID_ADVANCED,
@@ -3887,6 +3887,7 @@ void EpubReaderActivity::selectFont(const int index) {
 
 void EpubReaderActivity::renderOverlay() {
   if (!epub || !section || !toolbarUi) return;
+  renderer.liftOverlay();
   // The page under the sheet stays as the framebuffer has it; only what is
   // drawn from here on has its levels recorded.
   if (!overlayGrayFrame) {
@@ -4000,7 +4001,7 @@ bool EpubReaderActivity::handleHomeGesture() {
 // One routed id: a leaf action, a sub-sheet, a toggle (applied live) or a picker.
 void EpubReaderActivity::activateMenuId(const int id) {
   using MA = EpubReaderMenuActivity::MenuAction;
-  if (id >= ID_PLACE && id < ID_PLACE + navstrip::COUNT) {
+  if (id >= ID_PLACE && id < ID_PLACE + navstrip::PLACES) {
     leaveFor(static_cast<navstrip::Place>(id - ID_PLACE));
     return;
   }

@@ -75,10 +75,17 @@ was changed after a device test and has to be looked at again.
   was on. Invert has a ring while the screen is inverted. These buttons show no
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
+- Once the time is known the battery is a clock (`ClockFace`): black from the bottom to the charge, the empty part with a dotted
+  border and no line, the hands in the opposite color, and a wedge from the minute hand to the end of the next timer in
+  its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
+  the stopwatch runs its time replaces the dot above the open place (`stripTick()`).
+- A timer that is up has a bar over the foot of any screen, above the keys of a keyboard (`TimerAlert`). It stays in
+  the framebuffer until the next render, so a screen that draws on a page it has shown already, outside of `render()`,
+  calls `GfxRenderer::liftOverlay()` first. `storeBwBuffer()` does it by itself.
 - The battery lies on its side with the percentage inside, white over the filled part; a bolt is before it while it
   charges. It has one place, in the row under the icon strip below the book: in the quick settings, on the files,
-  library and audio screens, in their lists and in the player. It is part of the book's cell and opens the book too, so the strip
-  draws it (`stripRow()`); the marks of a press are in the corners around the book alone. The buttons in the row of the lights are in the other columns of the strip.
+  library and audio screens, in their lists and in the player. It opens the clock
+  screen, and the strip draws it (`stripRow()`) in a cell of its own. The buttons in the row of the lights are in the other columns of the strip.
 - While the radio is on, the quick settings have a line under the sliders: what uses it (an open screen for Wi-Fi, the
   headphones, or the page turner), when it goes off by itself, and an X that ends it (`RadioUse`). Only one of the three
   runs at a time, so there is one line at most, and none when the radio is off. The X closes the screen that uses Wi-Fi;
