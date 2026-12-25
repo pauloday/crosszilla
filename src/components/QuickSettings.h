@@ -10,7 +10,7 @@
 class GfxRenderer;
 class MappedInputManager;
 
-// Under the icon strip: a row with the lamp, the cool and the warm light with the button for both between them,
+// Under the icon strip: a row with the sun, the warm and the cool light with the button for both between them,
 // invert and the battery, then a slider for each light that is on, or one for both when they
 // are linked, and a line with what uses the radio while it is on. Part of the main settings, of every menu over a book,
 // map or wiki article, and what a swipe down from the top edge shows over the other screens.

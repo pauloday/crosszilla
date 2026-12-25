@@ -6,6 +6,7 @@
 #include <I18n.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <cstring>
@@ -45,7 +46,7 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
 }
 
 // The buttons in the row of the lights, under the icons of the strip.
-enum Column { LAMP, COOL, BOTH, WARM, INVERT, COLUMNS };
+enum Column { SUN, WARM, BOTH, COOL, INVERT, COLUMNS };
 
 Rect columnRect(const GfxRenderer& r, const int column, const int y, const int height) {
   const int x = stripColumnX(r, column);
@@ -64,19 +65,49 @@ void ringCell(const GfxRenderer& r, const int column, const Rect& cell, const Ma
   if (ring) r.drawRoundedRect(rc.x, rc.y, rc.width, rc.height, D(r, 5) / 2, rc.width / 2, true);
 }
 
-// The button for both lights, with dots to their rings while both are on.
-void bothCell(const GfxRenderer& r, const Rect& cell, const bool on) {
-  const Rect rc = ringRect(r, BOTH, cell);
-  icon(r, icon_cc_and, rc);
-  if (!on) return;
+// A ring of dots, as wide as the solid one.
+void dottedRing(const GfxRenderer& r, const Rect& rc) {
+  constexpr int DOTS = 20;
   const int dot = D(r, DOT_SMALL);
-  const int space = D(r, 3);  // to the icon and the ring
-  const int inner = (rc.width - D(r, AND_WIDTH)) / 2 - space;
-  const int y = rc.y + (rc.height - dot) / 2;
-  const int left = ringRect(r, COOL, cell).x + rc.width + space;
-  const int right = rc.x + rc.width - inner;
-  themeDots(r, Rect(left, y, rc.x + inner - left, dot));
-  themeDots(r, Rect(right, y, ringRect(r, WARM, cell).x - space - right, dot));
+  const float radius = (rc.width - dot) / 2.0f;
+  for (int i = 0; i < DOTS; ++i) {
+    const float angle = 2 * static_cast<float>(M_PI) * i / DOTS;
+    r.fillRoundedRect(rc.x + std::lround(radius * (1 + std::cos(angle))),
+                      rc.y + std::lround(radius * (1 + std::sin(angle))), dot, dot, dot / 2, Color::Black);
+  }
+}
+
+// The button for both lights, with a dotted line to each light. While both are on it has a ring, the lights have dotted
+// rings and the lines are solid. `chosen` is the light that is on alone and has the ring, or BOTH, or COLUMNS for none.
+void bothCell(const GfxRenderer& r, const Rect& cell, const int chosen) {
+  const bool on = chosen == BOTH;
+  ringCell(r, BOTH, cell, icon_cc_and, on);
+  if (on) {
+    dottedRing(r, ringRect(r, WARM, cell));
+    dottedRing(r, ringRect(r, COOL, cell));
+  }
+  const int thick = D(r, DOT_SMALL);
+  const int y = cell.y + (cell.height - thick) / 2;
+  const auto middle = [&](const int column) {
+    const Rect rc = ringRect(r, column, cell);
+    return rc.x + rc.width / 2;
+  };
+  // From the middle of a button to the end of the line; a solid line begins and ends inside the rings.
+  const auto reach = [&](const int column) {
+    if (on) return D(r, LIGHT_RING - 2) / 2;
+    if (column == BOTH) return D(r, AND_WIDTH) / 2 + D(r, 3);
+    return D(r, LIGHT_RING) / 2 + D(r, 3);  // the same with and without a ring
+  };
+  for (const int first : {WARM, BOTH}) {
+    const int next = first == WARM ? BOTH : COOL;
+    const int left = middle(first) + reach(first);
+    const Rect line(left, y, middle(next) - reach(next) - left, thick);
+    if (on) {
+      r.fillRect(line.x, line.y, line.width, line.height, true);
+    } else {
+      themeDots(r, line);
+    }
+  }
 }
 
 // What uses the radio, under it when it goes off, and an X that ends it.
@@ -202,7 +233,7 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
     // The battery is in the last column, which belongs to the strip (stripRow()).
-    layout.lamp = columnRect(renderer, LAMP, y, h);
+    layout.sun = columnRect(renderer, SUN, y, h);
     layout.toggle[0] = columnRect(renderer, COOL, y, h);
     layout.both = columnRect(renderer, BOTH, y, h);
     layout.toggle[1] = columnRect(renderer, WARM, y, h);
@@ -210,12 +241,12 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
     y += h;
   }
   const bool paired = renderer.getScreenWidth() > renderer.getScreenHeight() && spec.slider[0] && spec.slider[1];
-  for (int i = 0; i < 2; ++i) {
+  for (const int i : {1, 0}) {  // the warm light first, as in the row of buttons
     if (!spec.slider[i]) continue;
-    const int left = paired && i == 1 ? width / 2 : 0;  // side by side
-    const int right = paired && i == 0 ? width / 2 : width;
+    const int left = paired && i == 0 ? width / 2 : 0;  // side by side
+    const int right = paired && i == 1 ? width / 2 : width;
     themeSliderCells(renderer, Rect(left, y, right - left, h), layout.minus[i], layout.track[i], layout.plus[i]);
-    if (!paired || i == 1) y += h;
+    if (!paired || i == 0) y += h;
   }
   if (spec.radio) {
     layout.radio = Rect(0, y, width, D(renderer, RADIO_LINE));
@@ -231,11 +262,13 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
     // The panel opens over another screen.
-    themeCell(renderer, Rect(0, layout.lamp.y, stripColumnX(renderer, COLUMNS), layout.lamp.height));
-    ringCell(renderer, LAMP, layout.lamp, icon_cc_lamp, state.linked);
-    ringCell(renderer, COOL, layout.toggle[0], icon_cc_snowflake, state.on[0] && !state.linked);
-    ringCell(renderer, WARM, layout.toggle[1], icon_cc_flame, state.on[1] && !state.linked);
-    bothCell(renderer, layout.both, state.on[0] && state.on[1] && !state.linked);
+    themeCell(renderer, Rect(0, layout.sun.y, stripColumnX(renderer, COLUMNS), layout.sun.height));
+    ringCell(renderer, SUN, layout.sun, icon_cc_sun, state.linked);
+    int chosen = COLUMNS;
+    if (!state.linked && (state.on[0] || state.on[1])) chosen = !state.on[1] ? COOL : !state.on[0] ? WARM : BOTH;
+    ringCell(renderer, WARM, layout.toggle[1], icon_cc_flame, chosen == WARM);
+    ringCell(renderer, COOL, layout.toggle[0], icon_cc_icicle, chosen == COOL);
+    bothCell(renderer, layout.both, chosen);
     ringCell(renderer, INVERT, layout.invert, icon_cc_inverted, state.inverted);
   }
   for (int i = 0; i < 2; ++i) {

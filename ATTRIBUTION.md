@@ -9,7 +9,6 @@ This firmware combines code and design work from several earlier projects. Their
 - [PocketWiki](https://github.com/mohitagw15856/PocketWiki): offline article archives and wiki reading components.
 - [EPDiy](https://github.com/Free-Ink/epdiy): e-ink panel driving and waveforms. EPDiy retains its separate LGPL terms; see `freeink-sdk/libs/display/epdiy/LICENSE` and `FREEINK.md`.
 - [Lucide](https://github.com/lucide-icons/lucide): icon designs. See `freeink-sdk/libs/assets/Icons/lucide/LICENSE`.
-- [Phosphor Icons](https://github.com/phosphor-icons/core): the link and snowflake icons. See `licenses/borrowed-code.txt`.
 - The Metalio and CrossPoint communities: ESP32-S31 and Metalio E-Ink 4 Plus board support, including work informed by [CloudZao/Metalio-E-INK4-Plus](https://github.com/CloudZao/Metalio-E-INK4-Plus).
 
 Additional copied code, font, hyphenation, icon, and platform notices are collected under `licenses/` and beside the relevant third-party sources. OpenStreetMap map data is © OpenStreetMap contributors, ODbL.
