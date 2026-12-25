@@ -193,9 +193,6 @@ int Theme::drawEmptyState(GfxRenderer& renderer, const Rect area, const EmptyIco
     case EmptyIcon::List:
       art = &icon_empty_list;
       break;
-    case EmptyIcon::Plugins:
-      art = &icon_empty_plugins;
-      break;
     case EmptyIcon::Settings:
       art = &icon_empty_settings;
       break;

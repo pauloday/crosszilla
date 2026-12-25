@@ -64,7 +64,6 @@ struct SettingInfo {
   bool inTextSettings = false;           // Surfaced in the Text Settings screen; hidden from the flat Reader list
 
   bool deviceHidden = false;  // Persisted and on the web page, but no row on the device (another screen owns it)
-  bool webHidden = false;  // Persisted normally, but omitted from the generic Web Settings API
 
   // Direct char[] string fields (for settings stored in CrossPointSettings)
   size_t stringOffset = 0;
@@ -88,11 +87,6 @@ struct SettingInfo {
 
   SettingInfo& withDeviceHidden() {
     deviceHidden = true;
-    return *this;
-  }
-
-  SettingInfo& withWebHidden() {
-    webHidden = true;
     return *this;
   }
 

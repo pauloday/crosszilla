@@ -93,8 +93,6 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_device;
     case UIIcon::BookInSeries:
       return &icon_k_childTertiary;
-    case UIIcon::SettingsPlugins:
-      return &icon_k_plugins;
     case UIIcon::SettingsSystem:
       return &icon_k_chip;
     case UIIcon::SettingsDisplay:

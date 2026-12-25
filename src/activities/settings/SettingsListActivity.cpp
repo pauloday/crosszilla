@@ -15,14 +15,12 @@
 #include "UiFontIds.h"
 #include "activities/ActivityManager.h"
 #include "activities/audio/AudioSettingsActivity.h"
-#include "activities/plugins/PluginCatalogActivity.h"
 #include "components/FocusVisibility.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
-#include "util/PluginLocations.h"
 
 namespace fui = freeink::ui;
 
@@ -45,12 +43,8 @@ SettingsListActivity::SettingsListActivity(GfxRenderer& renderer, MappedInputMan
 
 void SettingsListActivity::onEnter() {
   UiListActivity::onEnter();
-  countPlugins();
   rebuildRows();
 }
-
-// One plugin directory scan; on entering and after System (where plugins are switched on or off).
-void SettingsListActivity::countPlugins() { return; }
 
 void SettingsListActivity::loop() {
   if (pendingSection != SettingsSection::End) {
@@ -65,8 +59,6 @@ void SettingsListActivity::loop() {
 UIIcon SettingsListActivity::rowIcon(const int index) const {
   if (index < 0 || index >= rowCount_) return UIIcon::None;
   switch (rowKinds_[index]) {
-    case Row::Plugins:
-      return UIIcon::SettingsPlugins;
     case Row::Audio:
       return UIIcon::Speaker;
     case Row::Update:
@@ -85,9 +77,9 @@ int SettingsListActivity::rowOf(const SettingsSection section) const {
 }
 
 // Rebuilds rows; call when entering and after a child returns (the UI
-// language or the plugin switch may have changed).
+// language may have changed).
 void SettingsListActivity::rebuildRows() {
-  static_assert(MAX_ROWS == SETTINGS_SECTION_COUNT + 3, "Plugins, Audio, updates and one row per section");
+  static_assert(MAX_ROWS == SETTINGS_SECTION_COUNT + 2, "Audio, updates and one row per section");
   rowCount_ = 0;
   const auto add = [this](const Row kind, const char* label) -> fui::ListItem& {
     const int i = rowCount_++;
@@ -99,11 +91,6 @@ void SettingsListActivity::rebuildRows() {
     rowSections_[i] = SettingsSection::End;
     return item;
   };
-  // There is no Home menu, so this row is the only way into Plugins.
-  if (SETTINGS.pluginsEnabled) {
-    auto& plugins = add(Row::Plugins, tr(STR_PLUGINS));
-    plugins.value = pluginCount_.c_str();
-  }
   for (size_t s = 0; s < SETTINGS_SECTION_COUNT; ++s) {
     add(Row::Section, I18N.get(SETTINGS_SECTION_TITLES[s]));
     rowSections_[rowCount_ - 1] = static_cast<SettingsSection>(s);
@@ -223,18 +210,6 @@ void SettingsListActivity::activateIndex(const int index) {
   quick_.save();
   nav.selected = index;
   switch (rowKinds_[index]) {
-    case Row::Plugins:
-      // A child of Settings too: Back on the plugin list returns here, not home.
-      if (auto activity = makeUniqueNoThrow<PluginCatalogActivity>(renderer, mappedInput, /*rootMode=*/false)) {
-        startActivityForResult(std::move(activity), [this](const ActivityResult&) {
-          countPlugins();  // A plugin may have been uninstalled.
-          rebuildRows();
-          requestUpdate();
-        });
-      } else {
-        LOG_ERR("SETTINGS", "OOM: PluginCatalogActivity");
-      }
-      return;
     case Row::Audio:
       if (auto activity = makeUniqueNoThrow<AudioSettingsActivity>(renderer, mappedInput)) {
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
@@ -263,9 +238,8 @@ void SettingsListActivity::openSection(const SettingsSection section) {
     return;
   }
   startActivityForResult(std::move(activity), [this, section](const ActivityResult&) {
-    if (section == SettingsSection::General) countPlugins();
     rebuildRows();
-    nav.selected = rowOf(section);  // The Plugins row may have come or gone.
+    nav.selected = rowOf(section);
     resetUi();
     requestUpdate();
   });

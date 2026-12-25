@@ -22,7 +22,6 @@
 #include "components/InputFeedback.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/uiIcons.h"
-#include "util/PluginEvents.h"
 #ifdef SIMULATOR
 #include <esp_heap_caps.h>  // the device gets it through other headers
 #endif
@@ -193,9 +192,8 @@ void moveFinishedBookToReadFolder(const std::string& srcPath, const std::string&
   }
 
   // Sidecars travel with the book: a protected book separated from its key no
-  // longer opens, and sync reads the plugin metadata next to the book. A failed
-  // move rolls everything back.
-  static constexpr const char* SIDECARS[] = {".key", ".rights", ".meta.json"};
+  // longer opens. A failed move rolls everything back.
+  static constexpr const char* SIDECARS[] = {".key", ".rights"};
   for (size_t i = 0; i < std::size(SIDECARS); i++) {
     const std::string from = srcPath + SIDECARS[i];
     if (!Storage.exists(from.c_str())) continue;
@@ -1652,17 +1650,6 @@ bool EpubReaderActivity::launchKOReaderSync(const bool fromMenu) {
     statusline::keepScreen(renderer);
   }
 
-  // Without a KOReader server the sync activity only brings the device online
-  // and drains that outbox; a failed join exits back to the reader with the
-  // events still queued.
-  if (!KOREADER_STORE.hasCredentials()) {
-    auto sync = std::make_unique<KOReaderSyncActivity>(renderer, mappedInput, epub->getPath(), getCurrentPosition(),
-                                                       SavedProgressPosition{}, "", /*pluginEventsOnly=*/true);
-    if (fromMenu) sync->statusInHeaderRow();
-    activityManager.replaceActivity(std::move(sync));
-    return true;
-  }
-
   RenderLock renderLock;
 
   const int currentPage = section ? section->currentPage : nextPageNumber;
@@ -2964,16 +2951,6 @@ int screenMarginIndexOf(const uint8_t margin) {
   return (std::clamp(static_cast<int>(margin), kMarginMin, kMarginMax) - kMarginMin) / kMarginStep;
 }
 
-// The sync row shows when the KOReader account or a plugin subscriber exists
-// (the same test the List menu uses).
-bool syncAvailable() {
-  bool canSync = KOREADER_STORE.hasCredentials();
-  for (size_t event = 0; !canSync && event < static_cast<size_t>(pluginevents::Event::COUNT); ++event) {
-    canSync = pluginevents::anySubscriber(static_cast<pluginevents::Event>(event));
-  }
-  return canSync;
-}
-
 // The Bluetooth row shows once a page turner is paired and the radio is built in.
 }  // namespace
 
@@ -3490,7 +3467,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       if (CLIPPINGS.hasClippings())
         row(Kind::Row, ID_CLIPPINGS, StrId::STR_CLIPPINGS, std::to_string(CLIPPINGS.clippingCount()));
       if (!xrayPath.empty()) row(Kind::Row, ID_XRAY, StrId::STR_XRAY);
-      if (syncAvailable()) {
+      if (KOREADER_STORE.hasCredentials()) {
         auto& b = sheet.add(Kind::Button, ID_SYNC);
         b.label = I18N.get(syncStartedFromMenu ? StrId::STR_SYNCING_PROGRESS : StrId::STR_SYNC_PROGRESS);
         b.icon = &icon_k_refresh;

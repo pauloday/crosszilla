@@ -105,7 +105,6 @@ enum UIIcon {
   Number4,
   Number5,
   Number6,
-  SettingsPlugins,
   SettingsSystem,
   SettingsDisplay,
   SettingsControls,
@@ -406,7 +405,6 @@ class Theme {
     Sync,        // two arrows
     Cloud,
     List,
-    Plugins,     // 2x2 grid
     Settings,    // gear
     CrossPoint,  // the CrossPoint sync logo
     Usb,

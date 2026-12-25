@@ -35,7 +35,6 @@
 #include "map/OfflineMapActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
-#include "plugins/PluginCatalogActivity.h"
 #include "reader/ReaderActivity.h"
 #include "reader/RemoteTurnGate.h"
 #include "settings/OpdsServerListActivity.h"
@@ -409,10 +408,6 @@ void ActivityManager::goToBrowser() {
   }
 }
 
-void ActivityManager::goToPlugins() {
-  replaceActivity(std::make_unique<PluginCatalogActivity>(renderer, mappedInput, /*rootMode=*/true));
-}
-
 void ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh) {
   if (path.empty()) {
     goToFileBrowser("/");
@@ -738,8 +733,6 @@ bool ActivityManager::openKeptRoot(const std::string& name, const std::string& p
     goToFileTransfer();
   } else if (name == "SettingsList") {
     goToSettings();
-  } else if (name == "PluginCatalog") {
-    goToPlugins();
   } else if (name == "OfflineMap") {
     goToMaps();
   } else if (name == "Wiki") {

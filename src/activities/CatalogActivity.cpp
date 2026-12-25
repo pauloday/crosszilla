@@ -30,11 +30,7 @@ void CatalogActivity::onExit() {
   if (WiFi.getMode() != WIFI_MODE_NULL) {
     WiFi.disconnect(false);
     delay(30);
-    if (exitToSettings) {
-      silentRestartToSettingsList();
-    } else {
-      silentRestart();
-    }
+    silentRestart();
   }
 }
 
@@ -47,14 +43,11 @@ Theme::EmptyIcon CatalogActivity::errorIconFor(const StrId message) const {
     case StrId::STR_SET_CREDENTIALS_FIRST:
     case StrId::STR_OPDS_AUTH_FAILED:
     case StrId::STR_FEED_UNAUTHORIZED:
-    case StrId::STR_PLUGIN_AUTH_FAILED:
       return Theme::EmptyIcon::Lock;
     case StrId::STR_WIFI_CONN_FAILED:
       return Theme::EmptyIcon::WifiFailed;
     case StrId::STR_NO_ENTRIES:
       return Theme::EmptyIcon::List;
-    case StrId::STR_PLUGIN_MANIFEST_INVALID:
-      return Theme::EmptyIcon::Plugins;
     default:
       return Theme::EmptyIcon::Cloud;
   }

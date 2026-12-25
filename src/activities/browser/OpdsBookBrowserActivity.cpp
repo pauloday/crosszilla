@@ -931,7 +931,6 @@ void OpdsBookBrowserActivity::openPublicationDetail(const OpdsEntry& entry) {
   spec.header = browserTitle();
   spec.title = std::move(publication.title);
   spec.author = std::move(publication.author);
-  spec.showCover = true;
   spec.coverPath = detailCoverPath;
   fillDetailInfo(publication, spec);
   spec.descriptionHeading = tr(STR_OPDS_ABOUT_BOOK);

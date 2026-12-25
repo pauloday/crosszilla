@@ -17,10 +17,6 @@ class CatalogActivity : public UiListActivity {
     BROWSING,
     DOWNLOADING,
     ERROR,
-    PLUGIN_PICKER,
-    LIST_PICKER,
-    DONE,
-    NO_TOKEN,
     AUTH
   };
 
@@ -41,8 +37,6 @@ class CatalogActivity : public UiListActivity {
   virtual Theme::EmptyIcon errorIconFor(StrId message) const;
   size_t downloadProgress = 0, downloadTotal = 0;
   bool cancelDownload = false;
-  // Set when Back returns to the Settings list, so the Wi-Fi exit restart lands there instead of Home.
-  bool exitToSettings = false;
   // Error status the server sent to the last downloadFile() GET; 0 when it
   // sent none (success, no answer, or a local failure). Read it right after the call.
   int lastDownloadStatus = 0;

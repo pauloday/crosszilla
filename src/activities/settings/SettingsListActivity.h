@@ -8,7 +8,7 @@
 #include "components/QuickSettings.h"
 #include "components/UITheme.h"
 
-// Tools: Plugins (while the plugin system is on), then one entry per SettingsSection and one for
+// Tools: one entry per SettingsSection and one for
 // audio, each opening a SettingsActivity with that group's settings. The icon strip and the quick
 // settings on top, and tiles as in the reader menu. Check for updates is in the middle of the room
 // under them and the version at the bottom.
@@ -17,19 +17,17 @@ class SettingsListActivity final : public UiListActivity {
   // Network after the Wi-Fi rows' silent restart.
   SettingsSection pendingSection;
 
-  enum class Row : uint8_t { Plugins, Section, Audio, Update };
-  static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 3;
+  enum class Row : uint8_t { Section, Audio, Update };
+  static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 2;
 
   std::array<freeink::ui::ListItem, MAX_ROWS> rowItems_{};
   std::array<Row, MAX_ROWS> rowKinds_{};
   std::array<SettingsSection, MAX_ROWS> rowSections_{};
   int rowCount_ = 0;
-  std::string pluginCount_;  // rows only
   Theme::LibraryHeaderLayout headerHits_;
   QuickSettings quick_{renderer};
 
   void rebuildRows();
-  void countPlugins();
   void openSection(SettingsSection section);
   int rowOf(SettingsSection section) const;
 
