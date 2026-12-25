@@ -61,7 +61,7 @@ Rect WikiArticleActivity::textArea() const {
   const Rect content = UITheme::getContentArea(renderer);
   const int side = designToLogical(renderer, SIDE);
   const int top = content.y + designToLogical(renderer, ABOVE_TEXT);
-  int bottom = renderer.getScreenHeight() - titleFootHeight(renderer, foot());
+  int bottom = renderer.getScreenHeight() - statusBarHeight();
   return Rect{content.x + side, top, content.width - 2 * side, bottom - top};
 }
 
@@ -148,6 +148,8 @@ void WikiArticleActivity::layOut() {
   }
   if (done) {
     turnWhenReady_ = false;
+    changed_ = true;  // the page count is final now: the status bar percent changes
+    requestUpdate();
     LOG_INF("WIKI", "Laid out %d pages in %lu ms", pages_.count(), millis() - openedAt_);
   }
 }
@@ -224,19 +226,6 @@ bool WikiArticleActivity::handleTap() {
   return false;
 }
 
-int WikiArticleActivity::percent() const {
-  return pages_.done() && pages_.count() > 0 ? (page_ + 1) * 100 / pages_.count() : -1;
-}
-
-TitleFoot WikiArticleActivity::foot() const {
-  TitleFoot foot;
-  foot.title = title_;
-  foot.right = std::to_string(page_ + 1);
-  if (pages_.done()) foot.right += "/" + std::to_string(pages_.count());
-  foot.percent = percent();
-  return foot;
-}
-
 int WikiArticleActivity::currentHeading() const {
   const auto& headings = pages_.headings();
   int current = -1;
@@ -254,30 +243,62 @@ uint8_t WikiArticleActivity::topLevel() const {
   return top;
 }
 
+Theme::BookChapters WikiArticleActivity::bookChapters() const {
+  Theme::BookChapters chapters;
+  const auto& headings = pages_.headings();
+  if (headings.empty()) return chapters;
+  const uint8_t top = topLevel();
+  std::vector<uint32_t> positions;
+  for (const auto& heading : headings) {
+    if (heading.level <= top) positions.push_back(heading.position);
+  }
+  if (positions.empty()) return chapters;
+  const int current = currentHeading();
+  int section = 0;
+  int idx = 0;
+  for (int i = 0; i < static_cast<int>(headings.size()); ++i) {
+    if (headings[i].level > top) continue;
+    if (i <= current) section = idx;
+    ++idx;
+  }
+  chapters.current = section;
+  const uint32_t lastPagePos = pages_.count() > 0 ? pages_.position(pages_.count() - 1) : 0;
+  for (size_t i = 0; i < positions.size(); ++i) {
+    const uint32_t next = i + 1 < positions.size() ? positions[i + 1] : lastPagePos;
+    chapters.sizes.push_back(next > positions[i] ? next - positions[i] : 1);
+  }
+  return chapters;
+}
+
+std::string WikiArticleActivity::statusTitle() const {
+  const auto sb = SETTINGS.statusBarSpec();
+  if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
+    const int current = currentHeading();
+    if (current >= 0) return pages_.headings()[current].title;
+    return title_;
+  }
+  if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE) return title_;
+  return "";
+}
+
+float WikiArticleActivity::statusProgress() const {
+  return pages_.count() > 0 ? (page_ + 1) * 100.0f / pages_.count() : 0.0f;
+}
+
+int WikiArticleActivity::statusBarHeight() const {
+  constexpr int CLEARANCE = 4;
+  return CLEARANCE + GUI.menuStatusBar(renderer, statusProgress(), statusTitle(), bookChapters(), false);
+}
+
 void WikiArticleActivity::openMenu() {
   if (!placed_) return;
   ContentMenu::Sheet sheet;
   sheet.tiles.push_back({&icon_k_home, tr(STR_BTN_HOME)});
   {
     RenderLock lock(*this);
-    const auto& headings = pages_.headings();
-    sheet.titleFoot = foot();
-    sheet.titleFoot.inMenu = true;
-    if (!headings.empty()) {
-      sheet.tiles.push_back({&icon_k_list, tr(STR_WIKI_INDEX)});
-      const uint8_t top = topLevel();
-      const int current = currentHeading();
-      int section = 0;
-      int sections = 0;
-      for (int i = 0; i < static_cast<int>(headings.size()); ++i) {
-        if (headings[i].level > top) continue;
-        ++sections;
-        if (i <= current) section = sections;
-      }
-      // Before the first heading there is no section to name, so the page stays.
-      if (section > 0) sheet.titleFoot.right = std::to_string(section) + "/" + std::to_string(sections);
-      if (current >= 0) sheet.titleFoot.sub = headings[current].title;
-    }
+    if (!pages_.headings().empty()) sheet.tiles.push_back({&icon_k_list, tr(STR_WIKI_INDEX)});
+    // The status bar is drawn over the sheet's foot in render(), as the book's menu does.
+    sheet.bottomReserve = statusBarHeight();
   }
   bookmarkTile_ = sheet.tiles.size();
   sheet.tiles.push_back({&icon_k_bookmarks, tr(STR_BOOKMARK_OPTION), archive_->marks().isSaved(title_)});
@@ -463,6 +484,7 @@ void WikiArticleActivity::render(RenderLock&&) {
   if (!menu_.pageReady(!changed_)) drawPage();
   changed_ = false;
   menu_.finishFrame();
+  if (menu_.isOpen()) GUI.menuStatusBar(renderer, statusProgress(), statusTitle(), bookChapters(), true);
   menu_.show();
 }
 
@@ -490,6 +512,5 @@ void WikiArticleActivity::drawPage() {
     links_.clear();
     LOG_ERR("WIKI", "Cannot read page %d", page_);
   }
-  const TitleFoot shown = foot();
-  themeTitleFoot(renderer, renderer.getScreenHeight() - titleFootHeight(renderer, shown), shown);
+  GUI.menuStatusBar(renderer, statusProgress(), statusTitle(), bookChapters(), true);
 }

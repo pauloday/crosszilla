@@ -38,7 +38,7 @@ class ContentMenu {
     std::vector<Row> rows;
     std::string caption;  // below the rows
     std::string foot;     // at the edge of the screen, like the chapter in the book's menu
-    TitleFoot titleFoot;  // in place of `foot`
+    int bottomReserve = 0;  // paper left at the foot for a status bar the host draws itself
     int current = 0;          // opens on the page that holds this row
     bool overContent = false;
   };

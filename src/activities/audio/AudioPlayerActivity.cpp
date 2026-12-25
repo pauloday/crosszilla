@@ -287,9 +287,9 @@ void AudioPlayerActivity::render(RenderLock&&) {
   const int top = metrics.topPadding + metrics.headerHeight;
 
   // From the bottom up: what plays, the controls, the choices. The picture takes the rest.
-  const TitleFoot foot = audioui::nowFoot(np);
-  const int footTop = renderer.getScreenHeight() - titleFootHeight(renderer, foot);
-  themeTitleFoot(renderer, footTop, foot);
+  const AudioFoot foot = audioui::nowFoot(np);
+  const int footTop = renderer.getScreenHeight() - audioFootHeight(renderer, foot);
+  themeAudioFoot(renderer, footTop, foot);
   // The bar is at the very bottom.
   hits_.bar = Rect{d(16), renderer.getScreenHeight() - d(40), width - 2 * d(16), d(40)};
 

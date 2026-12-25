@@ -93,7 +93,7 @@ class AudioRowsActivity : public UiListActivity {
   uint32_t drawnAt_ = 0;
   uint32_t drawAgainMs_ = 0;
   bool footShown_ = false;
-  TitleFoot foot_;  // render task
+  AudioFoot foot_;  // render task
   Rect footHit_;
 };
 
