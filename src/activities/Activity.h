@@ -65,6 +65,8 @@ class Activity {
   virtual bool handleHomeGesture() { return false; }
   // A swipe down from the top edge. True where the screen's own menu has the quick settings.
   virtual bool handleLightPanelGesture() { return false; }
+  // How much of the foot of the screen the keys of a keyboard take, for what lies over every screen (TimerAlert).
+  virtual int keyboardHeight() const { return 0; }
   // The part of the reader this screen belongs to, for the mark on the icon strip; NOWHERE takes it from the screen
   // under it.
   virtual navstrip::Place place() const { return navstrip::NOWHERE; }

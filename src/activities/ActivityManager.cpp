@@ -112,7 +112,7 @@ void ActivityManager::renderTaskLoop() {
       inputfeedback::restorePage(renderer);
       const std::string& name = currentActivity->name;
       timeralert::beforeRender(renderer, name != "Boot" && name != "Sleep" && name != "AudioSleep",
-                               name == "KeyboardEntry" ? GUI.keyboardPanelHeight(renderer) : 0);
+                               currentActivity->keyboardHeight());
       navstrip::setHere(place());
       stripBeforeRender();
       currentActivity->render(std::move(lock));

@@ -79,9 +79,9 @@ was changed after a device test and has to be looked at again.
   border and no line, the hands in the opposite color, and a wedge from the minute hand to the end of the next timer in
   its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
   the stopwatch runs its time replaces the dot above the open place (`stripTick()`).
-- A timer that is up has a bar over the foot of any screen, above the keys of a keyboard (`TimerAlert`). It is in the
-  framebuffer only between frames of the screen: a screen that draws on a page it has shown already calls
-  `GfxRenderer::liftOverlay()` first, and `storeBwBuffer()` does it by itself.
+- A timer that is up has a bar over the foot of any screen, above the keys of a keyboard (`TimerAlert`). It stays in
+  the framebuffer until the next render, so a screen that draws on a page it has shown already, outside of `render()`,
+  calls `GfxRenderer::liftOverlay()` first. `storeBwBuffer()` does it by itself.
 - The battery lies on its side with the percentage inside, white over the filled part; a bolt is before it while it
   charges. It has one place, in the row under the icon strip below the book: in the quick settings, on the files,
   library and audio screens, in their lists and in the player. It opens the clock
