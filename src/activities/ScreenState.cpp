@@ -31,7 +31,6 @@ bool canReturnTo(const std::string& screen) {
                                                     "AudioTransfer",
                                                     "Boot",
                                                     "CalibreConnect",
-                                                    "ClockSync",
                                                     "Crash",
                                                     "CrossPointWebServer",
                                                     "FullScreenMessage",

@@ -98,7 +98,7 @@ bool chipEpoch(int64_t& out) {
 }  // namespace
 
 int64_t readingSessionLog::clockNow(bool* fromChip) {
-  // Sessions follow the status bar clock where there is one. The trusted clock never steps back,
+  // Sessions follow the clock chip where there is one. The trusted clock never steps back,
   // so once it ran ahead it kept stamping sessions ahead after the chip and SNTP were right (#4641).
   int64_t chip = 0;
   const bool useChip = chipEpoch(chip);

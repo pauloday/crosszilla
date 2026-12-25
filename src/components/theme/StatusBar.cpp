@@ -3,7 +3,6 @@
 #include <BoardConfig.h>
 #include <FreeInkUICore.h>
 #include <GfxRenderer.h>
-#include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
 
@@ -400,12 +399,10 @@ void chapterLine(const GfxRenderer& r, const int left, const int right, const in
 int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, const std::string& title,
                          const BookChapters& chapters, const bool draw) const {
   const auto sb = SETTINGS.statusBarSpec();
-  const bool clockOn = sb.showsClock() && halClock.isAvailable();
   const FootSpan span = footSpan(renderer);
-  const int clockHeight = clockOn ? ROW + FOOT_LINE_GAP : 0;
   const int titleHeight = titleBlock(renderer, span, 0, 0, title, BOLD, /*draw=*/false);
   const int titleGap = titleHeight > 0 ? FOOT_LINE_GAP : 0;
-  const int height = PAD + clockHeight + titleHeight + titleGap + ROW + PAD;
+  const int height = PAD + titleHeight + titleGap + ROW + PAD;
   if (!draw) return height;
   footSeparator(renderer, renderer.getScreenHeight() - height);
 
@@ -413,12 +410,6 @@ int Theme::menuStatusBar(const GfxRenderer& renderer, const float bookProgress, 
   const int rowY = renderer.getScreenHeight() - PAD - ROW;
   const int titleY = rowY - titleGap - titleHeight;
   titleBlock(renderer, span, titleY, 0, title, BOLD, /*draw=*/true);
-  char clock[9];
-  if (clockOn && halClock.formatTime(clock, sizeof(clock), sb.clock12h)) {
-    const bool atLeft = sb.clockMode == CrossPointSettings::STATUS_BAR_CLOCK_LEFT;
-    drawText(renderer, atLeft ? span.left : span.right - textWidth(renderer, clock),
-             textTop(renderer, titleY - clockHeight + ROW / 2), clock);
-  }
 
   // The percentage, the line and the chapter. The numbers have the same room on every page, so the line stays in place.
   const int top = textTop(renderer, rowY + ROW / 2);

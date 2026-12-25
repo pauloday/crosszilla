@@ -16,7 +16,7 @@ class SyncRequest;
 // The file is never trimmed, so the full history can be uploaded to a new account.
 namespace readingSessionLog {
 
-// The clock session starts are stamped from: the clock chip, which the status bar also shows, on
+// The clock session starts are stamped from: the clock chip on
 // readers that have one and while it holds a plausible date, else the trusted clock. 0 while
 // neither is set. fromChip, when given, says whether the chip supplied the time.
 int64_t clockNow(bool* fromChip = nullptr);

@@ -12,7 +12,7 @@
 //
 // It keeps the brightness of the brighter light and sets the other by it. A manual change (a light's switch or slider)
 // wins: the schedule leaves the lights alone until the next of those three points, then takes over again. It only runs
-// once the clock has been set by a network sync, and never saves the lights to the settings file.
+// once a network has given the time and the time zone (AutoClock.h), and never saves the lights to the settings file.
 namespace autowarmth {
 
 // Whether the board has a warm light and a clock to drive it.
@@ -37,7 +37,7 @@ void reset();
 // switched off, return to the saved lights.
 void onSettingsChanged();
 
-// "6pm" or "18:00", following the clock format setting.
+// "18:00".
 void formatHour(uint8_t hour, char* buf, int size);
 
 }  // namespace autowarmth
