@@ -119,3 +119,41 @@ so that is unverified. POI icons are used via `kPoiIconByCategory` in
    the unreferenced Lucide symbols should stay in flash.
 
 None of these change code; all are artwork/source decisions for review.
+
+---
+
+## Update: changes applied per designer review
+
+`icon-audit-sheet.png` shows the state at audit time, before these fixes.
+
+- **Centring applied** to `child`, `child-tertiary`, `bolt`, `music`,
+  `podcast`, `sleep`, `backspace`, `lock`, `trash`, `empty-music`,
+  `empty-lock`: artwork translated so the ink bbox centre sits exactly on the
+  canvas centre (verified in the regenerated masks). Sizes unchanged. Note:
+  `sleep.svg` also feeds the sleep screen art (`IconSleep` in ScreenArt.h),
+  which shifts with it. Smaller offsets (<2% of canvas: `search`,
+  `volumeHigh`, `shuffle`, `hotspot`, `usb`, `empty-usb`, `empty-book`,
+  `empty-cloud`) were left as-is.
+- **Sizes kept as they were** - no rescaling applied.
+- **Duplicates consolidated**: `folder-open.svg` deleted (identical to
+  `folder-closed.svg`, which now feeds both `icon_k_folder` and
+  `icon_k_folderOpen`); `book-open.svg` deleted (identical to `book.svg`,
+  which feeds both book symbols); `wifi-signal-100.svg` deleted
+  (`wifi-100.svg` feeds both wifi symbols; mask differs by 2 px). All
+  consolidated masks are byte-identical to before except wifiSignal100 (2 px).
+  `forward.svg`/`here.svg` left untouched pending a decision - `here.svg`
+  is the list-row drill-in/"you are here" arrow (OPDS navigation rows,
+  file-browser directories, hidden-network placeholder, wiki current-row
+  marker); `forward.svg` is the reader menu next button.
+- **Deleted the 11 unreferenced SVGs** plus `moon.svg`.
+- **`icon_cc_moon` removed** from `CONTROL_ICONS` (no code references); its
+  masks are gone from `controlCenterIcons.h`.
+- Headers regenerated with `scripts/make_screen_art.py`. The regeneration
+  also picks up the librsvg edge drift listed in Method (19 icons, <=0.6%
+  of pixels, regenerated masks match sources better). Title-block arrays in
+  ScreenArt.h were restored byte-for-byte from the previous commit (the audit
+  toolchain could not verify ImageMagick's `-trim` semantics); all icon
+  arrays are generator output.
+- Not run: firmware build and on-device test (repo rule: a human tests on
+  device). Changes are bit-array data and generator tables only; no C++
+  code changed, and the removed `icon_cc_moon` arrays have zero references.
