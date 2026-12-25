@@ -19,6 +19,8 @@ covers the design philosophy, hardware limits, the code map and how to verify. I
 - A build is not a finished change: a human tests it on the device.
 
 Build with `pio run -e metalio_eink4_plus`; see [README.md](README.md). The app image must stay under 6,553,600 bytes.
+If the build fails with SSL certificate errors in the sandbox, see
+[docs/build-sandbox-ssl.md](docs/build-sandbox-ssl.md).
 
 When creating a PR check the total repo size. If it's significantly over 20 mb, condense the git history.
 Do this by squashing old commits. Try to keep related commits together but prioritize overall repo size.
