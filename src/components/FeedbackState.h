@@ -5,7 +5,7 @@
 
 // Which control is shown pressed, and until when. No drawing: InputFeedback.cpp does that.
 //
-// - Dots say that the finger is on the control, right angles that its action is being worked on. They end with the work,
+// - Right angles say that the finger is on the control, dots that its action is being worked on. They end with the work,
 //   not with the touch.
 // - A finger that leaves the control ends its press.
 // - One press is shown at a time. A newer press takes its place, and the older token then ends nothing.

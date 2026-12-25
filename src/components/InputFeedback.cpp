@@ -19,7 +19,7 @@ namespace {
 FeedbackState state;
 const GfxRenderer* shownRenderer = nullptr;
 Rect shownRect{};
-bool shownActing = false;  // with the right angles
+bool shownActing = false;  // with the dots
 bool shownKey = false;     // a key of the keyboard: without the dots
 
 // Loop task: where the finger landed, and since when it is gone from the control it landed on.
@@ -112,8 +112,8 @@ bool isDark(const GfxRenderer& renderer, const Rect& rect) {
   return dark >= 3;
 }
 
-// Under the render lock. Saves what the control looks like, then draws a dot inside each of its corners, and right angles
-// around the dots once it is `acting`: black, or white on a black control.
+// Under the render lock. Saves what the control looks like, then draws right angles in its corners, and a dot inside
+// each angle once it is `acting`: black, or white on a black control.
 void mark(const GfxRenderer& renderer, const Rect& control, const bool acting) {
   const Rect rect = markedPart(control);
   const auto clip = renderer.getClipRect();
@@ -127,7 +127,7 @@ void mark(const GfxRenderer& renderer, const Rect& control, const bool acting) {
   const int right = rect.x + rect.width - inset;
   const int bottom = rect.y + rect.height - inset;
   const int dot = std::min({designToLogical(renderer, DOT_MEDIUM), (right - left) / 3, (bottom - top) / 3});
-  if (dot > 0 && !shownKey) {
+  if (acting && dot > 0 && !shownKey) {
     // As far inside the angle as it can be with no white between them: its edge goes through the angle's inner corner.
     const int in = std::max(0, line - static_cast<int>(std::ceil(dot * 0.146f)));  // (1 - 1 / sqrt(2)) / 2
     for (const int y : {top + in, bottom - in - dot}) {
@@ -136,7 +136,7 @@ void mark(const GfxRenderer& renderer, const Rect& control, const bool acting) {
       }
     }
   }
-  if (acting) themeCornerAngles(renderer, Rect(left, top, right - left, bottom - top), !dark);
+  themeCornerAngles(renderer, Rect(left, top, right - left, bottom - top), !dark);
   state.painted();
   renderer.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
@@ -149,7 +149,7 @@ bool leftControl(const GfxRenderer& renderer, const int x, const int y) {
          y >= shownRect.y + shownRect.height + margin || std::abs(x - landedX) > travel || std::abs(y - landedY) > travel;
 }
 
-// Takes the dots of a press that the finger left off the panel. Most swipes ask for a frame of their own, which does it
+// Takes the mark of a press that the finger left off the panel. Most swipes ask for a frame of their own, which does it
 // without a quick frame before it.
 void wipeLeft(const GfxRenderer& renderer) {
   if (!gone) return;
@@ -196,8 +196,8 @@ Token showPress(const GfxRenderer& renderer, const Rect& rect, bool acting, cons
   }
   putBack(renderer);
   mark(renderer, rect, acting);
-  // The panel draws it while the action already runs. Where it cannot, no whole frame is drawn for the press alone. Dots
-  // that are on the panel already still need the frame that takes them off.
+  // The panel draws it while the action already runs. Where it cannot, no whole frame is drawn for the press alone. A mark
+  // that is on the panel already still needs the frame that takes it off.
   if (!renderer.displayPress(changed.x, changed.y, changed.width, changed.height) && !same) {
     putBack(renderer);
     state.drawn();

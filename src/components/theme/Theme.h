@@ -575,7 +575,7 @@ void themeGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
 // between dots (List.cpp). Used for every horizontal separator so the line
 // draws in the black pass only, never as a gray that pops in after.
 void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness);
-// Right angles in the corners of `rc`: the control there was pressed and its action runs.
+// Right angles in the corners of `rc`: the control there is pressed; the press mark adds a dot in each once its action runs.
 void themeCornerAngles(const GfxRenderer& r, const Rect& rc, bool black);
 // Tone curve for cover art on the panel (Library.cpp): GfxRenderer::remapGray table.
 const uint8_t* coverToneLut();

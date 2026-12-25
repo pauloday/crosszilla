@@ -14,13 +14,13 @@ was changed after a device test and has to be looked at again.
 
 ### Interaction feedback
 
-- While the finger is on a control, it has a dot in each corner, just inside its touch area. When the finger lifts and the
-  action starts, a right angle is added around each dot, 3 design px thick, with the dot as far inside it as it can be
+- While the finger is on a control, it has a right angle in each corner, just inside its touch area, 3 design px thick.
+  When the finger lifts and the action starts, a dot is added inside each angle, as far inside it as it can be
   without white between them, and both stay until the action is finished: that means "the input was received and is being worked on". They are black, or white on a black control, and each of the two
   takes one quick frame. `inputfeedback::show()` in `src/components/InputFeedback.cpp` does it. There is no gray in it:
   large gray areas come out uneven on the panel.
 - A finger that leaves its control, by more than 20 design px, cancels the tap and the long press, also when it comes back
-  (`MappedInputManager::cancelTap()`). The contact can still be a swipe. The dots go with the frame that the swipe asks
+  (`MappedInputManager::cancelTap()`). The contact can still be a swipe. The angles go with the frame that the swipe asks
   for, or after 200 ms with a quick frame of their own. The same happens on a control when the finger moves so far that its
   lift would be no tap.
 - The panel redraws as little as it can (`EpdiyDriver.cpp`). A press changes only the pixels of its control
@@ -166,8 +166,8 @@ standalone firmware the project root" (`test/input_feedback`, `test/freeink_sdk`
 ## Device acceptance checklist
 
 - Touch-down gives visible feedback in the exact action area before slow work finishes.
-- The dots show until the lift, and a finger that slides off takes them away without an action.
-- The right angles remain for pending work and clear after success, failure, cancellation, and navigation.
+- The right angles show from the touch-down, and a finger that slides off takes them away without an action.
+- The dots join them for pending work, and both clear after success, failure, cancellation, and navigation.
 - No sequence leaves a stuck mark or permanently blocks rendering, including long press, multi-touch, direct control-to-control movement, and late async completion.
 - Targets are large enough, rounded controls look intentional, and both orientations work.
 - Map dragging and scrubbing remain continuous, and the dotted drag circles and arrow are easy to see over the map, and leave no ghost after the map moves (also in night mode).
