@@ -73,7 +73,9 @@ It replaces the battery on every screen that shows it, the light row included.
 - With a timer: a wedge of the opposite color, radius 14.5, from the minute hand to the minute the timer ends. Its first
   edge takes the place of the minute hand. The hour hand changes color inside it, and all of it changes at the battery
   level. It shows the next timer to end, in its last hour only.
-- Tap it to open the clock screen.
+- While no time is set the battery stays as it was before this change, also while a timer runs (how a timer shows
+  without a time is not decided yet).
+- Tap it, clock or battery, to open the clock screen.
 - On the clock screen it is a battery with the percent in it instead, 34 x 23 plus the cap. No place dot.
 
 ### Running stopwatch in the icon strip
