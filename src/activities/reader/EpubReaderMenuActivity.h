@@ -22,7 +22,6 @@ struct EpubReaderMenuActivity {
     SYNC,
     DELETE_CACHE,
     DICTIONARY,
-    TAP_TARGETS,
     XRAY
   };
 };

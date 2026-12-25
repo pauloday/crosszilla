@@ -570,7 +570,7 @@ constexpr DeviceArt kDeviceArt = {&kButtonDeviceMask,
                                    {DeviceNumber::Side::Below, 0.804f}}};
 }  // namespace
 
-// Button mapping: the device drawing with a number by each button, centred in `area`, then the 1 design
+// Settings > Controls: the device drawing with a number by each button, centred in `area`, then the 1 design
 // px divider above the rows at the bottom of `area`. The drawing scales to fill the area (within the
 // width); the numbers keep their size and gap to the art, at the same fraction of its height, so they
 // follow the buttons.

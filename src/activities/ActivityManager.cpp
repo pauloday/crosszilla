@@ -591,6 +591,21 @@ void ActivityManager::popActivity() {
   pendingAction = PendingAction::Pop;
 }
 
+bool ActivityManager::popTo(const std::string& name) {
+  size_t at = stackActivities.size();
+  while (at > 0 && stackActivities[at - 1]->name != name) --at;
+  if (at == 0) return false;
+  {
+    RenderLock lock;
+    while (stackActivities.size() > at) {
+      stackActivities.back()->onExit();
+      stackActivities.pop_back();
+    }
+  }
+  popActivity();
+  return true;
+}
+
 bool ActivityManager::preventAutoSleep() const { return currentActivity && currentActivity->preventAutoSleep(); }
 
 bool ActivityManager::requiresExclusiveStorageLoop() const {

@@ -5,13 +5,13 @@
 #include "AudioRowsActivity.h"
 #include "audio/MusicLibrary.h"
 
-// A list opened from the audio home or the player: an artist's albums, an album's songs, a book's chapters, a show's
+// A list opened from the audio home or the player: an artist's or an album's songs, a book's chapters, a show's
 // episodes. Header with a back arrow, rows, and what plays at the foot.
 class AudioListActivity final : public AudioRowsActivity {
  public:
   enum class Kind : uint8_t {
     Artists,
-    Artist,     // id: the artist; its albums
+    Artist,     // id: the artist; its songs under the names of the albums
     Album,      // id: the album; its songs
     Songs,      // every song, A to Z
     Playlists,
@@ -46,7 +46,8 @@ class AudioListActivity final : public AudioRowsActivity {
 
  private:
   bool songs() const {
-    return kind_ == Kind::Album || kind_ == Kind::Songs || kind_ == Kind::Playlist || kind_ == Kind::Queue;
+    return kind_ == Kind::Artist || kind_ == Kind::Album || kind_ == Kind::Songs || kind_ == Kind::Playlist ||
+           kind_ == Kind::Queue;
   }
   bool episodes() const { return kind_ == Kind::Latest || kind_ == Kind::Downloads || kind_ == Kind::Show; }
   void readIds();
@@ -60,7 +61,7 @@ class AudioListActivity final : public AudioRowsActivity {
   uint32_t id_;
   std::string title_;
   std::string path_;
-  audio::SongIds ids_;  // track or album ids, or rows of the podcast index
+  audio::SongIds ids_;  // track ids, or rows of the podcast index
   audio::BookMeta book_;
 };
 

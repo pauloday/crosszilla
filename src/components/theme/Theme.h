@@ -99,7 +99,7 @@ enum UIIcon {
   WifiSignal33,
   Lock,    // trailing mark of an encrypted network
   Next,    // trailing right-pointing triangle
-  Number1,  // Button mapping: the number of a row, drawn as text
+  Number1,  // Settings > Controls: the number of a row, drawn as text
   Number2,
   Number3,
   Number4,
@@ -480,7 +480,7 @@ class Theme {
   // `highlight` draws the button cursor round it.
   void drawMenuTile(const GfxRenderer& renderer, const Rect& tile, UIIcon icon, const char* label,
                     bool highlight) const;
-  // Button mapping: the device drawing with its numbered badges, centred in `area`.
+  // Settings > Controls: the device drawing with its numbered badges, centred in `area`.
   // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
                     bool nextEnabled) const;

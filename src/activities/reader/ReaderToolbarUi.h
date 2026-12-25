@@ -78,11 +78,7 @@ class ReaderToolbarUi : public UiAppHost {
     navstrip::Place here = navstrip::Place::Books;  // the strip's place that is open
     bool sub = false;      // sub-sheet: back header with `title`
     bool overPage = false; // no header band: the page stays visible above the sheet
-    // Opaque panel instead of a sheet: status row, back header and rows from the top of the
-    // screen down to `bottomReserve` px above the bottom edge, where the page's own status bar
-    // stays visible as a live preview. No dismiss area, no dim, no header band (needs `sub`).
-    bool fullScreen = false;
-    int bottomReserve = 0;  // any other sheet: paper left at its foot for the status bar
+    int bottomReserve = 0;  // paper left at its foot for the page's status bar
     std::string foot;       // under a main menu, where the book's menu has its status bar
     TitleFoot titleFoot;    // in place of `foot`: a title, the section and a progress bar
     int backId = 0;        // routed when the back chevron is tapped
@@ -95,7 +91,6 @@ class ReaderToolbarUi : public UiAppHost {
     void clear() {
       sub = false;
       overPage = false;
-      fullScreen = false;
       bottomReserve = 0;
       foot.clear();
       titleFoot = {};
@@ -168,10 +163,6 @@ class ReaderToolbarUi : public UiAppHost {
   // One row of tiles.
   static int tileRowHeight(const GfxRenderer& r);
   static int rowHeight(const GfxRenderer& renderer, const Item& item);
-  // Same for a Sheet::fullScreen panel: from below its back header to bottomReserve.
-  static int fullScreenRowBudget(const GfxRenderer& renderer, int bottomReserve, bool withPager);
-  // Height of a segmented-control block (with its divider in a full-screen panel).
-  static int segmentBlockHeight(const GfxRenderer& renderer, bool fullScreen);
 
  private:
   static void screenFn(UiScreen& screen, void* user);
