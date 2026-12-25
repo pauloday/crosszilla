@@ -275,6 +275,7 @@ void ContentMenu::buildSheet() {
   if (!sheet.overPage) sheet.addStrip(here_, ID_PLACE);
   sheet.foot = sheet_.foot;
   sheet.titleFoot = sheet_.titleFoot;
+  sheet.bottomReserve = sheet_.bottomReserve;
   if (!sheet_.title.empty()) {
     sheet.sub = true;
     sheet.title = sheet_.title;

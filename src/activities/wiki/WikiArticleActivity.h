@@ -60,9 +60,6 @@ class WikiArticleActivity final : public Activity {
   void rememberPlace();
   void showLinks();
   bool handleTap();
-  // The title, and the page as it is known so far. Used by the menu.
-  TitleFoot foot() const;
-  int percent() const;
   // The last heading up to the page on screen, -1 before the first.
   int currentHeading() const;
   // Of the main sections, below which the others are.
