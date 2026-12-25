@@ -13,9 +13,10 @@ class MappedInputManager;
 // The transport buttons and the volume, the same on the audio screen and the player.
 class AudioControls {
  public:
-  static int height(const GfxRenderer& r);
-  // Render task: from `top` down, `height()` tall. `ready`: play does something.
-  void draw(const GfxRenderer& r, const audio::NowPlaying& np, int top, bool ready);
+  static int transportHeight(const GfxRenderer& r);
+  static int volumeHeight(const GfxRenderer& r);
+  // Render task: the buttons from `top` down, the volume from `volumeTop`. `ready`: play does something.
+  void draw(const GfxRenderer& r, const audio::NowPlaying& np, int top, int volumeTop, bool ready);
   // Loop task, on a copy taken under the render lock. True when a control was there.
   bool tap(int x, int y) const;
   const Rect& volumeTrack() const { return track_; }

@@ -31,11 +31,12 @@ int jumpBackSeconds(const audio::Source s) { return s == audio::Source::Podcast 
 constexpr int JUMP_FORWARD_SECONDS = 30;
 }  // namespace
 
-int AudioControls::height(const GfxRenderer& r) {
-  return designToLogical(r, TRANSPORT_HEIGHT) + readerSliderHeight(r);
-}
+int AudioControls::transportHeight(const GfxRenderer& r) { return designToLogical(r, TRANSPORT_HEIGHT); }
 
-void AudioControls::draw(const GfxRenderer& r, const audio::NowPlaying& np, const int top, const bool ready) {
+int AudioControls::volumeHeight(const GfxRenderer& r) { return readerSliderHeight(r); }
+
+void AudioControls::draw(const GfxRenderer& r, const audio::NowPlaying& np, const int top, const int volumeTop,
+                         const bool ready) {
   const auto d = [&r](const int px) { return designToLogical(r, px); };
   struct Slot {
     Button button;
@@ -55,7 +56,7 @@ void AudioControls::draw(const GfxRenderer& r, const audio::NowPlaying& np, cons
 
   for (Rect& rc : button_) rc = Rect{0, 0, 0, 0};
   const int width = r.getScreenWidth();
-  const int height = d(TRANSPORT_HEIGHT);
+  const int height = transportHeight(r);
   const bool active = np.state != audio::PlayState::Stopped;
   for (int i = 0; i < count; ++i) {
     const int x = width * i / count;
@@ -84,7 +85,7 @@ void AudioControls::draw(const GfxRenderer& r, const audio::NowPlaying& np, cons
     }
   }
 
-  const Rect slider{0, top + height, width, readerSliderHeight(r)};
+  const Rect slider{0, volumeTop, width, volumeHeight(r)};
   char volume[8];
   snprintf(volume, sizeof(volume), "%d%%", np.volume);
   readerSliderRects(r, slider, minus_, track_, plus_);

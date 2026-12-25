@@ -293,8 +293,9 @@ void AudioPlayerActivity::render(RenderLock&&) {
   // The bar is at the very bottom.
   hits_.bar = Rect{d(16), renderer.getScreenHeight() - d(40), width - 2 * d(16), d(40)};
 
-  const int controlsTop = footTop - AudioControls::height(renderer);
-  hits_.controls.draw(renderer, np, controlsTop, /*ready=*/true);
+  const int volumeTop = footTop - AudioControls::volumeHeight(renderer);
+  const int controlsTop = volumeTop - AudioControls::transportHeight(renderer);
+  hits_.controls.draw(renderer, np, controlsTop, volumeTop, /*ready=*/true);
   const int line = d(1);
   const Rect band{0, controlsTop - line - d(CHOICE_HEIGHT), width, d(CHOICE_HEIGHT)};
   drawChoices(np, band);

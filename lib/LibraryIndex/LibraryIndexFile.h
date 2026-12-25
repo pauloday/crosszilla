@@ -42,6 +42,8 @@ class LibraryIndexFile {
   bool readRecord(uint16_t ordinal, ClixRecord& out);
   // The record at place `k` in the order of the authors, by surname; those without one are last.
   bool readAuthorOrder(uint16_t k, uint16_t& ordinal);
+  // By the date of the file, the oldest first.
+  bool readArrivalOrder(uint16_t k, uint16_t& ordinal);
   // Persisted complete-path fingerprint used by rebuild reconciliation.
   bool readPathHash(const ClixRecord& record, uint64_t& out);
 

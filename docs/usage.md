@@ -10,7 +10,7 @@ In the wiki, the lower-right button searches. Physical buttons can be reassigned
 
 ## Books
 
-The library lists all books with how much of each is read. Tap a book in the list to see its cover, and the cover to open the book; hold either for details and library actions. Beside the cover, Reading, Unread, and Finished limit the list, and a second tap shows all books again; Title and Author choose the order, authors by surname; Add opens the file transfer. While reading, use the screen edges, swipe, or page keys to turn pages. The reader menu contains font, layout, navigation, bookmark, dictionary, and page-turning settings.
+The library lists all books with how much of each is read. Tap a book in the list to see its cover, and the cover to open the book; hold either for details and library actions. Beside the cover, All, Reading, Unread, and Finished choose which books are in the list, and Title, Author, and Date its order: authors by surname, dates with the newest files on the card first. The plus opens the file transfer. While reading, use the screen edges, swipe, or page keys to turn pages. The reader menu contains font, layout, navigation, bookmark, dictionary, and page-turning settings.
 
 A book with an [X-Ray file](data.md#x-ray-files) has X-Ray under Navigation in the reader menu: its people, places, terms and chapters, as far as you have read. Hold a name on the page and tap Look up to see who it is. Other words go to the dictionary.
 
@@ -22,9 +22,9 @@ The files screen lists what is on the SD card. The tiles under the list add to i
 
 ## Audio and recordings
 
-The audio screen has the recorder, music, audiobooks, podcasts, recordings, and the playback controls with the volume. Play goes on with what was heard last. Tap the title at the bottom to open the player with shuffle, repeat, speed, sleep timer, queue, and output. Playback position and library state are kept on the card.
+The audio screen shows the picture of what plays, and beside it the microphone, music, audiobooks, podcasts (the tower), and recordings (the tape). Below are where it is, the playback controls, what was heard lately, and the volume. Tap the line to go to that place. Play goes on with the first of the list, which has the dot; a tap on another one plays that. Tap the first one while it plays, or the picture, to open the player with shuffle, repeat, speed, sleep timer, queue, and output. Playback position and library state are kept on the card.
 
-Tap Record to record a voice note and Stop to end it. Leaving the screen also ends the recording. Dictation is available from supported keyboards when the required `/speech` data is installed; it currently recognizes English and does not add punctuation.
+Tap the microphone to record a voice note and the square in its place to end it. Leaving the screen also ends the recording. Dictation is available from supported keyboards when the required `/speech` data is installed; it currently recognizes English and does not add punctuation.
 
 ## Maps
 

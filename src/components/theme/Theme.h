@@ -378,11 +378,20 @@ class Theme {
   void drawSegmentedFooter(const GfxRenderer& renderer, Rect rect, const SegmentedHeaderSpec& spec,
                            SegmentedHeaderLayout& layout) const;
   // The library above its list: the cover of the selected book or an empty-state message, and
-  // beside it the filters, the order and Add.
-  enum BookOption : uint8_t { BOOK_READING, BOOK_UNREAD, BOOK_FINISHED, BOOK_BY_TITLE, BOOK_BY_AUTHOR, BOOK_ADD };
-  static constexpr int BOOK_OPTIONS = 6;
+  // beside it the button that adds books, the filters and the orders, in this order.
+  enum BookOption : uint8_t {
+    BOOK_ALL,
+    BOOK_READING,
+    BOOK_UNREAD,
+    BOOK_FINISHED,
+    BOOK_BY_TITLE,
+    BOOK_BY_AUTHOR,
+    BOOK_BY_DATE
+  };
+  static constexpr int BOOK_OPTIONS = 7;
   struct BookPanelLayout {
     Rect cover;
+    Rect add;
     Rect option[BOOK_OPTIONS];
     Rect list;
   };
@@ -419,7 +428,8 @@ class Theme {
                      const char* lead = nullptr, int reserveBelow = 0) const;
   struct BookPanelSpec {
     const char* coverPath = nullptr;  // null: a placeholder
-    bool on[BOOK_OPTIONS] = {};       // underlined
+    BookOption filter = BOOK_ALL;     // these two have the dot
+    BookOption order = BOOK_BY_TITLE;
     // In place of a cover, when there is no book.
     const char* emptyTitle = nullptr;
     const char* emptyBody = nullptr;
@@ -456,7 +466,7 @@ class Theme {
     const char* coverPath = nullptr;
     bool squareCover = false;  // audio: the art is square
     bool compact = false;      // less room above and below the text
-    bool current = false;      // a bar at the left edge, in place of the highlight
+    bool current = false;      // a dot before the title and both lines indented, in place of the highlight
     bool inkValue = false;     // the value in black
   };
   int rowListMinHeight(const GfxRenderer& renderer) const;
@@ -509,6 +519,9 @@ constexpr int DOT_MEDIUM = 8;  // marks a spot: the open place, the corners of a
 constexpr int DOT_LARGE = 12;  // a handle: of a slider, of a switch
 // The dots of a slider, also of a switch that is off, along a line as thick as they are (ControlCenter.cpp).
 void themeDots(const GfxRenderer& r, const Rect& line);
+// The scrollbar at the right side of a list, in the look of the sliders: a dotted line, solid where the `shown` rows
+// from `top` on are among all `count` (List.cpp). Nothing when all of them are shown.
+void themeListScrollbar(const GfxRenderer& r, const Rect& list, int count, int shown, int top);
 // A slider's track (ControlCenter.cpp): a dotted line, with a knob on it at `permille` (0..1000) and a needle up from the
 // knob, like a radio dial. `left` and `right` are in ink at the track's ends, white where the needle covers them.
 void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
@@ -533,6 +546,9 @@ StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage =
 // The middle of an icon of the strip, and the left side of its column. The row of the lights has the same columns.
 int stripIconX(const GfxRenderer& r, int column);
 int stripColumnX(const GfxRenderer& r, int column);
+// The button of a screen beside the battery, under the last but one icon of the strip: its cell, and `art` in it.
+Rect stripActionCell(const GfxRenderer& r);
+void stripAction(const GfxRenderer& r, const MaskArt& art);
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
 int themeBatteryLeft(const GfxRenderer& r);  // without the bolt that is before it while it charges

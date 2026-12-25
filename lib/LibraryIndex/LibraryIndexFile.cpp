@@ -92,6 +92,11 @@ bool LibraryIndexFile::readAuthorOrder(const uint16_t k, uint16_t& ordinal) {
          ordinal < head.bookCount;
 }
 
+bool LibraryIndexFile::readArrivalOrder(const uint16_t k, uint16_t& ordinal) {
+  return opened && k < head.bookCount && readAt(arrivalOrderOffset(head, k), &ordinal, sizeof(ordinal)) &&
+         ordinal < head.bookCount;
+}
+
 bool LibraryIndexFile::readRecord(const uint16_t ordinal, ClixRecord& out) {
   if (!opened || ordinal >= head.bookCount) return false;
   if (!readAt(recordOffset(head, ordinal), &out, sizeof(out))) return false;

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -35,8 +36,24 @@ constexpr unsigned long LONG_PRESS_MS = 1000;
 
 using Cover = Theme::ListRowSpec::Cover;
 
-constexpr int ALL_BOOKS = CrossPointState::ALL_BOOKS;
-constexpr int LAST_FILTER = Theme::BOOK_FINISHED;
+using Filter = CrossPointState::BookFilter;
+using Order = CrossPointState::BookOrder;
+
+// What each choice beside the cover stands for, in the order of Theme::BookOption: the filters, then the orders.
+constexpr Filter FILTERS[] = {Filter::All, Filter::Reading, Filter::Unread, Filter::Finished};
+constexpr Order ORDERS[] = {Order::Title, Order::Author, Order::Date};
+constexpr int FILTER_COUNT = static_cast<int>(std::size(FILTERS));
+static_assert(FILTER_COUNT == Theme::BOOK_BY_TITLE && FILTER_COUNT + std::size(ORDERS) == Theme::BOOK_OPTIONS);
+
+Theme::BookOption chosenFilter() {
+  const auto* at = std::find(std::begin(FILTERS), std::end(FILTERS), APP_STATE.libraryFilter);
+  return static_cast<Theme::BookOption>(at - FILTERS);
+}
+
+Theme::BookOption chosenOrder() {
+  const auto* at = std::find(std::begin(ORDERS), std::end(ORDERS), APP_STATE.libraryOrder);
+  return static_cast<Theme::BookOption>(FILTER_COUNT + (at - ORDERS));
+}
 
 // Books that get cover thumbs.
 bool hasCoverThumb(const std::string& book) {
@@ -61,8 +78,6 @@ ThumbResult makeCoverThumb(const std::string& book, const int pixels) {
   return made ? ThumbResult::Made : ThumbResult::Failed;
 }
 
-int filter() { return APP_STATE.libraryFilter <= LAST_FILTER ? APP_STATE.libraryFilter : ALL_BOOKS; }
-
 bool wasOpened(const std::string& path) {
   const auto& books = RECENT_BOOKS.getBooks();
   return std::any_of(books.begin(), books.end(), [&path](const RecentBook& book) { return book.path == path; });
@@ -70,12 +85,12 @@ bool wasOpened(const std::string& path) {
 
 // Reading: opened lately and not finished. Unread: neither.
 bool passesFilter(const std::string& path) {
-  switch (filter()) {
-    case Theme::BOOK_FINISHED:
+  switch (APP_STATE.libraryFilter) {
+    case Filter::Finished:
       return READ_STATE.isFinished(path);
-    case Theme::BOOK_READING:
+    case Filter::Reading:
       return !READ_STATE.isFinished(path) && wasOpened(path);
-    case Theme::BOOK_UNREAD:
+    case Filter::Unread:
       return !READ_STATE.isFinished(path) && !wasOpened(path);
     default:
       return true;
@@ -278,19 +293,13 @@ void LibraryListActivity::selectBook(const std::string& path) {
   nav.reset(found);
 }
 
-// A filter that is on goes off again. The selected book stays selected where it can.
+// The selected book stays selected where it can.
 void LibraryListActivity::choose(const int option) {
-  if (option == Theme::BOOK_ADD) {
-    app.clearTapFlash();
-    activityManager.goToFileTransfer(navstrip::Place::Books);
-    return;
-  }
-  if (option == Theme::BOOK_BY_TITLE || option == Theme::BOOK_BY_AUTHOR) {
-    const bool byAuthor = option == Theme::BOOK_BY_AUTHOR;
-    if (APP_STATE.libraryByAuthor == byAuthor) return;
-    APP_STATE.libraryByAuthor = byAuthor;
+  if (option == chosenFilter() || option == chosenOrder()) return;
+  if (option < FILTER_COUNT) {
+    APP_STATE.libraryFilter = FILTERS[option];
   } else {
-    APP_STATE.libraryFilter = static_cast<uint8_t>(option == filter() ? ALL_BOOKS : option);
+    APP_STATE.libraryOrder = ORDERS[option - FILTER_COUNT];
   }
   {
     RenderLock lock(*this);
@@ -330,7 +339,10 @@ void LibraryListActivity::applyFilter() {
   path.reserve(128);
   for (int i = 0; i < total; i++) {
     uint16_t ordinal = static_cast<uint16_t>(i);  // the records are in the order of the titles
-    if (APP_STATE.libraryByAuthor && !index.readAuthorOrder(static_cast<uint16_t>(i), ordinal)) continue;
+    if (APP_STATE.libraryOrder == Order::Author && !index.readAuthorOrder(static_cast<uint16_t>(i), ordinal)) continue;
+    // The newest first.
+    if (APP_STATE.libraryOrder == Order::Date && !index.readArrivalOrder(static_cast<uint16_t>(total - 1 - i), ordinal))
+      continue;
     library::ClixRecord record{};
     if (!index.readRecord(ordinal, record)) continue;
     if (index.readPath(record, path) && passesFilter(path)) matches[matchCount++] = ordinal;
@@ -418,7 +430,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   ThemedRowOptions options;
   options.subtitleLines = 1;
   options.compact = true;
-  options.currentBar = true;
+  options.currentDot = true;
   options.inkValue = true;
   options.partialRow = true;
   drawThemedRows(screen, props, options);
@@ -543,7 +555,7 @@ void LibraryListActivity::openBookDetails(const std::string& title, const std::s
   startActivityForResult(std::move(details), [this](const ActivityResult&) { swallowHeldReleases(); });
 }
 
-// Taps on the icon strip, the options and the cover. Other taps fall through to the rows.
+// Taps on the icon strip, the plus, the options and the cover. Other taps fall through to the rows.
 bool LibraryListActivity::handleScreenTap() {
   int x = 0;
   int y = 0;
@@ -573,6 +585,12 @@ bool LibraryListActivity::handleScreenTap() {
     haptic_feedback::touchAction();
     return true;
   }
+  if (contains(panel.add, x, y)) {
+    haptic_feedback::touchAction();
+    app.clearTapFlash();
+    activityManager.goToFileTransfer(navstrip::Place::Books);
+    return true;
+  }
   for (int i = 0; i < Theme::BOOK_OPTIONS; ++i) {
     if (!contains(panel.option[i], x, y)) continue;
     haptic_feedback::touchAction();
@@ -585,7 +603,7 @@ bool LibraryListActivity::handleScreenTap() {
   return true;
 }
 
-// Left and Right step through all books and the filters, Confirm opens the selected book. Back returns to what was open
+// Left and Right step through the filters, Confirm opens the selected book. Back returns to what was open
 // before.
 bool LibraryListActivity::handleButtons() {
   using Button = MappedInputManager::Button;
@@ -595,10 +613,7 @@ bool LibraryListActivity::handleButtons() {
   }
   const bool left = mappedInput.wasReleased(Button::Left);
   if (left || mappedInput.wasReleased(Button::Right)) {
-    constexpr int CHOICES = LAST_FILTER + 2;  // 0: all books
-    const int now = filter() == ALL_BOOKS ? 0 : filter() + 1;
-    const int next = (now + (left ? CHOICES - 1 : 1)) % CHOICES;
-    choose(next == 0 ? filter() : next - 1);  // the one that is on goes off
+    choose((chosenFilter() + (left ? FILTER_COUNT - 1 : 1)) % FILTER_COUNT);
     return true;
   }
   if (mappedInput.wasReleased(Button::Back)) {
@@ -621,16 +636,16 @@ void LibraryListActivity::drawChrome() {
   findCover();
   Theme::BookPanelSpec spec;
   if (coverThere) spec.coverPath = coverThumb.c_str();
-  if (filter() != ALL_BOOKS) spec.on[filter()] = true;
-  spec.on[APP_STATE.libraryByAuthor ? Theme::BOOK_BY_AUTHOR : Theme::BOOK_BY_TITLE] = true;
+  spec.filter = chosenFilter();
+  spec.order = chosenOrder();
   if (listCount() == 0) {
     if (index.bookCount() == 0) {
       spec.emptyTitle = tr(STR_WELCOME_TITLE);
       spec.emptyBody = tr(STR_WELCOME_BODY);
-    } else if (filter() == Theme::BOOK_READING) {
+    } else if (spec.filter == Theme::BOOK_READING) {
       spec.emptyTitle = tr(STR_LIBRARY_NOTHING_READING);
       spec.emptyBody = tr(STR_LIBRARY_NOTHING_READING_BODY);
-    } else if (filter() == Theme::BOOK_UNREAD) {
+    } else if (spec.filter == Theme::BOOK_UNREAD) {
       spec.emptyTitle = tr(STR_LIBRARY_NO_UNREAD);
       spec.emptyBody = tr(STR_LIBRARY_NO_UNREAD_BODY);
       spec.emptyIcon = Theme::EmptyIcon::Unread;

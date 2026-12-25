@@ -14,6 +14,7 @@
 #include <string>
 
 #include "CrossPointSettings.h"
+#include "UiFontIds.h"
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
@@ -31,7 +32,12 @@ constexpr int ROW = 24;         // 18
 constexpr int ROW_BAR_GAP = 8;  // 6, text row to progress bar
 constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
 constexpr int ITEM_GAP = 11;    // 8
-constexpr int BATTERY_WIDTH = 36;  // design px, as the gap to the bolt
+// The battery is as high as an icon's glyph and a little wider, so that 100 fits. Design px, as the gap to the bolt.
+constexpr int BATTERY_WIDTH = 26;
+constexpr int BATTERY_HEIGHT = 16;
+constexpr int BATTERY_CAP = 2;
+constexpr int BATTERY_FONT = UI_CAPTION_FONT_ID;
+constexpr int BOOK_GLYPH_HALF = 11;  // from the middle of the last icon to its visible side
 constexpr int BATTERY_GAP = 3;
 constexpr int ROW_UNDER_STRIP = 48;  // that of the lights, or a title
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
@@ -155,29 +161,29 @@ void batteryLabel(const GfxRenderer& r, const int right, const int centerY) {
   snprintf(text, sizeof(text), "%d", percent);
   const auto D = [&r](const int px) { return designToLogical(r, px); };
   const int w = D(BATTERY_WIDTH);
-  const int h = D(22);
-  const int cap = D(3);
+  const int h = D(BATTERY_HEIGHT);
+  const int cap = D(BATTERY_CAP);
   const int line = std::max(1, D(2));
   const int x = right - cap - w;
   const int y = centerY - h / 2;
   if (gpio.isUsbConnected() && percent < 100) {
     drawIcon(r, icon_bolt, x - D(BATTERY_GAP) - iconWidth(icon_bolt), centerY - ROW / 2);
   }
-  r.fillRect(x + w, centerY - D(8) / 2, cap, D(8), true);
-  r.drawRoundedRect(x, y, w, h, line, D(5), true);
-  const int textX = x + (w - textWidth(r, text)) / 2;
-  const int top = textTop(r, centerY);
-  r.drawText(FONT, textX, top, text, true, BOLD);
+  r.fillRect(x + w, centerY - D(6) / 2, cap, D(6), true);
+  r.drawRoundedRect(x, y, w, h, line, D(4), true);
+  const int textX = x + (w - r.getTextWidth(BATTERY_FONT, text, BOLD)) / 2;
+  const int top = centerY - r.getLineHeight(BATTERY_FONT) / 2;
+  r.drawText(BATTERY_FONT, textX, top, text, true, BOLD);
   const int full = w * percent / 100;
   if (full <= line) return;
   const auto clip = r.getClipRect();
   r.setClipRect(x, y, full, h);
-  r.fillRoundedRect(x, y, w, h, D(5), Color::Black);
-  r.drawText(FONT, textX, top, text, false, BOLD);
+  r.fillRoundedRect(x, y, w, h, D(4), Color::Black);
+  r.drawText(BATTERY_FONT, textX, top, text, false, BOLD);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
 
-int batteryWidth(const GfxRenderer& r) { return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, 3); }
+int batteryWidth(const GfxRenderer& r) { return designToLogical(r, BATTERY_WIDTH) + designToLogical(r, BATTERY_CAP); }
 
 // The content of a foot, between the side edges.
 struct FootSpan {
@@ -473,11 +479,11 @@ int stripPlaces() {
   return places;
 }
 
-// Marks the place that is open: a dot above its icon. A line under the icon looked like one more switch above those of
-// the quick settings.
+// Marks the place that is open: a dot above its icon, halfway to the edge of the screen. A line under the icon looked
+// like one more switch above those of the quick settings.
 void placeDot(const GfxRenderer& r, const int middle) {
   const int size = designToLogical(r, DOT_MEDIUM);
-  r.fillRoundedRect(middle - size / 2, designToLogical(r, 4), size, size, size / 2, Color::Black);
+  r.fillRoundedRect(middle - size / 2, designToLogical(r, 6), size, size, size / 2, Color::Black);
 }
 }  // namespace
 
@@ -494,8 +500,23 @@ int stripColumnX(const GfxRenderer& r, const int column) {
   return (stripIconX(r, column - 1) + stripIconX(r, column)) / 2;
 }
 
+// It ends where the icon above it does.
 int themeBatteryLeft(const GfxRenderer& r) {
-  return stripIconX(r, stripPlaces() - 1) - batteryWidth(r) / 2;
+  return stripIconX(r, stripPlaces() - 1) + designToLogical(r, BOOK_GLYPH_HALF) - batteryWidth(r);
+}
+
+Rect stripActionCell(const GfxRenderer& r) {
+  const int column = stripPlaces() - 2;
+  const int x = stripColumnX(r, column);
+  return Rect(x, stripHeaderHeight(r), stripColumnX(r, column + 1) - x, designToLogical(r, ROW_UNDER_STRIP));
+}
+
+void stripAction(const GfxRenderer& r, const MaskArt& art) {
+  const Rect cell = stripActionCell(r);
+  const int icon = designToLogical(r, 24);
+  drawMaskArt(r, art, UI_ICON_SRC, stripIconX(r, stripPlaces() - 2) - icon / 2, cell.y + (cell.height - icon) / 2, icon,
+              true);
+  inputfeedback::target(r, cell);
 }
 
 StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool withMessage, const bool battery) {

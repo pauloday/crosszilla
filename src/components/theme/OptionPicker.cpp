@@ -152,8 +152,8 @@ void Theme::drawOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec
     const int textY = rc.y + (rc.height - renderer.getLineHeight(PILL_FONT)) / 2;
     int contentW;
     if (isDeleteAction(spec.options[index])) {
-      // 18 px icon, 4 px gap, label: centred as one group.
-      const int icon = D(renderer, 18);
+      // 24 px icon, 4 px gap, label: centred as one group.
+      const int icon = D(renderer, 24);
       const int gap = D(renderer, 4);
       const std::string label = renderer.truncatedText(PILL_FONT, spec.options[index].c_str(),
                                                        labelWidth - icon - gap, EpdFontFamily::BOLD);
