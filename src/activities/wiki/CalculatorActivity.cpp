@@ -28,7 +28,6 @@ constexpr int DIVIDER_Y = 172;
 constexpr int SUM_Y = 199;
 constexpr int RESULT_Y = 237;
 constexpr int KEYS_TOP = 272;
-constexpr int EQUALS = 50;  // the black circle
 constexpr int ICON = 24;
 
 constexpr int COLUMNS = 4;
@@ -115,8 +114,19 @@ void CalculatorActivity::drawSums() {
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
   const int right = renderer.getScreenWidth() - D(SIDE);
   const int width = right - D(SIDE);
-  const auto line = [&](const std::string& text, const int font, const EpdFontFamily::Style style, const int middle) {
+  const auto line = [&](const std::string& text, const int font, const EpdFontFamily::Style style, const int middle,
+                        const bool left = false) {
     if (text.empty()) return;
+    if (left) {
+      // Left-aligned history: the end of a long sum gives way.
+      std::string shown = text;
+      while (!shown.empty() && renderer.getTextWidth(font, shown.c_str(), style) > width) {
+        const size_t at = shown.find_last_of(" )");
+        shown.resize(at == std::string::npos ? shown.size() - 1 : at);
+      }
+      renderer.drawText(font, D(SIDE), D(middle) - renderer.getLineHeight(font) / 2, shown.c_str(), true, style);
+      return;
+    }
     // The end of a long sum is where it is typed: the start gives way.
     size_t from = 0;
     while (renderer.getTextWidth(font, text.c_str() + from, style) > width && from < text.size()) {
@@ -127,7 +137,7 @@ void CalculatorActivity::drawSums() {
     renderer.drawText(font, right - renderer.getTextWidth(font, shown, style),
                       D(middle) - renderer.getLineHeight(font) / 2, shown, true, style);
   };
-  for (int i = 0; i < BEFORE; ++i) line(before_[i], UI_10_FONT_ID, REGULAR, BEFORE_Y + i * BEFORE_LINE);
+  for (int i = 0; i < BEFORE; ++i) line(before_[i], UI_10_FONT_ID, REGULAR, BEFORE_Y + i * BEFORE_LINE, true);
   themeDottedHLine(renderer, D(SIDE), D(DIVIDER_Y), width, D(1));
   line(calculator_.sum(), UI_KEY_FONT_ID, REGULAR, SUM_Y);
   const std::string result = calculator_.result();
@@ -149,15 +159,10 @@ void CalculatorActivity::drawKeys() {
       const Rect cell = key(column, row);
       const int x = cell.x + cell.width / 2;
       const int y = cell.y + cell.height / 2;
-      const bool equals = what.press == '=';
-      if (equals) {
-        const int size = D(EQUALS);
-        renderer.fillRoundedRect(x - size / 2, y - size / 2, size, size, size / 2, Color::Black);
-      }
       if (what.label) {
         const auto style = column == COLUMNS - 1 || row == 0 ? BOLD : REGULAR;
         renderer.drawText(FONT, x - renderer.getTextWidth(FONT, what.label, style) / 2,
-                          y - renderer.getLineHeight(FONT) / 2, what.label, !equals, style);
+                          y - renderer.getLineHeight(FONT) / 2, what.label, true, style);
       } else {
         drawMaskArt(renderer, icon_k_backspace, UI_ICON_SRC, x - D(ICON) / 2, y - D(ICON) / 2, D(ICON), true);
       }

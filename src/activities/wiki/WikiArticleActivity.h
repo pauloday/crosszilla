@@ -60,13 +60,19 @@ class WikiArticleActivity final : public Activity {
   void rememberPlace();
   void showLinks();
   bool handleTap();
-  // The title, and the page as it is known so far.
+  // The title, and the page as it is known so far. Used by the menu.
   TitleFoot foot() const;
   int percent() const;
   // The last heading up to the page on screen, -1 before the first.
   int currentHeading() const;
   // Of the main sections, below which the others are.
   uint8_t topLevel() const;
+  // The status bar at the foot, in the reader's menu style: the title over a row with the percentage, the section
+  // line and the section's number.
+  Theme::BookChapters bookChapters() const;
+  std::string statusTitle() const;
+  float statusProgress() const;
+  int statusBarHeight() const;
   void openMenu();
   void openIndex();
   bool handleMenu();

@@ -61,7 +61,7 @@ Rect WikiArticleActivity::textArea() const {
   const Rect content = UITheme::getContentArea(renderer);
   const int side = designToLogical(renderer, SIDE);
   const int top = content.y + designToLogical(renderer, ABOVE_TEXT);
-  int bottom = renderer.getScreenHeight() - titleFootHeight(renderer, foot());
+  int bottom = renderer.getScreenHeight() - statusBarHeight();
   return Rect{content.x + side, top, content.width - 2 * side, bottom - top};
 }
 
@@ -252,6 +252,53 @@ uint8_t WikiArticleActivity::topLevel() const {
   uint8_t top = UINT8_MAX;
   for (const auto& heading : pages_.headings()) top = std::min(top, heading.level);
   return top;
+}
+
+Theme::BookChapters WikiArticleActivity::bookChapters() const {
+  Theme::BookChapters chapters;
+  const auto& headings = pages_.headings();
+  if (headings.empty()) return chapters;
+  const uint8_t top = topLevel();
+  std::vector<uint32_t> positions;
+  for (const auto& heading : headings) {
+    if (heading.level <= top) positions.push_back(heading.position);
+  }
+  if (positions.empty()) return chapters;
+  const int current = currentHeading();
+  int section = 0;
+  int idx = 0;
+  for (int i = 0; i < static_cast<int>(headings.size()); ++i) {
+    if (headings[i].level > top) continue;
+    if (i <= current) section = idx;
+    ++idx;
+  }
+  chapters.current = section;
+  const uint32_t lastPagePos = pages_.count() > 0 ? pages_.position(pages_.count() - 1) : 0;
+  for (size_t i = 0; i < positions.size(); ++i) {
+    const uint32_t next = i + 1 < positions.size() ? positions[i + 1] : lastPagePos;
+    chapters.sizes.push_back(next > positions[i] ? next - positions[i] : 1);
+  }
+  return chapters;
+}
+
+std::string WikiArticleActivity::statusTitle() const {
+  const auto sb = SETTINGS.statusBarSpec();
+  if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
+    const int current = currentHeading();
+    if (current >= 0) return pages_.headings()[current].title;
+    return title_;
+  }
+  if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE) return title_;
+  return "";
+}
+
+float WikiArticleActivity::statusProgress() const {
+  return pages_.done() && pages_.count() > 0 ? (page_ + 1) * 100.0f / pages_.count() : 0.0f;
+}
+
+int WikiArticleActivity::statusBarHeight() const {
+  constexpr int CLEARANCE = 4;
+  return CLEARANCE + GUI.menuStatusBar(renderer, statusProgress(), statusTitle(), bookChapters(), false);
 }
 
 void WikiArticleActivity::openMenu() {
@@ -490,6 +537,5 @@ void WikiArticleActivity::drawPage() {
     links_.clear();
     LOG_ERR("WIKI", "Cannot read page %d", page_);
   }
-  const TitleFoot shown = foot();
-  themeTitleFoot(renderer, renderer.getScreenHeight() - titleFootHeight(renderer, shown), shown);
+  GUI.menuStatusBar(renderer, statusProgress(), statusTitle(), bookChapters(), true);
 }
