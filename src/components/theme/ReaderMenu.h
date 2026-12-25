@@ -58,7 +58,7 @@ void readerRow(const GfxRenderer& r, const Rect& rc, const char* label, const ch
 
 // Row with a description: label (and value or toggle) on the first line, the
 // description (Regular 15) wrapped to up to three lines under it.
-// `leading`: the text column starts at x = 52 (child and radio rows).
+// `leading`: the text column starts at x = 52 (child rows).
 int readerDetailRowHeight(const GfxRenderer& r, const char* detail, int rowWidth, bool toggle, bool leading = false);
 void readerDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const char* detail,
                      bool toggle, bool on, bool divider, bool child = false);
@@ -68,11 +68,10 @@ void readerToggle(const GfxRenderer& r, const Rect& rc, bool on);
 // Rect of the toggle inside a row rect.
 Rect readerToggleRect(const GfxRenderer& r, const Rect& row);
 
-// Radio row for picker sheets: radio icon left, label, optional secondary value
-// and trailing secondary icon at the right. Divider below unless last. With a
-// `detail` the row is readerDetailRowHeight(..., leading = true) tall.
+// Row of a picker sheet: the label, after a dot when it is the chosen one, optional secondary value
+// and trailing secondary icon at the right. Divider below unless last.
 void readerRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const MaskArt* trailing,
-                    bool checked, bool divider, const char* detail = nullptr);
+                    bool chosen, bool divider);
 
 // Pager: full-width row on the paper, chevron left, "Page x of y" centred, chevron right.
 // `compact`: the same parts at the right of a sub-sheet's title row, with 40 px chevron targets.

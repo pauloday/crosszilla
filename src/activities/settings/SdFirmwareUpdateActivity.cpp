@@ -238,7 +238,7 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
     const auto pos = name.find_last_of('/');
     if (pos != std::string::npos) name = name.substr(pos + 1);
     drawStatusMessage(renderer, area, tr(STR_FIRMWARE_UPDATE_PROMPT), name.c_str());
-    GUI.drawWideButton(renderer, statusButtonRect(renderer), tr(STR_UPDATE), false);
+    drawStatusButton(renderer, tr(STR_UPDATE));
   } else if (state == State::UPDATING) {
     // Throttle redraws to once per percent.
     const unsigned int pct = firmwareSize > 0 ? static_cast<unsigned int>((writtenBytes * 100) / firmwareSize) : 0;

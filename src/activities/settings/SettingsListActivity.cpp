@@ -12,6 +12,7 @@
 #include "MappedInputManager.h"
 #include "OtaUpdateActivity.h"
 #include "SettingsActivity.h"
+#include "UiFontIds.h"
 #include "activities/ActivityManager.h"
 #include "activities/audio/AudioSettingsActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
@@ -19,6 +20,7 @@
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
 #include "util/PluginLocations.h"
 
@@ -138,9 +140,15 @@ void SettingsListActivity::drawUpdateButton(UiScreen& screen) {
   fui::State state = selected ? fui::StateSelected : fui::StateNormal;
   frame.hit(button, ACTION_ROW, static_cast<int16_t>(index), fui::InputTouch, state);
   state = frame.stateFor(ACTION_ROW, static_cast<int16_t>(index), state);
-  const bool pressed = fui::hasState(state, fui::StateActive) || fui::hasState(state, fui::StateFocused) ||
-                       (selected && !focusvis::hidden());
-  GUI.drawWideButton(renderer, Rect{button.x, button.y, button.width, button.height}, rowItems_[index].label, pressed);
+  const bool highlight = fui::hasState(state, fui::StateActive) || fui::hasState(state, fui::StateFocused) ||
+                         (selected && !focusvis::hidden());
+  const Rect rect{button.x, button.y, button.width, button.height};
+  // Plain text like the labels of the tiles, without a plate.
+  const int lineH = renderer.getLineHeight(UI_TILE_FONT_ID);
+  const int width = renderer.getTextWidth(UI_TILE_FONT_ID, rowItems_[index].label, EpdFontFamily::BOLD);
+  renderer.drawText(UI_TILE_FONT_ID, rect.x + (rect.width - width) / 2, rect.y + (rect.height - lineH) / 2,
+                    rowItems_[index].label, true, EpdFontFamily::BOLD);
+  if (highlight) readerFocus(renderer, rect);
 }
 
 // A grid from edge to edge: three cells across, one row on a landscape screen. All of them fit, so nothing scrolls.

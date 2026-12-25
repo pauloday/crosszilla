@@ -6,7 +6,7 @@
 
 #include "activities/UiListActivity.h"
 
-// A full-screen list of radio rows for one setting: the current choice is checked, a tap applies
+// A full-screen list of the choices for one setting: the current one has the dot, a tap applies
 // the choice and returns. The list scrolls, and opens with the current choice in view.
 class ButtonChoiceActivity final : public UiListActivity {
  public:
@@ -20,7 +20,7 @@ class ButtonChoiceActivity final : public UiListActivity {
   void setValues(std::vector<std::string> rowValues) { values = std::move(rowValues); }
   // Optional trailing mark per row (e.g. the built-in font's mark).
   void setTrailingIcons(std::vector<UIIcon> rowIcons) { trailingIcons = std::move(rowIcons); }
-  // Optional: rows from `index` on cannot be chosen. They sit under `heading`, muted, with no radio.
+  // Optional: rows from `index` on cannot be chosen. They sit under `heading`, muted.
   void setUnavailableFrom(const int index, const StrId heading) {
     unavailableFrom = index;
     unavailableHeading = heading;
@@ -38,7 +38,7 @@ class ButtonChoiceActivity final : public UiListActivity {
   std::vector<freeink::ui::ListItem> items_;
 
   int listCount() const override { return static_cast<int>(labels.size()); }
-  UIIcon rowIcon(int index) const override;
+  bool rowChosen(const int index) const override { return index == current && !unavailable(index); }
   UIIcon rowTrailingIcon(int index) const override;
   bool rowMuted(int index) const override { return unavailable(index); }
   bool unavailable(int index) const { return unavailableFrom >= 0 && index >= unavailableFrom; }
