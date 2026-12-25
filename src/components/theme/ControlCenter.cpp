@@ -45,7 +45,7 @@ int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
 }
 
 // The buttons in the row of the lights, under the icons of the strip.
-enum Column { LAMP, COOL, BOTH, WARM, INVERT, COLUMNS };
+enum Column { SUN, WARM, BOTH, COOL, INVERT, COLUMNS };
 
 Rect columnRect(const GfxRenderer& r, const int column, const int y, const int height) {
   const int x = stripColumnX(r, column);
@@ -73,10 +73,10 @@ void bothCell(const GfxRenderer& r, const Rect& cell, const bool on) {
   const int space = D(r, 3);  // to the icon and the ring
   const int inner = (rc.width - D(r, AND_WIDTH)) / 2 - space;
   const int y = rc.y + (rc.height - dot) / 2;
-  const int left = ringRect(r, COOL, cell).x + rc.width + space;
+  const int left = ringRect(r, WARM, cell).x + rc.width + space;
   const int right = rc.x + rc.width - inner;
   themeDots(r, Rect(left, y, rc.x + inner - left, dot));
-  themeDots(r, Rect(right, y, ringRect(r, WARM, cell).x - space - right, dot));
+  themeDots(r, Rect(right, y, ringRect(r, COOL, cell).x - space - right, dot));
 }
 
 // What uses the radio, under it when it goes off, and an X that ends it.
@@ -202,7 +202,7 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
   int y = spec.top >= 0 ? spec.top : stripHeaderHeight(renderer);
   if (spec.switches) {
     // The battery is in the last column, which belongs to the strip (stripRow()).
-    layout.lamp = columnRect(renderer, LAMP, y, h);
+    layout.sun = columnRect(renderer, SUN, y, h);
     layout.toggle[0] = columnRect(renderer, COOL, y, h);
     layout.both = columnRect(renderer, BOTH, y, h);
     layout.toggle[1] = columnRect(renderer, WARM, y, h);
@@ -210,12 +210,12 @@ void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenter
     y += h;
   }
   const bool paired = renderer.getScreenWidth() > renderer.getScreenHeight() && spec.slider[0] && spec.slider[1];
-  for (int i = 0; i < 2; ++i) {
+  for (const int i : {1, 0}) {  // the warm light first, as in the row of buttons
     if (!spec.slider[i]) continue;
-    const int left = paired && i == 1 ? width / 2 : 0;  // side by side
-    const int right = paired && i == 0 ? width / 2 : width;
+    const int left = paired && i == 0 ? width / 2 : 0;  // side by side
+    const int right = paired && i == 1 ? width / 2 : width;
     themeSliderCells(renderer, Rect(left, y, right - left, h), layout.minus[i], layout.track[i], layout.plus[i]);
-    if (!paired || i == 1) y += h;
+    if (!paired || i == 0) y += h;
   }
   if (spec.radio) {
     layout.radio = Rect(0, y, width, D(renderer, RADIO_LINE));
@@ -231,9 +231,9 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
   const char* const lights[2] = {tr(STR_COOL), tr(STR_WARM)};
   if (spec.switches) {
     // The panel opens over another screen.
-    themeCell(renderer, Rect(0, layout.lamp.y, stripColumnX(renderer, COLUMNS), layout.lamp.height));
-    ringCell(renderer, LAMP, layout.lamp, icon_cc_lamp, state.linked);
-    ringCell(renderer, COOL, layout.toggle[0], icon_cc_snowflake, state.on[0] && !state.linked);
+    themeCell(renderer, Rect(0, layout.sun.y, stripColumnX(renderer, COLUMNS), layout.sun.height));
+    ringCell(renderer, SUN, layout.sun, icon_cc_sun, state.linked);
+    ringCell(renderer, COOL, layout.toggle[0], icon_cc_icicle, state.on[0] && !state.linked);
     ringCell(renderer, WARM, layout.toggle[1], icon_cc_flame, state.on[1] && !state.linked);
     bothCell(renderer, layout.both, state.on[0] && state.on[1] && !state.linked);
     ringCell(renderer, INVERT, layout.invert, icon_cc_inverted, state.inverted);
