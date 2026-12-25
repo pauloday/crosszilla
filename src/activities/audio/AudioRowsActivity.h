@@ -66,7 +66,7 @@ class AudioRowsActivity : public UiListActivity {
   uint8_t rowSubtitleLines() const override { return 1; }
   void drawFooter() override;
 
-  // The player's own screen, over this one.
+  // The player's own screen, over this one or, where this one was opened from it, under it.
   void openPlayer();
   // After starting something: the audio screen, which has the controls.
   void showPlaying();

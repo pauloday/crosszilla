@@ -6,7 +6,6 @@
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
-#include <HalClock.h>
 #include <HalDisplay.h>
 #include <HalFrontlight.h>
 #include <HalGPIO.h>
@@ -68,7 +67,6 @@
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
-#include "TapTargetsActivity.h"
 #include "XRayActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "clippings/ClippingText.h"
@@ -1638,11 +1636,6 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       openXRay();
       break;
     }
-    case EpubReaderMenuActivity::MenuAction::TAP_TARGETS: {
-      startActivityForResult(std::make_unique<TapTargetsActivity>(renderer, mappedInput),
-                             [this](const ActivityResult&) { requestUpdate(); });
-      break;
-    }
   }
 }
 
@@ -2866,12 +2859,10 @@ std::pair<int, int> EpubReaderActivity::estimatedBookPage(const int currentPage,
 
 namespace {
 // Reader menu ids: a touch target or the button cursor routes one of these back.
-// Positive; ReaderToolbarUi::kDismiss is -1. ID_PAGE_TURN_OPTION + k opens the
-// PageTurning option sheet k (kPageTurnOptions), ID_STATUS_BAR_OPTION + k the
-// Status bar option sheet k (kStatusBarOptions), ID_AUTO_OPTION + n is the auto
+// Positive; ReaderToolbarUi::kDismiss is -1. ID_AUTO_OPTION + n is the auto
 // page turn segment for PAGE_TURN_RATES index n, ID_FONT_OPTION + n the font
 // picker row for font n (0 = built-in) and ID_VALUE_OPTION + n option n of the
-// current option sheet, so those four must stay last.
+// current option sheet, so those three must stay last.
 enum MenuId : int {
   ID_PLACE = 1,  // the icon strip: + navstrip::Place
   ID_NAVIGATION = ID_PLACE + navstrip::COUNT,
@@ -2922,7 +2913,6 @@ enum MenuId : int {
   ID_PAGE_QR,
   ID_DELETE_CACHE,
   ID_AUTO_TURN,
-  ID_TAP_TARGETS,
   ID_SIZE_MINUS,
   ID_SIZE_PLUS,
   ID_SIZE_TRACK,
@@ -2932,12 +2922,9 @@ enum MenuId : int {
   ID_DICTIONARY,
   ID_VOCAB_HISTORY,
   ID_IMAGE_DISPLAY,
-  ID_PAGE_TURNING,
-  ID_STATUS_BAR,
   ID_STATUS_BOOK_PERCENT,
-  ID_PAGE_TURN_OPTION,
-  ID_STATUS_BAR_OPTION = ID_PAGE_TURN_OPTION + 16,
-  ID_AUTO_OPTION = ID_STATUS_BAR_OPTION + 16,
+  ID_STATUS_TITLE,
+  ID_AUTO_OPTION,
   ID_FONT_OPTION = ID_AUTO_OPTION + 16,
   ID_VALUE_OPTION = ID_FONT_OPTION + 256,
 };
@@ -2952,72 +2939,11 @@ constexpr StrId kAlignIds[] = {StrId::STR_JUSTIFY, StrId::STR_ALIGN_LEFT, StrId:
                                StrId::STR_BOOK_S_STYLE};
 constexpr StrId kCharIds[] = {StrId::STR_SPACING_MINUS_2, StrId::STR_SPACING_MINUS_1, StrId::STR_SPACING_ZERO,
                               StrId::STR_SPACING_PLUS_1, StrId::STR_SPACING_PLUS_2};
-constexpr StrId kTapTargetIds[] = {StrId::STR_TAP_TARGETS_COLUMNS, StrId::STR_TAP_TARGETS_ROWS,
-                                   StrId::STR_TAP_TARGETS_MENU_TOP, StrId::STR_TAP_TARGETS_MENU_MIDDLE};
 constexpr StrId kImageIds[] = {StrId::STR_IMAGES_DISPLAY, StrId::STR_IMAGES_PLACEHOLDER, StrId::STR_IMAGES_SUPPRESS,
                                StrId::STR_IMAGES_DISPLAY_BW};
 static_assert(std::size(kImageIds) == CrossPointSettings::IMAGE_RENDERING_COUNT, "image labels");
-constexpr StrId kGestureIds[] = {StrId::STR_TAP_AND_SWIPE, StrId::STR_TAP_ONLY, StrId::STR_SWIPE_ONLY,
-                                 StrId::STR_INVERTED_TAP, StrId::STR_DISABLED};
-static_assert(std::size(kGestureIds) == CrossPointSettings::PAGE_TURN_GESTURE_COUNT, "page turn gesture labels");
-constexpr StrId kLongPressIds[] = {StrId::STR_LONG_PRESS_BEHAVIOR_OFF, StrId::STR_LONG_PRESS_BEHAVIOR_SKIP,
-                                   StrId::STR_LONG_PRESS_BEHAVIOR_ORIENTATION};
-
-// One option sheet under More options > Page turning or Advanced > Status bar: a
-// radio list (or a segmented control) that writes one settings byte. The
-// PageTurning and Status bar rows and their option sheets read these tables by index.
-struct OptionSheet {
-  StrId title;
-  uint8_t CrossPointSettings::* field;
-  const StrId* labels;
-  uint8_t count;
-  bool segmented;
-  // Setting value of option i when it differs from i (display order is not enum order); null = i.
-  const uint8_t* values = nullptr;
-};
-uint8_t optionValueOf(const OptionSheet& opt, const int i) {
-  return opt.values ? opt.values[i] : static_cast<uint8_t>(i);
-}
-// Index of the saved choice among the options.
-int optionIndexOf(const OptionSheet& opt) {
-  const uint8_t value = SETTINGS.*opt.field;
-  for (int i = 0; i < opt.count; ++i) {
-    if (optionValueOf(opt, i) == value) return i;
-  }
-  return 0;
-}
-// Indices: 0 next page, 1 previous page, 2 side buttons, 3-5 shortcut button
-// tap, double tap, long press, 6 page turn long press, 7 haptic feedback,
-// 8 haptic intensity.
-constexpr OptionSheet kPageTurnOptions[] = {
-    {StrId::STR_NEXT_PAGE_GESTURE, &CrossPointSettings::pageTurnGesture, kGestureIds,
-     static_cast<uint8_t>(std::size(kGestureIds)), false},
-    {StrId::STR_PREV_PAGE_GESTURE, &CrossPointSettings::previousPageGesture, kGestureIds,
-     static_cast<uint8_t>(std::size(kGestureIds)), false},
-    {StrId::STR_PAGE_TURN_LONG_PRESS, &CrossPointSettings::longPressButtonBehavior, kLongPressIds,
-     static_cast<uint8_t>(std::size(kLongPressIds)), false},
-};
-
-static_assert(std::size(kPageTurnOptions) < ID_STATUS_BAR_OPTION - ID_PAGE_TURN_OPTION,
-              "page turn option ids run over");
-
+// In the order of CrossPointSettings::STATUS_BAR_TITLE.
 constexpr StrId kStatusTitleIds[] = {StrId::STR_BOOK, StrId::STR_CHAPTERS, StrId::STR_HIDE};
-constexpr StrId kClockIds[] = {StrId::STR_DIR_LEFT, StrId::STR_DIR_RIGHT, StrId::STR_HIDE};
-constexpr uint8_t kClockValues[] = {CrossPointSettings::STATUS_BAR_CLOCK_LEFT,
-                                    CrossPointSettings::STATUS_BAR_CLOCK_RIGHT,
-                                    CrossPointSettings::STATUS_BAR_CLOCK_HIDE};
-static_assert(std::size(kClockIds) == CrossPointSettings::STATUS_BAR_CLOCK_MODE_COUNT, "clock labels");
-
-// Status bar option screens, indexed by statusBarOption; the Status bar rows that
-// open them are ID_STATUS_BAR_OPTION + index. Index 0 title, 1 clock.
-constexpr OptionSheet kStatusBarOptions[] = {
-    {StrId::STR_TITLE, &CrossPointSettings::statusBarTitle, kStatusTitleIds,
-     static_cast<uint8_t>(std::size(kStatusTitleIds)), false},
-    {StrId::STR_CLOCK, &CrossPointSettings::statusBarClock, kClockIds, static_cast<uint8_t>(std::size(kClockIds)),
-     false, kClockValues},
-};
-static_assert(std::size(kStatusBarOptions) < ID_AUTO_OPTION - ID_STATUS_BAR_OPTION, "status bar option ids run over");
-
 constexpr StrId kWeightIds[] = {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2,
                                 StrId::STR_WEIGHT_3};
 constexpr StrId kPublisherIds[] = {StrId::STR_STATE_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS,
@@ -3071,8 +2997,7 @@ bool EpubReaderActivity::isTextSheet(const Overlay o) {
     case Overlay::Margin:
     case Overlay::Publisher:
     case Overlay::ImageDisplay:
-    case Overlay::StatusBar:
-    case Overlay::StatusBarOption:
+    case Overlay::StatusTitle:
       return true;
     default:
       return false;
@@ -3092,13 +3017,9 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
     case Overlay::Publisher:
     case Overlay::ImageDisplay:
     case Overlay::Dictionary:
+    case Overlay::StatusTitle:
+    case Overlay::AutoTurn:
       return Overlay::Advanced;
-    case Overlay::PageTurnOption:
-      return Overlay::PageTurning;
-    case Overlay::StatusBar:
-      return Overlay::Advanced;
-    case Overlay::StatusBarOption:
-      return Overlay::StatusBar;
     case Overlay::Orientation:
     case Overlay::LineHeight:
     case Overlay::WordSpacing:
@@ -3107,10 +3028,6 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
     case Overlay::Alignment:
     case Overlay::Margin:
       return Overlay::Spacing;
-    case Overlay::AutoTurn:
-      return Overlay::PageTurning;
-    case Overlay::PageTurning:
-      return Overlay::Advanced;
     default:
       return Overlay::Toolbar;
   }
@@ -3187,22 +3104,14 @@ void EpubReaderActivity::selectSheetOption(const int option) {
       repaintOverlay();  // no re-layout: the dictionary is looked up on tap
       return;
     }
-    case Overlay::PageTurnOption: {
-      const OptionSheet& opt = kPageTurnOptions[pageTurnOption];
-      if (option < 0 || option >= opt.count || (SETTINGS.*opt.field) == option) return;
-      SETTINGS.*opt.field = static_cast<uint8_t>(option);
-      SETTINGS.saveToFile();
-      repaintOverlay();  // the book is not re-laid out
-      return;
-    }
-    case Overlay::StatusBarOption: {
-      const OptionSheet& opt = kStatusBarOptions[statusBarOption];
-      if (option < 0 || option >= opt.count || (SETTINGS.*opt.field) == optionValueOf(opt, option)) return;
-      SETTINGS.*opt.field = static_cast<uint8_t>(optionValueOf(opt, option));
+    case Overlay::StatusTitle:
+      if (option < 0 || option >= static_cast<int>(std::size(kStatusTitleIds)) || SETTINGS.statusBarTitle == option) {
+        return;
+      }
+      SETTINGS.statusBarTitle = static_cast<uint8_t>(option);
       SETTINGS.saveToFile();
       repaintOverlay();  // the bar is in the menu only
       return;
-    }
     case Overlay::FontWeight:
       set(SETTINGS.readerTextWeight, option);
       return;
@@ -3308,16 +3217,9 @@ void EpubReaderActivity::openOverlay(Overlay target) {
       parentOf(previous) != target) {
     settingsPage = 0;
   }
-  if (target == Overlay::PageTurning && previous != target && parentOf(previous) != target) {
-    pageTurningPage = 0;
-  }
-  if (target == Overlay::StatusBar && previous != target && parentOf(previous) != target) {
-    statusBarPage = 0;
-  }
   // Pickers open on the page that holds the current choice.
   if ((target == Overlay::Font || target == Overlay::Alignment || target == Overlay::Publisher ||
-       target == Overlay::ImageDisplay || target == Overlay::Dictionary || target == Overlay::PageTurnOption ||
-       target == Overlay::StatusBarOption) &&
+       target == Overlay::ImageDisplay || target == Overlay::Dictionary || target == Overlay::StatusTitle) &&
       previous != target) {
     pickerPage = -1;
   }
@@ -3423,12 +3325,12 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     t.on = on;
     t.icon = icon;
   };
-  // Visible rows of the Advanced settings and Page turning sheets, in order; Page turning's
-  // are also counted for the "N options" value of its row.
-  const auto advancedRows = [](int (&rows)[6]) {
+  // Visible rows of the Advanced settings sheet, in order.
+  const auto advancedRows = [](int (&rows)[7]) {
     int n = 0;
-    rows[n++] = ID_STATUS_BAR;
-    rows[n++] = ID_PAGE_TURNING;
+    rows[n++] = ID_STATUS_TITLE;
+    rows[n++] = ID_STATUS_BOOK_PERCENT;
+    rows[n++] = ID_AUTO_TURN;
     rows[n++] = ID_EMBEDDED;
     // Publisher fonts only apply with the book's styles on; the saved value is kept while hidden.
     if (SETTINGS.embeddedStyle != 0) rows[n++] = ID_PUBLISHER;
@@ -3436,24 +3338,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     rows[n++] = ID_DICTIONARY;
     return n;
   };
-  const auto pageTurningRows = [](int (&rows)[5]) {
-    int n = 0;
-    rows[n++] = ID_TAP_TARGETS;
-    rows[n++] = ID_PAGE_TURN_OPTION;
-    rows[n++] = ID_PAGE_TURN_OPTION + 1;
-    // Page turn long press stays here: it acts on held page buttons and held taps alike.
-    rows[n++] = ID_PAGE_TURN_OPTION + 2;
-    rows[n++] = ID_AUTO_TURN;
-    return n;
-  };
   constexpr int kSpacingRows = 9;
-  // Value of a row that opens a sheet and has no value of its own (not main menu tiles).
-  const auto optionCount = [](const int n) {
-    if (n == 1) return std::string(I18N.get(StrId::STR_ONE_OPTION));
-    char text[32];
-    snprintf(text, sizeof(text), I18N.get(StrId::STR_N_OPTIONS), n);
-    return std::string(text);
-  };
   const auto row = [&sheet](const Kind kind, const int id, const StrId label, std::string value = {},
                             const bool on = false) -> ReaderToolbarUi::Item& {
     auto& r = sheet.add(kind, id);
@@ -3473,11 +3358,9 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   // fewest pages. fill(item, i) sets row i (kind, id, texts); rows are measured through a scratch item, since
   // a sheet holds only the rows it shows. focus = row whose page opens when page < 0.
   // Radio rows (pickers) all have the row height, so they skip the measuring.
-  int fullReserve = -1;  // >= 0: a full-screen panel with this much of the bottom left to the status bar
-  // Every sub-sheet is capped at 60% of the screen (80% in landscape); a sheet under the
-  // menu's header band (main menu style, e.g. Page turning) also stays below the band.
+  // Every sub-sheet is capped at 60% of the screen (80% in landscape), over a status bar at its foot; a sheet under the
+  // menu's header band (main menu style, e.g. Navigation) also stays below the band.
   const auto budgetOf = [&](const bool withPager) {
-    if (fullReserve >= 0) return ReaderToolbarUi::fullScreenRowBudget(renderer, fullReserve, withPager);
     return sheet.overPage ? ReaderToolbarUi::rowBudget(renderer, withPager)
                           : ReaderToolbarUi::bandRowBudget(renderer, withPager);
   };
@@ -3571,21 +3454,14 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     it.detail = detail;
   };
 
-  // The current choice of a PageTurning option sheet, as its row shows it.
-  const auto optionValue = [](const OptionSheet& opt) -> std::string {
-    return I18N.get(opt.labels[optionIndexOf(opt)]);
-  };
-
   const Overlay current = overlay;
   // Text settings sheets keep the whole page visible: no header band, no dim.
-  const bool fullScreen = current == Overlay::StatusBar || current == Overlay::StatusBarOption;
-  sheet.overPage = isTextSheet(current) && !fullScreen;
-  if (fullScreen) {
-    // The panel stops above the menu's status bar, which is its live preview.
-    fullReserve = menuStatusBar(/*draw=*/false);
-    sheet.fullScreen = true;
-    sheet.bottomReserve = fullReserve;
-  } else if (!sheet.overPage) {
+  sheet.overPage = isTextSheet(current);
+  // The menu's status bar shows under the sheets with its rows, as their live preview.
+  if (current == Overlay::Advanced || current == Overlay::StatusTitle) {
+    sheet.bottomReserve = menuStatusBar(/*draw=*/false);
+  }
+  if (!sheet.overPage) {
     sheet.addStrip(navstrip::Place::Books, ID_PLACE);
   }
 
@@ -3713,7 +3589,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Advanced: {
       back(StrId::STR_ADVANCED_SETTINGS);
-      int rows[6];
+      int rows[7];
       const int n = advancedRows(rows);
       pagedRows(n, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (rows[i]) {
@@ -3731,13 +3607,20 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             setRow(it, Kind::Row, ID_IMAGE_DISPLAY, StrId::STR_IMAGE_DISPLAY,
                    I18N.get(kImageIds[SETTINGS.imageRendering % CrossPointSettings::IMAGE_RENDERING_COUNT]));
             break;
-          case ID_STATUS_BAR:
-            setRow(it, Kind::Row, ID_STATUS_BAR, StrId::STR_STATUS_BAR, I18N.get(StrId::STR_CUSTOMIZE));
+          case ID_STATUS_TITLE:
+            setRow(it, Kind::Row, ID_STATUS_TITLE, StrId::STR_STATUS_BAR_TITLE,
+                   I18N.get(kStatusTitleIds[SETTINGS.statusBarTitle % std::size(kStatusTitleIds)]));
             break;
-          case ID_PAGE_TURNING: {
-            int turning[5];
-            setRow(it, Kind::Row, ID_PAGE_TURNING, StrId::STR_PAGE_TURNING, optionCount(pageTurningRows(turning)));
-          } break;
+          case ID_STATUS_BOOK_PERCENT:
+            setRow(it, Kind::Toggle, ID_STATUS_BOOK_PERCENT, StrId::STR_BOOK_PROGRESS_PERCENTAGE, {},
+                   SETTINGS.statusBarBookProgressPercentage != 0);
+            break;
+          case ID_AUTO_TURN:
+            setRow(it, Kind::Row, ID_AUTO_TURN, StrId::STR_AUTO_PAGE_TURN,
+                   autoTurnOption > 0 && autoTurnOption < static_cast<int>(std::size(PAGE_TURN_RATES))
+                       ? std::to_string(PAGE_TURN_RATES[autoTurnOption])
+                       : std::string(I18N.get(StrId::STR_STATE_OFF)));
+            break;
           default:
             setRow(it, Kind::Row, ID_DICTIONARY, StrId::STR_DICTIONARY,
                    SETTINGS.dictionaryName[0] == '\0' ? std::string(I18N.get(StrId::STR_NONE_OPT))
@@ -3756,80 +3639,13 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       break;
     }
 
-    case Overlay::PageTurning: {
-      back(StrId::STR_PAGE_TURNING);
-      int rows[5];
-      const int n = pageTurningRows(rows);
-      pagedRows(n, pageTurningPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
-        if (rows[i] == ID_AUTO_TURN) {
-          const int autoRate = (autoTurnOption == 0 || autoTurnOption >= static_cast<int>(std::size(PAGE_TURN_RATES)))
-                                   ? 0
-                                   : PAGE_TURN_RATES[autoTurnOption];
-          setRow(it, Kind::Row, ID_AUTO_TURN, StrId::STR_AUTO_PAGE_TURN,
-                 autoRate == 0 ? std::string(I18N.get(StrId::STR_STATE_OFF)) : std::to_string(autoRate));
-          return;
-        }
-        if (rows[i] == ID_TAP_TARGETS) {
-          setRow(it, Kind::Row, ID_TAP_TARGETS, StrId::STR_TAP_TARGETS,
-                 I18N.get(kTapTargetIds[SETTINGS.tapTargets % std::size(kTapTargetIds)]));
-          return;
-        }
-        const OptionSheet& opt = kPageTurnOptions[rows[i] - ID_PAGE_TURN_OPTION];
-        setRow(it, Kind::Row, rows[i], opt.title, optionValue(opt));
-      });
-      break;
-    }
-
-    case Overlay::StatusBar: {
-      back(StrId::STR_STATUS_BAR);
-      // Rows in order; the clock needs an RTC. Hidden rows keep their saved values.
-      int rows[3];
-      int n = 0;
-      rows[n++] = ID_STATUS_BOOK_PERCENT;
-      rows[n++] = ID_STATUS_BAR_OPTION;
-      if (halClock.isAvailable()) rows[n++] = ID_STATUS_BAR_OPTION + 1;
-      pagedRows(n, statusBarPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
-        const int rowId = rows[i];
-        if (rowId == ID_STATUS_BOOK_PERCENT) {
-          setRow(it, Kind::Toggle, rowId, StrId::STR_BOOK_PROGRESS_PERCENTAGE, {},
-                 SETTINGS.statusBarBookProgressPercentage != 0);
-        } else {
-          const OptionSheet& opt = kStatusBarOptions[rowId - ID_STATUS_BAR_OPTION];
-          setRow(it, Kind::Row, rowId, opt.title, optionValue(opt));
-        }
-      });
-      break;
-    }
-
-    case Overlay::StatusBarOption: {
-      const OptionSheet& opt = kStatusBarOptions[statusBarOption];
-      back(opt.title);
-      const int cur = optionIndexOf(opt);
+    case Overlay::StatusTitle: {
+      back(StrId::STR_STATUS_BAR_TITLE);
+      const int cur = SETTINGS.statusBarTitle % static_cast<int>(std::size(kStatusTitleIds));
       pagedRows(
-          opt.count, pickerPage, cur,
+          static_cast<int>(std::size(kStatusTitleIds)), pickerPage, cur,
           [&](ReaderToolbarUi::Item& it, const int i) {
-            setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur);
-          });
-      break;
-    }
-
-    case Overlay::PageTurnOption: {
-      const OptionSheet& opt = kPageTurnOptions[pageTurnOption];
-      back(opt.title);
-      const int count = opt.count;
-      const int cur = optionIndexOf(opt);
-      if (opt.segmented) {
-        for (int i = 0; i < count; ++i) {
-          auto& seg = sheet.add(Kind::Segment, ID_VALUE_OPTION + i);
-          seg.label = I18N.get(opt.labels[i]);
-          seg.on = i == cur;
-        }
-        break;
-      }
-      pagedRows(
-          count, pickerPage, cur,
-          [&](ReaderToolbarUi::Item& it, const int i) {
-            setRow(it, Kind::Radio, ID_VALUE_OPTION + i, opt.labels[i], {}, i == cur);
+            setRow(it, Kind::Radio, ID_VALUE_OPTION + i, kStatusTitleIds[i], {}, i == cur);
           },
           true);
       break;
@@ -4049,10 +3865,6 @@ int& EpubReaderActivity::pageOf(const Overlay o) {
     case Overlay::Typography:
     case Overlay::Advanced:
       return settingsPage;
-    case Overlay::PageTurning:
-      return pageTurningPage;
-    case Overlay::StatusBar:
-      return statusBarPage;
     case Overlay::Font:
     case Overlay::Alignment:
     case Overlay::Publisher:
@@ -4320,9 +4132,6 @@ void EpubReaderActivity::activateMenuId(const int id) {
     case ID_DELETE_CACHE:
       runMenuLeaf(MA::DELETE_CACHE);
       return;
-    case ID_TAP_TARGETS:
-      runMenuLeaf(MA::TAP_TARGETS);
-      return;
     case ID_FONT:
       openOverlay(Overlay::Font);
       return;
@@ -4393,11 +4202,8 @@ void EpubReaderActivity::activateMenuId(const int id) {
     case ID_AUTO_TURN:
       openOverlay(Overlay::AutoTurn);
       return;
-    case ID_PAGE_TURNING:
-      openOverlay(Overlay::PageTurning);
-      return;
-    case ID_STATUS_BAR:
-      openOverlay(Overlay::StatusBar);
+    case ID_STATUS_TITLE:
+      openOverlay(Overlay::StatusTitle);
       return;
     case ID_STATUS_BOOK_PERCENT:
       SETTINGS.statusBarBookProgressPercentage = SETTINGS.statusBarBookProgressPercentage ? 0 : 1;
@@ -4418,16 +4224,6 @@ void EpubReaderActivity::activateMenuId(const int id) {
     default:
       break;
   }
-  if (id >= ID_PAGE_TURN_OPTION && id < ID_STATUS_BAR_OPTION) {
-    pageTurnOption = id - ID_PAGE_TURN_OPTION;
-    openOverlay(Overlay::PageTurnOption);
-    return;
-  }
-  if (id >= ID_STATUS_BAR_OPTION && id < ID_AUTO_OPTION) {
-    statusBarOption = id - ID_STATUS_BAR_OPTION;
-    openOverlay(Overlay::StatusBarOption);
-    return;
-  }
   if (id >= ID_VALUE_OPTION) {
     selectSheetOption(id - ID_VALUE_OPTION);
     return;
@@ -4437,11 +4233,11 @@ void EpubReaderActivity::activateMenuId(const int id) {
     return;
   }
   if (id >= ID_AUTO_OPTION) {
-    // Auto page turn: apply, then back to Page turning.
+    // Auto page turn: apply, then back to Advanced.
     const int option = id - ID_AUTO_OPTION;
     autoTurnOption = option;
     toggleAutoPageTurn(static_cast<uint8_t>(option));
-    openOverlay(Overlay::PageTurning);
+    openOverlay(Overlay::Advanced);
     return;
   }
 }
@@ -4705,9 +4501,7 @@ void EpubReaderActivity::saveState(const JsonObject state) const {
   if (overlay == Overlay::None) return;
   state["sheet"] = static_cast<int>(overlay.load());
   const JsonArray pages = state["pages"].to<JsonArray>();
-  for (const int page : {spacingPage, settingsPage, pickerPage, pageTurningPage, statusBarPage}) pages.add(page);
-  state["turnOption"] = pageTurnOption;
-  state["barOption"] = statusBarOption;
+  for (const int page : {spacingPage, settingsPage, pickerPage}) pages.add(page);
   state["percent"] = goToPercentDraft;
   if (toolbarUi && panelCursorShown) state["cursor"] = toolbarUi->sheet().cursor;
 }
@@ -4720,7 +4514,7 @@ bool EpubReaderActivity::restoreState(const JsonObjectConst state) {
     automaticPageTurnActive = true;
   }
   const int sheet = state["sheet"] | 0;
-  const bool open = sheet > static_cast<int>(Overlay::None) && sheet <= static_cast<int>(Overlay::StatusBarOption);
+  const bool open = sheet > static_cast<int>(Overlay::None) && sheet <= static_cast<int>(Overlay::StatusTitle);
   RenderLock lock;
   if (state["end"] | false) {
     currentSpineIndex = epub->getSpineItemsCount();
@@ -4735,11 +4529,6 @@ bool EpubReaderActivity::restoreState(const JsonObjectConst state) {
   spacingPage = pages[0] | 0;
   settingsPage = pages[1] | 0;
   pickerPage = pages[2] | -1;
-  pageTurningPage = pages[3] | 0;
-  statusBarPage = pages[4] | 0;
-  pageTurnOption = state["turnOption"] | 0;
-  // An older firmware had more of them.
-  statusBarOption = std::clamp(state["barOption"] | 0, 0, static_cast<int>(std::size(kStatusBarOptions)) - 1);
   goToPercentDraft = state["percent"] | -1;
   if (!state["cursor"].isNull()) {
     panelCursorShown = true;
@@ -4771,7 +4560,6 @@ bool EpubReaderActivity::repeat(const screenstate::Step& step, const std::string
     case MenuAction::XRAY:
     case MenuAction::DISPLAY_QR:
     case MenuAction::DICTIONARY:
-    case MenuAction::TAP_TARGETS:
       onReaderMenuConfirm(action);
       return true;
     default:

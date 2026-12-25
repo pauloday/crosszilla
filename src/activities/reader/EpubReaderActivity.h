@@ -74,16 +74,12 @@ class EpubReaderActivity final : public ReaderActivity {
   // Reader menu sheet (ReaderToolbarUi). Toolbar is the main sheet; the others
   // are sub-sheets that replace it in place. Typography, Spacing and Advanced
   // are text settings sheets; their option sheets sit under them (FontSize and
-  // FontWeight under Typography, the Spacing rows under Spacing, Publisher and
-  // the image and dictionary sheets under Advanced). AutoTurn and PageTurning
-  // sit under More; PageTurnOption is one of the PageTurning option sheets
-  // (kPageTurnOptions, indexed by pageTurnOption). StatusBar sits under Advanced
-  // and StatusBarOption is one of its option sheets (kStatusBarOptions, indexed
-  // by statusBarOption).
+  // FontWeight under Typography, the Spacing rows under Spacing, Publisher,
+  // AutoTurn, StatusTitle and the image and dictionary sheets under Advanced).
   enum class Overlay {
     None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, More, AutoTurn, Font,
     FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher,
-    ImageDisplay, Dictionary, PageTurning, PageTurnOption, StatusBar, StatusBarOption
+    ImageDisplay, Dictionary, StatusTitle
   };
   // Written by the loop task and read by the render task, which paints the
   // overlay as soon as it sees it open.
@@ -97,10 +93,6 @@ class EpubReaderActivity final : public ReaderActivity {
   int spacingPage = 0;  // Spacing & layout; kept while its option sheets are open
   int settingsPage = 0;   // Font and Advanced settings sheets
   int pickerPage = -1;  // Font picker, Text alignment, Publisher fonts, and the other pickers
-  int pageTurningPage = 0;  // Page turning sheet; kept while its option sheets are open
-  int pageTurnOption = 0;   // which PageTurning option sheet PageTurnOption shows
-  int statusBarPage = 0;    // Status bar sheet; kept while its option sheets are open
-  int statusBarOption = 0;  // which Status bar option sheet StatusBarOption shows
   // Dictionary sheet: the folders found when the sheet opened. Filled and freed
   // by openOverlay()/closeOverlayToPage() under the RenderLock, never per render.
   std::vector<DictionaryEntry> dictionaries;
@@ -135,7 +127,7 @@ class EpubReaderActivity final : public ReaderActivity {
   bool overlayRefreshPending = false;
   void pushOverlayRefresh();
   void settleOverlayRefresh();
-  int autoTurnOption = 0;  // current auto page-turn rate index (More panel)
+  int autoTurnOption = 0;  // current auto page-turn rate index (Advanced sheet)
   int goToPercentDraft = -1;  // Go to % sheet: the number typed so far (0-100), -1 when the field is empty
   bool typeGoToPercentDigit(int digit);  // appends a digit; false when it would pass 100
   // Go to % keypad: the tapped key (grid order, see readerKeypad) is drawn pressed in the

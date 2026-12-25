@@ -150,7 +150,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_VIBRATE_ON_TYPE, &CrossPointSettings::vibrateOnType, "vibrateOnType",
                            StrId::STR_CAT_CONTROLS));
 #endif
-  // Button mapping (Settings > Controls): the buttons act everywhere. Options written out in full,
+  // The buttons (Settings > Controls): they act everywhere. Options written out in full,
   // upper button first.
   emit(SettingInfo::Enum(StrId::STR_SIDE_BUTTONS, &CrossPointSettings::sideButtonLayout,
                          {StrId::STR_SIDE_PREV_NEXT, StrId::STR_SIDE_NEXT_PREV, StrId::STR_DISABLED,
@@ -376,7 +376,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   // on next WiFi connect, which is useful when crossing time zones.
   emit(SettingInfo::Toggle(StrId::STR_CLOCK_SYNCED, &CrossPointSettings::clockHasBeenSynced, "clockHasBeenSynced",
                            StrId::STR_CUSTOMISE_STATUS_BAR));
-  // Button mapping has the rows on the device. Saved by CrossPointSettings, as the lists are shorter than the actions.
+  // Settings > Controls has the rows on the device. Saved by CrossPointSettings, as the lists are shorter than the actions.
   const auto emitKey = [&emit](const StrId label, uint8_t CrossPointSettings::* const field, const char* const key,
                                const std::span<const home_button::Choice> choices = home_button::CHOICES) {
     emit(SettingInfo::DynamicEnum(

@@ -21,7 +21,7 @@
 #include "AboutActivity.h"
 #include "BleSettingsActivity.h"
 #include "ButtonChoiceActivity.h"
-#include "ButtonMappingActivity.h"
+#include "ButtonMapping.h"
 #include "ClockSettingsActivity.h"
 #include "CrossPointSettings.h"
 #include "KOReaderSettingsActivity.h"
@@ -35,6 +35,7 @@
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "activities/reader/TapTargetsActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
 #include "components/ThemedRowList.h"
 #include "components/MaskIcon.h"
@@ -85,7 +86,20 @@ SettingsSection sectionFor(const SettingInfo& setting) {
   return SettingsSection::End;
 }
 
-// Controls rows that Button mapping owns (its own screens), and the haptic rows.
+// The button a Controls row opens, in the order of button_mapping::BUTTONS.
+constexpr SettingAction BUTTON_ACTIONS[] = {SettingAction::ButtonShortcut, SettingAction::ButtonVolume,
+                                            SettingAction::ButtonPower,    SettingAction::ButtonHome,
+                                            SettingAction::ButtonLeft,     SettingAction::ButtonRight};
+static_assert(std::size(BUTTON_ACTIONS) == std::size(button_mapping::BUTTONS), "button rows");
+
+const button_mapping::Button* buttonOf(const SettingAction action) {
+  for (size_t i = 0; i < std::size(BUTTON_ACTIONS); ++i) {
+    if (BUTTON_ACTIONS[i] == action) return &button_mapping::BUTTONS[i];
+  }
+  return nullptr;
+}
+
+// Controls rows that the buttons' own screens and Page turning own, and the haptic rows.
 bool isButtonMappingSetting(const SettingInfo& setting) {
   const auto field = setting.valuePtr;
   const bool power =
@@ -183,7 +197,7 @@ const char* englishLanguageName(const Language language) {
 }
 
 // Device-only action rows added per section, beyond the shared list.
-constexpr size_t EXTRA_ROWS_PER_SECTION = 8;
+constexpr size_t EXTRA_ROWS_PER_SECTION = 10;
 }  // namespace
 
 void SettingsActivity::rebuildSettings() {
@@ -217,10 +231,11 @@ void SettingsActivity::rebuildSettings() {
     }
   };
   // Same for a row with no Settings section (its screen is reached through an action row).
-  const auto takeAny = [&](uint8_t CrossPointSettings::* field) {
+  const auto takeAny = [&](uint8_t CrossPointSettings::* field, const StrId rename = StrId::STR_NONE_OPT) {
     for (size_t i = 0; i < all.size(); ++i) {
       if (used[i] || all[i].valuePtr != field) continue;
       used[i] = true;
+      if (rename != StrId::STR_NONE_OPT) all[i].nameId = rename;
       settings.push_back(std::move(all[i]));
       return;
     }
@@ -318,10 +333,17 @@ void SettingsActivity::rebuildSettings() {
         take(&CrossPointSettings::hapticIntensity, StrId::STR_HAPTIC_STRENGTH);
         break;
       }
-      if (std::any_of(all.begin(), all.end(),
-                      [&](const SettingInfo& s) { return inSection(s) && isButtonMappingSetting(s); })) {
-        addAction(StrId::STR_BUTTON_MAPPING, SettingAction::ControlsSide);
+      if (group == SettingsGroup::PageTurning) {
+        takeAny(&CrossPointSettings::tapTargets);
+        takeAny(&CrossPointSettings::pageTurnGesture);
+        takeAny(&CrossPointSettings::previousPageGesture);
+        takeAny(&CrossPointSettings::longPressButtonBehavior, StrId::STR_PAGE_TURN_LONG_PRESS);
+        break;
       }
+      for (size_t i = 0; i < std::size(BUTTON_ACTIONS); ++i) {
+        addAction(button_mapping::label(button_mapping::BUTTONS[i]), BUTTON_ACTIONS[i]);
+      }
+      addAction(StrId::STR_PAGE_TURNING, SettingAction::OpenPageTurning);
       // Haptic rows directly on this screen, named to stand alone without the
       // submenu title; intensity only shows while something vibrates.
       take(&CrossPointSettings::vibration, StrId::STR_HAPTIC_WHEN);
@@ -387,6 +409,9 @@ void SettingsActivity::rebuildRowItems() {
     item.label = I18N.get(settings[i].nameId);
     item.actionValue = static_cast<int16_t>(i);
     if (settings[i].valuePtr == &CrossPointSettings::quickResumeSleepScreen) item.subtitle = tr(STR_QUICK_RESUME_DESC);
+    if (settings[i].valuePtr == &CrossPointSettings::longPressButtonBehavior) {
+      item.subtitle = tr(STR_PAGE_TURN_LONG_PRESS_DESC);
+    }
     rowItems_.push_back(item);
   }
 }
@@ -395,6 +420,8 @@ const char* SettingsActivity::headerTitle() const {
   switch (group) {
     case SettingsGroup::Haptic:
       return tr(STR_VIBRATION);
+    case SettingsGroup::PageTurning:
+      return tr(STR_PAGE_TURNING);
     case SettingsGroup::UiFont:
       return tr(STR_UI_FONT);
     case SettingsGroup::SleepScreen:
@@ -405,6 +432,11 @@ const char* SettingsActivity::headerTitle() const {
       break;
   }
   return I18N.get(SETTINGS_SECTION_TITLES[static_cast<size_t>(section)]);
+}
+
+UIIcon SettingsActivity::rowIcon(const int index) const {
+  const auto* button = buttonOf(settings[index].action);
+  return button ? button_mapping::number(*button) : UIIcon::None;
 }
 
 void SettingsActivity::activateIndex(const int index) {
@@ -489,6 +521,16 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
     return;
   }
 
+  if (setting.valuePtr == &CrossPointSettings::tapTargets) {
+    auto activity = makeUniqueNoThrow<TapTargetsActivity>(renderer, mappedInput);
+    if (!activity) {
+      LOG_ERR("SET", "OOM: tap targets");
+      return;
+    }
+    startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+    return;
+  }
+
   if (isAutoWarmthHour(setting) || isAutoWarmthLevel(setting)) {
     openValueChoice(setting);
     return;
@@ -557,16 +599,24 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
     };
 
     switch (setting.action) {
-      case SettingAction::ControlsSide: {
-        // Button mapping: the device drawing and one row per button.
-        auto activity = makeUniqueNoThrow<ButtonMappingActivity>(renderer, mappedInput);
+      case SettingAction::ButtonShortcut:
+      case SettingAction::ButtonVolume:
+      case SettingAction::ButtonPower:
+      case SettingAction::ButtonHome:
+      case SettingAction::ButtonLeft:
+      case SettingAction::ButtonRight: {
+        auto activity =
+            makeUniqueNoThrow<ButtonOptionsActivity>(renderer, mappedInput, *buttonOf(setting.action));
         if (!activity) {
-          LOG_ERR("SET", "OOM: Button mapping");
+          LOG_ERR("SET", "OOM: button options");
           return;
         }
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
         return;
       }
+      case SettingAction::OpenPageTurning:
+        openGroup(SettingsGroup::PageTurning);
+        return;
       case SettingAction::ControlsHaptic:
         openGroup(SettingsGroup::Haptic);
         return;
@@ -995,8 +1045,15 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
     case SettingAction::ClockSettings:
       snprintf(buf, sizeof(buf), tr(STR_N_OPTIONS), ClockSettingsActivity::ITEM_COUNT);
       return buf;
-    case SettingAction::ControlsSide:
-      snprintf(buf, sizeof(buf), tr(STR_N_OPTIONS), ButtonMappingActivity::buttonCount());
+    case SettingAction::ButtonShortcut:
+    case SettingAction::ButtonVolume:
+    case SettingAction::ButtonPower:
+    case SettingAction::ButtonHome:
+    case SettingAction::ButtonLeft:
+    case SettingAction::ButtonRight:
+      return button_mapping::value(*buttonOf(setting.action));
+    case SettingAction::OpenPageTurning:
+      snprintf(buf, sizeof(buf), tr(STR_N_OPTIONS), 4);
       return buf;
     case SettingAction::ControlsHaptic: {
       const bool touchOff = SETTINGS.vibration == CrossPointSettings::VIBRATION_OFF;
@@ -1084,8 +1141,16 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
     }
   }
 
-
   setThemedListMargins(renderer, screen);
+  if (section == SettingsSection::Controls && group == SettingsGroup::Root) {
+    // The drawing takes what the button rows leave, less half a row, so that the next row shows there is more.
+    const int rows = (2 * static_cast<int>(std::size(BUTTON_ACTIONS)) + 1) * GUI.rowListMinHeight(renderer) / 2;
+    const int art = screen.body().height - rows;
+    if (art > 0) {
+      const fui::Rect band = screen.takeTop(static_cast<int16_t>(art));
+      GUI.drawButtonDevice(renderer, Rect{band.x, band.y, band.width, band.height});
+    }
+  }
 
   props.items = rowItems_.data();
   props.count = static_cast<uint16_t>(rowItems_.size());

@@ -176,6 +176,8 @@ bool AudioRowsActivity::repeat(const screenstate::Step& step, const std::string&
 }
 
 void AudioRowsActivity::openPlayer() {
+  // A list opened from the player goes back to it.
+  if (activityManager.popTo("AudioPlayer")) return;
   if (!stepNoted()) noteStep({screenstate::Step::Kind::Action, 0, {}});
   app.clearTapFlash();
   auto player = makeUniqueNoThrow<AudioPlayerActivity>(renderer, mappedInput);

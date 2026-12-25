@@ -28,7 +28,13 @@ enum class SettingAction {
   KeyboardLayouts,
   UiFont,
   UiFontScale,
-  ControlsSide,
+  ButtonShortcut,
+  ButtonVolume,
+  ButtonPower,
+  ButtonHome,
+  ButtonLeft,
+  ButtonRight,
+  OpenPageTurning,
   ControlsHaptic,
   OpenUiFont,
   OpenSleepScreen,
@@ -192,12 +198,12 @@ struct SettingInfo {
 
 // The page a SettingsActivity shows: a section's own rows (Root), or one of
 // the small screens a row of it opens.
-enum class SettingsGroup : uint8_t { Root, Haptic, UiFont, SleepScreen, AutoWarmth };
+enum class SettingsGroup : uint8_t { Root, Haptic, PageTurning, UiFont, SleepScreen, AutoWarmth };
 
 // The rows of one SettingsSection (Figma "Settings / <section>"): list rows
 // with the value or a toggle at the right. A toggle flips on tap; a row with
 // choices opens a full-screen radio list (ButtonChoiceActivity); other rows open
-// their screen. The list scrolls.
+// their screen. The list scrolls; in Controls it does so under the device drawing.
 class SettingsActivity final : public UiListActivity {
   const SettingsSection section;
   const SettingsGroup group;
@@ -240,6 +246,7 @@ class SettingsActivity final : public UiListActivity {
 
   int listCount() const override { return static_cast<int>(rowItems_.size()); }
   bool rowValueMedium(int) const override { return true; }
+  UIIcon rowIcon(int index) const override;
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   bool handleCustomInput() override;
