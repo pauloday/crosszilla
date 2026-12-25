@@ -35,7 +35,7 @@ constexpr UIIcon SECTION_UI_ICONS[SETTINGS_SECTION_COUNT] = {
 // Design px.
 constexpr int VERSION_BAND = 52;  // the version row at the bottom
 constexpr int TILE_HEIGHT = 72;
-constexpr int UPDATE_HEIGHT = 40;  // the Check for updates button, with UPDATE_PAD at its sides and under it
+constexpr int UPDATE_HEIGHT = 40;  // the Check for updates button, with UPDATE_PAD at its sides
 constexpr int UPDATE_PAD = 16;
 }  // namespace
 
@@ -118,23 +118,25 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   screen.setContentMarginFromScreen(
       fui::Insets{static_cast<int16_t>(QuickSettings::bottom(renderer)), 0,
                   static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), 0});
-  drawUpdateButton(screen);
   const fui::Rect band = screen.takeBottom(static_cast<int16_t>(designToLogical(renderer, VERSION_BAND)));
   char version[64];
   snprintf(version, sizeof(version), "%s %s", tr(STR_VERSION), CROSSPOINT_VERSION);
   const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
   renderer.drawCenteredText(UI_10_FONT_ID, band.y + (band.height - lineH) / 2, version);
   drawTiles(screen);
+  drawUpdateButton(screen);
 }
 
-// The bottom row, under the version.
+// Underlined, in the middle of the room between the tiles and the version.
 void SettingsListActivity::drawUpdateButton(UiScreen& screen) {
   const int index = rowCount_ - 1;
   const int pad = designToLogical(renderer, UPDATE_PAD);
   const int height = designToLogical(renderer, UPDATE_HEIGHT);
-  const fui::Rect band = screen.takeBottom(static_cast<int16_t>(height + pad));
-  const fui::Rect button{static_cast<int16_t>(band.x + pad), band.y, static_cast<int16_t>(band.width - 2 * pad),
-                         static_cast<int16_t>(height)};
+  const fui::Rect body = screen.body();
+  const int top = body.y + tilesHeight();
+  const fui::Rect button{static_cast<int16_t>(body.x + pad),
+                         static_cast<int16_t>(top + (body.bottom() - top - height) / 2),
+                         static_cast<int16_t>(body.width - 2 * pad), static_cast<int16_t>(height)};
   auto& frame = screen.frame();
   const bool selected = nav.selected == index;
   fui::State state = selected ? fui::StateSelected : fui::StateNormal;
@@ -148,14 +150,25 @@ void SettingsListActivity::drawUpdateButton(UiScreen& screen) {
   const int width = renderer.getTextWidth(UI_TILE_FONT_ID, rowItems_[index].label, EpdFontFamily::BOLD);
   renderer.drawText(UI_TILE_FONT_ID, rect.x + (rect.width - width) / 2, rect.y + (rect.height - lineH) / 2,
                     rowItems_[index].label, true, EpdFontFamily::BOLD);
+  themeUnderline(renderer, rect, width);
   if (highlight) readerFocus(renderer, rect);
 }
 
-// A grid from edge to edge: three cells across, one row on a landscape screen. All of them fit, so nothing scrolls.
+// Three tiles across, all in one row on a landscape screen.
+int SettingsListActivity::tileColumns() const {
+  return renderer.getScreenWidth() > renderer.getScreenHeight() ? rowCount_ - 1 : 3;
+}
+
+int SettingsListActivity::tilesHeight() const {
+  const int columns = tileColumns();
+  return (rowCount_ - 1 + columns - 1) / columns * designToLogical(renderer, TILE_HEIGHT);
+}
+
+// A grid from edge to edge. All of them fit, so nothing scrolls.
 void SettingsListActivity::drawTiles(UiScreen& screen) {
   const int width = renderer.getScreenWidth();
   const int tiles = rowCount_ - 1;
-  const int columns = width > renderer.getScreenHeight() ? tiles : 3;
+  const int columns = tileColumns();
   const int height = designToLogical(renderer, TILE_HEIGHT);
   const int top = screen.body().y;
   auto& frame = screen.frame();
