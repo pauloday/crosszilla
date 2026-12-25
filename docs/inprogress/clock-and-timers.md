@@ -14,7 +14,7 @@ All sizes are design px (342 x 608), see `designToLogical()`.
 - [x] Timer alert: bar, sound, vibration, flash
 - [x] Setting the time by hand, sync over Wi-Fi
 - [x] Only the screen sleeps while a timer runs
-- [ ] Simulator check
+- [x] Simulator check (not in it: sound, vibration, sync over Wi-Fi)
 - [ ] A check by a human on the device: sound, vibration, flash, sleep, battery cost
 
 Built differently from the pictures: the big time is 42, the size of the result font of the calculator, so that no other
