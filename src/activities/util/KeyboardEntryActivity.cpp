@@ -228,37 +228,6 @@ ENGLISH_LAYER(SYM1, SYM1_R1, SYM1_R2, SYM1_R3)
 ENGLISH_LAYER(SYM2, SYM2_R1, SYM2_R2, SYM2_R3)
 #undef ENGLISH_LAYER
 
-// Long-press variants of the English letters. The capital sets are the
-// capitals of the lowercase set; the sharp s has no capital in the UI font.
-struct AccentSet {
-  int16_t letter;
-  const char* lower;
-  const char* upper;
-};
-const AccentSet ACCENTS[] = {
-    {'a', "àáâäæãåā", "ÀÁÂÄÆÃÅĀ"},
-    {'c', "çćč", "ÇĆČ"},
-    {'e', "éèêëēęėě", "ÉÈÊËĒĘĖĚ"},
-    {'i', "îïíīįì", "ÎÏÍĪĮÌ"},
-    {'l', "ł", "Ł"},
-    {'n', "ñń", "ÑŃ"},
-    {'o', "ôöòóœøōõ", "ÔÖÒÓŒØŌÕ"},
-    {'s', "ßśš", "ŚŠ"},
-    {'u', "ûüùúū", "ÛÜÙÚŪ"},
-    {'y', "ÿý", "ŸÝ"},
-    {'z', "žźż", "ŽŹŻ"},
-};
-
-// Variant text for a letter key, or nullptr. Capital keys get the capital set.
-const char* accentVariants(const int16_t value) {
-  const bool capital = value >= 'A' && value <= 'Z';
-  const int16_t lower = capital ? static_cast<int16_t>(value + ('a' - 'A')) : value;
-  for (const AccentSet& set : ACCENTS) {
-    if (set.letter == lower) return capital ? set.upper : set.lower;
-  }
-  return nullptr;
-}
-
 // Short codes shown on the Lang key, in keyboard_layouts::ALL order.
 const char* const LAYOUT_CODES[] = {"EN", "FR", "DE", "ES", "RU", "UK", "BE", "KK", "HE", "AR"};
 static_assert(sizeof(LAYOUT_CODES) / sizeof(LAYOUT_CODES[0]) == keyboard_layouts::COUNT,
@@ -299,7 +268,6 @@ void KeyboardEntryActivity::onEnter() {
   rightLongHandled = false;
   savedCursorPos = 0;
   rightStartCursorPos = 0;
-  closeAccent();
   landed = {};
   shownLayout = nullptr;
   quickWanted = false;
@@ -312,9 +280,6 @@ void KeyboardEntryActivity::onEnter() {
     }
   }
   voiceView = VoiceView::Off;
-  touchRouter.reset();
-  touchRouter.holdMs = TOUCH_LONG_PRESS_MS - MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS;
-  touchRouter.overrideHoldMs = TOUCH_DEL_LONG_PRESS_MS - MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS;
   interactionsReady = false;
   requestUpdate();
 }
@@ -346,10 +311,6 @@ void KeyboardEntryActivity::saveState(const JsonObject state) const {
   state["row"] = selRow;
   state["col"] = selCol;
   state["landscape"] = inLandscape();
-  if (accentOpen) {
-    state["accent"] = accentBase;
-    state["variant"] = accentSel;
-  }
 }
 
 bool KeyboardEntryActivity::restoreState(const JsonObjectConst state) {
@@ -372,9 +333,6 @@ bool KeyboardEntryActivity::restoreState(const JsonObjectConst state) {
     renderer.setOrientation(landscape ? GfxRenderer::Orientation::LandscapeCounterClockwise
                                       : GfxRenderer::Orientation::Portrait);
     openInLandscape = landscape;
-  }
-  if (!state["accent"].isNull() && openAccent(state["accent"] | 0)) {
-    accentSel = std::clamp(state["variant"] | 0, 0, accentCount - 1);
   }
   selRow = std::max(0, state["row"] | 0);
   selCol = std::max(0, state["col"] | 0);
@@ -415,7 +373,6 @@ void KeyboardEntryActivity::toggleLandscape() {
   justTurned = true;
   interactionsReady = false;
   HeaderBackTapTarget::clear();
-  touchRouter.reset();
 }
 
 bool KeyboardEntryActivity::voiceBusy() const {
@@ -519,55 +476,6 @@ bool KeyboardEntryActivity::pollVoice() {
 // English draws the tables above.
 bool KeyboardEntryActivity::usesDesignedEnglish() const {
   return inputType != InputType::Url && layoutId == fui::KeyboardLayoutId::QwertyEn;
-}
-
-bool KeyboardEntryActivity::openAccent(const int16_t value) {
-  const char* variants = accentVariants(value);
-  if (!variants) return false;
-  const std::lock_guard<std::mutex> guard(textMutex);
-  accentCount = 0;
-  for (const char* p = variants; *p && accentCount < ACCENT_MAX;) {
-    const char* start = p;
-    ++p;
-    while ((static_cast<uint8_t>(*p) & 0xC0) == 0x80) ++p;
-    char* text = accentText[accentCount];
-    const size_t len = std::min<size_t>(static_cast<size_t>(p - start), sizeof(accentText[0]) - 1);
-    memcpy(text, start, len);
-    text[len] = '\0';
-    accentKeys[accentCount] = fui::KeyboardKey{
-        text, text,   fui::KeyKind::Normal, fui::StateNormal, static_cast<int16_t>(ACCENT_VALUE_BASE + accentCount), 1,
-        true, nullptr};
-    ++accentCount;
-  }
-  accentRow.keys = accentKeys;
-  accentRow.count = accentCount;
-  accentRow.insetUnits = 0;
-  accentRow.independentKeyWidth = false;
-  accentLayout.rows = &accentRow;
-  accentLayout.rowCount = 1;
-  accentBase = value;
-  accentSel = 0;
-  accentSwallowRelease = false;
-  accentOpen = true;
-  return true;
-}
-
-void KeyboardEntryActivity::closeAccent() {
-  const std::lock_guard<std::mutex> guard(textMutex);
-  accentOpen = false;
-  accentSel = 0;
-  accentSwallowRelease = false;
-}
-
-void KeyboardEntryActivity::insertAccent(const int index) {
-  if (index >= 0 && index < accentCount) {
-    insertUtf8(accentKeys[index].output);
-    if (shifted && !symbols) {
-      shifted = false;  // one-shot shift ends after a variant, as after a letter
-      clampSelection();
-    }
-  }
-  closeAccent();
 }
 
 const fui::KeyboardLayout& KeyboardEntryActivity::currentLayout() const {
@@ -689,7 +597,7 @@ void KeyboardEntryActivity::clearText() {
   cursorPos = 0;
 }
 
-bool KeyboardEntryActivity::activateValue(const int16_t value, const bool longPress) {
+bool KeyboardEntryActivity::activateValue(const int16_t value) {
   switch (value) {
     case fui::QWERTY_KEY_SHIFT:
       delPressCount = 0;
@@ -755,10 +663,6 @@ bool KeyboardEntryActivity::activateValue(const int16_t value, const bool longPr
       onComplete(text);
       return false;
     case fui::QWERTY_KEY_BACKSPACE:
-      if (longPress) {
-        clearText();
-        return true;
-      }
       delPressCount++;
       if (delPressCount >= 2) {
         hintVisible = true;
@@ -769,12 +673,7 @@ bool KeyboardEntryActivity::activateValue(const int16_t value, const bool longPr
     default: {
       delPressCount = 0;
       hintVisible = false;
-      // English letters with variants open the variant row instead.
-      if (longPress && usesDesignedEnglish() && openAccent(value)) return true;
-      const fui::KeyboardLayout& layer = currentLayout();
-      // keyboardAltOutputFor covers explicit alts and the letter case-flip.
-      const char* out = longPress ? fui::keyboardAltOutputFor(layer, value) : nullptr;
-      if (!out) out = fui::keyboardOutputFor(layer, value);
+      const char* const out = fui::keyboardOutputFor(currentLayout(), value);
       if (!out) return false;
       insertUtf8(out);
       if (shifted && !symbols) {
@@ -793,8 +692,7 @@ bool KeyboardEntryActivity::clearAllOrAltOnSelected() {
     clearText();
     return true;
   }
-  if (usesDesignedEnglish() && openAccent(key->value)) return true;
-  // Explicit alts and the letter case-flip, same as touch long-press.
+  // Explicit alts and the letter case-flip.
   const char* alt = fui::keyboardAltOutputFor(currentLayout(), key->value);
   if (alt) {
     insertUtf8(alt);
@@ -1101,18 +999,12 @@ void KeyboardEntryActivity::requestQuickUpdate() {
 
 void KeyboardEntryActivity::keyFeedback(const bool longPress) { haptic_feedback::keyPress(longPress); }
 
-void KeyboardEntryActivity::keyAccepted(const int16_t value, const bool longPress) {
-  // The extra keys show their own change, so they do not flash. Done does not come here: it closes the screen.
-  if (longPress || value == VOICE_KEY || value == ROTATE_KEY) {
-    requestUpdate();
-  } else {
-    // A new tap replaces any clear that was due; its frame will show the key.
-    flashClearDue = false;
-    flashKey.store(value);
-    quickWanted = true;
-    requestUpdate(/*immediate=*/true);  // start drawing before the motor's I2C write
-  }
-  keyFeedback(longPress);
+void KeyboardEntryActivity::showKey(const int16_t value) {
+  // A new key replaces any clear that was due; its frame will show the key.
+  flashClearDue = false;
+  flashKey.store(value);
+  quickWanted = true;
+  requestUpdate(/*immediate=*/true);
 }
 
 int16_t KeyboardEntryActivity::keyInCurrentLayout(const int16_t value) const {
@@ -1133,12 +1025,21 @@ int16_t KeyboardEntryActivity::keyInCurrentLayout(const int16_t value) const {
   return target && target->kind == fui::KeyKind::Normal ? target->value : value;
 }
 
-// Done leaves the screen and the extra keys change it, so those wait for the lift: a finger that slides off
-// one of them has done nothing.
-bool KeyboardEntryActivity::actsOnLanding(const int16_t value) {
-  return value != fui::QWERTY_KEY_ENTER && value != VOICE_KEY && value != ROTATE_KEY;
+const char* KeyboardEntryActivity::heldOutput(const int16_t value) const {
+  if (usesDesignedEnglish() || inputType == InputType::Url) return nullptr;
+  const fui::KeyboardLayout& layout = currentLayout();
+  for (int r = 0; r < layout.rowCount; ++r) {
+    for (int c = 0; c < layout.rows[r].count; ++c) {
+      const fui::KeyboardKey& key = layout.rows[r].keys[c];
+      if (key.value != value) continue;
+      // The signs above the digits have keys of their own.
+      return key.alt && static_cast<uint8_t>(key.alt[0]) >= 0x80 ? key.alt : nullptr;
+    }
+  }
+  return nullptr;
 }
 
+// Every key acts here, when the finger lands. Its lift does nothing, wherever it is.
 void KeyboardEntryActivity::typeOnLanding(const int x, const int y) {
   const fui::Interaction* const hits = interactions.publishedData();
   const size_t count = interactions.publishedCount();
@@ -1148,58 +1049,67 @@ void KeyboardEntryActivity::typeOnLanding(const int x, const int y) {
     if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) key = &hits[i];
   }
   if (!key || fui::hasState(key->state, fui::StateDisabled)) return;
-  if (!actsOnLanding(key->value)) {
-    inputfeedback::show(renderer, Rect{key->rect.x, key->rect.y, key->rect.width, key->rect.height});
+
+  const int16_t shown = key->value;
+  const fui::Rect rect = key->rect;
+  const int16_t value = keyInCurrentLayout(shown);
+  if (value == ROTATE_KEY || (value == fui::QWERTY_KEY_ENTER && !voiceBusy())) {
+    // These take the keys off the screen: the angles come before that, and the lift must not reach what comes next.
+    const int height = std::min<int>(rect.height, keyboardRect().bottom() - rect.y);  // the rest is below the key
+    inputfeedback::showKey(renderer, Rect{rect.x, rect.y, rect.width, height});
+    mappedInput.suppressTouchContact();
+    landed = {};
+    if (activateValue(value)) requestUpdate();
+    keyFeedback(false);
     return;
   }
 
-  const int16_t value = keyInCurrentLayout(key->value);
   const size_t lengthBefore = text.length();
+  const size_t cursorBefore = cursorPos;
   landed = {};
-  landed.typed = true;
+  landed.down = true;
   landed.value = value;
-  landed.shiftedBefore = shifted;
+  landed.rect = rect;
+  landed.alt = heldOutput(value);
   syncSelectionToValue(value);
-  if (!activateValue(value, false)) return;
-  landed.inserted = text.length() > lengthBefore ? text.length() - lengthBefore : 0;
+  if (!activateValue(value)) return;
+  if (text.length() > lengthBefore) landed.typed = text.substr(cursorBefore, text.length() - lengthBefore);
   landed.cursorAfter = cursorPos;
-  keyAccepted(value, false);
+  landed.shownAs = keyInCurrentLayout(shown);  // a capital let go of shift
+  landed.since = millis();
+  showKey(landed.shownAs);
+  keyFeedback(false);
 }
 
-// The finger stayed down after its key acted: take the letter back and do the long press instead.
+// The finger is still on its key: type it again, or what only a hold can type in its place. One vibration for each touch.
 void KeyboardEntryActivity::holdLanded() {
-  const int16_t value = landed.value;
-  switch (value) {
-    case fui::QWERTY_KEY_SHIFT:
-    case fui::QWERTY_KEY_MODE:
-    case fui::QWERTY_KEY_LANG:
-    case URL_PANEL_KEY:
+  landed.since = millis();
+  landed.wait = TOUCH_REPEAT_MS;
+  const size_t cursorBefore = cursorPos;
+  if (landed.alt) {
+    if (landed.typed.empty() || cursorPos != landed.cursorAfter || cursorPos < landed.typed.length()) return;
+    {
+      const std::lock_guard<std::mutex> guard(textMutex);
+      cursorPos -= landed.typed.length();
+      text.erase(cursorPos, landed.typed.length());
+    }
+    insertUtf8(landed.alt);
+    landed.typed.clear();  // once
+    showKey(landed.shownAs);
+    keyFeedback(true);
+    return;
+  }
+  switch (landed.value) {
+    case fui::QWERTY_KEY_BACKSPACE:
     case Theme::KEYBOARD_LEFT:
     case Theme::KEYBOARD_RIGHT:
-      return;
-    case fui::QWERTY_KEY_BACKSPACE:
+      activateValue(landed.value);
       break;
-    default: {
-      const bool shiftedNow = shifted;
-      shifted = landed.shiftedBefore;  // a capital let go of shift; its long press belongs to the capital
-      const bool hasMore = (usesDesignedEnglish() && accentVariants(value)) ||
-                           fui::keyboardAltOutputFor(currentLayout(), value) != nullptr;
-      if (!hasMore) {
-        shifted = shiftedNow;
-        return;
-      }
-      if (landed.inserted > 0 && cursorPos == landed.cursorAfter && cursorPos >= landed.inserted &&
-          cursorPos <= text.length()) {
-        const std::lock_guard<std::mutex> guard(textMutex);
-        cursorPos -= landed.inserted;
-        text.erase(cursorPos, landed.inserted);
-      }
+    default:
+      insertUtf8(landed.typed.c_str());  // empty for the keys that type nothing
       break;
-    }
   }
-  if (activateValue(value, true)) keyAccepted(value, true);
-  // The lift that ends this hold must not close the variant row.
-  if (accentOpen) accentSwallowRelease = true;
+  if (cursorPos != cursorBefore) showKey(landed.shownAs);
 }
 
 void KeyboardEntryActivity::loop() {
@@ -1212,13 +1122,16 @@ void KeyboardEntryActivity::loop() {
     landed = {};
     renderer.powerUpSoon();
   }
-  // Letters are typed when the finger lands, not when it lifts, so two thumbs that overlap both count.
+  // Keys act when the finger lands, not when it lifts, so two thumbs that overlap both count.
+  bool landedNow = false;
   while (mappedInput.takeScreenContact(tx, ty)) {
-    if (!cursorMode && !accentOpen && interactionsReady) typeOnLanding(tx, ty);
+    if (cursorMode || !interactionsReady) continue;
+    typeOnLanding(tx, ty);
+    landedNow = true;
   }
 
   size_t touchedCursorPos = 0;
-  if (!landed.typed && mappedInput.wasScreenTapped(tx, ty) && interactionsReady && !accentOpen && showsClearButton()) {
+  if (!landed.down && mappedInput.wasScreenTapped(tx, ty) && interactionsReady && showsClearButton()) {
     const fui::Rect r = clearButtonRect();
     if (tx >= r.x && tx < r.x + r.width && ty >= r.y && ty < r.y + r.height) {
       haptic_feedback::touchAction();
@@ -1226,12 +1139,11 @@ void KeyboardEntryActivity::loop() {
       cursorMode = false;
       togglePos = false;
       hintVisible = false;
-      touchRouter.reset();
       requestQuickUpdate();
       return;
     }
   }
-  if (!landed.typed && mappedInput.wasScreenTapped(tx, ty) && interactionsReady && !accentOpen &&
+  if (!landed.down && mappedInput.wasScreenTapped(tx, ty) && interactionsReady &&
       cursorPositionFromPoint(tx, ty, touchedCursorPos)) {
     haptic_feedback::touchAction();
     cursorPos = std::min(touchedCursorPos, text.length());
@@ -1243,66 +1155,17 @@ void KeyboardEntryActivity::loop() {
     cursorMode = false;
     togglePos = false;
     hintVisible = false;
-    touchRouter.reset();
     requestQuickUpdate();
     return;
   }
 
-  if (!cursorMode && interactionsReady) {
-    const bool pressedDown = mappedInput.wasScreenTouchDown(tx, ty);
-    int tapX = 0;
-    int tapY = 0;
-    const bool tapped = mappedInput.wasScreenTapped(tapX, tapY);
-    int hx = 0;
-    int hy = 0;
-    const bool inContact = mappedInput.isScreenTouchHeld(hx, hy);
-
-    const fui::TouchHoldRouter::Result result =
-        touchRouter.update(interactions, pressedDown, static_cast<int16_t>(tx), static_cast<int16_t>(ty), tapped,
-                           static_cast<int16_t>(tapX), static_cast<int16_t>(tapY), inContact, millis());
-    const bool actedOnLanding = landed.typed && !accentOpen;
-    if (actedOnLanding) {
-      if (result.event.longPress) holdLanded();
-      if (tapped || !inContact) landed.typed = false;
-      if (result.event) return;
-    }
-    if (result.event) {
-      if (accentOpen) {
-        // The variant row takes the tap; any other key only closes it.
-        const int picked = result.event.value - ACCENT_VALUE_BASE;
-        insertAccent(picked);
-        requestQuickUpdate();
-        if (picked >= 0) keyFeedback(false);
-        return;
-      }
-      const int16_t value = keyInCurrentLayout(result.event.value);
-      syncSelectionToValue(value);
-      if (activateValue(value, result.event.longPress)) {
-        keyAccepted(value, result.event.longPress);
-      } else if (value == fui::QWERTY_KEY_ENTER) {
-        keyFeedback(false);
-      }
-      // A long-press that opened the variant row also owns the release after it.
-      if (accentOpen) accentSwallowRelease = true;
-      return;
-    }
-    // Keyboard theme skips press repaints (taps show through flashKey); a cancel still repaints
-    // so a key drawn pressed does not stay inverted.
-    if (result.activeChanged && !actedOnLanding && !pressedDown) {
-      requestUpdate();
-    }
-    // A tap that routes to nothing dismisses the variant row, except the
-    // release of the long-press that opened it.
-    if (accentOpen && tapped) {
-      if (accentSwallowRelease) {
-        accentSwallowRelease = false;
-      } else {
-        closeAccent();
-        requestQuickUpdate();
-      }
-    }
-    if (pressedDown || tapped) {
-      return;
+  if (landed.down && !landedNow) {
+    const fui::Rect& r = landed.rect;
+    if (!mappedInput.isScreenTouchHeld(tx, ty)) {
+      landed = {};
+    } else if (tx >= r.x && tx < r.x + r.width && ty >= r.y && ty < r.y + r.height &&
+               millis() - landed.since >= landed.wait && !quickWanted) {  // not ahead of the screen
+      holdLanded();
     }
   }
 
@@ -1322,11 +1185,7 @@ void KeyboardEntryActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
     if (upHeld && !upLongHandled && !cursorMode) {
-      if (accentOpen) {
-        closeAccent();
-      } else {
-        moveSelectionRow(-1);
-      }
+      moveSelectionRow(-1);
       requestUpdate();
     }
     upHeld = false;
@@ -1349,11 +1208,7 @@ void KeyboardEntryActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
     if (downHeld && !downLongHandled && !cursorMode) {
-      if (accentOpen) {
-        closeAccent();
-      } else {
-        moveSelectionRow(1);
-      }
+      moveSelectionRow(1);
       requestUpdate();
     }
     downHeld = false;
@@ -1362,12 +1217,7 @@ void KeyboardEntryActivity::loop() {
 
   buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this] {
     if (cursorMode) return;
-    if (accentOpen) {
-      const int n = accentCount;
-      accentSel = (accentSel + n - 1) % n;
-    } else {
-      moveSelectionCol(-1);
-    }
+    moveSelectionCol(-1);
     requestUpdate();
   });
 
@@ -1394,12 +1244,7 @@ void KeyboardEntryActivity::loop() {
 
   buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this] {
     if (cursorMode) return;
-    if (accentOpen) {
-      const int n = accentCount;
-      accentSel = (accentSel + 1) % n;
-    } else {
-      moveSelectionCol(1);
-    }
+    moveSelectionCol(1);
     requestUpdate();
   });
 
@@ -1444,7 +1289,7 @@ void KeyboardEntryActivity::loop() {
 
   if (confirmHeld && !confirmLongHandled && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
       mappedInput.getHeldTime() > LONG_PRESS_MS) {
-    if (!accentOpen && !selectedDel && clearAllOrAltOnSelected()) {
+    if (!selectedDel && clearAllOrAltOnSelected()) {
       requestUpdate();
       confirmLongHandled = true;
     }
@@ -1452,12 +1297,7 @@ void KeyboardEntryActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     if (confirmHeld && !confirmLongHandled && !cursorMode) {
-      if (accentOpen) {
-        insertAccent(accentSel);
-        requestUpdate();
-      } else if (selKey && activateValue(selKey->value, false)) {
-        requestUpdate();
-      }
+      if (selKey && activateValue(selKey->value)) requestUpdate();
     } else if (confirmHeld && !confirmLongHandled && cursorMode && inputType == InputType::Password && togglePos) {
       passwordVisible = !passwordVisible;
       requestUpdate();
@@ -1467,10 +1307,7 @@ void KeyboardEntryActivity::loop() {
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    if (accentOpen) {
-      closeAccent();
-      requestUpdate();
-    } else if (voiceBusy()) {
+    if (voiceBusy()) {
       voice::dictation::cancel();
       voiceView = VoiceView::Off;
       requestUpdate();
@@ -1519,7 +1356,7 @@ KeyboardEntryActivity::FrameBase KeyboardEntryActivity::currentBase() const {
   base.shifted = shifted;
   base.symbols = symbols;
   base.clearButton = showsClearButton();
-  base.plain = !accentOpen && !cursorMode && voiceView == VoiceView::Off;
+  base.plain = !cursorMode && voiceView == VoiceView::Off;
   return base;
 }
 
@@ -1606,10 +1443,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int tipsTop = underlineBottom + (cursorMode ? (isPassword ? 2 : 1) * tipsLh : 0);
 
 
-  // Figma: one hint in the band above the keys, where long-press letters have variants.
-  // While someone speaks, that band says what is going on instead.
-  if (!accentOpen && !cursorMode) {
-    const char* hint = usesDesignedEnglish() && !symbols ? tr(STR_KB_HINT_SPECIAL_CHARS) : nullptr;
+  // While someone speaks, the band above the keys says what is going on.
+  if (!cursorMode) {
+    const char* hint = nullptr;
     char writing[48];
     switch (voiceView.load()) {
       case VoiceView::Starting:
@@ -1639,11 +1475,10 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   }
 
   // The FreeInkUI keyboard draws the keys and registers their hit rects into
-  // `interactions`; loop() (the main task) routes touch snapshots against
-  // that table via TouchHoldRouter, which reads the published generation
-  // (routePublished()/publishedData()) — beginPublishCycle() here makes this
-  // render build into the OTHER generation, so loop() never sees a
-  // half-rebuilt table no matter when it runs relative to this.
+  // `interactions`; loop() (the main task) looks touches up in the published
+  // generation of that table. beginPublishCycle() here makes this render build
+  // into the OTHER generation, so loop() never sees a half-rebuilt table no
+  // matter when it runs relative to this.
   interactions.beginPublishCycle();
   // This path builds hits without a Frame, which is what normally clears the table.
   interactions.clear();
@@ -1666,15 +1501,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   Theme::KeyboardDrawSpec spec;
   spec.layout = &layout;
-  spec.accent = accentOpen ? &accentLayout : nullptr;
   spec.keyAction = ACTION_KEY;
-  spec.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);
-  spec.selectedIndex =
-      (cursorMode || mappedInput.hasTouch() || accentOpen) ? -1 : static_cast<int16_t>(selectedLogicalIndex());
-  spec.accentSelectedIndex = (accentOpen && !mappedInput.hasTouch()) ? static_cast<int16_t>(accentSel) : -1;
-  spec.hasInkValue = accentOpen;
-  spec.inkValue = accentBase;
-  spec.mainTouchable = !accentOpen;
+  spec.inputMask = fui::InputTouch;
+  spec.selectedIndex = cursorMode || mappedInput.hasTouch() ? -1 : static_cast<int16_t>(selectedLogicalIndex());
   spec.shiftActive = base.shifted;
   spec.modeActive = base.symbols;
   spec.flashValue = flashShown;

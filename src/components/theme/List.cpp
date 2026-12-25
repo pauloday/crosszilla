@@ -211,34 +211,37 @@ void themeGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int l
   r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
-namespace {
-// Sparse dots: 2 px of ink then 4 px of gap, in physical pixels so the
-// pattern is even regardless of position.
-void dottedLine(const GfxRenderer& r, int x, int y, int w, int h, const bool vertical) {
-  if (w <= 0 || h <= 0) return;
+void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness) {
+  if (w <= 0 || thickness <= 0) return;
   const float panelPerDesign = 2.0f * r.uiScale() / REFERENCE_UI_SCALE;
-  const int designDot = std::max(1, static_cast<int>(lroundf((vertical ? w : h) * r.uiScale() / panelPerDesign)));
-  r.physicalRect(x, y, w, h);
-  const int dot = std::max(1, static_cast<int>(lroundf(designDot * panelPerDesign)));
+  const int designH = std::max(1, static_cast<int>(lroundf(thickness * r.uiScale() / panelPerDesign)));
+  r.physicalRect(x, y, w, thickness);
+  thickness = std::max(1, static_cast<int>(lroundf(designH * panelPerDesign)));
   const GfxRenderer::PhysicalScope physical(r);
-  const int length = vertical ? h : w;
-  for (int at = 0; at < length; at += 3 * dot) {
-    const int piece = std::min(dot, length - at);
-    if (vertical) {
-      r.fillRect(x, y + at, dot, piece, true);
-    } else {
-      r.fillRect(x + at, y, piece, dot, true);
-    }
+  // Sparse dots: 2 px of ink then 4 px of gap, in physical pixels so the
+  // pattern is even regardless of position.
+  const int dot = std::max(1, thickness);
+  const int gap = dot * 2;
+  for (int dx = 0; dx < w; dx += dot + gap) {
+    r.fillRect(x + dx, y, std::min(dot, w - dx), thickness, true);
   }
 }
-}  // namespace
 
-void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness) {
-  dottedLine(r, x, y, w, thickness, false);
-}
-
-void themeDottedVLine(const GfxRenderer& r, int x, int y, int h, int thickness) {
-  dottedLine(r, x, y, thickness, h, true);
+void themeCornerAngles(const GfxRenderer& r, const Rect& rc, const bool black) {
+  constexpr int ARM = 12;  // design px
+  const int line = designToLogical(r, DOT_SMALL);
+  const int arm = std::min({designToLogical(r, ARM), rc.width / 3, rc.height / 3});
+  if (arm <= 0) return;
+  const int right = rc.x + rc.width;
+  const int bottom = rc.y + rc.height;
+  for (const int y : {rc.y, bottom - line}) {
+    r.fillRect(rc.x, y, arm, line, black);
+    r.fillRect(right - arm, y, arm, line, black);
+  }
+  for (const int x : {rc.x, right - line}) {
+    r.fillRect(x, rc.y, line, arm, black);
+    r.fillRect(x, bottom - arm, line, arm, black);
+  }
 }
 
 // Figma "Book Cover" (list rows and the grid): the thumb filling the box in the shelf's

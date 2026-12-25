@@ -16,8 +16,8 @@
 enum class InputType { Text, Password, Url };
 
 // Text entry on the FreeInkUI keyboard component: the SDK layout tables and
-// keyboard() do the key rendering and hit-rect registration, InteractionBuffer
-// routes taps/long-presses, and this activity owns the text field, cursor
+// Theme::drawKeyboard() do the key rendering and hit-rect registration, and this
+// activity owns the touches, the text field, cursor
 // editing, and the URL snippet layouts.
 class KeyboardEntryActivity : public Activity {
  public:
@@ -47,7 +47,7 @@ class KeyboardEntryActivity : public Activity {
   std::string title;
   std::string headerValue;
   std::string text;
-  // Held for a change of `text` or the variant row (main task) and while a frame is drawn from them
+  // Held for a change of `text` (main task) and while a frame is drawn from it
   // (render task), but not while the panel refreshes: a key must not wait for that. Taken after the
   // render lock where both are needed.
   std::mutex textMutex;
@@ -83,22 +83,6 @@ class KeyboardEntryActivity : public Activity {
   int selRow = 0;
   int selCol = 0;
 
-  // Long-press variant row for English letters, drawn above the panel.
-  // Eight keys at most (the longest set); the text buffer holds one UTF-8
-  // character each, so the row adds about 250 bytes and no heap.
-  static constexpr uint8_t ACCENT_MAX = 8;
-  static constexpr int16_t ACCENT_VALUE_BASE = 3000;
-  bool accentOpen = false;
-  // Touch: the release that ends the long-press that opened the row.
-  bool accentSwallowRelease = false;
-  uint8_t accentCount = 0;
-  int accentSel = 0;       // button focus over the variants
-  int16_t accentBase = 0;  // letter key that opened the row
-  freeink::ui::KeyboardKey accentKeys[ACCENT_MAX];
-  char accentText[ACCENT_MAX][5];
-  freeink::ui::KeyboardRow accentRow;
-  freeink::ui::KeyboardLayout accentLayout;
-
   bool confirmHeld = false;
   bool confirmLongHandled = false;
 
@@ -114,27 +98,20 @@ class KeyboardEntryActivity : public Activity {
   size_t savedCursorPos = 0;
   size_t rightStartCursorPos = 0;
 
-  // Tap/hold routing (threshold long-press, release swallow, slide re-arm)
-  // lives in the SDK; loop() feeds it the level-triggered touch state.
-  freeink::ui::TouchHoldRouter touchRouter;
-
   // loop() runs on the main task while render() rebuilds the interaction
   // table on the render task; render() opts `interactions` into the SDK's
   // double-buffered publish cycle (beginPublishCycle()/publish()) so
-  // TouchHoldRouter's routePublished()-based reads in loop() always see a
-  // complete, previously-published table, never one mid-rebuild — no taps
-  // dropped for that reason anymore. interactionsReady itself gates only
+  // the publishedData() reads in loop() always see a
+  // complete, previously-published table, never one mid-rebuild. interactionsReady itself gates only
   // before the very first publish (nothing registered yet). Do not clear it
   // for later renders: the point of retaining the published generation is
-  // that loop() can keep routing a release while the next frame is built.
+  // that loop() can keep typing while the next frame is built.
   // atomic (not volatile) so the flag also orders the first table publication
   // on dual-core targets.
   std::atomic<bool> interactionsReady{false};
 
   // Tap feedback: loop() stores the accepted tap's key; the next render draws
-  // it pressed (exchange clears it). A tap is shorter than the press dwell, so
-  // the router's active state never reaches the screen. INT16_MIN, not -1:
-  // -1 is the shift key.
+  // it pressed (exchange clears it). INT16_MIN, not -1: -1 is the shift key.
   static constexpr int16_t NO_FLASH_KEY = INT16_MIN;
   // int32 because Xtensa has no 16-bit compare-and-swap; the value still holds an int16 key.
   std::atomic<int32_t> flashKey{NO_FLASH_KEY};
@@ -162,7 +139,7 @@ class KeyboardEntryActivity : public Activity {
     bool shifted = false;
     bool symbols = false;
     bool clearButton = false;
-    bool plain = false;  // no variant row, button cursor or voice line
+    bool plain = false;  // no button cursor or voice line
     bool operator==(const FrameBase&) const = default;
   };
   FrameBase shownBase;
@@ -171,14 +148,17 @@ class KeyboardEntryActivity : public Activity {
   // Points `spec` at the microphone and turn keys, in `tools`.
   void addTools(Theme::KeyboardDrawSpec& spec, Theme::KeyboardTool* tools) const;
 
-  // The key typed by the finger that is on the screen: it acted when it landed, so its lift does nothing
-  // and a hold turns it into the long press.
+  // The key under the finger that is on the screen. It acted when the finger landed; held, it repeats.
   struct Landed {
-    bool typed = false;
-    bool shiftedBefore = false;
+    bool down = false;
     int16_t value = 0;
-    size_t inserted = 0;     // bytes put into the text
-    size_t cursorAfter = 0;  // where that left the cursor
+    int16_t shownAs = 0;        // its value in the layout that is shown after it acted
+    freeink::ui::Rect rect{};   // the finger is still on it
+    const char* alt = nullptr;  // typed instead when it is held, see heldOutput()
+    std::string typed;          // what it put into the text
+    size_t cursorAfter = 0;     // where that left the cursor
+    unsigned long since = 0;    // when it acted last
+    unsigned long wait = TOUCH_HOLD_MS;
   };
   Landed landed;
   // The layout whose keys can be touched now. It lags behind currentLayout() until the next frame, which
@@ -186,11 +166,12 @@ class KeyboardEntryActivity : public Activity {
   std::atomic<const freeink::ui::KeyboardLayout*> shownLayout{nullptr};
   // The key at the same place in the current layout, for a touch on the one still shown.
   int16_t keyInCurrentLayout(int16_t value) const;
-  static bool actsOnLanding(int16_t value);
+  // What only a hold of this key can type: letters of the other languages that have no key of their own.
+  const char* heldOutput(int16_t value) const;
   void typeOnLanding(int x, int y);
   void holdLanded();
-  // After a key was accepted by touch: its vibration, its pressed look and the frame.
-  void keyAccepted(int16_t value, bool longPress);
+  // After a key acted: its angles and the frame.
+  void showKey(int16_t value);
   void keyFeedback(bool longPress);
 
   // The two keys beside the space key: speak instead of type, and turn the screen sideways.
@@ -247,7 +228,7 @@ class KeyboardEntryActivity : public Activity {
   bool syncSelectionToValue(int16_t value);
   // Handles one key activation (by stable key id). Returns true when the
   // screen needs a repaint; OK/cancel finish the activity instead.
-  bool activateValue(int16_t value, bool longPress);
+  bool activateValue(int16_t value);
   bool clearAllOrAltOnSelected();
 
   // The field has a clear button (Figma "Rename"): shown while there is text, not for passwords.
@@ -273,12 +254,6 @@ class KeyboardEntryActivity : public Activity {
   void drawField(std::string& displayText);
   // True when the panel draws the English tables of this activity (see currentLayout()).
   bool usesDesignedEnglish() const;
-  // Opens the variant row for a letter. False when the key has no variants.
-  bool openAccent(int16_t value);
-  void closeAccent();
-  // Inserts variant `index` (or nothing when out of range) and closes the row.
-  void insertAccent(int index);
-
   void insertUtf8(const char* out);
   bool backspaceUtf8();
   void clearText();
@@ -289,10 +264,8 @@ class KeyboardEntryActivity : public Activity {
 
   static constexpr uint16_t LONG_PRESS_MS = 500;
   static constexpr uint16_t DEL_LONG_PRESS_MS = 1500;
-  // Contact time; the router counts from the touch-down report, which arrives
-  // MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS into the contact.
-  static constexpr uint16_t TOUCH_LONG_PRESS_MS = 440;
-  static constexpr uint16_t TOUCH_DEL_LONG_PRESS_MS = 990;
+  static constexpr uint16_t TOUCH_HOLD_MS = 440;   // before a held key repeats
+  static constexpr uint16_t TOUCH_REPEAT_MS = 120;  // between the repeats
   // Quiet time after a typing frame before the normal frame that releases the pressed key. That one
   // is slower, so it must not run between taps. Shorter than the second the panel's power stays on
   // (kPowerHoldUs in EpdiyDriver.cpp), so it does not wait for a power-up.
