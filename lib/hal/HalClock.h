@@ -34,7 +34,7 @@ class HalClock {
   // shows immediately.
   void setTimezone(const char* posixTz);
 
-  // Current UTC epoch from the RTC, the clock the status bar shows, advanced by the time since
+  // Current UTC epoch from the RTC, advanced by the time since
   // the last successful chip read. Returns false if RTC is not available or no read has
   // succeeded for a few polls, so a failing chip is not taken for a stopped clock.
   bool utcNow(time_t& out) const;
@@ -43,16 +43,6 @@ class HalClock {
   // Returns false if RTC is not available.
   bool localTime(struct tm& out) const;
 
-  // Format the local time into a caller-provided buffer.
-  // 24h mode produces "HH:MM" (needs >=6 bytes); 12h mode produces "H:MM AM"/"HH:MM PM" (needs >=9 bytes).
-  // Returns false if RTC is not available.
-  bool formatTime(char* buf, size_t bufSize, bool use12Hour = false) const;
-
-  // Sync the RTC from an NTP server. Requires WiFi to be connected.
-  // Blocks for up to ~5s while waiting for SNTP response.
-  // Returns true if the RTC was successfully updated.
-  //
-  // Debouncing (skip if already synced once) is enforced by the caller, not here,
-  // so the HAL stays free of any app-layer settings dependency.
-  bool syncFromNTP();
+  // Set the RTC. Returns false if there is none or the write failed.
+  bool set(time_t utc);
 };

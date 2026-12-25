@@ -6,7 +6,6 @@
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
-#include <HalClock.h>
 #include <HalDisplay.h>
 #include <HalFrontlight.h>
 #include <HalGPIO.h>
@@ -1841,7 +1840,7 @@ bool EpubReaderActivity::handleLoadFailure() {
     msg = StrId::STR_LOAN_TIME_UNVERIFIED;
     offerSync = true;
   }
-  const char* options[2] = {I18N.get(offerSync ? StrId::STR_CLOCK_SYNC_NOW : StrId::STR_OK_BUTTON),
+  const char* options[2] = {I18N.get(offerSync ? StrId::STR_CONNECT_TO_WIFI : StrId::STR_OK_BUTTON),
                             I18N.get(StrId::STR_OK_BUTTON)};
   loadFailurePopup.showMessage("", I18N.get(msg), options, offerSync ? 2 : 1, -1, [this, offerSync](const int index) {
     if (offerSync && index == 0) {
@@ -1867,20 +1866,21 @@ void EpubReaderActivity::beginLoanTimeSync() {
       finish();
       return;
     }
-    statusline::show(renderer, tr(STR_STATUS_SETTING_CLOCK), statusline::Tone::Working, statusline::Where::Reader);
+    statusline::show(renderer, tr(STR_STATUS_ONE_MOMENT), statusline::Tone::Working, statusline::Where::Reader);
     const bool synced = trustedtime::syncNow(5000);
     statusline::clear();
     wifiswitch::turnOff();
     if (!synced) {
       // Reopening would hit the same unverified-time refusal: offer a retry.
       const char* options[2] = {I18N.get(StrId::STR_RETRY), I18N.get(StrId::STR_OK_BUTTON)};
-      loadFailurePopup.showMessage("", I18N.get(StrId::STR_CLOCK_SYNC_FAIL), options, 2, 0, [this](const int index) {
-        if (index == 0) {
-          beginLoanTimeSync();
-          return;
-        }
-        finish();
-      });
+      loadFailurePopup.showMessage("", I18N.get(StrId::STR_LOAN_TIME_UNVERIFIED), options, 2, 0,
+                                   [this](const int index) {
+                                     if (index == 0) {
+                                       beginLoanTimeSync();
+                                       return;
+                                     }
+                                     finish();
+                                   });
       requestUpdate();
       return;
     }
@@ -2972,19 +2972,11 @@ struct OptionSheet {
   const StrId* labels;
   uint8_t count;
   bool segmented;
-  // Setting value of option i when it differs from i (display order is not enum order); null = i.
-  const uint8_t* values = nullptr;
 };
-uint8_t optionValueOf(const OptionSheet& opt, const int i) {
-  return opt.values ? opt.values[i] : static_cast<uint8_t>(i);
-}
 // Index of the saved choice among the options.
 int optionIndexOf(const OptionSheet& opt) {
   const uint8_t value = SETTINGS.*opt.field;
-  for (int i = 0; i < opt.count; ++i) {
-    if (optionValueOf(opt, i) == value) return i;
-  }
-  return 0;
+  return value < opt.count ? value : 0;
 }
 // Indices: 0 next page, 1 previous page, 2 side buttons, 3-5 shortcut button
 // tap, double tap, long press, 6 page turn long press, 7 haptic feedback,
@@ -3002,19 +2994,12 @@ static_assert(std::size(kPageTurnOptions) < ID_STATUS_BAR_OPTION - ID_PAGE_TURN_
               "page turn option ids run over");
 
 constexpr StrId kStatusTitleIds[] = {StrId::STR_BOOK, StrId::STR_CHAPTERS, StrId::STR_HIDE};
-constexpr StrId kClockIds[] = {StrId::STR_DIR_LEFT, StrId::STR_DIR_RIGHT, StrId::STR_HIDE};
-constexpr uint8_t kClockValues[] = {CrossPointSettings::STATUS_BAR_CLOCK_LEFT,
-                                    CrossPointSettings::STATUS_BAR_CLOCK_RIGHT,
-                                    CrossPointSettings::STATUS_BAR_CLOCK_HIDE};
-static_assert(std::size(kClockIds) == CrossPointSettings::STATUS_BAR_CLOCK_MODE_COUNT, "clock labels");
 
 // Status bar option screens, indexed by statusBarOption; the Status bar rows that
-// open them are ID_STATUS_BAR_OPTION + index. Index 0 title, 1 clock.
+// open them are ID_STATUS_BAR_OPTION + index. Index 0 title.
 constexpr OptionSheet kStatusBarOptions[] = {
     {StrId::STR_TITLE, &CrossPointSettings::statusBarTitle, kStatusTitleIds,
      static_cast<uint8_t>(std::size(kStatusTitleIds)), false},
-    {StrId::STR_CLOCK, &CrossPointSettings::statusBarClock, kClockIds, static_cast<uint8_t>(std::size(kClockIds)),
-     false, kClockValues},
 };
 static_assert(std::size(kStatusBarOptions) < ID_AUTO_OPTION - ID_STATUS_BAR_OPTION, "status bar option ids run over");
 
@@ -3197,8 +3182,8 @@ void EpubReaderActivity::selectSheetOption(const int option) {
     }
     case Overlay::StatusBarOption: {
       const OptionSheet& opt = kStatusBarOptions[statusBarOption];
-      if (option < 0 || option >= opt.count || (SETTINGS.*opt.field) == optionValueOf(opt, option)) return;
-      SETTINGS.*opt.field = static_cast<uint8_t>(optionValueOf(opt, option));
+      if (option < 0 || option >= opt.count || (SETTINGS.*opt.field) == option) return;
+      SETTINGS.*opt.field = static_cast<uint8_t>(option);
       SETTINGS.saveToFile();
       repaintOverlay();  // the bar is in the menu only
       return;
@@ -3782,12 +3767,10 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::StatusBar: {
       back(StrId::STR_STATUS_BAR);
-      // Rows in order; the clock needs an RTC. Hidden rows keep their saved values.
-      int rows[3];
+      int rows[2];
       int n = 0;
       rows[n++] = ID_STATUS_BOOK_PERCENT;
       rows[n++] = ID_STATUS_BAR_OPTION;
-      if (halClock.isAvailable()) rows[n++] = ID_STATUS_BAR_OPTION + 1;
       pagedRows(n, statusBarPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         const int rowId = rows[i];
         if (rowId == ID_STATUS_BOOK_PERCENT) {

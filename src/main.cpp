@@ -65,6 +65,7 @@
 #include "platform/S31TlsMemory.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
+#include "util/AutoClock.h"
 #include "util/AutoWarmth.h"
 #include "util/BackgroundService.h"
 #include "util/ButtonNavigator.h"
@@ -72,7 +73,6 @@
 #include "util/ScreenInsets.h"
 #include "util/ScreenshotUtil.h"
 #include "util/TaskWatchdog.h"
-#include "util/Timezones.h"
 
 // Rendering (incl. FreeType TTF rasterization) runs on the Arduino loop task.
 // The default 8 KB stack overflows inside FreeType's FT_Open_Face / variable-font
@@ -626,9 +626,7 @@ void setup() {
   SETTINGS.loadFromFile();
   SETTINGS.keepOfferedSleepScreen();
   screeninsets::applyFromSettings();
-  // Push the saved timezone's POSIX rule into the clock (migrating the legacy
-  // UTC-offset setting on first boot after the update).
-  timezones::applyToClock();
+  autoclock::begin();
   RECENT_BOOKS.loadFromFile();
   READ_STATE.loadFromFile();
   I18N.setLanguage(static_cast<Language>(SETTINGS.language));
@@ -993,6 +991,7 @@ void loop() {
   const bool powerDoubleClickEnabled = SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
 
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
+  autoclock::tick();
   autowarmth::tick();  // about once a minute
 
   // Sound playing keeps the device up, so auto-sleep would never come. No input for the auto-sleep time starts the
