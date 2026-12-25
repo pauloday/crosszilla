@@ -33,6 +33,7 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
 
 constexpr int LIGHT_RING = 38;
 constexpr int AND_WIDTH = 14;
+constexpr int LIGHT_WIDTH = 13;  // of the flame and the icicle, halfway down
 constexpr int RADIO_LINE = 60;
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
@@ -64,19 +65,32 @@ void ringCell(const GfxRenderer& r, const int column, const Rect& cell, const Ma
   if (ring) r.drawRoundedRect(rc.x, rc.y, rc.width, rc.height, D(r, 5) / 2, rc.width / 2, true);
 }
 
-// The button for both lights, with dots to their rings while both are on.
-void bothCell(const GfxRenderer& r, const Rect& cell, const bool on) {
-  const Rect rc = ringRect(r, BOTH, cell);
-  icon(r, icon_cc_and, rc);
-  if (!on) return;
-  const int dot = D(r, DOT_SMALL);
-  const int space = D(r, 3);  // to the icon and the ring
-  const int inner = (rc.width - D(r, AND_WIDTH)) / 2 - space;
-  const int y = rc.y + (rc.height - dot) / 2;
-  const int left = ringRect(r, WARM, cell).x + rc.width + space;
-  const int right = rc.x + rc.width - inner;
-  themeDots(r, Rect(left, y, rc.x + inner - left, dot));
-  themeDots(r, Rect(right, y, ringRect(r, COOL, cell).x - space - right, dot));
+// The button for both lights, with a line to each light: dots, and solid from its ring while both are on. `chosen` is
+// the light that is on alone and has the ring, or BOTH, or COLUMNS for none.
+void bothCell(const GfxRenderer& r, const Rect& cell, const int chosen) {
+  const bool on = chosen == BOTH;
+  ringCell(r, BOTH, cell, icon_cc_and, on);
+  const int thick = D(r, DOT_SMALL);
+  const int y = cell.y + (cell.height - thick) / 2;
+  const auto middle = [&](const int column) {
+    const Rect rc = ringRect(r, column, cell);
+    return rc.x + rc.width / 2;
+  };
+  // From the middle of a button to the end of the line; the line begins inside the ring of the "&".
+  const auto reach = [&](const int column) {
+    if (column == BOTH) return on ? D(r, LIGHT_RING - 2) / 2 : D(r, AND_WIDTH) / 2 + D(r, 3);
+    return column == chosen ? D(r, LIGHT_RING) / 2 + D(r, 3) : D(r, LIGHT_WIDTH) / 2 + D(r, 4);
+  };
+  for (const int first : {WARM, BOTH}) {
+    const int next = first == WARM ? BOTH : COOL;
+    const int left = middle(first) + reach(first);
+    const Rect line(left, y, middle(next) - reach(next) - left, thick);
+    if (on) {
+      r.fillRect(line.x, line.y, line.width, line.height, true);
+    } else {
+      themeDots(r, line);
+    }
+  }
 }
 
 // What uses the radio, under it when it goes off, and an X that ends it.
@@ -233,9 +247,11 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     // The panel opens over another screen.
     themeCell(renderer, Rect(0, layout.sun.y, stripColumnX(renderer, COLUMNS), layout.sun.height));
     ringCell(renderer, SUN, layout.sun, icon_cc_sun, state.linked);
-    ringCell(renderer, COOL, layout.toggle[0], icon_cc_icicle, state.on[0] && !state.linked);
-    ringCell(renderer, WARM, layout.toggle[1], icon_cc_flame, state.on[1] && !state.linked);
-    bothCell(renderer, layout.both, state.on[0] && state.on[1] && !state.linked);
+    int chosen = COLUMNS;
+    if (!state.linked && (state.on[0] || state.on[1])) chosen = !state.on[1] ? COOL : !state.on[0] ? WARM : BOTH;
+    ringCell(renderer, WARM, layout.toggle[1], icon_cc_flame, chosen == WARM);
+    ringCell(renderer, COOL, layout.toggle[0], icon_cc_icicle, chosen == COOL);
+    bothCell(renderer, layout.both, chosen);
     ringCell(renderer, INVERT, layout.invert, icon_cc_inverted, state.inverted);
   }
   for (int i = 0; i < 2; ++i) {
