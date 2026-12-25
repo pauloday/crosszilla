@@ -102,6 +102,7 @@ class ActivityManager {
   // openSection jumps straight into one group (End = the section list).
   void goToSettings(SettingsSection openSection = SettingsSection::End);
   void goToMaps();
+  void goToClock();
   // With `resume`, the article last read over the list.
   void goToWiki(bool resume = false);
   void goToFileBrowser(std::string path = {});

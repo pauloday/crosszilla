@@ -347,10 +347,10 @@ class Theme {
   // segmented control in a band at the bottom, and a Reading shelf above that band. The activity
   // hit-tests the rects these hooks fill in.
   struct LibraryHeaderLayout {
-    Rect place[navstrip::COUNT];  // by navstrip::Place; empty for a part this build leaves out
+    Rect place[navstrip::PLACES];  // by navstrip::Place; empty for a part this build leaves out
     // The place a tap at a point goes to; false when there is none.
     bool placeAt(const int x, const int y, navstrip::Place& hit) const {
-      for (int i = 0; i < navstrip::COUNT; ++i) {
+      for (int i = 0; i < navstrip::PLACES; ++i) {
         const Rect& r = place[i];
         if (r.width <= 0 || x < r.x || x >= r.x + r.width || y < r.y || y >= r.y + r.height) continue;
         hit = static_cast<navstrip::Place>(i);
@@ -532,14 +532,20 @@ void themeSliderFill(const GfxRenderer& r, const Rect& track, int from, int to);
 // The top row of the screens with the icon strip, in place of the status bar (StatusBar.cpp): a grid with one cell
 // for each place.
 struct StripRow {
-  Rect place[navstrip::COUNT];  // by navstrip::Place; empty for a part this build leaves out
+  Rect place[navstrip::PLACES];  // by navstrip::Place; empty for a part this build leaves out
 };
 // The columns of the icon strip, one for each place. On a portrait screen the light sliders share them.
 int stripRowTop(const GfxRenderer& r);
 int stripHeaderHeight(const GfxRenderer& r);  // from the screen's top
 // `withMessage`: draws the status line message, which takes the place of what it covers while it lasts.
-// `battery`: with its percentage inside, in the row under the last icon and part of its cell.
+// `battery`: the clock in the row under the last icon, full to the level of the battery (ClockFace.h). A battery while
+// the time is not known, and on the clock screen, which it opens.
 StripRow stripRow(const GfxRenderer& r, navstrip::Place here, bool withMessage = true, bool battery = false);
+// The time of the stopwatch and the clock change by themselves: ActivityManager calls these around each render, and
+// stripTick() on every pass of the main loop, which draws only what changed.
+void stripBeforeRender();
+void stripAfterRender();
+void stripTick(const GfxRenderer& r);
 // The middle of an icon of the strip, and the left side of its column. The row of the lights has the same columns.
 int stripIconX(const GfxRenderer& r, int column);
 int stripColumnX(const GfxRenderer& r, int column);

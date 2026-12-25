@@ -32,6 +32,19 @@ class HalHaptics {
 #endif
   }
 
+  // A timer that is up. Longer than any feedback, so that it is felt through a table or a bag.
+  static void alarm(uint8_t intensity) {
+#if FREEINK_CAP_HAPTIC && !CROSSPOINT_EMULATED
+    auto& motor = HapticManager::getInstance();
+    motor.setEnabled(true);
+    motor.setIntensity(gain(intensity));
+    static constexpr HapticManager::Step pattern[] = {{350, 255}, {150, 0}, {350, 255}};
+    if (motor.begin()) motor.play(pattern, 3);
+#else
+    (void)intensity;
+#endif
+  }
+
   static void feedback(bool enabled, bool pressed, uint8_t intensity) {
 #if FREEINK_CAP_HAPTIC && !CROSSPOINT_EMULATED
     auto& motor = HapticManager::getInstance();

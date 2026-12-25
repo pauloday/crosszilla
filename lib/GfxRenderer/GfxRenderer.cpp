@@ -2713,6 +2713,7 @@ void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
     if (!grayFrameActive_) grayInkCurrent_ = false;
     return;
   }
+  drawOverlay();
   refreshMode = applyPromotedRefresh(refreshMode);
   if (grayFrameActive_ && displayGrayFrame(refreshMode)) return;
   // A B/W frame was drawn: the recorded levels may no longer match it.
@@ -2723,6 +2724,7 @@ void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
 void GfxRenderer::displayMenu() const {
 #ifndef SIMULATOR
   if (!displayHeld_ && grayFrameActive_ && !promotedRefreshPending_) {
+    drawOverlay();
     composeGrayImageRows(0, panelHeight);
     if (display.displayGray16Menu(grayImage_)) return;
   }
@@ -2733,6 +2735,7 @@ void GfxRenderer::displayMenu() const {
 bool GfxRenderer::displayBufferQuick() const {
 #ifndef SIMULATOR
   if (!displayHeld_ && grayFrameActive_ && !promotedRefreshPending_) {
+    drawOverlay();
     composeGrayImageRows(0, panelHeight);
     if (display.displayGray16Quick(grayImage_)) return true;
   }
@@ -2809,6 +2812,7 @@ void GfxRenderer::displayBufferAsync(HalDisplay::RefreshMode refreshMode) const 
     displayBuffer(refreshMode);
     return;
   }
+  drawOverlay();
   refreshMode = applyPromotedRefresh(refreshMode);
   if (grayFrameActive_ && displayGrayFrame(refreshMode, /*asyncOk=*/true)) return;
   if (!grayFrameActive_) grayInkCurrent_ = false;

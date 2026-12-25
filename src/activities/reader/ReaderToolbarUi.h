@@ -72,7 +72,7 @@ class ReaderToolbarUi : public UiAppHost {
     freeink::ui::Rect rect2{}; // Pager: next chevron target
   };
 
-  static constexpr int kMaxItems = 20;
+  static constexpr int kMaxItems = 21;
 
   struct Sheet {
     navstrip::Place here = navstrip::Place::Books;  // the strip's place that is open
@@ -103,7 +103,7 @@ class ReaderToolbarUi : public UiAppHost {
     }
     // The icon strip. Its icons route firstId + their navstrip::Place.
     void addStrip(const navstrip::Place here, const int firstId) {
-      for (int i = 0; i < navstrip::COUNT; ++i) {
+      for (int i = 0; i < navstrip::PLACES; ++i) {
         const auto place = static_cast<navstrip::Place>(i);
         if (!navstrip::available(place)) continue;
         Item& item = add(Kind::Header, firstId + i);
