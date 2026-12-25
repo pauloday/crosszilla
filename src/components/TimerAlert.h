@@ -18,6 +18,9 @@ void beforeRender(const GfxRenderer& renderer, bool allowed, int foot);
 // After it: for a screen that shows its frames in another way.
 void afterRender(const GfxRenderer& renderer);
 
+// Before the screen sleeps: takes the bar off, until the next render allows it again.
+void hide(const GfxRenderer& renderer);
+
 // Loop task, on every pass: the bar comes and goes, its time goes on, the screen flashes.
 void tick(const GfxRenderer& renderer);
 // True while a touch is the bar's: the screen gets nothing of it.

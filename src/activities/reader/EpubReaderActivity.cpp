@@ -3887,6 +3887,7 @@ void EpubReaderActivity::selectFont(const int index) {
 
 void EpubReaderActivity::renderOverlay() {
   if (!epub || !section || !toolbarUi) return;
+  renderer.liftOverlay();
   // The page under the sheet stays as the framebuffer has it; only what is
   // drawn from here on has its levels recorded.
   if (!overlayGrayFrame) {

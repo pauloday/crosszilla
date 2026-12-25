@@ -173,7 +173,7 @@ void batteryLabel(const GfxRenderer& r, const int right, const int centerY, cons
   const BatterySize& size = large ? LARGE_BATTERY : BATTERY;
   const int percent = batteryPercent();
   char text[5];
-  snprintf(text, sizeof(text), large ? "%d%%" : "%d", percent);
+  snprintf(text, sizeof(text), large && percent < 100 ? "%d%%" : "%d", percent);  // "100%" is too wide
   const auto D = [&r](const int px) { return designToLogical(r, px); };
   const int w = D(size.width);
   const int h = D(size.height);

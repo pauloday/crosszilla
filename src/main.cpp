@@ -395,6 +395,7 @@ static void syncBookOnSleep(const bool allowNetwork) {
 // `audioDone`: the screen sleep with sound on is over (activities/audio/AudioSleep.h) and has already saved what it
 // interrupted.
 void enterDeepSleep(bool fromTimeout = false, const bool audioDone = false) {
+  timers::silence();  // it was heard
   // Sound playing: the screen sleeps and the sound goes on. It hands over to this full sleep once the sound stops.
   if (!audioDone && audiosleep::wanted()) {
     audiosleep::enter(fromTimeout);
@@ -402,6 +403,7 @@ void enterDeepSleep(bool fromTimeout = false, const bool audioDone = false) {
   }
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   background::shutdown();
+  timeralert::hide(renderer);
   if (!audioDone) APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
   // Before anything below closes a screen or a sheet.
   activityManager.keepScreens();

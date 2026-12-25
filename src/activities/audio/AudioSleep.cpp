@@ -30,6 +30,7 @@
 #include "audio/AudioPlayer.h"
 #include "audio/ListenRules.h"
 #include "components/MaskIcon.h"
+#include "components/TimerAlert.h"
 #include "components/UITheme.h"
 #include "components/icons/uiIcons.h"
 #include "components/theme/Theme.h"
@@ -278,7 +279,7 @@ void follow(const uint32_t now) {
 // Not while a screen uses Wi-Fi: the Wi-Fi screens restart the device as they close, which the swap to the sleep screen would set
 // off; that sleep stays the full one.
 bool wanted() {
-  // A timer comes through that restart, and is lost to the full sleep.
+  // Also with Wi-Fi: after that restart the timer still runs, but nothing could end the full sleep for it.
   if (timers::keepsAwake()) return true;
   return audio::deviceSupported() && audio::Player::get().playing() &&
          !wifiswitch::isOn();
@@ -316,7 +317,7 @@ void enter(const bool fromTimeout) {
     g.orientation = renderer.getOrientation();
   }
   pageTitle = activityManager.contentTitle();
-  timers::silence();  // it was heard
+  timeralert::hide(renderer);
   activityManager.keepScreens();
   // The screen that was open goes (it saves as on any exit); the now-playing one holds its place.
   activityManager.replaceActivity(std::move(screen));

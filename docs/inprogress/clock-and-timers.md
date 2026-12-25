@@ -8,12 +8,17 @@ All sizes are design px (342 x 608), see `designToLogical()`.
 ## Status
 
 - [x] Design approved, except setting the time by hand (see [Open questions](#open-questions))
-- [ ] Timers and stopwatch service, kept over a restart
-- [ ] Clock screen
-- [ ] Clock icon in place of the battery, stopwatch time in the icon strip
-- [ ] Timer alert: bar, sound, vibration, flash
-- [ ] Setting the time by hand, sync over Wi-Fi
-- [ ] Simulator check, then a check by a human on the device
+- [x] Timers and stopwatch service, kept over a restart
+- [x] Clock screen
+- [x] Clock icon in place of the battery, stopwatch time in the icon strip
+- [x] Timer alert: bar, sound, vibration, flash
+- [x] Setting the time by hand, sync over Wi-Fi
+- [x] Only the screen sleeps while a timer runs
+- [ ] Simulator check
+- [ ] A check by a human on the device: sound, vibration, flash, sleep, battery cost
+
+Built differently from the pictures: the big time is 42, the size of the result font of the calculator, so that no other
+font size has to be loaded. Plus goes in steps of 15 past an hour. A charge of 100 has no percent sign.
 
 ## Clock screen
 
@@ -106,10 +111,18 @@ device stays on and only the screen sleeps, like `src/activities/audio/AudioSlee
 
 - Setting the time by hand is a proposal, the last picture of the clock screen: tap the time to underline it, and the
   settings become an hour slider, a minute slider, Sync and Done. Not approved yet.
-- On a screen with a keyboard, the bar could go right above the keys. Not decided.
-- The alarm tone has to share the speaker with playing audio. Not looked at yet.
+- How a timer shows while no time is set.
+
+Decided while building, to be judged on the device:
+
+- On a screen with a keyboard the bar is right above the keys.
+- The alarm pauses audio that plays, and it goes on after the alarm.
+- The noise ends by itself after 5 minutes, the flash after 1 minute.
 
 ## Where things are
+
+The new code: `src/timers/` (service and alarm sound), `src/activities/clock/`, `src/components/ClockFace`,
+`src/components/TimerAlert`. What it was built on:
 
 | What | Where |
 | --- | --- |

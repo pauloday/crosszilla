@@ -153,6 +153,7 @@ void overlay(const GfxRenderer& r) {
   const auto clip = r.getClipRect();
   r.setClipRect(0, 0, r.getScreenWidth(), r.getScreenHeight());
   savePage(r, layout(r).bar);
+  inputfeedback::coverTargets(layout(r).bar);
   drawBar(r);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
   drawn = true;
@@ -218,7 +219,7 @@ void flash(const GfxRenderer& r) {
 }
 }  // namespace
 
-void begin(GfxRenderer& renderer) { renderer.setOverlay(&overlay); }
+void begin(GfxRenderer& renderer) { renderer.setOverlay(&overlay, &takeOff); }
 
 void beforeRender(const GfxRenderer& renderer, const bool isAllowed, const int newFoot) {
   takeOff(renderer);
@@ -231,6 +232,11 @@ void afterRender(const GfxRenderer& renderer) {
   const bool grayFrame = renderer.beginGrayFrame();
   renderer.displayBuffer();
   if (grayFrame) renderer.endGrayFrame();
+}
+
+void hide(const GfxRenderer& renderer) {
+  RenderLock lock;
+  beforeRender(renderer, false, 0);
 }
 
 void tick(const GfxRenderer& r) {

@@ -272,6 +272,17 @@ void target(const GfxRenderer& renderer, const Rect& rect, const Rect& marked) {
 
 void clearTargets() { targets.count = 0; }
 
+void coverTargets(const Rect& r) {
+  int kept = 0;
+  for (int i = 0; i < targets.count; ++i) {
+    const Rect& t = targets.rect[i];
+    if (t.x < r.x + r.width && t.x + t.width > r.x && t.y < r.y + r.height && t.y + t.height > r.y) continue;
+    targets.rect[kept] = targets.rect[i];
+    targets.marked[kept++] = targets.marked[i];
+  }
+  targets.count = kept;
+}
+
 void pressTarget(const GfxRenderer& renderer, const MappedInputManager& input) {
   static bool fingerDown = false;
   wipeLeft(renderer);
