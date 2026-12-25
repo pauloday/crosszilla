@@ -34,7 +34,6 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
 
 constexpr int LIGHT_RING = 38;
 constexpr int AND_WIDTH = 14;
-constexpr int LIGHT_WIDTH = 13;  // of the flame and the icicle, halfway down
 constexpr int RADIO_LINE = 60;
 constexpr int EDGE = 16;        // from the side of the screen to a control
 constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
@@ -97,7 +96,7 @@ void bothCell(const GfxRenderer& r, const Rect& cell, const int chosen) {
   const auto reach = [&](const int column) {
     if (on) return D(r, LIGHT_RING - 2) / 2;
     if (column == BOTH) return D(r, AND_WIDTH) / 2 + D(r, 3);
-    return column == chosen ? D(r, LIGHT_RING) / 2 + D(r, 3) : D(r, LIGHT_WIDTH) / 2 + D(r, 4);
+    return D(r, LIGHT_RING) / 2 + D(r, 3);  // the same with and without a ring
   };
   for (const int first : {WARM, BOTH}) {
     const int next = first == WARM ? BOTH : COOL;
