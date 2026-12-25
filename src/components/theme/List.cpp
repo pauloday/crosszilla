@@ -28,11 +28,11 @@ constexpr int ICON = 24;
 constexpr int SHORT_VALUE = 56;   // a value up to this wide is never cut
 constexpr int CHILD_INDENT = 20;  // a row that belongs to one above
 constexpr int ICON_GAP = 12;      // icon to text, title to value
+constexpr int ROW_DOT_GAP = 7;    // the dot of a chosen row to its text
 constexpr int TITLE_BOX = 24;     // title line of a row with a description
 constexpr int DESC_LINE = 20;
 constexpr int DESC_MIN_ROW = 80;
 constexpr int COMPACT_PAD = 5;    // above and below the text of a compact row
-constexpr int CURRENT_GAP = 7;    // the dot of the current row to its text
 // The scrollbar: its middle from the side, the ends of its line, the room without row lines, its dots' distance (that
 // of a slider) and the least length of its solid part.
 constexpr int SCROLLBAR_EDGE = 7;
@@ -93,10 +93,6 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_device;
     case UIIcon::BookInSeries:
       return &icon_k_childTertiary;
-    case UIIcon::RadioChecked:
-      return &icon_k_radioChecked;
-    case UIIcon::RadioUnchecked:
-      return &icon_k_radioUnchecked;
     case UIIcon::SettingsPlugins:
       return &icon_k_plugins;
     case UIIcon::SettingsSystem:
@@ -153,8 +149,8 @@ const MaskArt* iconArt(const UIIcon icon) {
 // their own Figma colors.
 bool ownColors(const UIIcon icon) {
   return icon == UIIcon::WifiSignal100 || icon == UIIcon::WifiSignal66 || icon == UIIcon::WifiSignal33 ||
-         icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::RadioChecked ||
-         icon == UIIcon::RadioUnchecked || icon == UIIcon::BookInSeries || icon == UIIcon::Here;
+         icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::BookInSeries ||
+         icon == UIIcon::Here;
 }
 
 // The digit of a Number icon, which is text and has no mask; 0 for the others.
@@ -327,6 +323,12 @@ void drawFit(const GfxRenderer& r, const int x, const int y, const char* text, c
   }
 }
 
+int themeRowDot(const GfxRenderer& r, const int x, const int centerY) {
+  const int dot = D(r, DOT_MEDIUM);
+  r.fillRoundedRect(x, centerY - dot / 2, dot, dot, dot / 2, Color::Black);
+  return dot + D(r, ROW_DOT_GAP);
+}
+
 void themeListScrollbar(const GfxRenderer& r, const Rect& list, const int count, const int shown, const int top) {
   if (shown <= 0 || count <= shown) return;
   const int thick = D(r, DOT_SMALL);
@@ -443,11 +445,6 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
 
   if (highlight) themePlate(r, Rect(row.x, row.y, row.width, body), 0, false, false, false);
 
-  if (spec.current) {
-    const int dot = D(r, DOT_MEDIUM);
-    r.fillRoundedRect(row.x + pad, row.y + padY + (D(r, TITLE_BOX) - dot) / 2, dot, dot, dot / 2, Color::Black);
-  }
-
   // Book cover, centred in the row; it takes the icon's place.
   const bool cover = spec.cover != ListRowSpec::Cover::None;
   if (cover) {
@@ -475,8 +472,9 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
     drawRowIcon(r, spec.mark, *mark, row.x + pad, row.y + (twoLine ? pad : (body - size) / 2), size, highlight);
   }
 
-  const int textX = row.x + textInset(r, art != nullptr || number[0] || spec.markColumn, cover, spec.squareCover) +
-                    (spec.child ? D(r, CHILD_INDENT) : 0) + (spec.current ? D(r, DOT_MEDIUM + CURRENT_GAP) : 0);
+  int textX = row.x + textInset(r, art != nullptr || number[0] || spec.markColumn, cover, spec.squareCover) +
+              (spec.child ? D(r, CHILD_INDENT) : 0);
+  if (spec.current) textX += themeRowDot(r, textX, row.y + padY + D(r, TITLE_BOX) / 2);
   int textRight = row.x + row.width - pad;
   if (spec.toggle) {
     // Centred on the title line: the whole row, or the first line of a row with a description.
@@ -536,7 +534,7 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
   if (spec.divider) themeDottedHLine(r, row.x, row.y + body, row.width, divider);
 }
 
-// Figma "Check for updates" button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.
+// Figma wide button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.
 void Theme::drawWideButton(const GfxRenderer& r, const Rect& rect, const char* label, const bool pressed) const {
   themePlate(r, rect, D(r, 8), true, true, pressed);
   const int w = r.getTextWidth(UI_SMALL_FONT_ID, label, BOLD);
@@ -584,7 +582,7 @@ constexpr DeviceArt kDeviceArt = {&kButtonDeviceMask,
                                    {DeviceNumber::Side::Below, 0.804f}}};
 }  // namespace
 
-// Button mapping: the device drawing with a number by each button, centred in `area`, then the 1 design
+// Settings > Controls: the device drawing with a number by each button, centred in `area`, then the 1 design
 // px divider above the rows at the bottom of `area`. The drawing scales to fill the area (within the
 // width); the numbers keep their size and gap to the art, at the same fraction of its height, so they
 // follow the buttons.

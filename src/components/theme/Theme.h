@@ -99,14 +99,12 @@ enum UIIcon {
   WifiSignal33,
   Lock,    // trailing mark of an encrypted network
   Next,    // trailing right-pointing triangle
-  Number1,  // Button mapping: the number of a row, drawn as text
+  Number1,  // Settings > Controls: the number of a row, drawn as text
   Number2,
   Number3,
   Number4,
   Number5,
   Number6,
-  RadioChecked,  // option rows of a full-screen choice list
-  RadioUnchecked,
   SettingsPlugins,
   SettingsSystem,
   SettingsDisplay,
@@ -467,7 +465,7 @@ class Theme {
     const char* coverPath = nullptr;
     bool squareCover = false;  // audio: the art is square
     bool compact = false;      // less room above and below the text
-    bool current = false;      // a dot before the title and both lines indented, in place of the highlight
+    bool current = false;      // a dot before the title and both lines indented
     bool inkValue = false;     // the value in black
   };
   int rowListMinHeight(const GfxRenderer& renderer) const;
@@ -481,12 +479,12 @@ class Theme {
   // `highlight` draws the button cursor round it.
   void drawMenuTile(const GfxRenderer& renderer, const Rect& tile, UIIcon icon, const char* label,
                     bool highlight) const;
-  // Button mapping: the device drawing with its numbered badges, centred in `area`.
+  // Settings > Controls: the device drawing with its numbered badges, centred in `area`.
   // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
                     bool nextEnabled) const;
   void drawButtonDevice(const GfxRenderer& renderer, const Rect& area) const;
-  // A full-width action button under a list (e.g. System > Check for updates).
+  // A full-width action button under a list (e.g. Details of a book).
   void drawWideButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool pressed) const;
   // The solid (fill/strong) button of a message screen's bottom band; Base draws the wide button.
   void drawStrongButton(const GfxRenderer& renderer, const Rect& rect, const char* label) const;
@@ -520,6 +518,9 @@ constexpr int DOT_MEDIUM = 8;  // marks a spot: the open place, the corners of a
 constexpr int DOT_LARGE = 12;  // a handle: of a slider, of a switch
 // The dots of a slider, also of a switch that is off, along a line as thick as they are (ControlCenter.cpp).
 void themeDots(const GfxRenderer& r, const Rect& line);
+// The dot that marks the chosen row of a list, with its left edge at `x` (List.cpp). Returns how far the row's text
+// moves to the right for it.
+int themeRowDot(const GfxRenderer& r, int x, int centerY);
 // The scrollbar at the right side of a list, in the look of the sliders: a dotted line, solid where the `shown` rows
 // from `top` on are among all `count` (List.cpp). Nothing when all of them are shown.
 void themeListScrollbar(const GfxRenderer& r, const Rect& list, int count, int shown, int top);

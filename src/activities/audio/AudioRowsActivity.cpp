@@ -66,6 +66,11 @@ bool AudioRowsActivity::rowMuted(const int index) const {
   return r && r->muted;
 }
 
+bool AudioRowsActivity::rowChosen(const int index) const {
+  const Row* r = row(index);
+  return r && r->chosen;
+}
+
 Theme::ListRowSpec::Cover AudioRowsActivity::rowCover(const int index, const char*& path) const {
   const Row* r = row(index);
   if (!r || !r->picture) return Theme::ListRowSpec::Cover::None;
@@ -176,6 +181,8 @@ bool AudioRowsActivity::repeat(const screenstate::Step& step, const std::string&
 }
 
 void AudioRowsActivity::openPlayer() {
+  // A list opened from the player goes back to it.
+  if (activityManager.popTo("AudioPlayer")) return;
   if (!stepNoted()) noteStep({screenstate::Step::Kind::Action, 0, {}});
   app.clearTapFlash();
   auto player = makeUniqueNoThrow<AudioPlayerActivity>(renderer, mappedInput);

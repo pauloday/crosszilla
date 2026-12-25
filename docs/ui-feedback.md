@@ -56,7 +56,7 @@ was changed after a device test and has to be looked at again.
   they are on, the microphone while it listens, and Done always. A typed key is black until the next one.
 - Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
   open place, the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
-  for a new dot. Only the 1 px dots of the lines between rows and the places on the map are not among them.
+  for a new dot. A medium dot before the title marks the chosen row of a list (`themeRowDot()`). Only the 1 px dots of the lines between rows and the places on the map are not among them.
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
 - The quick settings are, below the icon strip: a row with a sun, the warm light (a flame), an "&", the cool light

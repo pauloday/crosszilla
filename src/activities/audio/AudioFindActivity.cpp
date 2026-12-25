@@ -146,8 +146,7 @@ void AudioFindActivity::fillRow(const int index, Row& row) {
       return;
     case List::Regions: {
       row.title = podcasts() ? dir::country(index).name : librivox::language(index);
-      const bool chosen = region_ == (podcasts() ? dir::country(index).code : librivox::language(index));
-      row.icon = chosen ? UIIcon::RadioChecked : UIIcon::RadioUnchecked;
+      row.chosen = region_ == (podcasts() ? dir::country(index).code : librivox::language(index));
       return;
     }
     case List::Results:

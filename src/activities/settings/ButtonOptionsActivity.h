@@ -8,8 +8,8 @@
 #include "HomeButtonSettings.h"
 #include "activities/UiListActivity.h"
 
-// The options of one button, opened from Button mapping: Shortcut, Home and the two keys right of it
-// (tap, double tap, long press), Volume (side button layout, orientation, long press) or Power (short click, double click).
+// The options of one button, opened from Settings > Controls: Shortcut, Home and the two keys right of it
+// (tap, double tap, long press), Volume (side button layout, orientation) or Power (short click, double click).
 // Rows show the current value; a row with choices opens a full-screen radio
 // list, an on/off row flips on tap, and a locked row (what the key does and cannot change) is a note.
 class ButtonOptionsActivity final : public UiListActivity {
@@ -18,7 +18,7 @@ class ButtonOptionsActivity final : public UiListActivity {
   ButtonOptionsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Kind kind);
 
  private:
-  static constexpr int MAX_ROWS = 4;
+  static constexpr int MAX_ROWS = 3;
   // Descriptions show in full; this is well past the longest one.
   static constexpr uint8_t DESCRIPTION_LINES = 6;
 

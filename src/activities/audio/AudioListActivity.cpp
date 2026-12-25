@@ -66,9 +66,16 @@ void AudioListActivity::readIds() {
   switch (kind_) {
     case Kind::Artist: {
       audio::IndexArtist artist{};
-      if (idx.getArtist(id_, artist)) {
-        ids.resize(artist.albumCount);
-        ids.resize(std::max(0, idx.artistAlbums(id_, ids.data(), static_cast<int>(ids.size()))));
+      if (!idx.getArtist(id_, artist)) break;
+      audio::SongIds albums(artist.albumCount);
+      albums.resize(std::max(0, idx.artistAlbums(id_, albums.data(), static_cast<int>(albums.size()))));
+      for (const uint32_t albumId : albums) {
+        audio::IndexAlbum album{};
+        if (!idx.getAlbum(albumId, album)) continue;
+        const size_t first = ids.size();
+        ids.resize(first + album.trackCount);
+        const int got = idx.albumTracks(albumId, ids.data() + first, static_cast<int>(album.trackCount));
+        ids.resize(first + static_cast<size_t>(std::max(0, got)));
       }
       break;
     }
@@ -143,11 +150,19 @@ void AudioListActivity::fillRow(const int index, Row& row) {
     const uint32_t id = ids_[static_cast<size_t>(index)];
     if (!music.track(id, track)) return;
     row.title = track.title;
-    // An album's songs name their artist only where it is not the album's.
-    if (kind_ != Kind::Album) {
+    // An artist's or an album's songs name their artist only where it is not the album's.
+    if (kind_ != Kind::Album && kind_ != Kind::Artist) {
       row.subtitle = track.artist[0] ? track.artist : tr(STR_MUSIC_UNKNOWN_ARTIST);
     } else if (track.albumArtist[0] && strcmp(track.artist, track.albumArtist) != 0) {
       row.subtitle = track.artist;
+    }
+    if (kind_ == Kind::Artist) {
+      audio::IndexTrack before{};
+      if (index == 0 || !music.track(ids_[static_cast<size_t>(index - 1)], before) ||
+          before.albumIdx != track.albumIdx) {
+        row.heading = track.album;
+        if (track.year) row.heading += " \xC2\xB7 " + std::to_string(track.year);
+      }
     }
     audioui::clockLabel(track.durationMs, text, sizeof(text));
     row.value = text;
@@ -188,15 +203,6 @@ void AudioListActivity::fillRow(const int index, Row& row) {
       if (!music.index().getArtist(static_cast<uint32_t>(index), artist)) return;
       row.title = artist.name[0] ? artist.name : tr(STR_MUSIC_UNKNOWN_ARTIST);
       row.value = std::to_string(artist.trackCount);
-      break;
-    }
-    case Kind::Artist: {
-      audio::IndexAlbum album{};
-      if (!music.index().getAlbum(ids_[static_cast<size_t>(index)], album)) return;
-      row.title = album.name;
-      if (album.year) row.subtitle = std::to_string(album.year);
-      row.picture = true;
-      albumCover(album, row.cover);
       break;
     }
     case Kind::Playlists:
@@ -269,12 +275,6 @@ void AudioListActivity::activateIndex(const int index) {
       if (music.index().getArtist(static_cast<uint32_t>(index), artist)) {
         open(Kind::Artist, static_cast<uint32_t>(index), artist.name[0] ? artist.name : tr(STR_MUSIC_UNKNOWN_ARTIST));
       }
-      break;
-    }
-    case Kind::Artist: {
-      audio::IndexAlbum album{};
-      const uint32_t id = ids_[static_cast<size_t>(index)];
-      if (music.index().getAlbum(id, album)) open(Kind::Album, id, album.name);
       break;
     }
     case Kind::Playlists:

@@ -22,12 +22,10 @@ constexpr fui::ActionId ACTION_DISMISS = 1;  // tap the page above the sheet
 constexpr fui::ActionId ACTION_ITEM = 2;     // value = item index * 4 + part (see onAction)
 constexpr fui::ActionId ACTION_KEY = 3;      // value = item index * 16 + key (grid order, see readerKeypad)
 
-constexpr int STRIP_GAP = 4;    // icon strip to the title row of a full-screen sheet
 constexpr int PAD = 16;
 constexpr int GAP = 8;
 constexpr int BUTTON_H = 48;
-constexpr int SEGMENT_PAD =
-    16;  // segmented control block: 16 all round (Figma 261:55399); a divider below in a full-screen list
+constexpr int SEGMENT_PAD = 16;  // segmented control block: 16 all round (Figma 261:55399)
 constexpr int SEGMENT_H = 40;
 constexpr int SEGMENT_GAP = 2;
 constexpr int CAPTION_GAP = 16;
@@ -35,7 +33,6 @@ constexpr int CAPTION_H = 20;
 
 int px(const GfxRenderer& r, const int design) { return readerPx(r, design); }
 
-int statusStripH(const GfxRenderer& r) { return stripHeaderHeight(r) + px(r, STRIP_GAP); }
 
 ::Rect asRect(const fui::Rect& r) { return ::Rect(r.x, r.y, r.width, r.height); }
 
@@ -194,16 +191,6 @@ int ReaderToolbarUi::subSheetTop(const GfxRenderer& r) {
   return px(r, 8) + std::max(1, px(r, 1)) + readerSubHeaderHeight(r);
 }
 
-int ReaderToolbarUi::fullScreenRowBudget(const GfxRenderer& r, const int bottomReserve, const bool withPager) {
-  return r.getScreenHeight() - bottomReserve - statusStripH(r) - readerSubHeaderHeight(r) -
-         pagerRowHeight(r, withPager);
-}
-
-int ReaderToolbarUi::segmentBlockHeight(const GfxRenderer& r, const bool fullScreen) {
-  const int padY = px(r, SEGMENT_PAD);
-  return 2 * padY + px(r, SEGMENT_H) + (fullScreen ? std::max(1, px(r, 1)) : 0);
-}
-
 int ReaderToolbarUi::tileRowHeight(const GfxRenderer& r) { return px(r, CELL_HEIGHT); }
 
 int ReaderToolbarUi::rowHeight(const GfxRenderer& r, const Item& it) {
@@ -211,7 +198,7 @@ int ReaderToolbarUi::rowHeight(const GfxRenderer& r, const Item& it) {
   int t = 0, rt = 0, b = 0, l = 0;
   r.getOrientedViewableTRBL(&t, &rt, &b, &l);
   return readerDetailRowHeight(r, it.detail, r.getScreenWidth() - l - rt, it.kind == Kind::Toggle,
-                               it.child || it.kind == Kind::Radio);
+                               it.child);
 }
 
 // One pass sets every rect relative to the sheet top, the dock then fixes the
@@ -232,11 +219,9 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   const int rowW = W - l - rt;
   const int rowH = readerRowHeight(r);
   const bool sub = sheet_.sub;
-  const bool full = sheet_.fullScreen;
-  const bool overPage = sheet_.overPage && !full;
+  const bool overPage = sheet_.overPage;
   const bool compactPager = sub && pagerInTitleRow(r);
   const int subH = sub ? readerSubHeaderHeight(r) : 0;
-  const int line = std::max(1, px(r, 1));
   // Bezel clearance at the bottom: the sheet's paper runs to the glass edge, its
   // content stops this far above it.
   const int bottomInset = std::max(0, b);
@@ -249,10 +234,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   const bool empty = body == sheet_.count;  // the strip alone
   // Rows have their own padding and tiles fill theirs.
   const bool flush = !sub && (empty || isRowKind(sheet_.items[body].kind) || sheet_.items[body].kind == Kind::Tile);
-  int y = full       ? statusStripH(r)
-          : sub      ? subSheetTop(r) - subH
-          : flush    ? rule
-                     : px(r, 16) + rule;
+  int y = sub ? subSheetTop(r) - subH : flush ? rule : px(r, 16) + rule;
   const int subY = y;
   y += subH;
   int trailing = 0;
@@ -359,11 +341,6 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
           y += segPad + px(r, SEGMENT_H);
           trailing = 0;
           endPad = segPad;
-          // In a list the block closes with its bottom padding and a divider.
-          if (full) {
-            y += segPad + line;
-            endPad = 0;
-          }
         }
         break;
       }
@@ -395,14 +372,13 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
                    : menuFootShown ? menuFootHeight(r, sheet_.foot)
                                    : 0;
   const int total = empty ? 0 : y - trailing + endPad + std::max({bottomInset, sheet_.bottomReserve, foot});
-  const ::Rect dock = full ? ::Rect(0, 0, W, std::max(0, r.getScreenHeight() - sheet_.bottomReserve))
-                           : UITheme::getBottomDock(r, total);
+  const ::Rect dock = UITheme::getBottomDock(r, total);
   const int sheetTop = dock.y;
 
   int dimTop = overPage ? 0 : stripHeaderHeight(r);
   bool quick = false;
   // Top row: the icon strip.
-  if (!overPage && !full) {
+  if (!overPage) {
     StripTapTarget::clear();  // the strip below is the menu's own
     const int quickTop = stripHeaderHeight(r);
     // Turning a light on must not push them out.
@@ -428,11 +404,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
   readerPaper(r, ::Rect(0, sheetTop, W, r.getScreenHeight() - sheetTop));
   if (titleFoot) themeTitleFoot(r, r.getScreenHeight() - foot, sheet_.titleFoot);
   if (menuFootShown) menuFoot(r, r.getScreenHeight() - foot, sheet_.foot);
-  if (full) GUI.drawHeaderStatusRow(r);
-  // The panel stops above the page's status bar: nothing of the list reaches it.
-  const auto savedClip = r.getClipRect();
-  if (full) r.setClipRect(0, 0, W, dock.height);
-  if (!full) themeDottedHLine(r, 0, sheetTop, W, rule);
+  themeDottedHLine(r, 0, sheetTop, W, rule);
   if (sub) {
     const ::Rect header(l, sheetTop + subY, rowW, subH);
     readerSubHeader(r, header, sheet_.title.c_str(), sheet_.titleValue.empty() ? nullptr : sheet_.titleValue.c_str());
@@ -467,7 +439,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         break;
       }
       case Kind::Radio:
-        readerRadioRow(r, rc, it.label.c_str(), it.value.c_str(), it.icon, it.on, it.divider, it.detail);
+        readerRadioRow(r, rc, it.label.c_str(), it.value.c_str(), it.icon, it.on, it.divider);
         break;
       case Kind::Pager:
         readerPager(r, rc, it.label.c_str(), it.enabled, it.enabled2, compactPager);
@@ -478,12 +450,9 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
       case Kind::Button:
         readerButton(r, rc, it.icon, it.label.c_str());
         break;
-      case Kind::Segment: {
-        const bool last = i + 1 >= sheet_.count || sheet_.items[i + 1].kind != Kind::Segment;
+      case Kind::Segment:
         readerSegment(r, rc, it.label.c_str(), it.on, it.icon);
-        if (full && last) readerRule(r, ::Rect(l, rc.y + rc.height + px(r, SEGMENT_PAD), rowW, line));
         break;
-      }
       case Kind::NumberField:
         readerNumberField(r, rc, it.label.c_str(), it.on);
         break;
@@ -501,19 +470,16 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         break;
     }
   }
-  r.setClipRect(savedClip[0], savedClip[1], savedClip[2], savedClip[3]);
   // Back chevron is painted with the sub-header; Header items with the band.
 
   // Touch targets. The page above the sheet (below the header, if any) dismisses.
   quickShown_ = quick;
-  if (!full && sheetTop > dimTop) {
+  if (sheetTop > dimTop) {
     screen.frame().hit(box(0, dimTop, W, sheetTop - dimTop), ACTION_DISMISS, 0, fui::InputTouch);
   }
   for (int i = 0; i < sheet_.count; ++i) {
     const Item& it = sheet_.items[i];
     if (it.kind == Kind::Caption || (overPage && it.kind == Kind::Header)) continue;
-    // Off the panel, or crossing its foot over the live status bar: no touch target.
-    if (full && it.kind != Kind::Back && it.rect.y + it.rect.height > dock.height) continue;
     if (it.kind == Kind::Pager) {
       const ::Rect prev = readerPagerPrevRect(r, asRect(it.rect), compactPager);
       const ::Rect next = readerPagerNextRect(r, asRect(it.rect), compactPager);
