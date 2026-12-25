@@ -1,11 +1,9 @@
-// Keyboard panel, from the Figma "Keyboard" frame. Keys sit on the
-// layout's column grid: a row starts at insetUnits columns and each key spans
-// widthUnits, with a 4 design px gap between columns and rows.
+// Keyboard panel: a grid from edge to edge with nothing between the keys, in black and white only. Every row fills the
+// whole width, divided by the widthUnits of its keys. A typed key has right angles in its corners.
 #include <FreeInkUI.h>
 #include <GfxRenderer.h>
 
 #include <algorithm>
-#include <cmath>
 #include <iterator>
 
 #include "UiFontIds.h"
@@ -20,150 +18,174 @@ namespace fui = freeink::ui;
 
 namespace {
 
-constexpr int KEY_HEIGHT = 40;                       // design px
-constexpr int KEY_GAP = 4;                           // design px, between columns and rows
-constexpr int KEY_RADIUS = 8;                        // design px
-constexpr int PANEL_PADDING = 8;                     // design px
-constexpr int ICON_SIZE = 24;                        // design px, shift and backspace glyphs
-constexpr int BORDER = 2;                            // design px, active shift and mode keys
-constexpr int PANEL_LEVEL = Shade::PLACEHOLDER;      // surface/placeholder on paper
-constexpr int CHAR_FONT = UI_KEY_FONT_ID;            // Allo Medium 20 px
-constexpr int CONTROL_FONT = UI_10_FONT_ID;          // Allo 15 px; drawn bold for the design's SemiBold
+constexpr int PANEL_HEIGHT = 220;                // design px, shared by the rows: 55 each for four, 44 for five
+constexpr int TOOL_COLUMNS = 10;                 // the microphone and turn keys are this part of the panel wide
+constexpr int LABEL_INSET = 2;                   // design px, from the sides of a key to a long label
+constexpr int FIELD_RADIUS = 8;                  // design px
+constexpr int FIELD_BORDER = 2;                  // design px
+constexpr int ICON_SIZE = 24;                    // design px
+constexpr int UNDERLINE_BELOW = 18;              // design px, from the middle of a key to the end of its underline
+constexpr int SPACE_INSET = 14;                  // design px, from the sides of the space key to its bracket
+constexpr int SPACE_SIDE = 9;                    // design px, height of the ends of the bracket
+constexpr int CHAR_FONT = UI_KEYBOARD_FONT_ID;   // Allo Regular 27 px
+constexpr int TEXT_FONT = UI_12_FONT_ID;         // Done, and keys that type more than one character
+constexpr int CONTROL_FONT = UI_10_FONT_ID;      // drawn bold
 
-enum class Look : uint8_t { Paper, Gray, Ink };
+// The part `from` to `to` of the `units` that row `row` of `rows` is divided into. Edges are rounded from one origin, so
+// the cells have no gaps and never drift.
+Rect cellRect(const Rect& pan, const int row, const int rows, const int from, const int to, const int units) {
+  const int left = pan.x + pan.width * from / units;
+  const int right = pan.x + pan.width * to / units;
+  const int top = pan.y + pan.height * row / rows;
+  const int bottom = pan.y + pan.height * (row + 1) / rows;
+  return Rect(left, top, right - left, bottom - top);
+}
 
-struct Grid {
-  int left;
-  int top;
-  int width;
-  int rowHeight;
-  int gap;
-  int columns;
+int rowUnits(const fui::KeyboardRow& row) {
+  int units = 0;
+  for (uint8_t k = 0; k < row.count; ++k) units += std::max<int>(1, row.keys[k].widthUnits);
+  return units;
+}
+
+// The key that gives up room for the microphone and turn keys: space, or the widest where there is none.
+int keyBesideTools(const fui::KeyboardRow& row) {
+  int widest = 0;
+  for (int k = 0; k < row.count; ++k) {
+    if (row.keys[k].kind == fui::KeyKind::Space) return k;
+    if (row.keys[k].widthUnits > row.keys[widest].widthUnits) widest = k;
+  }
+  return widest;
+}
+
+// Where the microphone and turn keys are: the first one of two at the left of `key`, the last at its right.
+struct ToolCells {
+  Rect tool[2];
+  Rect key;
 };
 
-// Column count the grid divides the panel into: the widest row.
-int columnCount(const fui::KeyboardLayout& layout) {
-  int columns = 1;
-  for (uint8_t r = 0; r < layout.rowCount; ++r) {
-    const fui::KeyboardRow& row = layout.rows[r];
-    int units = row.insetUnits * 2;
-    for (uint8_t k = 0; k < row.count; ++k) {
-      units += row.keys[k].widthUnits ? row.keys[k].widthUnits : 1;
-    }
-    columns = std::max(columns, units);
+ToolCells splitForTools(const Rect& pan, const Rect& key, const int count) {
+  ToolCells cells;
+  cells.key = key;
+  const int width = pan.width / TOOL_COLUMNS;
+  if (count > 1) {
+    cells.tool[0] = Rect(key.x, key.y, width, key.height);
+    cells.key.x += width;
+    cells.key.width -= width;
   }
-  return columns;
-}
-
-// Rect of `span` columns starting at `startCol` in grid row `row`. Column pitch
-// is (width + gap) / columns, so edges are rounded from one fractional origin
-// and adjacent keys never drift apart.
-Rect cellRect(const Grid& grid, const int row, const int startCol, const int span) {
-  const float pitch = static_cast<float>(grid.width + grid.gap) / static_cast<float>(grid.columns);
-  const float x0 = static_cast<float>(grid.left) + static_cast<float>(startCol) * pitch;
-  const float x1 = x0 + static_cast<float>(span) * pitch - static_cast<float>(grid.gap);
-  const int left = static_cast<int>(lroundf(x0));
-  const int right = static_cast<int>(lroundf(x1));
-  return Rect(left, grid.top + row * (grid.rowHeight + grid.gap), right - left, grid.rowHeight);
-}
-
-void fillCap(const GfxRenderer& r, const Rect& rc, const int radius, const Look look) {
-  switch (look) {
-    case Look::Paper:
-      r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, Color::White);
-      break;
-    case Look::Gray:
-      themePlate(r, rc, radius, true, true, false);
-      break;
-    case Look::Ink:
-      r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, Color::Black);
-      break;
+  if (count > 0) {
+    cells.key.width -= width;
+    cells.tool[count - 1] = Rect(cells.key.x + cells.key.width, key.y, width, key.height);
   }
+  return cells;
 }
 
-// Ink ring with paper inside: the 2 px active border.
-void drawRing(const GfxRenderer& r, const Rect& rc, const int radius, const int border) {
-  r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, Color::Black);
-  r.fillRoundedRect(rc.x + border, rc.y + border, rc.width - 2 * border, rc.height - 2 * border,
-                    std::max(0, radius - border), Color::White);
-}
-
-void drawLabel(const GfxRenderer& r, const Rect& rc, const char* text, const int font, const bool black,
-               const bool bold) {
+void drawLabel(const GfxRenderer& r, const Rect& rc, const char* text, const int font, const bool bold) {
   if (!text || !*text) return;
   const EpdFontFamily::Style style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
   const int x = rc.x + (rc.width - r.getTextWidth(font, text, style)) / 2;
   const int y = rc.y + (rc.height - r.getLineHeight(font)) / 2;
-  r.drawText(font, x, y, text, black, style);
+  r.drawText(font, x, y, text, true, style);
 }
 
-void drawGlyph(const GfxRenderer& r, const Rect& rc, const MaskArt& art, const bool black) {
+void drawGlyph(const GfxRenderer& r, const Rect& rc, const MaskArt& art) {
   const int size = designToLogical(r, ICON_SIZE);
-  drawMaskArt(r, art, UI_ICON_SRC, rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, black);
+  drawMaskArt(r, art, UI_ICON_SRC, rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, true);
 }
 
-// What a key shows, before its cap is chosen.
+// A line with its ends turned up.
+void drawSpaceBracket(const GfxRenderer& r, const Rect& rc) {
+  const int line = designToLogical(r, DOT_SMALL);
+  const int side = designToLogical(r, SPACE_SIDE);
+  const int inset = designToLogical(r, SPACE_INSET);
+  const int width = rc.width - 2 * inset;
+  if (width <= 2 * line) return;
+  const int x = rc.x + inset;
+  const int bottom = rc.y + rc.height / 2 + side;
+  r.fillRect(x, bottom - line, width, line, true);
+  r.fillRect(x, bottom - side, line, side, true);
+  r.fillRect(x + width - line, bottom - side, line, side, true);
+}
+
+// What a key shows.
 struct Face {
   const char* label = nullptr;
   const MaskArt* glyph = nullptr;
   int font = CHAR_FONT;
-  bool bold = true;       // UI_KEY_FONT_ID's Medium weight is its Bold style
-  bool active = false;    // ink border (shift, mode)
-  bool forceInk = false;  // Done
+  bool bold = false;
+  bool space = false;
+  bool underlined = false;  // Done, and shift, 123 and the microphone while they are on
 };
+
+bool isOneCharacter(const char* text) {
+  int characters = 0;
+  for (; *text; ++text) characters += (static_cast<uint8_t>(*text) & 0xC0) != 0x80;
+  return characters <= 1;
+}
 
 Face faceFor(const fui::KeyboardKey& key, const Theme::KeyboardDrawSpec& spec) {
   Face face;
   face.label = key.label;
+  const auto control = [&face](const char* label) {
+    if (label) face.label = label;
+    face.font = CONTROL_FONT;
+    face.bold = true;
+  };
   switch (key.kind) {
     case fui::KeyKind::Ok:
-      face.label = spec.okLabel ? spec.okLabel : key.label;
-      face.font = CONTROL_FONT;
-      face.bold = true;
-      face.forceInk = true;
+      control(spec.okLabel);
+      face.font = TEXT_FONT;
+      face.underlined = true;
       break;
     case fui::KeyKind::Shift:
+      control(nullptr);
       face.glyph = key.label ? nullptr : &icon_k_shift;
-      face.font = CONTROL_FONT;
-      face.bold = true;
-      face.active = spec.shiftActive;
+      face.underlined = spec.shiftActive;
       break;
     case fui::KeyKind::Delete:
       face.glyph = &icon_k_backspace;
       break;
     case fui::KeyKind::Mode:
-      face.label = spec.modeLabel ? spec.modeLabel : key.label;
-      face.font = CONTROL_FONT;
-      face.bold = true;
-      face.active = spec.modeActive;
+      control(spec.modeLabel);
+      face.underlined = spec.modeActive;
       break;
     case fui::KeyKind::Lang:
-      face.label = spec.langLabel ? spec.langLabel : key.label;
-      face.font = CONTROL_FONT;
-      face.bold = true;
+      control(spec.langLabel);
+      break;
+    case fui::KeyKind::Space:
+      face.space = true;
       break;
     default:
+      if (key.value == Theme::KEYBOARD_LEFT) {
+        face.glyph = &icon_k_cursor_left;
+      } else if (key.value == Theme::KEYBOARD_RIGHT) {
+        face.glyph = &icon_k_cursor_right;
+      } else if (key.label && !isOneCharacter(key.label)) {
+        face.font = TEXT_FONT;
+      }
       break;
   }
   return face;
 }
 
-// A touch-down inverts the resting look: ink caps (Done) go paper, paper and gray go ink.
-void drawFace(const GfxRenderer& r, const Rect& rc, const int radius, const int border, const Look plain,
-              const bool ink, const bool pressed, const Face& face) {
-  Look look = (ink || face.forceInk) ? Look::Ink : plain;
-  if (pressed) look = look == Look::Ink ? Look::Paper : Look::Ink;
-  if (look == Look::Paper && face.active) {
-    drawRing(r, rc, radius, border);
-  } else {
-    fillCap(r, rc, radius, look);
+void drawFace(const GfxRenderer& r, const Rect& rc, const bool pressed, Face face) {
+  int width = designToLogical(r, ICON_SIZE);
+  if (face.space) {
+    drawSpaceBracket(r, rc);
+  } else if (face.glyph) {
+    drawGlyph(r, rc, *face.glyph);
+  } else if (face.label) {
+    const EpdFontFamily::Style style = face.bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    width = r.getTextWidth(face.font, face.label, style);
+    if (face.font == TEXT_FONT && width > rc.width - 2 * designToLogical(r, LABEL_INSET)) {
+      face.font = CONTROL_FONT;  // a long translation
+      width = r.getTextWidth(face.font, face.label, style);
+    }
+    drawLabel(r, rc, face.label, face.font, face.bold);
   }
-  const bool black = look != Look::Ink;
-  if (face.glyph) {
-    drawGlyph(r, rc, *face.glyph, black);
-  } else {
-    drawLabel(r, rc, face.label, face.font, black, face.bold);
+  if (face.underlined) {
+    themeUnderline(r, Rect(rc.x, rc.y, rc.width, rc.height / 2 + designToLogical(r, UNDERLINE_BELOW)), width);
   }
+  if (pressed) themeCornerAngles(r, rc, true);
 }
 
 const MaskArt& toolGlyph(const Theme::KeyboardToolIcon icon) {
@@ -192,94 +214,53 @@ void addHit(fui::InteractionSink& sink, const Rect& rc, const int overflow, cons
 
 }  // namespace
 
-int Theme::keyboardPanelHeight(const GfxRenderer& renderer, const int rows) const {
-  if (rows <= 0) return 0;
-  return 2 * designToLogical(renderer, PANEL_PADDING) + rows * designToLogical(renderer, KEY_HEIGHT) +
-         (rows - 1) * designToLogical(renderer, KEY_GAP);
-}
+int Theme::keyboardPanelHeight(const GfxRenderer& renderer) const { return designToLogical(renderer, PANEL_HEIGHT); }
 
 void Theme::drawKeyboard(const GfxRenderer& renderer, const fui::Rect& panel, const KeyboardDrawSpec& spec,
                          fui::InteractionSink& interactions) const {
   if (!spec.layout || !spec.layout->rows || spec.layout->rowCount == 0) return;
 
   const Rect pan(panel.x, panel.y, panel.width, panel.height);
-  const int pad = designToLogical(renderer, PANEL_PADDING);
-  const int gap = designToLogical(renderer, KEY_GAP);
-  const int rowH = designToLogical(renderer, KEY_HEIGHT);
-  const int radius = designToLogical(renderer, KEY_RADIUS);
-  const int border = designToLogical(renderer, BORDER);
-  const int columns = columnCount(*spec.layout);
+  const int rows = spec.layout->rowCount;
 
-  if (!spec.onlyRedraw) themeGrayFill(renderer, pan.x, pan.y, pan.width, pan.height, PANEL_LEVEL);
-  const bool toolRow = spec.toolCount > 0 && spec.toolArea.width == 0;
-  const int toolTop = pan.y + pad;
-  const Grid grid{pan.x + pad, toolTop + (toolRow ? rowH + gap : 0), pan.width - 2 * pad, rowH, gap, columns};
+  // `overflow`: how far below the cell its touches still count.
+  const auto drawKey = [&](const Rect& cell, const int16_t value, const bool enabled, const bool selected,
+                           const int overflow, const Face& face) {
+    if (spec.onlyRedraw) {
+      if (std::find(std::begin(spec.redraw), std::end(spec.redraw), value) == std::end(spec.redraw)) return;
+      renderer.fillRect(cell.x, cell.y, cell.width, cell.height, false);
+    } else {
+      addHit(interactions, cell, overflow, value, enabled, spec.keyAction, spec.inputMask);
+    }
+    drawFace(renderer, cell, selected || value == spec.flashValue, face);
+  };
 
   int flatIndex = 0;
-  for (int row = 0; row < spec.layout->rowCount; ++row) {
+  for (int row = 0; row < rows; ++row) {
     const fui::KeyboardRow& keyRow = spec.layout->rows[row];
-    const int overflow = row == spec.layout->rowCount - 1 ? spec.bottomHitOverflow : 0;
-    int col = keyRow.insetUnits;
+    const bool last = row == rows - 1;
+    const int overflow = last ? spec.bottomHitOverflow : 0;
+    const int units = rowUnits(keyRow);
+    const int splitKey = last && spec.toolCount > 0 ? keyBesideTools(keyRow) : -1;
+    int unit = 0;
     for (int k = 0; k < keyRow.count; ++k, ++flatIndex) {
       const fui::KeyboardKey& key = keyRow.keys[k];
-      const int span = key.widthUnits ? key.widthUnits : 1;
-      const Rect rc = cellRect(grid, row, col, span);
-      col += span;
+      const int span = std::max<int>(1, key.widthUnits);
+      Rect rc = cellRect(pan, row, rows, unit, unit + span, units);
+      unit += span;
+      if (k == splitKey) {
+        const ToolCells cells = splitForTools(pan, rc, spec.toolCount);
+        for (int i = 0; i < spec.toolCount; ++i) {
+          const KeyboardTool& tool = spec.tools[i];
+          Face face;
+          face.glyph = &toolGlyph(tool.icon);
+          face.underlined = tool.on;
+          drawKey(cells.tool[i], tool.value, true, false, overflow, face);
+        }
+        rc = cells.key;
+      }
       if (key.kind == fui::KeyKind::Disabled) continue;
-      if (spec.onlyRedraw) {
-        if (std::find(std::begin(spec.redraw), std::end(spec.redraw), key.value) == std::end(spec.redraw)) continue;
-        themeGrayFill(renderer, rc.x, rc.y, rc.width, rc.height, PANEL_LEVEL);  // the corners
-        drawFace(renderer, rc, radius, border, Look::Paper, false, key.value == spec.flashValue, faceFor(key, spec));
-        continue;
-      }
-
-      // Hit first: stateFor() only reports hits already registered this frame.
-      if (spec.mainTouchable)
-        addHit(interactions, rc, overflow, key.value, key.enabled, spec.keyAction, spec.inputMask);
-      const fui::State state = interactions.stateFor(spec.keyAction, key.value, fui::StateNormal);
-      const bool ink = spec.selectedIndex == flatIndex || (spec.hasInkValue && key.value == spec.inkValue);
-      const bool pressed = fui::hasState(state, fui::StateActive) || key.value == spec.flashValue;
-      drawFace(renderer, rc, radius, border, Look::Paper, ink, pressed, faceFor(key, spec));
-    }
-  }
-
-  if (spec.onlyRedraw) return;
-
-  if (spec.toolCount > 0) {
-    const Rect& area = spec.toolArea;
-    const Grid toolGrid = toolRow ? Grid{grid.left, toolTop, grid.width, rowH, gap, spec.toolCount}
-                                  : Grid{area.x, area.y, area.width, area.height, 2 * gap, spec.toolCount};
-    for (int i = 0; i < spec.toolCount; ++i) {
-      const KeyboardTool& tool = spec.tools[i];
-      const Rect rc = cellRect(toolGrid, 0, i, 1);
-      if (spec.mainTouchable) {
-        addHit(interactions, rc, 0, tool.value, true, spec.keyAction, spec.inputMask);
-      }
-      Face face;
-      face.glyph = &toolGlyph(tool.icon);
-      drawFace(renderer, rc, radius, border, toolRow ? Look::Paper : Look::Gray, tool.on, false, face);
-    }
-  }
-
-  // Variant row: full panel width, one row above the panel, same column grid.
-  if (spec.accent && spec.accent->rows && spec.accent->rowCount > 0) {
-    const fui::KeyboardRow& accentRow = spec.accent->rows[0];
-    const int accentHeight = 2 * pad + rowH;
-    const Rect accentRect(pan.x, pan.y - accentHeight, pan.width, accentHeight);
-    renderer.fillRect(accentRect.x, accentRect.y, accentRect.width, accentRect.height, false);
-    const Grid accentGrid{accentRect.x + pad, accentRect.y + pad, accentRect.width - 2 * pad, rowH, gap, columns};
-    int col = accentRow.insetUnits;
-    for (int k = 0; k < accentRow.count; ++k) {
-      const fui::KeyboardKey& key = accentRow.keys[k];
-      const int span = key.widthUnits ? key.widthUnits : 1;
-      const Rect rc = cellRect(accentGrid, 0, col, span);
-      col += span;
-      Face face;
-      face.label = key.label;
-      addHit(interactions, rc, 0, key.value, key.enabled, spec.keyAction, spec.inputMask);
-      const fui::State state = interactions.stateFor(spec.keyAction, key.value, fui::StateNormal);
-      drawFace(renderer, rc, radius, border, Look::Gray, spec.accentSelectedIndex == k,
-               fui::hasState(state, fui::StateActive), face);
+      drawKey(rc, key.value, key.enabled, spec.selectedIndex == flatIndex, overflow, faceFor(key, spec));
     }
   }
 }
@@ -287,12 +268,15 @@ void Theme::drawKeyboard(const GfxRenderer& renderer, const fui::Rect& panel, co
 // Figma "Rename file" field: a 2 design px ink border, 8 radius, paper inside. The caller passes the box.
 void Theme::drawTextField(const GfxRenderer& renderer, const Rect rect, const int /*textWidth*/,
                           const bool /*cursorMode*/, const int /*contentStartX*/, const int /*contentWidth*/) const {
-  drawRing(renderer, rect, designToLogical(renderer, KEY_RADIUS), designToLogical(renderer, BORDER));
+  const int radius = designToLogical(renderer, FIELD_RADIUS);
+  const int border = designToLogical(renderer, FIELD_BORDER);
+  renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, radius, Color::Black);
+  renderer.fillRoundedRect(rect.x + border, rect.y + border, rect.width - 2 * border, rect.height - 2 * border,
+                           radius - border, Color::White);
 }
 
-// The 40 design px clear button: surface/placeholder plate, r 8, with the 24 px clear icon centred.
+// The 24 px clear icon, centred in its 40 design px button.
 void Theme::drawTextFieldClear(const GfxRenderer& renderer, const Rect button) const {
-  themePlate(renderer, button, designToLogical(renderer, KEY_RADIUS), true, true, false);
   const int icon = designToLogical(renderer, 24);
   drawMaskArt(renderer, icon_k_clear, UI_ICON_SRC, button.x + (button.width - icon) / 2,
               button.y + (button.height - icon) / 2, icon, true);
@@ -308,14 +292,12 @@ void Theme::drawKeyboardBack(const GfxRenderer& renderer, const Rect box) const 
   inputfeedback::target(renderer, box);
 }
 
-// Allo Regular 14 in text/secondary, centred in the band above the keys.
+// Allo Regular 14, centred in the band above the keys.
 void Theme::drawKeyboardHint(const GfxRenderer& renderer, const Rect band, const char* text) const {
   const int font = UI_SMALL_FONT_ID;
   const std::string line = renderer.truncatedText(font, text, band.width - 2 * designToLogical(renderer, 16));
   const int w = renderer.getTextWidth(font, line.c_str());
-  const int h = renderer.getLineHeight(font);
   const int x = band.x + (band.width - w) / 2;
-  const int y = band.y + (band.height - h) / 2;
+  const int y = band.y + (band.height - renderer.getLineHeight(font)) / 2;
   renderer.drawText(font, x, y, line.c_str(), true);
-  if (renderer.isGrayFrame()) renderer.tintGray(x, y, w, h, Shade::SECONDARY);
 }

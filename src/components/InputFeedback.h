@@ -14,6 +14,9 @@ namespace inputfeedback {
 // Loop task. Paints the press at once; the same rect again keeps its token. The right angles come
 // when the finger is up, or before that when the action starts under it (`acting`, a long press).
 Token show(const GfxRenderer& renderer, const Rect& rect, bool acting = false);
+// For a key of the keyboard whose action leaves the keys or turns them: only the right angles, at its edges, as the typed
+// keys have them (Theme::drawKeyboard()).
+Token showKey(const GfxRenderer& renderer, const Rect& rect);
 // Keeps the current press until complete(), for work that goes on after this loop pass.
 Token hold();
 void complete(Token token);  // any task

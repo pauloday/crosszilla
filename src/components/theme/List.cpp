@@ -225,6 +225,23 @@ void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness) 
   }
 }
 
+void themeCornerAngles(const GfxRenderer& r, const Rect& rc, const bool black) {
+  constexpr int ARM = 12;  // design px
+  const int line = designToLogical(r, DOT_SMALL);
+  const int arm = std::min({designToLogical(r, ARM), rc.width / 3, rc.height / 3});
+  if (arm <= 0) return;
+  const int right = rc.x + rc.width;
+  const int bottom = rc.y + rc.height;
+  for (const int y : {rc.y, bottom - line}) {
+    r.fillRect(rc.x, y, arm, line, black);
+    r.fillRect(right - arm, y, arm, line, black);
+  }
+  for (const int x : {rc.x, right - line}) {
+    r.fillRect(x, rc.y, line, arm, black);
+    r.fillRect(x, bottom - arm, line, arm, black);
+  }
+}
+
 // Figma "Book Cover" (list rows and the grid): the thumb filling the box in the shelf's
 // tones, else a gray placeholder with a clock (cover still being made) or a
 // picture (no cover). A 1 design px edge darkens what is under it by 10%
