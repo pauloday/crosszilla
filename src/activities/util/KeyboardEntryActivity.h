@@ -34,7 +34,7 @@ class KeyboardEntryActivity : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool preventAutoSleep() override { return true; }
+  bool preventAutoSleep() override { return !embedded_; }
   // All but a dictation, which ends with the screen.
   void saveState(JsonObject state) const override;
   bool restoreState(JsonObjectConst state) override;
@@ -43,7 +43,41 @@ class KeyboardEntryActivity : public Activity {
   // (Landscape has no header: the value follows the title in the small line above the field.)
   void setHeaderValue(std::string value) { headerValue = std::move(value); }
 
+ protected:
+  // For a screen that has a search line and the keys around content of its own: WikiActivity. It draws and handles
+  // everything else. The keys can be closed with Done, and a tap on the line opens them.
+  KeyboardEntryActivity(std::string name, GfxRenderer& renderer, MappedInputManager& mappedInput,
+                        const size_t maxLength)
+      : Activity(std::move(name), renderer, mappedInput), maxLength(maxLength), embedded_(true) {}
+  // Render task: all but the search line and the keys, on a white frame.
+  virtual void drawAround() {}
+  // Loop task, before the keys. True: the input was for something outside of them.
+  virtual bool handleAround() { return false; }
+  virtual void onBackButton() {}
+  // Loop task: the keys were opened, closed or turned. The next frame is asked for already.
+  virtual void onKeysMoved() {}
+  bool keysOpen() const { return keysOpen_; }
+  void openKeys(bool open);
+  // The keys and the line go upright, and the panel back to its usual quick frames: before another screen opens.
+  void leaveKeys();
+  // The caller holds the render lock for this one.
+  void setPlaceholder(std::string value) { placeholder_ = std::move(value); }
+  const std::string& typed() const { return text; }
+  void setTyped(std::string value);
+  // A whole frame, also when a key asks for a quick one before it is drawn. It lets go of the pressed key.
+  void requestWholeFrame();
+  bool inLandscape() const;
+  freeink::ui::Rect keyboardRect() const;
+
  private:
+  const bool embedded_ = false;
+  std::atomic<bool> keysOpen_{true};
+  std::atomic<bool> wholeFrameOwed_{false};
+  std::string placeholder_;
+  // After typing has gone quiet: the frame that lets go of the pressed key.
+  void releaseWhenQuiet();
+  const char* voiceLine(char* buffer, size_t size) const;
+
   std::string title;
   std::string headerValue;
   std::string text;
@@ -170,6 +204,7 @@ class KeyboardEntryActivity : public Activity {
   const char* heldOutput(int16_t value) const;
   void typeOnLanding(int x, int y);
   void holdLanded();
+  void takeBackLanded();
   // After a key acted: its angles and the frame.
   void showKey(int16_t value);
   void keyFeedback(bool longPress);
@@ -185,7 +220,6 @@ class KeyboardEntryActivity : public Activity {
   bool justTurned = false;
   // The next keyboard opens the way the last one was left, until a restart.
   static bool openInLandscape;
-  bool inLandscape() const;
   void toggleLandscape();
 
   // Speaking: the line above the keys says what is going on.
@@ -259,8 +293,6 @@ class KeyboardEntryActivity : public Activity {
   void clearText();
   static size_t utf8Prev(const std::string& s, size_t pos);
   static size_t utf8Next(const std::string& s, size_t pos);
-
-  freeink::ui::Rect keyboardRect() const;
 
   static constexpr uint16_t LONG_PRESS_MS = 500;
   static constexpr uint16_t DEL_LONG_PRESS_MS = 1500;

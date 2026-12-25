@@ -45,7 +45,7 @@ was changed after a device test and has to be looked at again.
   A frame can still be drawn during a drag, and it moves the knob: `themeSlider()` reports where, and the line starts there.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
-  screens, and the bars of tabs at the bottom of the wiki and in the book details. A cell that is on or selected has a black
+  screens, and the bar of tabs in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
   strip a dot above its icon marks the open place instead (`placeDot()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
@@ -57,6 +57,10 @@ was changed after a device test and has to be looked at again.
   lands, and its lift does nothing, wherever it is. The key has right angles in its corners, without the dots, until the
   next one or until the typing pauses. Held, letters, signs, space, backspace and the cursor keys repeat
   (`KeyboardEntryActivity::holdLanded()`); a letter that no key types, such as the Ukrainian ґ, comes with a hold instead.
+- The wiki home screen is the keyboard with other things around it (the embedded mode of `KeyboardEntryActivity`): a search
+  line on top, solid while the keys are open and dotted while they are away, a list, and above the keys a strip of sources,
+  which moves to the bottom of the screen with the keys away. The dot above a source marks the one that is listed. The
+  order of the strip is fixed: Wikipedia, if it is on the card, dictionary, calculator, the source chosen last, sources.
 - Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
   open place, the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
   for a new dot. A medium dot before the title marks the chosen row of a list (`themeRowDot()`). Only the 1 px dots of the lines between rows and the places on the map are not among them.

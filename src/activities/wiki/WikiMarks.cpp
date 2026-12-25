@@ -15,21 +15,30 @@ void putFirst(std::vector<Mark>& marks, Mark mark, const size_t max) {
   if (marks.size() > max) marks.resize(max);
 }
 
-// One line each: list, id, position, title.
+// One line each: list, id, position, title. A mark with a turn has it after the id: id.turn.
 void write(std::string& out, const char list, const std::vector<Mark>& marks) {
   for (const Mark& mark : marks) {
     out += list;
-    out += '\t' + std::to_string(mark.articleId) + '\t' + std::to_string(mark.position) + '\t';
+    out += '\t' + std::to_string(mark.articleId);
+    if (mark.turn > 0) out += '.' + std::to_string(mark.turn);
+    out += '\t' + std::to_string(mark.position) + '\t';
     for (const char c : mark.title) out += c == '\n' || c == '\r' ? ' ' : c;
     out += '\n';
   }
 }
 }  // namespace
 
-void Marks::read(const uint32_t articleId, const std::string& title, const uint32_t position) {
+void Marks::read(const uint32_t articleId, const std::string& title, const uint32_t position,
+                 const uint32_t turn) {
   const auto old = findTitle(recent_, title);
   if (old != recent_.end()) recent_.erase(old);
-  putFirst(recent_, Mark{articleId, position, title}, RECENT_MAX);
+  putFirst(recent_, Mark{articleId, position, title, turn}, RECENT_MAX);
+}
+
+uint32_t Marks::lastTurn() const {
+  uint32_t last = 0;
+  for (const Mark& mark : recent_) last = std::max(last, mark.turn);
+  return last;
 }
 
 bool Marks::isSaved(const std::string& title) const {
@@ -72,9 +81,11 @@ void Marks::parse(const std::string& text) {
     if (third == std::string::npos || line[1] != '\t' || third + 1 >= line.size()) continue;
     auto& marks = line[0] == 's' ? saved_ : recent_;
     if (marks.size() >= (line[0] == 's' ? SAVED_MAX : RECENT_MAX)) continue;
-    marks.push_back(Mark{static_cast<uint32_t>(strtoul(line.c_str() + 2, nullptr, 10)),
-                         static_cast<uint32_t>(strtoul(line.c_str() + second + 1, nullptr, 10)),
-                         line.substr(third + 1)});
+    char* afterId = nullptr;
+    const auto id = static_cast<uint32_t>(strtoul(line.c_str() + 2, &afterId, 10));
+    marks.push_back(Mark{id, static_cast<uint32_t>(strtoul(line.c_str() + second + 1, nullptr, 10)),
+                         line.substr(third + 1),
+                         *afterId == '.' ? static_cast<uint32_t>(strtoul(afterId + 1, nullptr, 10)) : 0});
   }
 }
 

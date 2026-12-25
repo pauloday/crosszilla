@@ -134,9 +134,22 @@ class Dictionary {
               LookupResult* outResult = nullptr);
 
   // Reload the exact entry, including synonym targets with duplicate headwords.
-  // With exceedsLimit, enforce the combined-output cap and report a size rejection separately from IO failure.
+  // Not more than `maxBytes` of it. With exceedsLimit, enforce the combined-output cap and report a size rejection separately from IO failure.
   bool readDefinition(const DictLocation& location, std::string& out, LookupResult* outResult = nullptr,
-                      bool append = false, bool* exceedsLimit = nullptr);
+                      bool append = false, bool* exceedsLimit = nullptr, uint32_t maxBytes = MAX_DEFINITION_BYTES);
+
+  // One headword of the index, for a list. `at` is the number of its first entry.
+  struct Headword {
+    std::string word;
+    DictLocation location;
+    uint32_t at = 0;
+  };
+  // The number of entries, 0 without an index (needsIndex()).
+  uint32_t entryCount();
+  // Up to `limit` headwords from entry `first` on, or, with a prefix, those that start with it. Entries with the same
+  // headword count as one.
+  std::vector<Headword> headwords(uint32_t first, size_t limit);
+  std::vector<Headword> headwordsWith(const std::string& prefix, size_t limit);
 
   static std::string cleanWord(const char* word);
 

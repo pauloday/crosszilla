@@ -6,7 +6,7 @@ The firmware reopens the book, map, article, or audio screen that was last activ
 
 Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag draws a dotted circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
 
-In the wiki, the lower-right button searches. Physical buttons can be reassigned under Tools > Controls. The two keys right of Home are Left and Right there, each with its own tap, double tap, and long press.
+Physical buttons can be reassigned under Tools > Controls. The two keys right of Home are Left and Right there, each with its own tap, double tap, and long press.
 
 ## Books
 
@@ -34,7 +34,13 @@ A crosshatched tile is missing from the card. Map data must include the OpenStre
 
 ## Wiki
 
-The wiki opens the last-read article. Its menu provides sections, bookmarks, and the article list. Articles, Recent, and Saved are separate views; search matches titles, including later words in a title. Underlined text follows links, and Back returns to the previous article.
+The wiki searches every archive on the card together with your books and the dictionary. Before you type, it lists the articles read last. A search matches titles, including later words in a title. Done puts the keyboard away for a longer list, and a tap on the search line brings it back.
+
+The strip above the keyboard has Wikipedia, the dictionary, the calculator, the source chosen last and Sources. Tap a source to see and search only that one, and tap it again for all of them. Sources lists everything there is: the box says if a source is part of the search over all, and its name chooses it. Saved has your bookmarked articles. The dictionary shows the start of each definition; tap a word to read all of it.
+
+The calculator keeps the last two sums. Swipe back from the left edge to leave it.
+
+The menu of an article provides sections and bookmarks. Underlined text follows links, and Back returns to the previous article.
 
 ## Tools and power
 

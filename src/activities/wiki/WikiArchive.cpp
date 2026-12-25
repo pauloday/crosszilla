@@ -11,6 +11,8 @@ constexpr char EXTENSION[] = ".pwa";
 constexpr char MARKS_FOLDER[] = "/.crosspoint/wiki";
 constexpr size_t ARCHIVES_MAX = 100;
 constexpr size_t MARKS_FILE_MAX = 128 * 1024;
+
+uint32_t lastTurn = 0;  // of all archives (wiki::Mark::turn)
 }  // namespace
 
 uint32_t WikiArchive::File::size() {
@@ -60,11 +62,16 @@ std::shared_ptr<WikiArchive> WikiArchive::open(const std::string& path) {
   const std::string marks = archive->marksPath();
   if (Storage.exists(marks.c_str()) && Storage.readFileToString("WIKI", marks, MARKS_FILE_MAX, text)) {
     archive->marks_.parse(text);
+    lastTurn = std::max(lastTurn, archive->marks_.lastTurn());
   }
   return archive;
 }
 
 std::string WikiArchive::name() const { return reader_.name().empty() ? fileTitle(path_) : reader_.name(); }
+
+void WikiArchive::read(const uint32_t articleId, const std::string& title, const uint32_t position) {
+  marks_.read(articleId, title, position, ++lastTurn);
+}
 
 std::string WikiArchive::marksPath() const { return std::string(MARKS_FOLDER) + "/" + fileTitle(path_) + ".txt"; }
 

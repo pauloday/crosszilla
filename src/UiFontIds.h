@@ -27,6 +27,9 @@
 // Letters on the keyboard (27 px), drawn with Regular at wght 400.
 #define UI_KEYBOARD_FONT_ID (1263682138)
 
+// The result of the calculator (42 px): Allo with its Bold style at wght 700.
+#define UI_RESULT_FONT_ID (1263682139)
+
 static_assert(UI_SMALL_FONT_ID != UI_CAPTION_FONT_ID && UI_SMALL_FONT_ID != UI_KEY_FONT_ID,
               "UI font id collision");
 static_assert(UI_VALUE_FONT_ID != UI_CAPTION_FONT_ID && UI_VALUE_FONT_ID != UI_KEY_FONT_ID &&
@@ -42,5 +45,10 @@ static_assert(UI_TILE_FONT_ID != UI_CAPTION_FONT_ID && UI_TILE_FONT_ID != UI_KEY
 static_assert(UI_KEYBOARD_FONT_ID != UI_CAPTION_FONT_ID && UI_KEYBOARD_FONT_ID != UI_KEY_FONT_ID &&
                   UI_KEYBOARD_FONT_ID != UI_SMALL_FONT_ID && UI_KEYBOARD_FONT_ID != UI_VALUE_FONT_ID &&
                   UI_KEYBOARD_FONT_ID != UI_HEADING_FONT_ID && UI_KEYBOARD_FONT_ID != UI_TILE_FONT_ID,
+              "UI font id collision");
+static_assert(UI_RESULT_FONT_ID != UI_CAPTION_FONT_ID && UI_RESULT_FONT_ID != UI_KEY_FONT_ID &&
+                  UI_RESULT_FONT_ID != UI_SMALL_FONT_ID && UI_RESULT_FONT_ID != UI_VALUE_FONT_ID &&
+                  UI_RESULT_FONT_ID != UI_HEADING_FONT_ID && UI_RESULT_FONT_ID != UI_TILE_FONT_ID &&
+                  UI_RESULT_FONT_ID != UI_KEYBOARD_FONT_ID,
               "UI font id collision");
 static_assert(UI_SMALL_FONT_ID != 0, "Font ID collision with sentinel");
