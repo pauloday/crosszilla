@@ -50,6 +50,10 @@ was changed after a device test and has to be looked at again.
   strip a dot above its icon marks the open place instead (`placeDot()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
+- The keyboard is one height for every layout, a grid from edge to edge in black and white with a dotted line between the
+  keys (`Theme::drawKeyboard()`). English and web addresses have ten equal columns, with keys that move the cursor. The
+  microphone and the key that turns the screen take their columns from the space key. Shift and 123 are underlined while
+  they are on, the microphone while it listens, and Done always. A typed key is black until the next one.
 - Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
   open place, the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
   for a new dot. Only the 1 px dots of the lines between rows and the places on the map are not among them.

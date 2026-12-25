@@ -273,18 +273,20 @@ class Theme {
   void layoutOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec& spec, OptionPickerLayout& layout) const;
   void drawOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec& spec,
                         const OptionPickerLayout& layout) const;
-  // The voice and landscape keys. They sit in their own row above the keys, or in
-  // `toolArea` when the caller gives one (landscape, where a row more does not fit).
+  // Keys of the English and address layouts that move the cursor. Their values are not in the SDK.
+  static constexpr int16_t KEYBOARD_LEFT = -7;
+  static constexpr int16_t KEYBOARD_RIGHT = -8;
+  // The voice and landscape keys, at the left and right of the space key, each a tenth of the panel wide.
   enum class KeyboardToolIcon : uint8_t { Microphone, Landscape, Portrait };
   struct KeyboardTool {
     int16_t value = 0;
     KeyboardToolIcon icon = KeyboardToolIcon::Microphone;
-    bool on = false;  // drawn as ink
+    bool on = false;  // underlined
   };
 
   // Keyboard entry: the theme draws the key panel, the long-press variant row
   // and their touch hits; the activity keeps the layouts, selection and routing.
-  // Columns come from the layout: insetUnits and widthUnits count columns.
+  // Every row fills the width, divided by the widthUnits of its keys.
   struct KeyboardDrawSpec {
     const freeink::ui::KeyboardLayout* layout = nullptr;
     // Variant row drawn above the panel, or null when closed.
@@ -296,13 +298,12 @@ class Theme {
     bool hasInkValue = false;          // main key drawn as ink while the variant row is open
     int16_t inkValue = 0;
     bool mainTouchable = true;  // false while the variant row owns the touches
-    bool shiftActive = false;   // shift key shows its active border
-    bool modeActive = false;    // mode key shows its active border
+    bool shiftActive = false;   // shift key is underlined
+    bool modeActive = false;    // mode key is underlined
     // Main key drawn pressed (tap feedback) until the clear frame; INT16_MIN = none.
     int16_t flashValue = INT16_MIN;
     const KeyboardTool* tools = nullptr;
     uint8_t toolCount = 0;
-    Rect toolArea;  // empty: the row above the keys
     const char* okLabel = nullptr;
     const char* modeLabel = nullptr;
     const char* langLabel = nullptr;
@@ -312,7 +313,7 @@ class Theme {
     bool onlyRedraw = false;
     int16_t redraw[REDRAW_MAX] = {INT16_MIN, INT16_MIN};
   };
-  int keyboardPanelHeight(const GfxRenderer& renderer, int rows) const;
+  int keyboardPanelHeight(const GfxRenderer& renderer) const;
   void drawKeyboard(const GfxRenderer& renderer, const freeink::ui::Rect& panel, const KeyboardDrawSpec& spec,
                     freeink::ui::InteractionSink& interactions) const;
   // Bar for a folder path ("Root > a > b"), at the bottom of the file
@@ -492,7 +493,7 @@ class Theme {
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   void drawTextField(const GfxRenderer& renderer, Rect rect, int textWidth, bool cursorMode = false,
                      int contentStartX = 0, int contentWidth = 0) const;
-  // Keyboard screen: the clear button's plate and icon in `button`, and the hint in the band above the keys.
+  // Keyboard screen: the clear button's icon in `button`, and the hint in the band above the keys.
   void drawTextFieldClear(const GfxRenderer& renderer, Rect button) const;
   void drawKeyboardHint(const GfxRenderer& renderer, Rect band, const char* text) const;
   // Landscape keyboard, which has no header: the back arrow in `box`, recorded as the Back tap target.
@@ -582,6 +583,7 @@ void themeGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
 // between dots (List.cpp). Used for every horizontal separator so the line
 // draws in the black pass only, never as a gray that pops in after.
 void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness);
+void themeDottedVLine(const GfxRenderer& r, int x, int y, int h, int thickness);
 // Tone curve for cover art on the panel (Library.cpp): GfxRenderer::remapGray table.
 const uint8_t* coverToneLut();
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (List.cpp).

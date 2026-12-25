@@ -61,7 +61,7 @@ class KeyboardEntryActivity : public Activity {
   // layouts (with the always-visible number row); the URL layers are
   // app-defined tables in the .cpp.
   freeink::ui::KeyboardLayoutId layoutId = freeink::ui::KeyboardLayoutId::QwertyEn;
-  // Asks the SDK for a layout variant with the language key. Only the Latin
+  // Asks for a layout variant with the language key. Only the Latin
   // layouts honour it; the Cyrillic, Hebrew and Arabic tables carry the key
   // either way.
   // Resolved once in onEnter(): the set cannot change while a keyboard is on
@@ -168,6 +168,8 @@ class KeyboardEntryActivity : public Activity {
   FrameBase shownBase;
   FrameBase currentBase() const;
   void labelKeys(Theme::KeyboardDrawSpec& spec) const;
+  // Points `spec` at the microphone and turn keys, in `tools`.
+  void addTools(Theme::KeyboardDrawSpec& spec, Theme::KeyboardTool* tools) const;
 
   // The key typed by the finger that is on the screen: it acted when it landed, so its lift does nothing
   // and a hold turns it into the long press.
@@ -191,7 +193,7 @@ class KeyboardEntryActivity : public Activity {
   void keyAccepted(int16_t value, bool longPress);
   void keyFeedback(bool longPress);
 
-  // The two keys under the keyboard: speak instead of type, and turn the screen sideways.
+  // The two keys beside the space key: speak instead of type, and turn the screen sideways.
   // Touch only; designed keyboards only.
   static constexpr uint8_t TOOLS_MAX = 2;
   bool hasTools() const;
@@ -203,10 +205,7 @@ class KeyboardEntryActivity : public Activity {
   // The next keyboard opens the way the last one was left, until a restart.
   static bool openInLandscape;
   bool inLandscape() const;
-  // Rows of the key panel: the layout's, and one for the two keys when they sit under it.
-  int panelRows() const;
   void toggleLandscape();
-  freeink::ui::Rect landscapeToolArea() const;
 
   // Speaking: the line above the keys says what is going on.
   enum class VoiceView : uint8_t { Off, Starting, Listening, Writing, Message };
@@ -274,7 +273,6 @@ class KeyboardEntryActivity : public Activity {
   void drawField(std::string& displayText);
   // True when the panel draws the English tables of this activity (see currentLayout()).
   bool usesDesignedEnglish() const;
-  int keysHeightFor(int rows, bool hasTouch) const;
   // Opens the variant row for a letter. False when the key has no variants.
   bool openAccent(int16_t value);
   void closeAccent();
@@ -288,7 +286,6 @@ class KeyboardEntryActivity : public Activity {
   static size_t utf8Next(const std::string& s, size_t pos);
 
   freeink::ui::Rect keyboardRect() const;
-  freeink::ui::Rect keysRectIn(const freeink::ui::Rect& panel) const;
 
   static constexpr uint16_t LONG_PRESS_MS = 500;
   static constexpr uint16_t DEL_LONG_PRESS_MS = 1500;

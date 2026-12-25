@@ -215,20 +215,34 @@ void themeGrayFill(const GfxRenderer& r, int x, int y, int w, int h, const int l
   r.fillRectDither(x, y, w, h, Color::LightGray);
 }
 
-void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness) {
-  if (w <= 0 || thickness <= 0) return;
+namespace {
+// Sparse dots: 2 px of ink then 4 px of gap, in physical pixels so the
+// pattern is even regardless of position.
+void dottedLine(const GfxRenderer& r, int x, int y, int w, int h, const bool vertical) {
+  if (w <= 0 || h <= 0) return;
   const float panelPerDesign = 2.0f * r.uiScale() / REFERENCE_UI_SCALE;
-  const int designH = std::max(1, static_cast<int>(lroundf(thickness * r.uiScale() / panelPerDesign)));
-  r.physicalRect(x, y, w, thickness);
-  thickness = std::max(1, static_cast<int>(lroundf(designH * panelPerDesign)));
+  const int designDot = std::max(1, static_cast<int>(lroundf((vertical ? w : h) * r.uiScale() / panelPerDesign)));
+  r.physicalRect(x, y, w, h);
+  const int dot = std::max(1, static_cast<int>(lroundf(designDot * panelPerDesign)));
   const GfxRenderer::PhysicalScope physical(r);
-  // Sparse dots: 2 px of ink then 4 px of gap, in physical pixels so the
-  // pattern is even regardless of position.
-  const int dot = std::max(1, thickness);
-  const int gap = dot * 2;
-  for (int dx = 0; dx < w; dx += dot + gap) {
-    r.fillRect(x + dx, y, std::min(dot, w - dx), thickness, true);
+  const int length = vertical ? h : w;
+  for (int at = 0; at < length; at += 3 * dot) {
+    const int piece = std::min(dot, length - at);
+    if (vertical) {
+      r.fillRect(x, y + at, dot, piece, true);
+    } else {
+      r.fillRect(x + at, y, piece, dot, true);
+    }
   }
+}
+}  // namespace
+
+void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness) {
+  dottedLine(r, x, y, w, thickness, false);
+}
+
+void themeDottedVLine(const GfxRenderer& r, int x, int y, int h, int thickness) {
+  dottedLine(r, x, y, thickness, h, true);
 }
 
 // Figma "Book Cover" (list rows and the grid): the thumb filling the box in the shelf's

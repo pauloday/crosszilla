@@ -28,17 +28,6 @@ namespace fui = freeink::ui;
 namespace {
 
 constexpr fui::ActionId ACTION_KEY = 1;
-constexpr int KEYBOARD_MIN_GAP = 6;
-constexpr int KEYBOARD_PANEL_PADDING = 4;
-constexpr int BUTTON_KEY_HEIGHT = 42;
-constexpr int BUTTON_KEYBOARD_HINT_GAP = 4;
-
-int keyboardGap(const ThemeMetrics& metrics) { return std::max(metrics.keyboardKeySpacing, KEYBOARD_MIN_GAP); }
-
-int keyboardKeysHeight(const ThemeMetrics& metrics, const int rows, const bool hasTouch) {
-  const int keyHeight = hasTouch ? metrics.keyboardKeyHeight : BUTTON_KEY_HEIGHT;
-  return rows * keyHeight + (rows > 1 ? (rows - 1) * keyboardGap(metrics) : 0) + KEYBOARD_PANEL_PADDING * 2;
-}
 
 // ---------------------------------------------------------------------------
 // URL layers. The SDK builtin layouts have no URL variant (":", "/", ".", the
@@ -48,7 +37,6 @@ int keyboardKeysHeight(const ThemeMetrics& metrics, const int rows, const bool h
 // ---------------------------------------------------------------------------
 
 constexpr uint8_t URL_KEY_WIDTH = 2;
-constexpr uint8_t URL_WIDE_CONTROL_WIDTH = 3;
 
 #define UK(label, output, value) \
   fui::KeyboardKey { label, output, fui::KeyKind::Normal, fui::StateNormal, value, URL_KEY_WIDTH, true, nullptr }
@@ -58,8 +46,6 @@ constexpr uint8_t URL_WIDE_CONTROL_WIDTH = 3;
   fui::KeyboardKey { label, output, fui::KeyKind::Normal, fui::StateNormal, value, units *URL_KEY_WIDTH, true, nullptr }
 #define UKS(label, kind, value, units) \
   fui::KeyboardKey { label, nullptr, kind, fui::StateNormal, value, units *URL_KEY_WIDTH, true, nullptr }
-#define UK15(label, kind, value) \
-  fui::KeyboardKey { label, nullptr, kind, fui::StateNormal, value, URL_WIDE_CONTROL_WIDTH, true, nullptr }
 
 constexpr int16_t URL_PANEL_VALUE = -3;  // mirrors KeyboardEntryActivity::URL_PANEL_KEY
 
@@ -73,8 +59,9 @@ const fui::KeyboardKey URL_ROW1[] = {UK("q", "q", 'q'), UK("w", "w", 'w'), UK("e
                                      UK("o", "o", 'o'), UK("p", "p", 'p')};
 const fui::KeyboardKey URL_ROW2[] = {UK("a", "a", 'a'), UK("s", "s", 's'), UK("d", "d", 'd'),
                                      UK("f", "f", 'f'), UK("g", "g", 'g'), UK("h", "h", 'h'),
-                                     UK("j", "j", 'j'), UK("k", "k", 'k'), UK("l", "l", 'l')};
-const fui::KeyboardKey URL_ROW3[] = {UK15(nullptr, fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT),
+                                     UK("j", "j", 'j'), UK("k", "k", 'k'), UK("l", "l", 'l'),
+                                     UKS("Del", fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 1)};
+const fui::KeyboardKey URL_ROW3[] = {UKS(nullptr, fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 1),
                                      UK("z", "z", 'z'),
                                      UK("x", "x", 'x'),
                                      UK("c", "c", 'c'),
@@ -82,7 +69,8 @@ const fui::KeyboardKey URL_ROW3[] = {UK15(nullptr, fui::KeyKind::Shift, fui::QWE
                                      UK("b", "b", 'b'),
                                      UK("n", "n", 'n'),
                                      UK("m", "m", 'm'),
-                                     UK15("Del", fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE)};
+                                     UK(nullptr, nullptr, Theme::KEYBOARD_LEFT),
+                                     UK(nullptr, nullptr, Theme::KEYBOARD_RIGHT)};
 // URLs have no spaces, so the URL bottom row spends the space slot on ":",
 // "/", "." and the snippet-panel toggle instead (the legacy keyboard did the
 // same with its "URL" key).
@@ -98,8 +86,9 @@ const fui::KeyboardKey URL_SHIFT_ROW1[] = {UK("Q", "Q", 'Q'), UK("W", "W", 'W'),
                                            UK("O", "O", 'O'), UK("P", "P", 'P')};
 const fui::KeyboardKey URL_SHIFT_ROW2[] = {UK("A", "A", 'A'), UK("S", "S", 'S'), UK("D", "D", 'D'),
                                            UK("F", "F", 'F'), UK("G", "G", 'G'), UK("H", "H", 'H'),
-                                           UK("J", "J", 'J'), UK("K", "K", 'K'), UK("L", "L", 'L')};
-const fui::KeyboardKey URL_SHIFT_ROW3[] = {UK15(nullptr, fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT),
+                                           UK("J", "J", 'J'), UK("K", "K", 'K'), UK("L", "L", 'L'),
+                                           UKS("Del", fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 1)};
+const fui::KeyboardKey URL_SHIFT_ROW3[] = {UKS(nullptr, fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 1),
                                            UK("Z", "Z", 'Z'),
                                            UK("X", "X", 'X'),
                                            UK("C", "C", 'C'),
@@ -107,7 +96,8 @@ const fui::KeyboardKey URL_SHIFT_ROW3[] = {UK15(nullptr, fui::KeyKind::Shift, fu
                                            UK("B", "B", 'B'),
                                            UK("N", "N", 'N'),
                                            UK("M", "M", 'M'),
-                                           UK15("Del", fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE)};
+                                           UK(nullptr, nullptr, Theme::KEYBOARD_LEFT),
+                                           UK(nullptr, nullptr, Theme::KEYBOARD_RIGHT)};
 
 // Snippet keys: multi-character outputs, stable ids above the localized-key
 // range so they never collide with layout key ids.
@@ -118,20 +108,19 @@ const fui::KeyboardKey URL_SNIP_ROW2[] = {UK("http://", "http://", 2004), UK("19
 const fui::KeyboardKey URL_SNIP_ROW3[] = {UK("/opds", "/opds", 2007), UK(":8080", ":8080", 2008),
                                           UK(".net", ".net", 2009)};
 const fui::KeyboardKey URL_SNIP_BOTTOM[] = {UKS("abc", fui::KeyKind::Mode, fui::QWERTY_KEY_MODE, 2),
-                                            UKW("URL", nullptr, URL_PANEL_VALUE, 3),
-                                            UK15("Del", fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE),
+                                            UKW("URL", nullptr, URL_PANEL_VALUE, 5),
+                                            UKS("Del", fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 1),
                                             UKS("OK", fui::KeyKind::Ok, fui::QWERTY_KEY_ENTER, 2)};
 
 #undef UK
 #undef UKA
 #undef UKW
 #undef UKS
-#undef UK15
 
 const fui::KeyboardRow URL_ROWS[] = {
-    {URL_NUM_ROW, 10, 0}, {URL_ROW1, 10, 0}, {URL_ROW2, 9, 1}, {URL_ROW3, 9, 0}, {URL_BOTTOM, 6, 0}};
+    {URL_NUM_ROW, 10, 0}, {URL_ROW1, 10, 0}, {URL_ROW2, 10, 0}, {URL_ROW3, 10, 0}, {URL_BOTTOM, 6, 0}};
 const fui::KeyboardRow URL_SHIFT_ROWS[] = {
-    {URL_NUM_ROW, 10, 0}, {URL_SHIFT_ROW1, 10, 0}, {URL_SHIFT_ROW2, 9, 1}, {URL_SHIFT_ROW3, 9, 0}, {URL_BOTTOM, 6, 0}};
+    {URL_NUM_ROW, 10, 0}, {URL_SHIFT_ROW1, 10, 0}, {URL_SHIFT_ROW2, 10, 0}, {URL_SHIFT_ROW3, 10, 0}, {URL_BOTTOM, 6, 0}};
 const fui::KeyboardRow URL_SNIP_ROWS[] = {
     {URL_SNIP_ROW1, 3, 0}, {URL_SNIP_ROW2, 3, 0}, {URL_SNIP_ROW3, 3, 0}, {URL_SNIP_BOTTOM, 4, 0}};
 
@@ -140,23 +129,24 @@ const fui::KeyboardLayout URL_SHIFT_LAYOUT{URL_SHIFT_ROWS, 5};
 const fui::KeyboardLayout URL_SNIPPET_LAYOUT{URL_SNIP_ROWS, 4};
 
 // ---------------------------------------------------------------------------
-// The English layers, from the Figma keyboard: no number row, on a 20-column
-// grid. A row's insetUnits are its empty leading columns, and each key spans
-// widthUnits. The bottom row is shared by every layer.
+// The English layers: no number row, on a grid of ten columns. Each key spans
+// widthUnits of them. The bottom row is shared by every layer; the theme takes
+// the columns of the microphone and turn keys from the space key.
 // ---------------------------------------------------------------------------
 
-constexpr int COLUMNS = 20;
-
 #define KC(label, value) \
-  fui::KeyboardKey { label, label, fui::KeyKind::Normal, fui::StateNormal, value, 2, true, nullptr }
+  fui::KeyboardKey { label, label, fui::KeyKind::Normal, fui::StateNormal, value, 1, true, nullptr }
+#define KCUR(value) \
+  fui::KeyboardKey { nullptr, nullptr, fui::KeyKind::Normal, fui::StateNormal, value, 1, true, nullptr }
 #define KCTL(label, kind, value, units) \
   fui::KeyboardKey { label, nullptr, kind, fui::StateNormal, value, units, true, nullptr }
 
 const fui::KeyboardKey LOWER_R1[] = {KC("q", 'q'), KC("w", 'w'), KC("e", 'e'), KC("r", 'r'), KC("t", 't'),
                                      KC("y", 'y'), KC("u", 'u'), KC("i", 'i'), KC("o", 'o'), KC("p", 'p')};
 const fui::KeyboardKey LOWER_R2[] = {KC("a", 'a'), KC("s", 's'), KC("d", 'd'), KC("f", 'f'), KC("g", 'g'),
-                                     KC("h", 'h'), KC("j", 'j'), KC("k", 'k'), KC("l", 'l')};
-const fui::KeyboardKey LOWER_R3[] = {KCTL(nullptr, fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 3),
+                                     KC("h", 'h'), KC("j", 'j'), KC("k", 'k'), KC("l", 'l'),
+                                     KCTL(nullptr, fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 1)};
+const fui::KeyboardKey LOWER_R3[] = {KCTL(nullptr, fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 1),
                                      KC("z", 'z'),
                                      KC("x", 'x'),
                                      KC("c", 'c'),
@@ -164,13 +154,15 @@ const fui::KeyboardKey LOWER_R3[] = {KCTL(nullptr, fui::KeyKind::Shift, fui::QWE
                                      KC("b", 'b'),
                                      KC("n", 'n'),
                                      KC("m", 'm'),
-                                     KCTL(nullptr, fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 3)};
+                                     KCUR(Theme::KEYBOARD_LEFT),
+                                     KCUR(Theme::KEYBOARD_RIGHT)};
 
 const fui::KeyboardKey CAPS_R1[] = {KC("Q", 'Q'), KC("W", 'W'), KC("E", 'E'), KC("R", 'R'), KC("T", 'T'),
                                     KC("Y", 'Y'), KC("U", 'U'), KC("I", 'I'), KC("O", 'O'), KC("P", 'P')};
 const fui::KeyboardKey CAPS_R2[] = {KC("A", 'A'), KC("S", 'S'), KC("D", 'D'), KC("F", 'F'), KC("G", 'G'),
-                                    KC("H", 'H'), KC("J", 'J'), KC("K", 'K'), KC("L", 'L')};
-const fui::KeyboardKey CAPS_R3[] = {KCTL(nullptr, fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 3),
+                                    KC("H", 'H'), KC("J", 'J'), KC("K", 'K'), KC("L", 'L'),
+                                    KCTL(nullptr, fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 1)};
+const fui::KeyboardKey CAPS_R3[] = {KCTL(nullptr, fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 1),
                                     KC("Z", 'Z'),
                                     KC("X", 'X'),
                                     KC("C", 'C'),
@@ -178,13 +170,15 @@ const fui::KeyboardKey CAPS_R3[] = {KCTL(nullptr, fui::KeyKind::Shift, fui::QWER
                                     KC("B", 'B'),
                                     KC("N", 'N'),
                                     KC("M", 'M'),
-                                    KCTL(nullptr, fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 3)};
+                                    KCUR(Theme::KEYBOARD_LEFT),
+                                    KCUR(Theme::KEYBOARD_RIGHT)};
 
 const fui::KeyboardKey SYM1_R1[] = {KC("1", '1'), KC("2", '2'), KC("3", '3'), KC("4", '4'), KC("5", '5'),
                                     KC("6", '6'), KC("7", '7'), KC("8", '8'), KC("9", '9'), KC("0", '0')};
 const fui::KeyboardKey SYM1_R2[] = {KC("@", '@'), KC("#", '#'), KC("$", '$'), KC("%", '%'), KC("&", '&'),
-                                    KC("*", '*'), KC("-", '-'), KC("+", '+'), KC("=", '=')};
-const fui::KeyboardKey SYM1_R3[] = {KCTL("#+=", fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 3),
+                                    KC("*", '*'), KC("-", '-'), KC("+", '+'), KC("=", '='),
+                                    KCTL(nullptr, fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 1)};
+const fui::KeyboardKey SYM1_R3[] = {KCTL("#+=", fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 1),
                                     KC(".", '.'),
                                     KC("_", '_'),
                                     KC("/", '/'),
@@ -192,13 +186,15 @@ const fui::KeyboardKey SYM1_R3[] = {KCTL("#+=", fui::KeyKind::Shift, fui::QWERTY
                                     KC("!", '!'),
                                     KC("?", '?'),
                                     KC("~", '~'),
-                                    KCTL(nullptr, fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 3)};
+                                    KCUR(Theme::KEYBOARD_LEFT),
+                                    KCUR(Theme::KEYBOARD_RIGHT)};
 
 const fui::KeyboardKey SYM2_R1[] = {KC("1", '1'), KC("2", '2'), KC("3", '3'), KC("4", '4'), KC("5", '5'),
                                     KC("6", '6'), KC("7", '7'), KC("8", '8'), KC("9", '9'), KC("0", '0')};
 const fui::KeyboardKey SYM2_R2[] = {KC("(", '('), KC(")", ')'), KC("[", '['), KC("]", ']'), KC("{", '{'),
-                                    KC("}", '}'), KC("<", '<'), KC(">", '>'), KC("/", '/')};
-const fui::KeyboardKey SYM2_R3[] = {KCTL("#+=", fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 3),
+                                    KC("}", '}'), KC("<", '<'), KC(">", '>'), KC("/", '/'),
+                                    KCTL(nullptr, fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 1)};
+const fui::KeyboardKey SYM2_R3[] = {KCTL("#+=", fui::KeyKind::Shift, fui::QWERTY_KEY_SHIFT, 1),
                                     KC(",", ','),
                                     KC("‘", 0x2018),
                                     KC("“", 0x201C),
@@ -206,24 +202,31 @@ const fui::KeyboardKey SYM2_R3[] = {KCTL("#+=", fui::KeyKind::Shift, fui::QWERTY
                                     KC("^", '^'),
                                     KC(";", ';'),
                                     KC("|", '|'),
-                                    KCTL(nullptr, fui::KeyKind::Delete, fui::QWERTY_KEY_BACKSPACE, 3)};
+                                    KCUR(Theme::KEYBOARD_LEFT),
+                                    KCUR(Theme::KEYBOARD_RIGHT)};
 
-const fui::KeyboardKey UI_BOTTOM[] = {KCTL("123", fui::KeyKind::Mode, fui::QWERTY_KEY_MODE, 4),
-                                      KCTL("", fui::KeyKind::Space, fui::QWERTY_KEY_SPACE, 12),
-                                      KCTL("Done", fui::KeyKind::Ok, fui::QWERTY_KEY_ENTER, 4)};
+const fui::KeyboardKey BOTTOM[] = {KCTL("123", fui::KeyKind::Mode, fui::QWERTY_KEY_MODE, 1),
+                                   KCTL("", fui::KeyKind::Space, fui::QWERTY_KEY_SPACE, 7),
+                                   KCTL("Done", fui::KeyKind::Ok, fui::QWERTY_KEY_ENTER, 2)};
+const fui::KeyboardKey LANG_BOTTOM[] = {KCTL("123", fui::KeyKind::Mode, fui::QWERTY_KEY_MODE, 1),
+                                        KCTL("", fui::KeyKind::Lang, fui::QWERTY_KEY_LANG, 1),
+                                        KCTL("", fui::KeyKind::Space, fui::QWERTY_KEY_SPACE, 6),
+                                        KCTL("Done", fui::KeyKind::Ok, fui::QWERTY_KEY_ENTER, 2)};
 
 #undef KC
+#undef KCUR
 #undef KCTL
 
-const fui::KeyboardRow LOWER_ROWS[] = {{LOWER_R1, 10, 0}, {LOWER_R2, 9, 1}, {LOWER_R3, 9, 0}, {UI_BOTTOM, 3, 0}};
-const fui::KeyboardRow CAPS_ROWS[] = {{CAPS_R1, 10, 0}, {CAPS_R2, 9, 1}, {CAPS_R3, 9, 0}, {UI_BOTTOM, 3, 0}};
-const fui::KeyboardRow SYM1_ROWS[] = {{SYM1_R1, 10, 0}, {SYM1_R2, 9, 1}, {SYM1_R3, 9, 0}, {UI_BOTTOM, 3, 0}};
-const fui::KeyboardRow SYM2_ROWS[] = {{SYM2_R1, 10, 0}, {SYM2_R2, 9, 1}, {SYM2_R3, 9, 0}, {UI_BOTTOM, 3, 0}};
-
-const fui::KeyboardLayout LOWER_LAYOUT{LOWER_ROWS, 4};
-const fui::KeyboardLayout CAPS_LAYOUT{CAPS_ROWS, 4};
-const fui::KeyboardLayout SYM1_LAYOUT{SYM1_ROWS, 4};
-const fui::KeyboardLayout SYM2_LAYOUT{SYM2_ROWS, 4};
+// With the language key and without.
+#define ENGLISH_LAYER(name, r1, r2, r3)                                                                      \
+  const fui::KeyboardRow name##_ROWS[] = {{r1, 10, 0}, {r2, 10, 0}, {r3, 10, 0}, {BOTTOM, 3, 0}};            \
+  const fui::KeyboardRow name##_LANG_ROWS[] = {{r1, 10, 0}, {r2, 10, 0}, {r3, 10, 0}, {LANG_BOTTOM, 4, 0}};  \
+  const fui::KeyboardLayout name##_LAYOUTS[] = {{name##_ROWS, 4}, {name##_LANG_ROWS, 4}};
+ENGLISH_LAYER(LOWER, LOWER_R1, LOWER_R2, LOWER_R3)
+ENGLISH_LAYER(CAPS, CAPS_R1, CAPS_R2, CAPS_R3)
+ENGLISH_LAYER(SYM1, SYM1_R1, SYM1_R2, SYM1_R3)
+ENGLISH_LAYER(SYM2, SYM2_R1, SYM2_R2, SYM2_R3)
+#undef ENGLISH_LAYER
 
 // Long-press variants of the English letters. The capital sets are the
 // capitals of the lowercase set; the sharp s has no capital in the UI font.
@@ -397,10 +400,6 @@ bool isLandscape(const GfxRenderer::Orientation o) {
 
 bool KeyboardEntryActivity::inLandscape() const { return isLandscape(renderer.getOrientation()); }
 
-int KeyboardEntryActivity::panelRows() const {
-  return currentLayout().rowCount + (hasTools() && !inLandscape() ? 1 : 0);
-}
-
 void KeyboardEntryActivity::toggleLandscape() {
   // Waits for a frame being drawn, so no frame mixes the two layouts.
   RenderLock lock(*this);
@@ -517,15 +516,9 @@ bool KeyboardEntryActivity::pollVoice() {
   return true;
 }
 
-// English draws the tables above. A user with several layouts enabled
-// needs the Lang key, which those tables have no slot for, so that case keeps
-// the SDK tables, restyled.
+// English draws the tables above.
 bool KeyboardEntryActivity::usesDesignedEnglish() const {
-  return inputType != InputType::Url && layoutId == fui::KeyboardLayoutId::QwertyEn && !showLangKey;
-}
-
-int KeyboardEntryActivity::keysHeightFor(const int rows, const bool hasTouch) const {
-  return GUI.keyboardPanelHeight(renderer, rows);
+  return inputType != InputType::Url && layoutId == fui::KeyboardLayoutId::QwertyEn;
 }
 
 bool KeyboardEntryActivity::openAccent(const int16_t value) {
@@ -542,14 +535,13 @@ bool KeyboardEntryActivity::openAccent(const int16_t value) {
     memcpy(text, start, len);
     text[len] = '\0';
     accentKeys[accentCount] = fui::KeyboardKey{
-        text, text,   fui::KeyKind::Normal, fui::StateNormal, static_cast<int16_t>(ACCENT_VALUE_BASE + accentCount), 2,
+        text, text,   fui::KeyKind::Normal, fui::StateNormal, static_cast<int16_t>(ACCENT_VALUE_BASE + accentCount), 1,
         true, nullptr};
     ++accentCount;
   }
-  // Centred on the same 20-column grid as the keyboard above it.
   accentRow.keys = accentKeys;
   accentRow.count = accentCount;
-  accentRow.insetUnits = static_cast<uint8_t>((COLUMNS - 2 * accentCount) / 2);
+  accentRow.insetUnits = 0;
   accentRow.independentKeyWidth = false;
   accentLayout.rows = &accentRow;
   accentLayout.rowCount = 1;
@@ -580,8 +572,8 @@ void KeyboardEntryActivity::insertAccent(const int index) {
 
 const fui::KeyboardLayout& KeyboardEntryActivity::currentLayout() const {
   if (usesDesignedEnglish()) {
-    if (symbols) return shifted ? SYM2_LAYOUT : SYM1_LAYOUT;
-    return shifted ? CAPS_LAYOUT : LOWER_LAYOUT;
+    if (symbols) return shifted ? SYM2_LAYOUTS[showLangKey] : SYM1_LAYOUTS[showLangKey];
+    return shifted ? CAPS_LAYOUTS[showLangKey] : LOWER_LAYOUTS[showLangKey];
   }
   if (symbols) return fui::builtinKeyboardLayout(layoutId, shifted, true);
   if (inputType == InputType::Url) {
@@ -740,6 +732,14 @@ bool KeyboardEntryActivity::activateValue(const int16_t value, const bool longPr
       shifted = false;
       clampSelection();
       return true;
+    case Theme::KEYBOARD_LEFT:
+    case Theme::KEYBOARD_RIGHT: {
+      delPressCount = 0;
+      hintVisible = false;
+      const std::lock_guard<std::mutex> guard(textMutex);
+      cursorPos = value == Theme::KEYBOARD_LEFT ? utf8Prev(text, cursorPos) : utf8Next(text, cursorPos);
+      return true;
+    }
     case VOICE_KEY:
       toggleVoice();
       return true;
@@ -832,17 +832,15 @@ constexpr int CLEAR_PAD = 4;  // clear button from the box's right and top
 constexpr int CARET_HEIGHT = 28;
 constexpr int HINT_BAND = 50;
 
-// Landscape has 342 design px of height and the keys take up to 232, so the header
-// makes way for one small title line, and the two extra keys sit beside the field.
+// Landscape has 342 design px of height and the keys take 220, so the header
+// makes way for one small title line.
 constexpr int LANDSCAPE_TITLE_BAND = 28;
 constexpr int LANDSCAPE_SIDE = 16;
 constexpr int LANDSCAPE_BACK_LEFT = 8;  // the header's back box: 40 px, 8 from the edge
 constexpr int LANDSCAPE_BACK_BOX = 40;
 constexpr int LANDSCAPE_FIELD_LEFT = 56;
-constexpr int LANDSCAPE_TOOL_WIDTH = 56;
-constexpr int LANDSCAPE_TOOL_GAP = 8;
 
-// Typed text is Allo Medium 20 (the key label face: its Bold style).
+// Typed text is Allo Medium 20 (its Bold style).
 int fieldFont() { return UI_KEY_FONT_ID; }
 EpdFontFamily::Style fieldStyle() { return EpdFontFamily::BOLD; }
 }  // namespace
@@ -904,8 +902,7 @@ KeyboardEntryActivity::FieldLayout KeyboardEntryActivity::fieldLayout() const {
   const Rect content = UITheme::getContentArea(renderer);
   const bool landscape = hasTools() && inLandscape();
   const int left = designToLogical(renderer, landscape ? LANDSCAPE_FIELD_LEFT : FIELD_SIDE);
-  const int right = landscape ? landscapeToolArea().x - designToLogical(renderer, LANDSCAPE_TOOL_GAP)
-                              : content.x + content.width - left;
+  const int right = content.x + content.width - designToLogical(renderer, landscape ? LANDSCAPE_SIDE : FIELD_SIDE);
   const int height = designToLogical(renderer, FIELD_HEIGHT);
   const int inset = designToLogical(renderer, FIELD_INSET);
   const int clear = designToLogical(renderer, CLEAR_BOX);
@@ -930,16 +927,6 @@ KeyboardEntryActivity::FieldLayout KeyboardEntryActivity::fieldLayout() const {
     g.textRight = g.box.x + g.box.width - inset;
   }
   return g;
-}
-
-fui::Rect KeyboardEntryActivity::landscapeToolArea() const {
-  const Rect content = UITheme::getContentArea(renderer);
-  const int count = hasVoice() ? 2 : 1;
-  const int width = count * designToLogical(renderer, LANDSCAPE_TOOL_WIDTH) +
-                    (count - 1) * designToLogical(renderer, LANDSCAPE_TOOL_GAP);
-  return fui::Rect{static_cast<int16_t>(content.x + content.width - designToLogical(renderer, LANDSCAPE_SIDE) - width),
-                   static_cast<int16_t>(content.y + designToLogical(renderer, LANDSCAPE_TITLE_BAND)),
-                   static_cast<int16_t>(width), static_cast<int16_t>(designToLogical(renderer, FIELD_HEIGHT))};
 }
 
 fui::Rect KeyboardEntryActivity::clearButtonRect() const { return fieldLayout().clear; }
@@ -1102,21 +1089,9 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
 }
 
 fui::Rect KeyboardEntryActivity::keyboardRect() const {
-  const auto& metrics = UITheme::getMetrics();
-  const Rect content = UITheme::getContentArea(renderer);  // clear the bezel on rounded panels
-  const int pageHeight = renderer.getScreenHeight();
-  const int rows = panelRows();
-  const bool hasTouch = mappedInput.hasTouch();
-  const int height = keysHeightFor(rows, hasTouch);
-  const Rect dock = UITheme::getBottomDock(renderer, height);
+  const Rect dock = UITheme::getBottomDock(renderer, GUI.keyboardPanelHeight(renderer));
   return fui::Rect{static_cast<int16_t>(dock.x), static_cast<int16_t>(dock.y), static_cast<int16_t>(dock.width),
                    static_cast<int16_t>(dock.height)};
-}
-
-fui::Rect KeyboardEntryActivity::keysRectIn(const fui::Rect& panel) const {
-  const int height = keysHeightFor(panelRows(), mappedInput.hasTouch());
-  return fui::Rect{panel.x, static_cast<int16_t>(panel.y + (panel.height - height) / 2), panel.width,
-                   static_cast<int16_t>(height)};
 }
 
 void KeyboardEntryActivity::requestQuickUpdate() {
@@ -1129,7 +1104,6 @@ void KeyboardEntryActivity::keyFeedback(const bool longPress) { haptic_feedback:
 void KeyboardEntryActivity::keyAccepted(const int16_t value, const bool longPress) {
   // The extra keys show their own change, so they do not flash. Done does not come here: it closes the screen.
   if (longPress || value == VOICE_KEY || value == ROTATE_KEY) {
-    if (accentOpen) quickWanted = false;  // the variant row has gray keys, which a typing frame cannot show
     requestUpdate();
   } else {
     // A new tap replaces any clear that was due; its frame will show the key.
@@ -1200,6 +1174,8 @@ void KeyboardEntryActivity::holdLanded() {
     case fui::QWERTY_KEY_MODE:
     case fui::QWERTY_KEY_LANG:
     case URL_PANEL_KEY:
+    case Theme::KEYBOARD_LEFT:
+    case Theme::KEYBOARD_RIGHT:
       return;
     case fui::QWERTY_KEY_BACKSPACE:
       break;
@@ -1526,6 +1502,14 @@ void KeyboardEntryActivity::labelKeys(Theme::KeyboardDrawSpec& spec) const {
   spec.langLabel = layoutCode(layoutId);
 }
 
+void KeyboardEntryActivity::addTools(Theme::KeyboardDrawSpec& spec, Theme::KeyboardTool* const tools) const {
+  if (!hasTools()) return;
+  if (hasVoice()) tools[spec.toolCount++] = {VOICE_KEY, Theme::KeyboardToolIcon::Microphone, voiceBusy()};
+  tools[spec.toolCount++] = {ROTATE_KEY,
+                             inLandscape() ? Theme::KeyboardToolIcon::Portrait : Theme::KeyboardToolIcon::Landscape};
+  spec.tools = tools;
+}
+
 KeyboardEntryActivity::FrameBase KeyboardEntryActivity::currentBase() const {
   FrameBase base;
   base.layout = &currentLayout();
@@ -1555,18 +1539,15 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     renderer.fillRect(box.x, box.y, box.width, box.height, false);
     drawField(shownText);
     if (flashShown != released) {
-      const fui::Rect panel = keysRectIn(keyboardRect());
+      const fui::Rect panel = keyboardRect();
       Theme::KeyboardDrawSpec spec;
       spec.layout = base.layout;
       spec.shiftActive = base.shifted;
       spec.modeActive = base.symbols;
       spec.flashValue = flashShown;
       labelKeys(spec);
-      spec.toolCount = hasTools() ? 1 : 0;  // keeps the keys below the row of extra keys
-      if (inLandscape()) {
-        const fui::Rect area = landscapeToolArea();
-        spec.toolArea = Rect{area.x, area.y, area.width, area.height};
-      }
+      Theme::KeyboardTool tools[TOOLS_MAX];
+      addTools(spec, tools);
       spec.onlyRedraw = true;
       spec.redraw[0] = released;
       spec.redraw[1] = flashShown;
@@ -1613,7 +1594,6 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   drawField(displayText);
 
   const fui::Rect kbRect = keyboardRect();
-  const fui::Rect keysRect = keysRectIn(kbRect);
 
   const int tipsLh = renderer.getLineHeight(SMALL_FONT_ID);
   const int underlineBottom = inputStartY + inputHeight + lineHeight + metrics.verticalSpacing + 4;
@@ -1669,7 +1649,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   interactions.clear();
   const fui::KeyboardLayout& layout = *base.layout;
   const int bottomEdge = mappedInput.hasTouch() ? renderer.getScreenHeight() : renderer.getScreenHeight();
-  const int bottomHitOverflow = std::max(0, bottomEdge - keysRect.bottom());
+  const int bottomHitOverflow = std::max(0, bottomEdge - kbRect.bottom());
   // Taken once per frame; a tap that lands during this render stays set for the next one.
   // A tap wins over a due clear, so the new key is drawn pressed without a clear frame first.
   const int16_t incomingFlash = static_cast<int16_t>(flashKey.exchange(NO_FLASH_KEY));
@@ -1699,19 +1679,10 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   spec.modeActive = base.symbols;
   spec.flashValue = flashShown;
   Theme::KeyboardTool tools[TOOLS_MAX];
-  if (hasTools()) {
-    if (hasVoice()) tools[spec.toolCount++] = {VOICE_KEY, Theme::KeyboardToolIcon::Microphone, voiceBusy()};
-    tools[spec.toolCount++] = {ROTATE_KEY,
-                               landscapeTools ? Theme::KeyboardToolIcon::Portrait : Theme::KeyboardToolIcon::Landscape};
-    spec.tools = tools;
-    if (landscapeTools) {
-      const fui::Rect area = landscapeToolArea();
-      spec.toolArea = Rect{area.x, area.y, area.width, area.height};
-    }
-  }
-    labelKeys(spec);
-    spec.bottomHitOverflow = bottomHitOverflow;
-    GUI.drawKeyboard(renderer, keysRect, spec, interactions);
+  addTools(spec, tools);
+  labelKeys(spec);
+  spec.bottomHitOverflow = bottomHitOverflow;
+  GUI.drawKeyboard(renderer, kbRect, spec, interactions);
   shownLayout = &layout;
   interactions.publish();
   if (!justTurned) interactionsReady = true;
