@@ -157,3 +157,26 @@ None of these change code; all are artwork/source decisions for review.
 - Not run: firmware build and on-device test (repo rule: a human tests on
   device). Changes are bit-array data and generator tables only; no C++
   code changed, and the removed `icon_cc_moon` arrays have zero references.
+
+### Update 2: Shhh artwork sleep screen removed (designer picked option 2)
+
+- Removed `SleepActivity::renderDefaultSleepScreen()` (the "Shhh" screen:
+  IconSleep + TitleShhh + "Sleeping" text) and its declaration. All four call
+  sites now fall back to `renderBlankSleepScreen()`: the mode dispatch
+  `default:` case, the no-picture fallback in `renderCustomSleepScreen()`,
+  the no-overlay fallback in `renderTransparentCustomSleepScreen()`, and the
+  no-cover fallback pointer in `renderCoverSleepScreen()` (previously reached
+  when COVER mode had no book open, or CUSTOM mode had no picture on the SD).
+- Removed `("IconSleep", "sleep")` and `("TitleShhh", "sleep")` from
+  `make_screen_art.py`; deleted `assets/ui/titles/sleep.png` and the
+  unreferenced `assets/ui/titles/going-to-sleep.png`. `assets/ui/icons/sleep.svg`
+  is kept - it still feeds `icon_k_sleep`, the audio sleep-timer menu icon.
+- `ScreenArt.h` regenerated: IconSleep/TitleShhh arrays and dims gone;
+  IconBoot/IconError byte-identical; TitleBoot/TitleCrash restored from the
+  previous commit (shim cannot verify ImageMagick `-trim`).
+- `DARK`/`LIGHT` enum values kept for persistence compatibility: values from
+  the web settings page still sanitize to COVER in `keepOfferedSleepScreen()`
+  (comment updated - no book open now shows a blank screen, not the dark one).
+  `STR_SLEEPING` is now unused; the string table lives in the freeink-sdk
+  submodule and was not touched.
+- Not run: firmware build and on-device test (human tests on device).

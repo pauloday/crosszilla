@@ -486,7 +486,7 @@ void CrossPointSettings::keepOfferedSleepScreen() {
     case TRANSPARENT_CUSTOM:
       sleepScreen = CUSTOM;
       break;
-    default:  // the dark, light and blank screens: Book cover shows the dark one when no book is open
+    default:  // the dark, light and blank screens: Book cover shows a blank screen when no book is open
       sleepScreen = COVER;
       break;
   }

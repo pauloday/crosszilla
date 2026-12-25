@@ -33,6 +33,9 @@
 #include "images/ScreenArt.h"
 
 namespace {
+// Sleep screens paint with kSleepClean: HALF, not
+// the multi-flash GC waveform (0xF7) that FULL_REFRESH selects (#2471's blinking
+// complaint), except on Metalio.
 // Metalio: B/W sleep images use the full 0xF7 waveform instead of HALF (two
 // 0xFC partials), matching the clean pass before absolute gray below.
 constexpr auto kSleepClean = HalDisplay::HALF_REFRESH;
@@ -759,7 +762,7 @@ void SleepActivity::onEnter() {
         return renderCustomSleepScreen();
       }
     default:
-      return renderDefaultSleepScreen();
+      return renderBlankSleepScreen();
   }
 }
 
@@ -839,28 +842,7 @@ void SleepActivity::renderCustomSleepScreen() const {
     if (renderCustomSleepBmp(selectedPath)) return;
   }
 
-  renderDefaultSleepScreen();
-}
-
-// Sleep screens paint with kSleepClean: HALF, not
-// the multi-flash GC waveform (0xF7) that FULL_REFRESH selects (#2471's blinking
-// complaint), except on Metalio.
-void SleepActivity::renderDefaultSleepScreen() const {
-  if (!cleanedToWhite && SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM &&
-      SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT) {
-    renderBlankSleepScreen();
-  }
-
-  renderer.clearScreen();
-  drawStatusScreen(renderer, {IconSleep, IconSleepW, IconSleepH}, {TitleShhh, TitleShhhW, TitleShhhH},
-                   tr(STR_SLEEPING));
-
-  // Make sleep screen dark unless light is selected in settings
-  if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT) {
-    renderer.invertScreen();
-  }
-
-  renderer.displayBuffer(kSleepClean);
+  renderBlankSleepScreen();
 }
 
 void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap, const bool preserveBackground) const {
@@ -1076,7 +1058,7 @@ void SleepActivity::renderTransparentCustomSleepScreen() const {
     overlayCover = nullptr;
     if (cover.rewindToData() == BmpReaderError::Ok) return renderBitmapSleepScreen(cover);
   }
-  renderDefaultSleepScreen();
+  renderBlankSleepScreen();
 }
 
 void SleepActivity::renderCoverSleepScreen() const {
@@ -1091,7 +1073,7 @@ void SleepActivity::renderCoverSleepScreen() const {
       withOverlay = true;
       break;
     default:
-      renderNoCoverSleepScreen = &SleepActivity::renderDefaultSleepScreen;
+      renderNoCoverSleepScreen = &SleepActivity::renderBlankSleepScreen;
       break;
   }
 

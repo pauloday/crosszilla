@@ -40,8 +40,8 @@ SCREEN_ICON = 192  # px; the 24 px component at 8x
 STATUS_ICON = 96  # px; 24 design px at 4x, twice the panel size: the halved mask gives the edges their grays
 TITLE_ROWS = 105  # 2x px kept from the top of a title block
 
-SCREEN_ICONS = [("IconBoot", "book"), ("IconSleep", "sleep"), ("IconError", "error")]
-SCREEN_TITLES = [("TitleBoot", "boot"), ("TitleShhh", "sleep"), ("TitleCrash", "crash")]
+SCREEN_ICONS = [("IconBoot", "book"), ("IconError", "error")]
+SCREEN_TITLES = [("TitleBoot", "boot"), ("TitleCrash", "crash")]
 STATUS_ICONS = [
     ("icon_bolt", "bolt"),
 ]

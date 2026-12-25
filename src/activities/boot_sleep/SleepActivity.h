@@ -21,7 +21,6 @@ class SleepActivity final : public Activity {
   mutable bool drewGray16Image = false;
 
  private:
-  void renderDefaultSleepScreen() const;
   void renderCustomSleepScreen() const;
   bool renderCustomSleepBmp(const std::string& path) const;
   void renderCoverSleepScreen() const;
