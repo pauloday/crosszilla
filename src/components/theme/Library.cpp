@@ -1,4 +1,4 @@
-// Library: the cover of the selected book with the filters, the order and Add beside it. Also the empty states.
+// Library: the cover of the selected book with the filters and the orders beside it. Also the empty states.
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
 #include <HalStorage.h>
@@ -15,6 +15,7 @@
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
 #include "components/UITheme.h"
+#include "components/icons/controlCenterIcons.h"
 #include "components/icons/emptyStateIcons.h"
 #include "components/icons/uiIcons.h"
 #include "components/theme/Theme.h"
@@ -29,15 +30,16 @@ constexpr int GRAY_TEXT_LEVEL = Shade::SECONDARY;  // text/secondary, the list r
 constexpr int COVER_RADIUS = 8;
 
 // The panel beside the cover, design px.
-constexpr int COVER_W = 212;
-constexpr int COVER_H = 318;
-constexpr int COVER_TOP = 6;  // above and below the cover
-constexpr int PANEL_PAD = 16;    // screen edge to the cover
-constexpr int COLUMN_GAP = 4;    // cover to the column of options
-constexpr int BATTERY_ROW = 48;  // under the icon strip, above the options
-constexpr int OPTION_PAD = 10;   // column to icon
-constexpr int OPTION_ICON = 20;
-constexpr int OPTION_GAP = 6;  // icon to label
+constexpr int COVER_W = 209;
+constexpr int COVER_H = 314;
+constexpr int PANEL_PAD = 16;     // screen edge to the cover
+constexpr int COLUMN_GAP = 4;     // cover to the column of options
+constexpr int LIST_GAP = 17;      // cover to the list, which then has room for whole rows
+constexpr int OPTIONS_TOP = 44;   // under the icon strip, where the plus and the battery are
+constexpr int OPTION_HEIGHT = 40;
+constexpr int OPTION_SPLIT = 7;   // between the filters and the orders, with a line in it
+constexpr int OPTION_DOT_GAP = 7;
+constexpr int PLUS_GLYPH_HALF = 9;  // from the middle of the plus to its visible side
 
 // Cover art reads darker on the panel than on screen: a tone curve
 // (level^1.5, 0 white .. 15 black) lifts the mid-tones and keeps black and
@@ -248,16 +250,18 @@ Theme::BookPanelLayout Theme::bookPanelLayout(const GfxRenderer& r) const {
   const Rect area = UITheme::getContentArea(r);
   const int right = area.x + area.width;
   const int top = UITheme::getMetrics().topPadding + libraryHeaderHeight(r);
-  layout.cover = Rect(area.x + D(r, PANEL_PAD), top + D(r, COVER_TOP), D(r, COVER_W), D(r, COVER_H));
+  layout.cover = Rect(area.x + D(r, PANEL_PAD), top, D(r, COVER_W), D(r, COVER_H));
   const int coverBottom = layout.cover.y + layout.cover.height;
   const int columnX = layout.cover.x + layout.cover.width + D(r, COLUMN_GAP);
-  const int columnY = top + D(r, BATTERY_ROW);
-  const int columnH = coverBottom - columnY;
+  layout.add = stripActionCell(r);
+  int y = top + D(r, OPTIONS_TOP);
+  layout.add.height = y - layout.add.y;  // up to the first option
   for (int i = 0; i < BOOK_OPTIONS; ++i) {
-    const int y = columnH * i / BOOK_OPTIONS;
-    layout.option[i] = Rect(columnX, columnY + y, right - columnX, columnH * (i + 1) / BOOK_OPTIONS - y);
+    if (i == BOOK_BY_TITLE) y += D(r, OPTION_SPLIT);
+    layout.option[i] = Rect(columnX, y, right - columnX, D(r, OPTION_HEIGHT));
+    y += D(r, OPTION_HEIGHT);
   }
-  const int listY = coverBottom + D(r, COVER_TOP);
+  const int listY = coverBottom + D(r, LIST_GAP);
   layout.list = Rect(area.x, listY, area.width, area.y + area.height - listY);
   return layout;
 }
@@ -315,30 +319,30 @@ void Theme::drawBookPanel(GfxRenderer& r, const BookPanelSpec& spec, const BookP
     inputfeedback::target(r, box);
   }
 
-  const struct {
-    const MaskArt* icon;
-    const char* label;
-  } options[BOOK_OPTIONS] = {
-      {&icon_k_bookOpen, tr(STR_LIBRARY_TAB_READING)}, {&icon_k_library, tr(STR_LIBRARY_TAB_UNREAD)},
-      {&icon_k_finished, tr(STR_LIBRARY_TAB_FINISHED)}, {&icon_k_type, tr(STR_TITLE)},
-      {&icon_k_artist, tr(STR_AUTHOR)}, {&icon_k_add, tr(STR_LIBRARY_ADD)},
+  stripAction(r, icon_cc_plus);
+  const char* const labels[BOOK_OPTIONS] = {
+      tr(STR_LIBRARY_TAB_ALL), tr(STR_LIBRARY_TAB_READING), tr(STR_LIBRARY_TAB_UNREAD), tr(STR_LIBRARY_TAB_FINISHED),
+      tr(STR_TITLE),           tr(STR_AUTHOR),              tr(STR_LIBRARY_BY_DATE),
   };
-  const int icon = D(r, OPTION_ICON);
+  // The texts line up with the plus above them; the chosen ones make room for the dot, which is under its middle.
+  const int middle = layout.add.x + layout.add.width / 2;
+  const int left = middle - D(r, PLUS_GLYPH_HALF);
+  const int dot = D(r, DOT_MEDIUM);
+  const int line = D(r, 1);
   for (int i = 0; i < BOOK_OPTIONS; ++i) {
     const Rect& cell = layout.option[i];
-    const int x = cell.x + D(r, OPTION_PAD);
-    const int textX = x + icon + D(r, OPTION_GAP);
-    const std::string label = r.truncatedText(UI_TILE_FONT_ID, options[i].label,
-                                              cell.x + cell.width - D(r, 4) - textX, EpdFontFamily::BOLD);
-    drawMaskArt(r, *options[i].icon, UI_ICON_SRC, x, cell.y + (cell.height - icon) / 2, icon);
-    r.drawText(UI_TILE_FONT_ID, textX, cell.y + (cell.height - r.getLineHeight(UI_TILE_FONT_ID)) / 2, label.c_str(),
-               true, EpdFontFamily::BOLD);
-    if (spec.on[i]) {
-      const int width = textX + r.getTextWidth(UI_TILE_FONT_ID, label.c_str(), EpdFontFamily::BOLD) - x;
-      themeUnderline(r, Rect(x - D(r, 4), cell.y, width + D(r, 8), cell.height - D(r, 2)), width);
-    }
+    const int centerY = cell.y + cell.height / 2;
+    const bool on = i == spec.filter || i == spec.order;
+    const int x = on ? middle + dot / 2 + D(r, OPTION_DOT_GAP) : left;
+    if (on) r.fillRoundedRect(middle - dot / 2, centerY - dot / 2, dot, dot, dot / 2, Color::Black);
+    const std::string label =
+        r.truncatedText(UI_TILE_FONT_ID, labels[i], cell.x + cell.width - D(r, 4) - x, EpdFontFamily::BOLD);
+    r.drawText(UI_TILE_FONT_ID, x, centerY - r.getLineHeight(UI_TILE_FONT_ID) / 2, label.c_str(), true,
+               EpdFontFamily::BOLD);
     inputfeedback::target(r, cell);
   }
-  const int line = D(r, 1);
+  // Between the filters and the orders.
+  themeDottedHLine(r, left, layout.option[BOOK_BY_TITLE].y - D(r, OPTION_SPLIT) / 2,
+                   layout.list.x + layout.list.width - D(r, PANEL_PAD) - left, line);
   themeDottedHLine(r, layout.list.x, layout.list.y - line, layout.list.width, line);
 }

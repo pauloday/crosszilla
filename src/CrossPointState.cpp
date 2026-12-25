@@ -47,8 +47,8 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["showBootScreen"] = showBootScreen;
   doc["lastContent"] = static_cast<uint8_t>(lastContent);
   doc["lastRead"] = static_cast<uint8_t>(lastRead);
-  doc["libraryFilter"] = libraryFilter;
-  doc["libraryByAuthor"] = libraryByAuthor;
+  doc["libraryFilter"] = static_cast<uint8_t>(libraryFilter);
+  doc["libraryOrder"] = static_cast<uint8_t>(libraryOrder);
 }
 
 void CrossPointState::viewing(const Content content) {
@@ -71,8 +71,12 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   readerActivityLoadCount = doc["readerActivityLoadCount"] | static_cast<uint8_t>(0);
   lastSleepFromReader = doc["lastSleepFromReader"] | false;
   showBootScreen = doc["showBootScreen"] | true;
-  libraryFilter = doc["libraryFilter"] | ALL_BOOKS;
-  libraryByAuthor = doc["libraryByAuthor"] | false;
+  const uint8_t filter = doc["libraryFilter"] | static_cast<uint8_t>(BookFilter::All);
+  libraryFilter = filter <= static_cast<uint8_t>(BookFilter::Finished) ? static_cast<BookFilter>(filter) : BookFilter::All;
+  // State from before there was a third order has only libraryByAuthor.
+  const BookOrder before = (doc["libraryByAuthor"] | false) ? BookOrder::Author : BookOrder::Title;
+  const uint8_t order = doc["libraryOrder"] | static_cast<uint8_t>(before);
+  libraryOrder = order <= static_cast<uint8_t>(BookOrder::Date) ? static_cast<BookOrder>(order) : BookOrder::Title;
   // State from before these were kept: the open book.
   const auto content = [&doc](const char* key, const Content fallback) {
     const uint8_t value = doc[key] | static_cast<uint8_t>(fallback);

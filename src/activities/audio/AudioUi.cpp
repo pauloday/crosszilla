@@ -42,7 +42,7 @@ const MaskArt& placeholderFor(const audio::Source source) {
     case audio::Source::Podcast:
       return icon_k_podcast;
     case audio::Source::Book:
-      return icon_k_headphones;
+      return icon_k_audiobook;
     default:
       return icon_k_music;
   }

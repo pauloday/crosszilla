@@ -11,8 +11,8 @@
 #include "activities/UiListActivity.h"
 #include "components/OptionPopup.h"
 
-// The Library: every indexed book on the card. The cover of the selected book is at the top, beside it the filters
-// (Reading, Unread, Finished), the order (by title or author) and Add, and under it the list. A tap on a row shows its
+// The Library: every indexed book on the card. The cover of the selected book is at the top, beside it the plus
+// that adds books, the filters and the orders (by title, author or date), and under it the list. A tap on a row shows its
 // cover, a tap on the cover opens the book.
 //
 // Only the visible window of rows is materialized per render (strings and

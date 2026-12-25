@@ -33,7 +33,7 @@ constexpr int VALUE_LEVEL = Shade::SECONDARY;  // text/secondary
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
 
 constexpr int CONTENT = 40;  // design px
-constexpr int CHEVRON = 18;
+constexpr int CHEVRON = 24;
 constexpr int SEGMENT_GAP = 8;  // name to the next chevron
 constexpr int CHEVRON_GAP = 4;  // chevron to its name
 
@@ -297,7 +297,7 @@ void Theme::drawSegmentedFooter(const GfxRenderer& r, Rect rect, const Segmented
 }
 
 // Figma "Folder: empty" breadcrumb: a 57 design px bar (1 px top border, 16 px padding) of 15 px
-// SemiBold names with an 18 px chevron between them, 8 px either side. Short paths show at
+// SemiBold names with a 24 px chevron between them, 8 px either side. Short paths show at
 // their natural width. Otherwise the last name keeps its width, the others share what is left
 // equally and are cut with an ellipsis, and a path of more than five pieces drops its middle
 // folders behind a "more" icon.

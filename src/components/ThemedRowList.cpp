@@ -70,7 +70,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     if (options.cover) spec.cover = options.cover(i, spec.coverPath);
     spec.squareCover = options.squareCovers;
     spec.compact = options.compact;
-    spec.current = options.currentBar && props.selectedIndex == static_cast<int16_t>(i);
+    spec.current = options.currentDot && props.selectedIndex == static_cast<int16_t>(i);
     spec.inkValue = options.inkValue;
     spec.divider = options.lastDivider || i + 1 < props.count;
     spec.toggle = item.toggle;
@@ -108,7 +108,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     if (!partial) state = frame.stateFor(props.action, item.actionValue, state);
     // A touch hides the cursor row; a finger's press (focus/active) still shows.
     const bool highlight =
-        !partial && !options.currentBar &&
+        !partial && !options.currentDot &&
                     (fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
                      (fui::hasState(state, fui::StateSelected) && !focusvis::hidden()));
     GUI.drawRowListRow(renderer, Rect(full.x, full.y, full.width, full.height), spec, highlight);
@@ -119,10 +119,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     y += height;
   }
   if (props.scrollIndicator && drawn > 0 && (top > 0 || drawn < props.count)) {
-    fui::drawListScrollIndicator(frame.target(), area, props.count, drawn, top,
-                                 std::max<int16_t>(props.scrollIndicatorWidth, 0),
-                                 props.scrollIndicatorSide == 1 ? 1 : 0,
-                                 std::max<int16_t>(props.scrollIndicatorInset, 0));
+    themeListScrollbar(renderer, Rect(area.x, area.y, area.width, area.height), props.count, drawn, top);
   }
   if (props.nav) {
     props.nav->onListRendered(top, drawn, selectedDrawn);
