@@ -85,7 +85,7 @@ Rect AudioRowsActivity::listArea() const {
   const Rect content = UITheme::getContentArea(renderer);
   const int top = metrics.topPadding + headerHeight();
   const int bottom =
-      (footShown_ ? renderer.getScreenHeight() - titleFootHeight(renderer, foot_) : content.y + content.height) -
+      (footShown_ ? renderer.getScreenHeight() - audioFootHeight(renderer, foot_) : content.y + content.height) -
       bottomBand();
   return Rect{content.x, top, content.width, std::max(0, bottom - top)};
 }
@@ -138,10 +138,10 @@ void AudioRowsActivity::buildScreen(UiScreen& screen) {
 void AudioRowsActivity::drawNowFoot() {
   footHit_ = Rect{0, 0, 0, 0};
   if (!footShown_) return;
-  const int height = titleFootHeight(renderer, foot_);
+  const int height = audioFootHeight(renderer, foot_);
   const Rect foot{0, renderer.getScreenHeight() - height, renderer.getScreenWidth(), height};
   renderer.fillRect(foot.x, foot.y, foot.width, foot.height, false);
-  themeTitleFoot(renderer, foot.y, foot_);
+  themeAudioFoot(renderer, foot.y, foot_);
   footHit_ = foot;
   inputfeedback::target(renderer, foot);
 }

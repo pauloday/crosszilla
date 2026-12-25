@@ -365,12 +365,9 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         break;
     }
   }
-  const bool titleFoot = !sheet_.titleFoot.title.empty();
   // The book's menu draws its status bar in bottomReserve itself.
-  const bool menuFootShown = !titleFoot && !sub && !overPage && !empty && sheet_.bottomReserve == 0;
-  const int foot = titleFoot       ? titleFootHeight(r, sheet_.titleFoot)
-                   : menuFootShown ? menuFootHeight(r, sheet_.foot)
-                                   : 0;
+  const bool menuFootShown = !sub && !overPage && !empty && sheet_.bottomReserve == 0;
+  const int foot = menuFootShown ? menuFootHeight(r, sheet_.foot) : 0;
   const int total = empty ? 0 : y - trailing + endPad + std::max({bottomInset, sheet_.bottomReserve, foot});
   const ::Rect dock = UITheme::getBottomDock(r, total);
   const int sheetTop = dock.y;
@@ -402,7 +399,6 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
 
   // Sheet.
   readerPaper(r, ::Rect(0, sheetTop, W, r.getScreenHeight() - sheetTop));
-  if (titleFoot) themeTitleFoot(r, r.getScreenHeight() - foot, sheet_.titleFoot);
   if (menuFootShown) menuFoot(r, r.getScreenHeight() - foot, sheet_.foot);
   themeDottedHLine(r, 0, sheetTop, W, rule);
   if (sub) {

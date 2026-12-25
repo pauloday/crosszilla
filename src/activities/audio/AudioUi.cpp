@@ -103,10 +103,8 @@ const char* troubleOf(const audio::NowPlaying& np) {
                                                                        : tr(STR_AUDIO_BLUETOOTH_NOT_CONNECTED);
 }
 
-TitleFoot nowFoot(const audio::NowPlaying& np) {
-  TitleFoot foot;
-  foot.inMenu = true;
-  foot.percentText = false;
+AudioFoot nowFoot(const audio::NowPlaying& np) {
+  AudioFoot foot;
   foot.title = np.title;
   const uint32_t at = std::min(np.positionMs, np.durationMs);
   if (np.durationMs > 0) {

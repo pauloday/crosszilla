@@ -550,20 +550,16 @@ int footLineHeight();  // one line of text at the foot of the screen
 // `title` where the book's menu has its status bar; nothing when it is empty. A long title takes more lines.
 int menuFootHeight(const GfxRenderer& r, const std::string& title);
 void menuFoot(const GfxRenderer& r, int top, const std::string& title);
-// The title of a text, `right` at the other end, over a progress bar. In a menu `percent` and `right` have
-// a line of their own above the title, and `sub` is below it. A long title takes more lines.
-struct TitleFoot {
+// The now-playing foot of the audio screens: the time over the track title, the artist or chapter below it, and a
+// progress bar at the very bottom. A long title takes more lines.
+struct AudioFoot {
   std::string title;
-  std::string right;
-  std::string sub;
-  int percent = -1;     // -1: not known, the bar stays empty
-  bool inMenu = false;
-  // In a menu:
-  bool percentText = true;  // `percent` in the info line too, not only as the bar
-  bool bar = true;          // false: the bar's place stays empty
+  std::string right;  // "1:23/45:67"
+  std::string sub;    // artist, chapter, or why nothing is heard
+  int percent = -1;   // -1: not known, the bar stays empty
 };
-int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot);
-void themeTitleFoot(const GfxRenderer& r, int top, const TitleFoot& foot);
+int audioFootHeight(const GfxRenderer& r, const AudioFoot& foot);
+void themeAudioFoot(const GfxRenderer& r, int top, const AudioFoot& foot);
 // Height of a tile, design px: with space around it, and as a cell of a grid.
 constexpr int UI_TILE_HEIGHT = 64;
 constexpr int CELL_HEIGHT = 72;

@@ -30,7 +30,6 @@ constexpr int PAD = 11;         // 8 Figma px, around the bar
 constexpr int ROW = 24;         // 18
 constexpr int ROW_BAR_GAP = 8;  // 6, text row to progress bar
 constexpr int ICON_BOX = 24;    // 18, an icon's artboard (its glyph is smaller)
-constexpr int ITEM_GAP = 11;    // 8
 // The battery is as high as an icon's glyph and a little wider, so that 100 fits. Design px, as the gap to the bolt.
 constexpr int BATTERY_WIDTH = 26;
 constexpr int BATTERY_HEIGHT = 16;
@@ -40,12 +39,10 @@ constexpr int BOOK_GLYPH_HALF = 11;  // from the middle of the last icon to its 
 constexpr int BATTERY_GAP = 3;
 constexpr int ROW_UNDER_STRIP = 48;  // that of the lights, or a title
 constexpr int SLASH_GAP = 3;    // 2, around the "/" of the page count
-// Under a text (themeTitleFoot) and in the foot of a menu.
+// Under a text (themeAudioFoot) and in the foot of a menu.
 constexpr int FOOT_LINE_GAP = 5;  // 4
 constexpr int MENU_BAR = 4;      // the bar in a menu: 6
-constexpr int INFO_ITEM_GAP = 24;  // 18, between the items of a menu's info line
 constexpr int INFO_GAP = 8;       // 6, a menu's info line to the title below it
-constexpr int PAGE_BAR = 1;       // the bar under a page: thickness, as progressBarHeightPx: 3 Figma px
 // A title that is too long for one line goes on below it. No title needs this many lines; it keeps a broken one from
 // filling the screen.
 constexpr int TITLE_LINES = 8;
@@ -235,13 +232,6 @@ int positionLabel(const GfxRenderer& r, const int right, const int rowY, const s
   return x;
 }
 
-// The title at the foot of a page, beside the page number. The page is laid out above it before its number is known, so
-// the room for the number is always the same.
-int pageTitle(const GfxRenderer& r, const int top, const std::string& title, const bool draw) {
-  FootSpan span = footSpan(r);
-  span.right -= textWidth(r, "000/000") + 2 * SLASH_GAP + ITEM_GAP;
-  return titleBlock(r, span, top, 0, title, BOLD, draw);
-}
 }  // namespace
 
 namespace {
@@ -264,36 +254,22 @@ void menuFoot(const GfxRenderer& r, const int footTop, const std::string& title)
   titleBlock(r, footSpan(r), footTop + PAD, 0, title, BOLD, /*draw=*/true);
 }
 
-int titleFootHeight(const GfxRenderer& r, const TitleFoot& foot) {
-  if (foot.inMenu) {
-    return PAD + ROW + ROW_BAR_GAP + barThickness(MENU_BAR) + PAD +
-           menuTitle(r, 0, foot.title, /*draw=*/false) + menuSection(r, 0, foot.sub, /*draw=*/false);
-  }
-  return PAD + std::max(ROW, pageTitle(r, 0, foot.title, /*draw=*/false)) + ROW_BAR_GAP + barThickness(PAGE_BAR) + PAD;
+int audioFootHeight(const GfxRenderer& r, const AudioFoot& foot) {
+  return PAD + ROW + ROW_BAR_GAP + barThickness(MENU_BAR) + PAD + menuTitle(r, 0, foot.title, /*draw=*/false) +
+         menuSection(r, 0, foot.sub, /*draw=*/false);
 }
 
-void themeTitleFoot(const GfxRenderer& r, const int footTop, const TitleFoot& foot) {
+void themeAudioFoot(const GfxRenderer& r, const int footTop, const AudioFoot& foot) {
   const FootSpan span = footSpan(r);
-  const int thickness = barThickness(foot.inMenu ? MENU_BAR : PAGE_BAR);
-  const int barY = footTop + titleFootHeight(r, foot) - PAD - thickness;
-  if (foot.inMenu) {
-    footSeparator(r, footTop);
-    const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
-    const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
-    const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
-    int right = span.right;
-    if (!foot.right.empty()) right = positionLabel(r, right, y, foot.right) - INFO_ITEM_GAP;
-    if (foot.percentText && foot.percent >= 0) {
-      const std::string percent = std::to_string(foot.percent) + "%";
-      drawText(r, right - textWidth(r, percent.c_str()), textTop(r, y + ROW / 2), percent.c_str());
-    }
-    menuTitle(r, y + ROW, foot.title, /*draw=*/true);
-    menuSection(r, y + ROW + titleHeight, foot.sub, /*draw=*/true);
-  } else {
-    if (!foot.right.empty()) positionLabel(r, span.right, footTop + PAD, foot.right);
-    pageTitle(r, footTop + PAD, foot.title, /*draw=*/true);
-  }
-  if (!foot.bar) return;
+  const int thickness = barThickness(MENU_BAR);
+  const int barY = footTop + audioFootHeight(r, foot) - PAD - thickness;
+  footSeparator(r, footTop);
+  const int titleHeight = menuTitle(r, 0, foot.title, /*draw=*/false);
+  const int sectionHeight = menuSection(r, 0, foot.sub, /*draw=*/false);
+  const int y = barY - ROW_BAR_GAP - sectionHeight - titleHeight - ROW;
+  if (!foot.right.empty()) positionLabel(r, span.right, y, foot.right);
+  menuTitle(r, y + ROW, foot.title, /*draw=*/true);
+  menuSection(r, y + ROW + titleHeight, foot.sub, /*draw=*/true);
   const int width = span.right - span.left;
   progressTrack(r, span.left, barY, width, thickness, width * std::clamp(foot.percent, 0, 100) / 100);
 }

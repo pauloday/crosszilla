@@ -80,7 +80,6 @@ class ReaderToolbarUi : public UiAppHost {
     bool overPage = false; // no header band: the page stays visible above the sheet
     int bottomReserve = 0;  // paper left at its foot for the page's status bar
     std::string foot;       // under a main menu, where the book's menu has its status bar
-    TitleFoot titleFoot;    // in place of `foot`: a title, the section and a progress bar
     int backId = 0;        // routed when the back chevron is tapped
     std::string title;
     std::string titleValue;  // sub-sheet header, right-aligned (Go to %: "17%")
@@ -93,7 +92,6 @@ class ReaderToolbarUi : public UiAppHost {
       overPage = false;
       bottomReserve = 0;
       foot.clear();
-      titleFoot = {};
       backId = 0;
       title.clear();
       titleValue.clear();
