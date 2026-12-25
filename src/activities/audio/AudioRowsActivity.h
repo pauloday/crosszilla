@@ -30,6 +30,7 @@ class AudioRowsActivity : public UiListActivity {
     UIIcon icon = UIIcon::None;
     UIIcon trailing = UIIcon::None;
     bool muted = false;
+    bool chosen = false;   // the dot of the current choice
     bool picture = false;  // a picture in place of the icon: `cover`, or a plate when it has none
     audio::CoverRef cover;
     // Set by the base.
@@ -61,6 +62,7 @@ class AudioRowsActivity : public UiListActivity {
   UIIcon rowIcon(int index) const override;
   UIIcon rowTrailingIcon(int index) const override;
   bool rowMuted(int index) const override;
+  bool rowChosen(int index) const override;
   Theme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
   bool squareCovers() const override { return true; }
   uint8_t rowSubtitleLines() const override { return 1; }

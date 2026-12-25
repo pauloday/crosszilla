@@ -70,7 +70,8 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     if (options.cover) spec.cover = options.cover(i, spec.coverPath);
     spec.squareCover = options.squareCovers;
     spec.compact = options.compact;
-    spec.current = options.currentDot && props.selectedIndex == static_cast<int16_t>(i);
+    spec.current = options.currentDot ? props.selectedIndex == static_cast<int16_t>(i)
+                                      : options.chosen && options.chosen(i);
     spec.inkValue = options.inkValue;
     spec.divider = options.lastDivider || i + 1 < props.count;
     spec.toggle = item.toggle;

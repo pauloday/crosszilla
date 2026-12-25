@@ -312,7 +312,7 @@ void AudioDevicesActivity::fillRow(const int index, Row& row) {
   row.title = device.name;
   row.icon = UIIcon::Headphones;
   row.muted = !device.nearby && !device.chosen;
-  if (device.chosen) row.trailing = UIIcon::Done;
+  row.chosen = device.chosen;
 }
 
 void AudioDevicesActivity::activateIndex(const int index) {

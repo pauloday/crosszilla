@@ -260,7 +260,7 @@ namespace {
 constexpr int DETAIL_FIRST_LINE = 24;
 constexpr int DETAIL_LINE = 20;
 
-// `leading`: the text column starts after a 24 px icon and 12 px gap (child and radio rows).
+// `leading`: the text column starts after a 24 px icon and 12 px gap (child rows).
 int detailTextWidth(const GfxRenderer& r, const int rowWidth, const bool toggle, const bool leading) {
   // A toggle row keeps the toggle's column free under it too.
   return rowWidth - 2 * readerPx(r, PAD) - (toggle ? readerPx(r, 40 + 12) : 0) - (leading ? readerPx(r, LEAD) : 0);
@@ -335,17 +335,13 @@ void readerToggle(const GfxRenderer& r, const Rect& rc, const bool on) {
 }
 
 void readerRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, const char* value, const MaskArt* trailing,
-                    const bool checked, const bool divider, const char* detail) {
+                    const bool chosen, const bool divider) {
   const int pad = readerPx(r, PAD);
   const int gap = readerPx(r, 12);
   const int line = std::max(1, readerPx(r, 1));
   const int body = rc.height - (divider ? line : 0);
-  const bool hasDetail = detail && *detail;
-  // With a description the first line is the 24 px line under the top padding.
-  const Rect text =
-      hasDetail ? Rect(rc.x, rc.y + pad, rc.width, readerPx(r, DETAIL_FIRST_LINE)) : Rect(rc.x, rc.y, rc.width, body);
+  const Rect text(rc.x, rc.y, rc.width, body);
   const int size = readerPx(r, 24);
-  icon(r, checked ? icon_k_radioChecked : icon_k_radioUnchecked, Rect(rc.x + pad, text.y, size, text.height), 0);
   int right = rc.x + rc.width - pad;
   if (trailing) {
     // The trailing mark is drawn in secondary gray.
@@ -357,13 +353,12 @@ void readerRadioRow(const GfxRenderer& r, const Rect& rc, const char* label, con
     centredY(r, VALUE_FONT, text, right - w, value, 0, REGULAR);
   }
   // A long name is clipped before the value, never drawn over it.
-  const int labelX = rc.x + pad + size + gap;
+  const int labelX = rc.x + pad + (chosen ? themeRowDot(r, rc.x + pad, text.y + text.height / 2) : 0);
   const int labelRight = (value && *value) ? right - r.getTextWidth(VALUE_FONT, value, REGULAR) - gap : right;
   const auto clip = r.getClipRect();
   r.setClipRect(labelX, text.y, std::max(0, labelRight - labelX), text.height);
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   r.setClipRect(clip[0], clip[1], clip[2], clip[3]);
-  if (hasDetail) detailLines(r, rc, text.y + text.height, detail, false, true);
   if (divider) themeDottedHLine(r, rc.x, rc.y + body, rc.width, line);
 }
 

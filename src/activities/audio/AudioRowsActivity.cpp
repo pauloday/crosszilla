@@ -66,6 +66,11 @@ bool AudioRowsActivity::rowMuted(const int index) const {
   return r && r->muted;
 }
 
+bool AudioRowsActivity::rowChosen(const int index) const {
+  const Row* r = row(index);
+  return r && r->chosen;
+}
+
 Theme::ListRowSpec::Cover AudioRowsActivity::rowCover(const int index, const char*& path) const {
   const Row* r = row(index);
   if (!r || !r->picture) return Theme::ListRowSpec::Cover::None;

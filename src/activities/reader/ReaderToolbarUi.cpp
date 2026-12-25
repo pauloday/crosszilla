@@ -198,7 +198,7 @@ int ReaderToolbarUi::rowHeight(const GfxRenderer& r, const Item& it) {
   int t = 0, rt = 0, b = 0, l = 0;
   r.getOrientedViewableTRBL(&t, &rt, &b, &l);
   return readerDetailRowHeight(r, it.detail, r.getScreenWidth() - l - rt, it.kind == Kind::Toggle,
-                               it.child || it.kind == Kind::Radio);
+                               it.child);
 }
 
 // One pass sets every rect relative to the sheet top, the dock then fixes the
@@ -439,7 +439,7 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         break;
       }
       case Kind::Radio:
-        readerRadioRow(r, rc, it.label.c_str(), it.value.c_str(), it.icon, it.on, it.divider, it.detail);
+        readerRadioRow(r, rc, it.label.c_str(), it.value.c_str(), it.icon, it.on, it.divider);
         break;
       case Kind::Pager:
         readerPager(r, rc, it.label.c_str(), it.enabled, it.enabled2, compactPager);

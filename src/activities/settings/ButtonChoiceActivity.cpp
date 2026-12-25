@@ -35,11 +35,6 @@ void ButtonChoiceActivity::onEnter() {
   if (current >= 0 && current < listCount()) activeNav().requestSelection(current);
 }
 
-UIIcon ButtonChoiceActivity::rowIcon(const int index) const {
-  if (unavailable(index)) return UIIcon::None;
-  return index == current ? UIIcon::RadioChecked : UIIcon::RadioUnchecked;
-}
-
 UIIcon ButtonChoiceActivity::rowTrailingIcon(const int index) const {
   return index >= 0 && index < static_cast<int>(trailingIcons.size()) ? trailingIcons[index] : UIIcon::None;
 }

@@ -39,7 +39,7 @@ class ReaderToolbarUi : public UiAppHost {
     Tile,    // 3-across tile
     Row,     // label left, value right
     Toggle,  // row with a switch at the right
-    Radio,   // picker row: radio icon, label, value; `icon` is a trailing mark
+    Radio,   // picker row: label, with a dot when chosen, value; `icon` is a trailing mark
     Pager,   // "Page x of y": two chevron targets (id previous, id2 next)
     Slider,  // minus (id), plus (id2), drag track (id3); label = min text, value = max text, level = knob 0..1000, steps
     Button,  // full-width plate button
@@ -57,7 +57,7 @@ class ReaderToolbarUi : public UiAppHost {
     int id3 = 0;            // Slider: track, reports a drag position
     int level = 0;          // Slider: place of the knob in permille 0..1000
     int steps = 1;          // Slider: the values it can have, less one
-    bool on = false;        // Toggle state, Radio checked, Tile drawn as a switch that is on
+    bool on = false;        // Toggle state, Radio chosen, Tile drawn as a switch that is on
     int pressed = -1;       // Keypad: key drawn pressed (grid order), -1 = none
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
     bool enabled2 = true;

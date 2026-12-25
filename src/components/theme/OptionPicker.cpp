@@ -1,6 +1,6 @@
 // Option picker, from the Figma "Settings - option picker" frame: a
 // bottom sheet on paper with a title block, a description and a stack of
-// options. The current value has a gray outline; the button cursor is a
+// options. The current value is underlined; the button cursor is a
 // ring around an option. Sizes are design pixels (designToLogical).
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
@@ -148,7 +148,6 @@ void Theme::drawOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec
     const int index = spec.first + row;
     if (index >= spec.optionCount) break;
     const Rect& rc = layout.option[row];
-    if (spec.current < 0) themePlate(renderer, rc, radius, true, true, false);  // actions, not a choice
     const int textY = rc.y + (rc.height - renderer.getLineHeight(PILL_FONT)) / 2;
     int contentW;
     if (isDeleteAction(spec.options[index])) {

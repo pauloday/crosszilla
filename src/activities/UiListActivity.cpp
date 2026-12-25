@@ -212,6 +212,7 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
   options.muted = [this](const int index) { return rowMuted(index); };
   options.valueMedium = [this](const int index) { return rowValueMedium(index); };
   options.child = [this](const int index) { return rowChild(index); };
+  options.chosen = [this](const int index) { return rowChosen(index); };
   if (hasRowMarks()) options.mark = [this](const int index) { return rowMark(index); };
   options.cover = [this](const int index, const char*& path) { return rowCover(index, path); };
   options.squareCovers = squareCovers();
