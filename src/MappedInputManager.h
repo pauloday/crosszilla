@@ -118,6 +118,8 @@ class MappedInputManager {
   bool lastScreenTouch(int& x, int& y) const;
   // The finger left what it landed on: no tap and no long press comes from this contact.
   void cancelTap() const { gpio.cancelTap(); }
+  // The finger that is down has done its work: nothing more comes from it, and its lift is no tap on what it opened.
+  void suppressTouchContact() const { gpio.suppressTouchContact(); }
   // Raw release edge, also true when the contact ended in a swipe or drag-off
   // (which wasScreenTapped never reports). InputSnapshot builders forward it
   // off-target so FreeInkUI routing clears its pressed-element state.

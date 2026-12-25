@@ -20,6 +20,7 @@ FeedbackState state;
 const GfxRenderer* shownRenderer = nullptr;
 Rect shownRect{};
 bool shownActing = false;  // with the right angles
+bool shownKey = false;     // a key of the keyboard: without the dots
 
 // Loop task: where the finger landed, and since when it is gone from the control it landed on.
 int landedX = 0;
@@ -29,7 +30,6 @@ unsigned long goneAt = 0;
 constexpr unsigned long WIPE_AFTER_MS = 200;
 
 // Design px. A black control has round corners, so the angles sit further in.
-constexpr int ARM = 12;
 constexpr int INSET = 4;
 constexpr int DARK_INSET = 8;
 constexpr int LEAVE_MARGIN = 20;  // a finger rolls a little during a tap
@@ -120,16 +120,15 @@ void mark(const GfxRenderer& renderer, const Rect& control, const bool acting) {
   renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
   savePage(renderer, rect);
   const bool dark = isDark(renderer, rect);
-  const int inset = designToLogical(renderer, dark ? DARK_INSET : INSET);
+  const int inset = shownKey ? 0 : designToLogical(renderer, dark ? DARK_INSET : INSET);
   const int line = designToLogical(renderer, DOT_SMALL);
   const int left = rect.x + inset;
   const int top = rect.y + inset;
   const int right = rect.x + rect.width - inset;
   const int bottom = rect.y + rect.height - inset;
-  const int arm = std::min({designToLogical(renderer, ARM), (right - left) / 3, (bottom - top) / 3});
-  if (arm > 0) {
+  const int dot = std::min({designToLogical(renderer, DOT_MEDIUM), (right - left) / 3, (bottom - top) / 3});
+  if (dot > 0 && !shownKey) {
     // As far inside the angle as it can be with no white between them: its edge goes through the angle's inner corner.
-    const int dot = std::min(designToLogical(renderer, DOT_MEDIUM), arm);
     const int in = std::max(0, line - static_cast<int>(std::ceil(dot * 0.146f)));  // (1 - 1 / sqrt(2)) / 2
     for (const int y : {top + in, bottom - in - dot}) {
       for (const int x : {left + in, right - in - dot}) {
@@ -137,16 +136,7 @@ void mark(const GfxRenderer& renderer, const Rect& control, const bool acting) {
       }
     }
   }
-  if (arm > 0 && acting) {
-    for (const int y : {top, bottom - line}) {
-      renderer.fillRect(left, y, arm, line, !dark);
-      renderer.fillRect(right - arm, y, arm, line, !dark);
-    }
-    for (const int x : {left, right - line}) {
-      renderer.fillRect(x, top, line, arm, !dark);
-      renderer.fillRect(x, bottom - arm, line, arm, !dark);
-    }
-  }
+  if (acting) themeCornerAngles(renderer, Rect(left, top, right - left, bottom - top), !dark);
   state.painted();
   renderer.setClipRect(clip[0], clip[1], clip[2], clip[3]);
 }
@@ -180,9 +170,8 @@ void wipeLeft(const GfxRenderer& renderer) {
   }
   gone = false;
 }
-}  // namespace
 
-Token show(const GfxRenderer& renderer, const Rect& rect, bool acting) {
+Token showPress(const GfxRenderer& renderer, const Rect& rect, bool acting, const bool key) {
   if (rect.width <= 0 || rect.height <= 0) return 0;
   acting = acting || !state.touching();
   const Token current = state.current();
@@ -194,6 +183,7 @@ Token show(const GfxRenderer& renderer, const Rect& rect, bool acting) {
   shownRenderer = &renderer;
   shownRect = rect;
   shownActing = acting;
+  shownKey = key;
   const Token token = same ? current : state.begin();
   const bool ownGrayFrame = !renderer.isGrayFrame() && renderer.beginGrayFrame();
   Rect changed = rect;
@@ -214,6 +204,15 @@ Token show(const GfxRenderer& renderer, const Rect& rect, bool acting) {
   }
   if (ownGrayFrame) renderer.endGrayFrame();
   return token;
+}
+}  // namespace
+
+Token show(const GfxRenderer& renderer, const Rect& rect, const bool acting) {
+  return showPress(renderer, rect, acting, /*key=*/false);
+}
+
+Token showKey(const GfxRenderer& renderer, const Rect& rect) {
+  return showPress(renderer, rect, /*acting=*/true, /*key=*/true);
 }
 
 Token hold() { return state.hold(); }
