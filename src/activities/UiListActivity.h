@@ -91,6 +91,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual bool rowValueMedium(int index) const { return false; }
   // Row `index` belongs to a row above it.
   virtual bool rowChild(int index) const { return false; }
+  // Row `index` is the current choice: a dot before its title.
+  virtual bool rowChosen(int index) const { return false; }
   // Icon left of the title of one row, in a column that every row keeps.
   virtual bool hasRowMarks() const { return false; }
   virtual UIIcon rowMark(int index) const { return UIIcon::None; }

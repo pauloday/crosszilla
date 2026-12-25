@@ -22,6 +22,7 @@ struct ThemedRowOptions {
   bool lastDivider = true;                        // false: the last row has no line under it
   uint8_t subtitleLines = 2;                      // wrap limit of a row subtitle (1 truncates)
   bool compact = false;                           // rows of the title and one line, close together
+  std::function<bool(int index)> chosen;          // row `index` has the dot, whatever the selection is
   bool currentDot = false;                        // the selected row has a dot at its left, by touch and by button
   bool inkValue = false;                          // values in black
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit

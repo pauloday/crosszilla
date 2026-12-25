@@ -143,6 +143,8 @@ class ActivityManager {
   // Remove the currentActivity, returning the last one on stack
   // Note: if popActivity() on last activity on the stack, we will goHome()
   void popActivity();
+  // Goes back to the nearest open screen of this name, over any number of others. False: it is not open.
+  bool popTo(const std::string& name);
 
   bool preventAutoSleep() const;
   bool requiresExclusiveStorageLoop() const;

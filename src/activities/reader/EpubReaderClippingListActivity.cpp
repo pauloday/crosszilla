@@ -70,24 +70,18 @@ void EpubReaderClippingListActivity::openSelected() {
   if (confirmPopup.isActive() || nav.selected < 0 || nav.selected >= listCount()) return;
   const Clipping* clipping = CLIPPINGS.clippingAt(static_cast<size_t>(nav.selected));
   if (!clipping) return;
-  static constexpr StrId OPTIONS[] = {StrId::STR_OPEN, StrId::STR_GO_TO_PASSAGE};
-  const bool anchored = clipping->startOffset != UINT32_MAX && clipping->endOffset != UINT32_MAX;
-  confirmPopup.show(StrId::STR_CLIPPINGS, OPTIONS, anchored ? 2 : 1, 0, [this](const int index) {
-    if (index == 0) {
-      readSelected();
-      return;
-    }
-    const Clipping* selectedClipping = CLIPPINGS.clippingAt(static_cast<size_t>(nav.selected));
-    if (!selectedClipping) return;
-    ProgressChangeResult result;
-    result.spineIndex = selectedClipping->spineIndex;
-    result.page = selectedClipping->startPage;
-    result.hasVisibleTextOffset = true;
-    result.visibleTextOffset = selectedClipping->startOffset;
-    setResult(std::move(result));
-    finish();
-  });
-  requestUpdate();
+  // One saved without its place in the book cannot be gone to: its text opens instead.
+  if (clipping->startOffset == UINT32_MAX || clipping->endOffset == UINT32_MAX) {
+    readSelected();
+    return;
+  }
+  ProgressChangeResult result;
+  result.spineIndex = clipping->spineIndex;
+  result.page = clipping->startPage;
+  result.hasVisibleTextOffset = true;
+  result.visibleTextOffset = clipping->startOffset;
+  setResult(std::move(result));
+  finish();
 }
 
 void EpubReaderClippingListActivity::readSelected() {

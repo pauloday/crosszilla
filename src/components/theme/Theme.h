@@ -99,14 +99,12 @@ enum UIIcon {
   WifiSignal33,
   Lock,    // trailing mark of an encrypted network
   Next,    // trailing right-pointing triangle
-  Number1,  // Button mapping: the number of a row, drawn as text
+  Number1,  // Settings > Controls: the number of a row, drawn as text
   Number2,
   Number3,
   Number4,
   Number5,
   Number6,
-  RadioChecked,  // option rows of a full-screen choice list
-  RadioUnchecked,
   SettingsPlugins,
   SettingsSystem,
   SettingsDisplay,
@@ -284,23 +282,17 @@ class Theme {
     bool on = false;  // underlined
   };
 
-  // Keyboard entry: the theme draws the key panel, the long-press variant row
-  // and their touch hits; the activity keeps the layouts, selection and routing.
+  // Keyboard entry: the theme draws the key panel
+  // and its touch hits; the activity keeps the layouts, selection and routing.
   // Every row fills the width, divided by the widthUnits of its keys.
   struct KeyboardDrawSpec {
     const freeink::ui::KeyboardLayout* layout = nullptr;
-    // Variant row drawn above the panel, or null when closed.
-    const freeink::ui::KeyboardLayout* accent = nullptr;
     uint16_t keyAction = 0;
     uint16_t inputMask = 0;
-    int16_t selectedIndex = -1;        // button focus over the main keys (flat index)
-    int16_t accentSelectedIndex = -1;  // button focus over the variant keys
-    bool hasInkValue = false;          // main key drawn as ink while the variant row is open
-    int16_t inkValue = 0;
-    bool mainTouchable = true;  // false while the variant row owns the touches
-    bool shiftActive = false;   // shift key is underlined
-    bool modeActive = false;    // mode key is underlined
-    // Main key drawn pressed (tap feedback) until the clear frame; INT16_MIN = none.
+    int16_t selectedIndex = -1;  // button focus over the keys (flat index)
+    bool shiftActive = false;    // shift key is underlined
+    bool modeActive = false;     // mode key is underlined
+    // Key with the angles of a press until the clear frame; INT16_MIN = none.
     int16_t flashValue = INT16_MIN;
     const KeyboardTool* tools = nullptr;
     uint8_t toolCount = 0;
@@ -308,7 +300,7 @@ class Theme {
     const char* modeLabel = nullptr;
     const char* langLabel = nullptr;
     int bottomHitOverflow = 0;  // extra hit height under the last row
-    // Typing: draw only these main keys, over the panel already on the screen, and leave the hits alone.
+    // Typing: draw only these keys, over the panel already on the screen, and leave the hits alone.
     static constexpr int REDRAW_MAX = 2;
     bool onlyRedraw = false;
     int16_t redraw[REDRAW_MAX] = {INT16_MIN, INT16_MIN};
@@ -467,7 +459,7 @@ class Theme {
     const char* coverPath = nullptr;
     bool squareCover = false;  // audio: the art is square
     bool compact = false;      // less room above and below the text
-    bool current = false;      // a dot before the title and both lines indented, in place of the highlight
+    bool current = false;      // a dot before the title and both lines indented
     bool inkValue = false;     // the value in black
   };
   int rowListMinHeight(const GfxRenderer& renderer) const;
@@ -481,12 +473,12 @@ class Theme {
   // `highlight` draws the button cursor round it.
   void drawMenuTile(const GfxRenderer& renderer, const Rect& tile, UIIcon icon, const char* label,
                     bool highlight) const;
-  // Button mapping: the device drawing with its numbered badges, centred in `area`.
+  // Settings > Controls: the device drawing with its numbered badges, centred in `area`.
   // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
                     bool nextEnabled) const;
   void drawButtonDevice(const GfxRenderer& renderer, const Rect& area) const;
-  // A full-width action button under a list (e.g. System > Check for updates).
+  // A full-width action button under a list (e.g. Details of a book).
   void drawWideButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool pressed) const;
   // The solid (fill/strong) button of a message screen's bottom band; Base draws the wide button.
   void drawStrongButton(const GfxRenderer& renderer, const Rect& rect, const char* label) const;
@@ -520,6 +512,9 @@ constexpr int DOT_MEDIUM = 8;  // marks a spot: the open place, the corners of a
 constexpr int DOT_LARGE = 12;  // a handle: of a slider, of a switch
 // The dots of a slider, also of a switch that is off, along a line as thick as they are (ControlCenter.cpp).
 void themeDots(const GfxRenderer& r, const Rect& line);
+// The dot that marks the chosen row of a list, with its left edge at `x` (List.cpp). Returns how far the row's text
+// moves to the right for it.
+int themeRowDot(const GfxRenderer& r, int x, int centerY);
 // The scrollbar at the right side of a list, in the look of the sliders: a dotted line, solid where the `shown` rows
 // from `top` on are among all `count` (List.cpp). Nothing when all of them are shown.
 void themeListScrollbar(const GfxRenderer& r, const Rect& list, int count, int shown, int top);
@@ -583,7 +578,8 @@ void themeGrayFill(const GfxRenderer& r, int x, int y, int w, int h, int level);
 // between dots (List.cpp). Used for every horizontal separator so the line
 // draws in the black pass only, never as a gray that pops in after.
 void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness);
-void themeDottedVLine(const GfxRenderer& r, int x, int y, int h, int thickness);
+// Right angles in the corners of `rc`: the control there was pressed and its action runs.
+void themeCornerAngles(const GfxRenderer& r, const Rect& rc, bool black);
 // Tone curve for cover art on the panel (Library.cpp): GfxRenderer::remapGray table.
 const uint8_t* coverToneLut();
 // A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (List.cpp).

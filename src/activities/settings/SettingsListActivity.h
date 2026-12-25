@@ -10,8 +10,8 @@
 
 // Tools: Plugins (while the plugin system is on), then one entry per SettingsSection and one for
 // audio, each opening a SettingsActivity with that group's settings. The icon strip and the quick
-// settings on top, and tiles as in the reader menu. The version and the Check for updates button sit at the
-// bottom.
+// settings on top, and tiles as in the reader menu. Check for updates is in the middle of the room
+// under them and the version at the bottom.
 class SettingsListActivity final : public UiListActivity {
   // Section opened on the first loop pass (End = none), e.g. returning to
   // Network after the Wi-Fi rows' silent restart.
@@ -38,6 +38,8 @@ class SettingsListActivity final : public UiListActivity {
   void buildScreen(UiScreen& screen) override;
   void drawTiles(UiScreen& screen);
   void drawUpdateButton(UiScreen& screen);
+  int tileColumns() const;
+  int tilesHeight() const;
   bool handleCustomInput() override;
   void activateIndex(int index) override;
   void onBackButton() override;

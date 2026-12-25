@@ -39,7 +39,7 @@ class ReaderToolbarUi : public UiAppHost {
     Tile,    // 3-across tile
     Row,     // label left, value right
     Toggle,  // row with a switch at the right
-    Radio,   // picker row: radio icon, label, value; `icon` is a trailing mark
+    Radio,   // picker row: label, with a dot when chosen, value; `icon` is a trailing mark
     Pager,   // "Page x of y": two chevron targets (id previous, id2 next)
     Slider,  // minus (id), plus (id2), drag track (id3); label = min text, value = max text, level = knob 0..1000, steps
     Button,  // full-width plate button
@@ -57,7 +57,7 @@ class ReaderToolbarUi : public UiAppHost {
     int id3 = 0;            // Slider: track, reports a drag position
     int level = 0;          // Slider: place of the knob in permille 0..1000
     int steps = 1;          // Slider: the values it can have, less one
-    bool on = false;        // Toggle state, Radio checked, Tile drawn as a switch that is on
+    bool on = false;        // Toggle state, Radio chosen, Tile drawn as a switch that is on
     int pressed = -1;       // Keypad: key drawn pressed (grid order), -1 = none
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
     bool enabled2 = true;
@@ -78,11 +78,7 @@ class ReaderToolbarUi : public UiAppHost {
     navstrip::Place here = navstrip::Place::Books;  // the strip's place that is open
     bool sub = false;      // sub-sheet: back header with `title`
     bool overPage = false; // no header band: the page stays visible above the sheet
-    // Opaque panel instead of a sheet: status row, back header and rows from the top of the
-    // screen down to `bottomReserve` px above the bottom edge, where the page's own status bar
-    // stays visible as a live preview. No dismiss area, no dim, no header band (needs `sub`).
-    bool fullScreen = false;
-    int bottomReserve = 0;  // any other sheet: paper left at its foot for the status bar
+    int bottomReserve = 0;  // paper left at its foot for the page's status bar
     std::string foot;       // under a main menu, where the book's menu has its status bar
     TitleFoot titleFoot;    // in place of `foot`: a title, the section and a progress bar
     int backId = 0;        // routed when the back chevron is tapped
@@ -95,7 +91,6 @@ class ReaderToolbarUi : public UiAppHost {
     void clear() {
       sub = false;
       overPage = false;
-      fullScreen = false;
       bottomReserve = 0;
       foot.clear();
       titleFoot = {};
@@ -168,10 +163,6 @@ class ReaderToolbarUi : public UiAppHost {
   // One row of tiles.
   static int tileRowHeight(const GfxRenderer& r);
   static int rowHeight(const GfxRenderer& renderer, const Item& item);
-  // Same for a Sheet::fullScreen panel: from below its back header to bottomReserve.
-  static int fullScreenRowBudget(const GfxRenderer& renderer, int bottomReserve, bool withPager);
-  // Height of a segmented-control block (with its divider in a full-screen panel).
-  static int segmentBlockHeight(const GfxRenderer& renderer, bool fullScreen);
 
  private:
   static void screenFn(UiScreen& screen, void* user);
