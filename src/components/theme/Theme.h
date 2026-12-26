@@ -193,22 +193,21 @@ class Theme {
   // Top of the status row, on every screen.
   static constexpr int HEADER_STATUS_TOP = 10;
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel = nullptr) const;
-  // Selection chrome (ClipSelectionActivity and the link chooser): a toolbar of tiles in a
-  // bar at the bottom or top of the screen, teardrop handles, and a flat highlight.
+  // Selection chrome (ClipSelectionActivity and the link chooser): a row of menu cells at the
+  // bottom or top of the screen, a dot at each end to drag, and white on black words.
   enum class SelectionIcon : uint8_t { None, Lookup, Clip, Bookmark, Previous, Next };
   struct SelectionTool {
     const char* label;
     SelectionIcon icon;
-    bool enabled;
   };
   int selectionToolbarHeight(const GfxRenderer& renderer) const;
   Rect selectionToolbarTile(const GfxRenderer& renderer, bool atTop, int index, int count) const;
   void drawSelectionToolbar(const GfxRenderer& renderer, bool atTop, const SelectionTool* tools, int count) const;
-  // `above`: the handle sits above-left or above-right of the word it marks (the start), else below.
-  // `leftOfWord`: it sits at the word's left edge, else at its right edge.
-  void drawSelectionTeardrop(const GfxRenderer& renderer, Rect rect, bool above, bool leftOfWord) const;
+  // The dot at an end of the selection: over a corner of the black, `above` it at the start, else below it.
+  void drawSelectionDot(const GfxRenderer& renderer, int x, int y, bool above) const;
+  // The side of the square that takes the finger for a dot.
   int selectionHandleSize(const GfxRenderer& renderer) const;
-  // Highlight over a run of words. Gray frames darken the paper by the design's 30% overlay.
+  // Turns a run of words white on black. Rects must not overlap: a second time turns them back.
   void drawSelectionFill(const GfxRenderer& renderer, Rect rect) const;
   // The chapters of a book for its status bar: how long each one is, and which one is read.
   struct BookChapters {
@@ -557,8 +556,7 @@ struct AudioFoot {
 };
 int audioFootHeight(const GfxRenderer& r, const AudioFoot& foot);
 void themeAudioFoot(const GfxRenderer& r, int top, const AudioFoot& foot);
-// Height of a tile, design px: with space around it, and as a cell of a grid.
-constexpr int UI_TILE_HEIGHT = 64;
+// Height of a cell of a grid, design px.
 constexpr int CELL_HEIGHT = 72;
 // The folded corner of a bookmarked book page, at its top right (StatusBar.cpp).
 void bookmarkCorner(const GfxRenderer& r);

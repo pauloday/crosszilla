@@ -122,7 +122,7 @@ void readerPaper(const GfxRenderer& r, const Rect& rc) { r.fillRect(rc.x, rc.y, 
 
 namespace {
 // Icon over label, centred. Returns the width of the wider one.
-int tileContent(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label, const bool enabled) {
+int tileContent(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label) {
   const int textW = rc.width - 2 * readerPx(r, 8);
   // One long word may run closer to the edge rather than break.
   const bool wideWord = !strchr(label, ' ') && r.getTextWidth(TILE_FONT, label, BOLD) > textW;
@@ -136,14 +136,14 @@ int tileContent(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const 
   if (art) {
     MaskArt solid = *art;
     if (!solid.ink && !solid.gray) solid.ink = solid.dark;  // icons of one gray layer: ink, like the others
-    icon(r, solid, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : DISABLED_LEVEL);
+    icon(r, solid, Rect(rc.x, y, rc.width, iconSize), 0);
   }
   y += iconSize + gap;
   int widest = art ? iconSize : 0;
   for (int i = 0; i < labelLines.count; ++i) {
     const char* line = labelLines.line[i];
     const int lineW = r.getTextWidth(TILE_FONT, line, BOLD);
-    levelText(r, TILE_FONT, rc.x + (rc.width - lineW) / 2, y, line, enabled ? 0 : DISABLED_LEVEL, BOLD);
+    levelText(r, TILE_FONT, rc.x + (rc.width - lineW) / 2, y, line, 0, BOLD);
     widest = std::max(widest, lineW);
     y += lh;
   }
@@ -151,14 +151,9 @@ int tileContent(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const 
 }
 }  // namespace
 
-void readerTile(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label, const bool enabled) {
-  themePlate(r, rc, readerPx(r, PLATE_RADIUS), true, true, false);
-  tileContent(r, rc, art, label, enabled);
-}
-
 void menuCell(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const char* label, const bool on) {
   themeCell(r, rc);
-  const int width = tileContent(r, rc, art, label, true);
+  const int width = tileContent(r, rc, art, label);
   if (on) themeUnderline(r, rc, width);
 }
 
@@ -508,16 +503,10 @@ void readerFocus(const GfxRenderer& r, const Rect& rc) {
   r.drawRoundedRect(rc.x, rc.y, rc.width, rc.height, std::max(1, readerPx(r, 2)), readerPx(r, PLATE_RADIUS), true);
 }
 
-// ---- Selection chrome (Figma "Reader: hold a word", 342x608 design px) ----
-// A bar at the bottom or top of the screen: 1 px rule on the page side, 16 px padding, a row of tiles 8 px
-// apart. Handles are 40 px teardrops whose
-// square corner touches the word. The highlight is the 30% overlay (veilGray) in gray frames.
+// ---- Selection chrome (hold a word) ----
+// A row of menu cells at the bottom or top of the screen, with the dotted line on the page side.
 namespace {
-constexpr int BAR_PAD = 16;
-constexpr int BAR_GAP = 8;
 constexpr int HANDLE_PX = 40;
-
-int barTileHeight(const GfxRenderer& r) { return readerPx(r, UI_TILE_HEIGHT); }
 
 const MaskArt* selectionArt(const Theme::SelectionIcon kind) {
   switch (kind) {
@@ -540,7 +529,7 @@ const MaskArt* selectionArt(const Theme::SelectionIcon kind) {
 Rect selectionBar(const GfxRenderer& r, const bool atTop) {
   int top, right, bottom, left;
   r.getOrientedViewableTRBL(&top, &right, &bottom, &left);
-  const int height = readerPx(r, BAR_PAD) * 2 + barTileHeight(r) + std::max(1, readerPx(r, 1));
+  const int height = readerPx(r, CELL_HEIGHT);
   const int y = atTop ? top : r.getScreenHeight() - bottom - height;
   return Rect(left, y, r.getScreenWidth() - left - right, height);
 }
@@ -550,14 +539,11 @@ int Theme::selectionToolbarHeight(const GfxRenderer& r) const { return selection
 
 Rect Theme::selectionToolbarTile(const GfxRenderer& r, const bool atTop, const int index, const int count) const {
   const Rect bar = selectionBar(r, atTop);
-  const int pad = readerPx(r, BAR_PAD);
-  const int gap = readerPx(r, BAR_GAP);
   const int rule = std::max(1, readerPx(r, 1));
   const int n = std::max(1, count);
-  const int width = (bar.width - 2 * pad - (n - 1) * gap) / n;
+  const int left = bar.width * index / n;
   // The rule is on the page side: the top edge of a bottom bar, the bottom edge of a top bar.
-  const int y = bar.y + pad + (atTop ? 0 : rule);
-  return Rect(bar.x + pad + index * (width + gap), y, width, barTileHeight(r));
+  return Rect(bar.x + left, bar.y + (atTop ? 0 : rule), bar.width * (index + 1) / n - left, bar.height - rule);
 }
 
 void Theme::drawSelectionToolbar(const GfxRenderer& r, const bool atTop, const SelectionTool* tools,
@@ -569,28 +555,19 @@ void Theme::drawSelectionToolbar(const GfxRenderer& r, const bool atTop, const S
   readerPaper(r, Rect(0, atTop ? 0 : bar.y, r.getScreenWidth(), paperBottom - (atTop ? 0 : bar.y)));
   readerRule(r, Rect(bar.x, atTop ? bar.y + bar.height - rule : bar.y, bar.width, rule));
   for (int i = 0; i < count; ++i) {
-    readerTile(r, selectionToolbarTile(r, atTop, i, count), selectionArt(tools[i].icon), tools[i].label,
-               tools[i].enabled);
+    menuCell(r, selectionToolbarTile(r, atTop, i, count), selectionArt(tools[i].icon), tools[i].label);
   }
 }
 
 int Theme::selectionHandleSize(const GfxRenderer& r) const { return readerPx(r, HANDLE_PX); }
 
-void Theme::drawSelectionTeardrop(const GfxRenderer& r, const Rect rect, const bool above,
-                                  const bool leftOfWord) const {
-  // The square corner is the one touching the word: bottom-right for a start handle at the word's left,
-  // top-left for an end handle at its right, mirrored for the other side.
-  const bool squareTop = !above;
-  const bool squareLeft = !leftOfWord;
-  r.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, rect.width / 2, !(squareTop && squareLeft),
-                    !(squareTop && !squareLeft), !(!squareTop && squareLeft), !(!squareTop && !squareLeft),
-                    Color::Black);
+void Theme::drawSelectionDot(const GfxRenderer& r, const int x, const int y, const bool above) const {
+  const int size = readerPx(r, DOT_LARGE);
+  const int overlap = std::max(1, readerPx(r, 1));  // into the black, so the two are one shape
+  const int left = std::clamp(x - size / 2, 0, r.getScreenWidth() - size);
+  r.fillRoundedRect(left, above ? y - size + overlap : y - overlap, size, size, size / 2, Color::Black);
 }
 
 void Theme::drawSelectionFill(const GfxRenderer& r, const Rect rect) const {
-  if (r.isGrayFrame()) {
-    r.veilGray(rect.x, rect.y, rect.width, rect.height, 300);
-    return;
-  }
-  r.fillRectDither(rect.x, rect.y, rect.width, rect.height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);
+  r.invertRect(rect.x, rect.y, rect.width, rect.height);
 }
