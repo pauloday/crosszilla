@@ -87,7 +87,7 @@ void dottedRing(const GfxRenderer& r, const Rect& rc) {
 // rings and the lines are solid. `chosen` is the light that is on alone and has the ring, or BOTH, or COLUMNS for none.
 void bothCell(const GfxRenderer& r, const Rect& cell, const int chosen) {
   const bool on = chosen == BOTH;
-  ringCell(r, BOTH, cell, icon_cc_and, on);
+  ringCell(r, BOTH, cell, icon_cc_ampersand, on);
   if (on) {
     dottedRing(r, ringRect(r, WARM, cell));
     dottedRing(r, ringRect(r, COOL, cell));
@@ -123,7 +123,7 @@ void radioLine(const GfxRenderer& r, const Rect& rc, const Rect& off, const radi
   const MaskArt& art = use.kind == radiouse::Kind::Wifi         ? icon_k_wifi
                        : use.kind == radiouse::Kind::Files      ? icon_k_bluetooth
                        : use.kind == radiouse::Kind::Headphones ? icon_cc_headphones
-                                                                : icon_cc_pageTurner;
+                                                                : icon_cc_toggle_left_90;
   icon(r, art, Rect(rc.x, rc.y, iconCell, rc.height));
   icon(r, icon_k_x, off);
   const int x = rc.x + D(r, EDGE + 24 + 12);
@@ -295,9 +295,9 @@ void Theme::drawControlCenter(GfxRenderer& renderer, const ControlCenterSpec& sp
     int chosen = COLUMNS;
     if (!state.linked && (state.on[0] || state.on[1])) chosen = !state.on[1] ? COOL : !state.on[0] ? WARM : BOTH;
     ringCell(renderer, WARM, layout.toggle[1], icon_cc_flame, chosen == WARM);
-    ringCell(renderer, COOL, layout.toggle[0], icon_cc_icicle, chosen == COOL);
+    ringCell(renderer, COOL, layout.toggle[0], icon_cc_mountain_snow, chosen == COOL);
     bothCell(renderer, layout.both, chosen);
-    ringCell(renderer, INVERT, layout.invert, icon_cc_inverted, state.inverted);
+    ringCell(renderer, INVERT, layout.invert, icon_cc_contrast, state.inverted);
   }
   for (int i = 0; i < 2; ++i) {
     if (!spec.slider[i]) continue;

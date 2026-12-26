@@ -3447,12 +3447,12 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     case Overlay::Toolbar:
       sheet.bottomReserve = menuStatusBar(/*draw=*/false);
       tile(ID_NAVIGATION, StrId::STR_NAVIGATION, &icon_k_list);
-      tile(ID_TYPOGRAPHY, StrId::STR_FONT, &icon_k_type);
-      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_device);
-      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_advanced);
+      tile(ID_TYPOGRAPHY, StrId::STR_FONT, &icon_k_case_sensitive);
+      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_tablet);
+      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_wrench);
       // A switch: on a bookmarked page it removes the bookmark.
-      tile(ID_ADD_BOOKMARK, StrId::STR_BOOKMARK_OPTION, &icon_k_bookmarks, currentPageBookmarked);
-      tile(ID_MORE, StrId::STR_MORE_ACTIONS, &icon_k_more);
+      tile(ID_ADD_BOOKMARK, StrId::STR_BOOKMARK_OPTION, &icon_k_bookmark, currentPageBookmarked);
+      tile(ID_MORE, StrId::STR_MORE_ACTIONS, &icon_k_ellipsis);
       break;
 
     case Overlay::Navigation: {
@@ -3470,7 +3470,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       if (KOREADER_STORE.hasCredentials()) {
         auto& b = sheet.add(Kind::Button, ID_SYNC);
         b.label = I18N.get(syncStartedFromMenu ? StrId::STR_SYNCING_PROGRESS : StrId::STR_SYNC_PROGRESS);
-        b.icon = &icon_k_refresh;
+        b.icon = &icon_k_refresh_cw;
       }
       break;
     }
@@ -3611,9 +3611,9 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::More: {
       back(StrId::STR_MORE_ACTIONS);
-      tile(ID_SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON, &icon_k_screenshot);
-      tile(ID_PAGE_QR, StrId::STR_PAGE_AS_QR, &icon_k_qr);
-      tile(ID_DELETE_CACHE, StrId::STR_DELETE_CACHE, &icon_k_clearCache);
+      tile(ID_SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON, &icon_k_aperture);
+      tile(ID_PAGE_QR, StrId::STR_PAGE_AS_QR, &icon_k_qr_code);
+      tile(ID_DELETE_CACHE, StrId::STR_DELETE_CACHE, &icon_k_brush_cleaning);
       break;
     }
 
@@ -3742,8 +3742,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Orientation: {
       back(StrId::STR_ORIENTATION);
-      const MaskArt* icons[] = {&icon_cc_portrait, &icon_cc_landscape, &icon_cc_portraitInverted,
-                                &icon_cc_landscapeInverted};
+      const MaskArt* icons[] = {&icon_cc_smartphone, &icon_cc_smartphone_270, &icon_cc_smartphone_180,
+                                &icon_cc_smartphone_90};
       const int cur = SETTINGS.orientation % CrossPointSettings::ORIENTATION_COUNT;
       for (int i = 0; i < static_cast<int>(std::size(icons)); ++i) {
         auto& seg = sheet.add(Kind::Segment, ID_VALUE_OPTION + i);

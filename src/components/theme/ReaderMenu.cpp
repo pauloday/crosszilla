@@ -133,11 +133,7 @@ int tileContent(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const 
   const int gap = readerPx(r, 4);
   const int contentH = iconSize + gap + labelLines.count * lh;
   int y = rc.y + (rc.height - contentH) / 2;
-  if (art) {
-    MaskArt solid = *art;
-    if (!solid.ink && !solid.gray) solid.ink = solid.dark;  // icons of one gray layer: ink, like the others
-    icon(r, solid, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : DISABLED_LEVEL);
-  }
+  if (art) icon(r, *art, Rect(rc.x, y, rc.width, iconSize), enabled ? 0 : DISABLED_LEVEL);
   y += iconSize + gap;
   int widest = art ? iconSize : 0;
   for (int i = 0; i < labelLines.count; ++i) {
@@ -175,7 +171,7 @@ Rect readerBackRect(const GfxRenderer& r, const Rect& header) {
 
 void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, const char* value) {
   const Rect back = readerBackRect(r, rc);
-  icon(r, icon_k_back, back, 0);
+  icon(r, icon_k_chevron_left, back, 0);
   const int divider = std::max(1, readerPx(r, 1));
   const Rect text(rc.x, rc.y, rc.width, back.height);
   // Title x = 52 design px, the same as a radio row's label (16 + 24 + 12).
@@ -240,7 +236,7 @@ void readerRow(const GfxRenderer& r, const Rect& rc, const char* label, const ch
   const int body = rc.height - (divider ? line : 0);
   const Rect text(rc.x, rc.y, rc.width, body);
   const int lead = child ? readerPx(r, LEAD) : 0;
-  if (child) icon(r, icon_k_child, Rect(rc.x + pad, rc.y, readerPx(r, 24), body), Shade::TERTIARY);
+  if (child) icon(r, icon_k_corner_down_right, Rect(rc.x + pad, rc.y, readerPx(r, 24), body), Shade::TERTIARY);
   const int labelX = rc.x + pad + lead;
   centredY(r, LABEL_FONT, text, labelX, label, 0, BOLD);
   if (value && *value) {
@@ -296,7 +292,7 @@ void readerDetailRow(const GfxRenderer& r, const Rect& rc, const char* label, co
   const int pad = readerPx(r, PAD);
   const Rect first(rc.x, rc.y + pad, rc.width, readerPx(r, DETAIL_FIRST_LINE));
   const int labelX = rc.x + pad + (child ? readerPx(r, LEAD) : 0);
-  if (child) icon(r, icon_k_child, Rect(rc.x + pad, first.y, readerPx(r, 24), first.height), Shade::TERTIARY);
+  if (child) icon(r, icon_k_corner_down_right, Rect(rc.x + pad, first.y, readerPx(r, 24), first.height), Shade::TERTIARY);
   centredY(r, LABEL_FONT, first, labelX, label, 0, BOLD);
   if (toggle) {
     readerToggle(r, readerToggleRect(r, first), on);
@@ -390,8 +386,8 @@ void readerPager(const GfxRenderer& r, const Rect& rc, const char* text, const b
   const Rect prev = readerPagerPrevRect(r, rc, /*compact=*/true);
   const Rect next = readerPagerNextRect(r, rc, /*compact=*/true);
   // Enabled chevron in ink; the end of the run is light gray.
-  icon(r, icon_k_back, prev, prevEnabled ? 0 : DISABLED_LEVEL);
-  icon(r, icon_k_forward, next, nextEnabled ? 0 : DISABLED_LEVEL);
+  icon(r, icon_k_chevron_left, prev, prevEnabled ? 0 : DISABLED_LEVEL);
+  icon(r, icon_k_chevron_right, next, nextEnabled ? 0 : DISABLED_LEVEL);
   const int w = r.getTextWidth(LABEL_FONT, text, BOLD);
   centredY(r, LABEL_FONT, rc, rc.x + (rc.width - w) / 2, text, 0, BOLD);
 }
@@ -464,7 +460,7 @@ void readerNumberField(const GfxRenderer& r, const Rect& block, const char* digi
   const int textW = digits && *digits ? r.getTextWidth(KEY_FONT, digits, BOLD) : 0;
   if (textW > 0) r.drawText(KEY_FONT, x, f.y + (f.height - r.getLineHeight(KEY_FONT)) / 2, digits, true, BOLD);
   r.fillRect(x + textW, f.y + (f.height - caretH) / 2, readerPx(r, 2), caretH, true);
-  if (clearable) icon(r, icon_k_clear, readerNumberClearRect(r, block), 0);
+  if (clearable) icon(r, icon_k_circle_x, readerNumberClearRect(r, block), 0);
 }
 
 int readerKeypadHeight(const GfxRenderer& r) { return readerPx(r, KEYPAD_H); }
@@ -492,7 +488,7 @@ void readerKeypad(const GfxRenderer& r, const Rect& panel, const bool deleteShow
     const bool ink = (key == 11) != (key == pressed);
     r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, ink ? Color::Black : Color::White);
     if (key == 9) {
-      icon(r, icon_k_backspace, rc, 0, !ink);
+      icon(r, icon_k_delete, rc, 0, !ink);
     } else if (key == 11) {
       const int x = rc.x + (rc.width - r.getTextWidth(LABEL_FONT, confirmLabel, BOLD)) / 2;
       r.drawText(LABEL_FONT, x, rc.y + (rc.height - r.getLineHeight(LABEL_FONT)) / 2, confirmLabel, !ink, BOLD);
@@ -522,15 +518,15 @@ int barTileHeight(const GfxRenderer& r) { return readerPx(r, UI_TILE_HEIGHT); }
 const MaskArt* selectionArt(const Theme::SelectionIcon kind) {
   switch (kind) {
     case Theme::SelectionIcon::Lookup:
-      return &icon_k_book;
+      return &icon_k_book_open;
     case Theme::SelectionIcon::Clip:
-      return &icon_k_clippings;
+      return &icon_k_sticky_note;
     case Theme::SelectionIcon::Bookmark:
-      return &icon_k_bookmarks;
+      return &icon_k_bookmark;
     case Theme::SelectionIcon::Previous:
-      return &icon_k_arrowLeft;
+      return &icon_k_arrow_left;
     case Theme::SelectionIcon::Next:
-      return &icon_k_arrowRight;
+      return &icon_k_arrow_right;
     case Theme::SelectionIcon::None:
       break;
   }

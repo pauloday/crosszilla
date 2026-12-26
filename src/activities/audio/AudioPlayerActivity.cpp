@@ -233,13 +233,13 @@ void AudioPlayerActivity::drawChoices(const audio::NowPlaying& np, const Rect& b
   char speed[16] = {};
   if (np.source == audio::Source::Music) {
     items.push_back({Choice::Shuffle, &icon_k_shuffle, tr(STR_AUDIO_SHUFFLE), np.shuffle});
-    items.push_back({Choice::Repeat, np.repeat == audio::Repeat::One ? &icon_k_repeatOne : &icon_k_repeat,
+    items.push_back({Choice::Repeat, np.repeat == audio::Repeat::One ? &icon_k_repeat_1 : &icon_k_repeat,
                      tr(STR_AUDIO_REPEAT), np.repeat != audio::Repeat::Off});
   } else {
     audio::rules::speedLabel(static_cast<uint16_t>(np.speed * 100.0f + 0.5f), speed, sizeof(speed));
     items.push_back({Choice::Speed, nullptr, tr(STR_AUDIO_SPEED), false});
   }
-  Item sleep{Choice::Sleep, &icon_k_sleep, tr(STR_SLEEP), np.sleep != audio::SleepTimer::Off};
+  Item sleep{Choice::Sleep, &icon_k_moon_star, tr(STR_SLEEP), np.sleep != audio::SleepTimer::Off};
   if (sleep.on && np.sleep != audio::SleepTimer::EndOfChapter) {
     char left[16];
     snprintf(left, sizeof(left), tr(STR_AUDIO_MINUTES_FORMAT), static_cast<int>((np.sleepLeftMs + 59999) / 60000));

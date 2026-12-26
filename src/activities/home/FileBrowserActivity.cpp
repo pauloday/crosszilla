@@ -865,7 +865,7 @@ void FileBrowserActivity::drawAddRow() {
   constexpr int FONT = UI_12_FONT_ID;  // as the name of a folder in its place
   renderer.drawText(FONT, designToLogical(renderer, 16), row.y + (row.height - renderer.getLineHeight(FONT)) / 2,
                     tr(STR_ADD), true, EpdFontFamily::BOLD);
-  const MaskArt* const icons[TILES] = {&icon_k_usb, &icon_k_wifi, &icon_k_bluetooth, &icon_k_refresh};
+  const MaskArt* const icons[TILES] = {&icon_k_usb, &icon_k_wifi, &icon_k_bluetooth, &icon_k_refresh_cw};
   for (int i = 0; i < TILES; ++i) {
     tiles[i] = stripActionCell(renderer, TILES - i);
     stripAction(renderer, *icons[i], TILES - i);

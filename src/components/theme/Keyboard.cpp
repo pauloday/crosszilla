@@ -121,11 +121,11 @@ Face faceFor(const fui::KeyboardKey& key, const Theme::KeyboardDrawSpec& spec) {
       break;
     case fui::KeyKind::Shift:
       control(nullptr);
-      face.glyph = key.label ? nullptr : &icon_k_shift;
+      face.glyph = key.label ? nullptr : &icon_k_arrow_big_up;
       face.underlined = spec.shiftActive;
       break;
     case fui::KeyKind::Delete:
-      face.glyph = &icon_k_backspace;
+      face.glyph = &icon_k_delete;
       break;
     case fui::KeyKind::Mode:
       control(spec.modeLabel);
@@ -139,9 +139,9 @@ Face faceFor(const fui::KeyboardKey& key, const Theme::KeyboardDrawSpec& spec) {
       break;
     default:
       if (key.value == Theme::KEYBOARD_LEFT) {
-        face.glyph = &icon_k_cursor_left;
+        face.glyph = &icon_k_chevron_left;
       } else if (key.value == Theme::KEYBOARD_RIGHT) {
-        face.glyph = &icon_k_cursor_right;
+        face.glyph = &icon_k_chevron_right;
       } else if (key.label && !isOneCharacter(key.label)) {
         face.font = TEXT_FONT;
       }
@@ -172,13 +172,13 @@ void drawFace(const GfxRenderer& r, const Rect& rc, const bool pressed, Face fac
 const MaskArt& toolGlyph(const Theme::KeyboardToolIcon icon) {
   switch (icon) {
     case Theme::KeyboardToolIcon::Landscape:
-      return icon_k_landscape;
+      return icon_k_smartphone_270;
     case Theme::KeyboardToolIcon::Portrait:
-      return icon_k_portrait;
+      return icon_k_smartphone;
     case Theme::KeyboardToolIcon::Microphone:
       break;
   }
-  return icon_k_microphone;
+  return icon_k_mic;
 }
 
 void addHit(fui::InteractionSink& sink, const Rect& rc, const int overflow, const int16_t value, const bool enabled,
@@ -254,7 +254,7 @@ void themeEntryLine(const GfxRenderer& r, const Rect& box) {
 // The 24 px clear icon, centred in its 40 design px button.
 void Theme::drawTextFieldClear(const GfxRenderer& renderer, const Rect button) const {
   const int icon = designToLogical(renderer, 24);
-  drawMaskArt(renderer, icon_k_clear, UI_ICON_SRC, button.x + (button.width - icon) / 2,
+  drawMaskArt(renderer, icon_k_circle_x, UI_ICON_SRC, button.x + (button.width - icon) / 2,
               button.y + (button.height - icon) / 2, icon, true);
   inputfeedback::target(renderer, button);
 }
@@ -262,7 +262,7 @@ void Theme::drawTextFieldClear(const GfxRenderer& renderer, const Rect button) c
 // The header's back arrow, on its own beside the field.
 void Theme::drawKeyboardBack(const GfxRenderer& renderer, const Rect box) const {
   const int icon = designToLogical(renderer, 24);
-  drawMaskArt(renderer, icon_k_back, UI_ICON_SRC, box.x + (box.width - icon) / 2, box.y + (box.height - icon) / 2, icon,
+  drawMaskArt(renderer, icon_k_chevron_left, UI_ICON_SRC, box.x + (box.width - icon) / 2, box.y + (box.height - icon) / 2, icon,
               true);
   HeaderBackTapTarget::set(box.x, box.y, box.width, box.height);
   inputfeedback::target(renderer, box);

@@ -155,37 +155,37 @@ int Theme::drawEmptyState(GfxRenderer& renderer, const Rect area, const EmptyIco
   // Figma: the frame pads 32 above and 40 below, so the block sits 4 design px above centre.
   int y = area.y + (area.height - blockH) / 2 - D(renderer, 4);
 
-  const PackedMask* art = &icon_empty_book;
+  const PackedMask* art = &icon_empty_book_open;
   switch (icon) {
     case EmptyIcon::Unread:
-      art = &icon_empty_unread;
+      art = &icon_empty_file_clock;
       break;
     case EmptyIcon::Finished:
-      art = &icon_empty_finished;
+      art = &icon_empty_book_check;
       break;
     case EmptyIcon::File:
       art = &icon_empty_file;
       break;
     case EmptyIcon::SdCard:
-      art = &icon_empty_sd_card;
+      art = &icon_empty_card_sim;
       break;
     case EmptyIcon::Image:
       art = &icon_empty_image;
       break;
     case EmptyIcon::Error:
-      art = &icon_empty_error;
+      art = &icon_empty_circle_x;
       break;
     case EmptyIcon::Wifi:
       art = &icon_empty_wifi;
       break;
     case EmptyIcon::WifiFailed:
-      art = &icon_empty_wifi_failed;
+      art = &icon_empty_wifi_off;
       break;
     case EmptyIcon::Lock:
       art = &icon_empty_lock;
       break;
     case EmptyIcon::Sync:
-      art = &icon_empty_sync;
+      art = &icon_empty_refresh_cw;
       break;
     case EmptyIcon::Cloud:
       art = &icon_empty_cloud;
@@ -194,7 +194,7 @@ int Theme::drawEmptyState(GfxRenderer& renderer, const Rect area, const EmptyIco
       art = &icon_empty_list;
       break;
     case EmptyIcon::Settings:
-      art = &icon_empty_settings;
+      art = &icon_empty_wrench;
       break;
     case EmptyIcon::CrossPoint:
       art = &icon_empty_crosspoint;
@@ -209,7 +209,7 @@ int Theme::drawEmptyState(GfxRenderer& renderer, const Rect area, const EmptyIco
       art = &icon_empty_music;
       break;
     case EmptyIcon::Podcast:
-      art = &icon_empty_podcast;
+      art = &icon_empty_mic;
       break;
     case EmptyIcon::Book:
     case EmptyIcon::None:
@@ -311,7 +311,7 @@ void Theme::drawBookPanel(GfxRenderer& r, const BookPanelSpec& spec, const BookP
       // As the art that audio does not have.
       themeGrayFill(r, box.x, box.y, box.width, box.height, Shade::PLACEHOLDER);
       const int size = D(r, 64);
-      drawMaskIcon(r, icon_k_book.ink, UI_ICON_SRC, UI_ICON_SRC, true,
+      drawMaskIcon(r, icon_k_book_open.ink, UI_ICON_SRC, UI_ICON_SRC, true,
                    box.x + (box.width - size) / 2, box.y + (box.height - size) / 2, size, size, true,
                    Shade::SECONDARY);
     }

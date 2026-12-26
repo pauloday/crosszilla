@@ -293,7 +293,7 @@ int WikiArticleActivity::statusBarHeight() const {
 void WikiArticleActivity::openMenu() {
   if (!placed_) return;
   ContentMenu::Sheet sheet;
-  sheet.tiles.push_back({&icon_k_home, tr(STR_BTN_HOME)});
+  sheet.tiles.push_back({&icon_k_house, tr(STR_BTN_HOME)});
   {
     RenderLock lock(*this);
     if (!pages_.headings().empty()) sheet.tiles.push_back({&icon_k_list, tr(STR_WIKI_INDEX)});
@@ -301,7 +301,7 @@ void WikiArticleActivity::openMenu() {
     sheet.bottomReserve = statusBarHeight();
   }
   bookmarkTile_ = sheet.tiles.size();
-  sheet.tiles.push_back({&icon_k_bookmarks, tr(STR_BOOKMARK_OPTION), archive_->marks().isSaved(title_)});
+  sheet.tiles.push_back({&icon_k_bookmark, tr(STR_BOOKMARK_OPTION), archive_->marks().isSaved(title_)});
   menu_.open(std::move(sheet));
   requestUpdate();
 }

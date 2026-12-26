@@ -16,16 +16,16 @@ const MaskArt& icon(const Place place) {
     case Place::Settings:
       return icon_k_wrench;
     case Place::Files:
-      return icon_k_folderOpen;
+      return icon_k_folder_open;
     case Place::Map:
-      return icon_k_globe;
+      return icon_k_earth;
     case Place::Wiki:
-      return icon_k_wiki;
+      return icon_k_binoculars;
     case Place::Audio:
-      return icon_k_speaker;
+      return icon_k_volume_1;
     case Place::Books:
     default:
-      return icon_k_bookOpen;
+      return icon_k_book_open;
   }
 }
 

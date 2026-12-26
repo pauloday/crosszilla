@@ -164,7 +164,7 @@ void CalculatorActivity::drawKeys() {
         renderer.drawText(FONT, x - renderer.getTextWidth(FONT, what.label, style) / 2,
                           y - renderer.getLineHeight(FONT) / 2, what.label, true, style);
       } else {
-        drawMaskArt(renderer, icon_k_backspace, UI_ICON_SRC, x - D(ICON) / 2, y - D(ICON) / 2, D(ICON), true);
+        drawMaskArt(renderer, icon_k_delete, UI_ICON_SRC, x - D(ICON) / 2, y - D(ICON) / 2, D(ICON), true);
       }
       inputfeedback::target(renderer, cell);
     }

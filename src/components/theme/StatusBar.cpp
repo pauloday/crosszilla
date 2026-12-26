@@ -166,7 +166,7 @@ int batteryPercent() { return std::clamp<int>(powerManager.getBatteryPercentage(
 
 void chargingBolt(const GfxRenderer& r, const int right, const int centerY, const int percent) {
   if (!gpio.isUsbConnected() || percent >= 100) return;
-  drawIcon(r, icon_bolt, right - designToLogical(r, BATTERY_GAP) - iconWidth(icon_bolt), centerY - ROW / 2);
+  drawIcon(r, icon_zap, right - designToLogical(r, BATTERY_GAP) - iconWidth(icon_zap), centerY - ROW / 2);
 }
 
 void batteryLabel(const GfxRenderer& r, const int right, const int centerY, const bool large) {
