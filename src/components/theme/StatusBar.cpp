@@ -550,6 +550,7 @@ void stripTick(const GfxRenderer& r) {
     themeCell(r, rect);
     paint();
     r.displayPress(rect.x, rect.y, rect.width, rect.height);
+    r.powerDownSoon();
     r.endGrayFrame();
   };
   if (live.mark.width > 0 && !statusline::text() &&

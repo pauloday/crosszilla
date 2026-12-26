@@ -273,6 +273,7 @@ void tick(const GfxRenderer& r) {
   RenderLock lock(RenderLock::Mode::Try);
   if (!lock.ownsLock()) return;
   update(r, &secondsRect, [&] { drawSeconds(r, seconds); });
+  r.powerDownSoon();
 }
 
 bool handleTouch(const GfxRenderer& r, const MappedInputManager& input) {

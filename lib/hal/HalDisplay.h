@@ -108,6 +108,8 @@ class HalDisplay {
 
   // A frame is on its way: power the panel in the background meanwhile. Never blocks.
   void powerUpSoon() { einkDisplay.powerUpSoon(); }
+  // Nothing follows the frame just asked for: the panel's power drops once it is drawn. Never blocks.
+  void powerDownSoon() { einkDisplay.powerDownSoon(); }
 
   // 16-level image: 4 bpp, 0 = white .. 15 = darkest, left pixel in the high
   // nibble, getDisplayWidth() / 2 bytes per panel row. fast drives only the

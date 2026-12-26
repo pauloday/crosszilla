@@ -1,8 +1,8 @@
 diff --git a/libs/display/FreeInkDisplay/include/FreeInkDisplay.h b/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
-index dcd1ab3a..3635fb99 100644
+index dcd1ab3a..da55b35a 100644
 --- a/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
 +++ b/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
-@@ -118,6 +118,22 @@ class FreeInkDisplay {
+@@ -118,6 +118,25 @@ class FreeInkDisplay {
    // consume the image before returning need no framebuffer-intact window, so
    // the caller may rebuild the image buffer immediately.
    bool displayGray16ImageAsync(const uint8_t* levels, bool turnOffScreen = true, bool fast = false);
@@ -22,10 +22,13 @@ index dcd1ab3a..3635fb99 100644
 +  void setQuickSettles(bool settles);
 +  // Power the panel in the background, ahead of a frame. Never blocks.
 +  void powerUpSoon();
++  // Nothing follows the frame just requested: drop the power once it is drawn,
++  // unless powerUpSoon() was called a moment ago. Never blocks.
++  void powerDownSoon();
    // Calibration hooks: three numbers per level (0 = white .. 15 = darkest),
    // 16 rows, whose meaning is the panel driver's. setGray16Levels(nullptr)
    // returns to the built-in levels; getGray16Levels() reads the ones in use,
-@@ -338,6 +354,8 @@ class FreeInkDisplay {
+@@ -338,6 +357,8 @@ class FreeInkDisplay {
    // The glass shows this B/W frame, e.g. an image left on the panel before a
    // reboot (see PanelDriver::setGlassFrame).
    void setGlassFrame(const uint8_t* bwBuffer);
@@ -35,10 +38,10 @@ index dcd1ab3a..3635fb99 100644
    void abortPostRefresh();
    bool postRefreshAborted() const;
 diff --git a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
-index f125bdb5..773cc2eb 100644
+index f125bdb5..f4ceb6a7 100644
 --- a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
 +++ b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
-@@ -1080,6 +1080,49 @@ bool FreeInkDisplay::displayGray16ImageAsync(const uint8_t* levels, bool turnOff
+@@ -1080,6 +1080,53 @@ bool FreeInkDisplay::displayGray16ImageAsync(const uint8_t* levels, bool turnOff
    return consumed;
  }
  
@@ -81,6 +84,10 @@ index f125bdb5..773cc2eb 100644
 +  if (_driver) _driver->setQuickSettles(settles);
 +}
 +
++void FreeInkDisplay::powerDownSoon() {
++  if (_driver) _driver->powerDownSoon();
++}
++
 +void FreeInkDisplay::powerUpSoon() {
 +  if (_driver) _driver->powerUpSoon();
 +}
@@ -88,7 +95,7 @@ index f125bdb5..773cc2eb 100644
  bool FreeInkDisplay::setGray16Levels(const uint8_t (*paths)[3]) {
    if (!_driver || !_driver->supportsGray16Image()) return false;
    cancelGrayscalePass();
-@@ -1316,7 +1359,15 @@ void FreeInkDisplay::skipInitialResync() {
+@@ -1316,7 +1363,15 @@ void FreeInkDisplay::skipInitialResync() {
  }
  
  void FreeInkDisplay::setGlassFrame(const uint8_t* bwBuffer) {
@@ -106,7 +113,7 @@ index f125bdb5..773cc2eb 100644
  
  void FreeInkDisplay::beginDisplayWork() {
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index 93ccaed7..cddfc4c2 100644
+index 93ccaed7..cd94ce4f 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 @@ -8,6 +8,7 @@
@@ -117,16 +124,17 @@ index 93ccaed7..cddfc4c2 100644
  #include <freertos/semphr.h>
  #include <freertos/task.h>
  
-@@ -19,6 +20,8 @@
+@@ -19,6 +20,9 @@
  #define LOG_ERR ESP_LOGE
  #endif
  
 +#include <algorithm>
++#include <atomic>
 +#include <cstdlib>
  #include <cstring>
  
  extern "C" {
-@@ -65,7 +68,8 @@ RefreshMode g_baseMode = RefreshMode::Fast;
+@@ -65,8 +69,11 @@ RefreshMode g_baseMode = RefreshMode::Fast;
  
  // The TPS65185 rails stay up this long after a frame, so frames in quick
  // succession (typing, list scrolling) skip the ~85 ms power-up. EPDiy advises
@@ -134,9 +142,12 @@ index 93ccaed7..cddfc4c2 100644
 +// against holding VCOM on the glass, so the hold is kept short. CrossPoint's
 +// keyboard draws its clean-up frame just inside it (FLASH_IDLE_MS).
  constexpr uint64_t kPowerHoldUs = 1000 * 1000;
++// Until when powerUpSoon() expects a frame: powerDownSoon() then does nothing.
++std::atomic<int64_t> g_frameExpectedUntilUs{0};
  bool g_powered = false;
  esp_timer_handle_t g_powerOffTimer = nullptr;
-@@ -193,6 +197,127 @@ bool g_deepInk = false;
+ SemaphoreHandle_t g_powerLock = nullptr;
+@@ -193,6 +200,127 @@ bool g_deepInk = false;
  // its ink is deeper than the calibration table's clearing reaches.
  bool g_builtinInk = false;
  
@@ -264,7 +275,7 @@ index 93ccaed7..cddfc4c2 100644
  // Map a 16-level image into EPDiy's front buffer (see displayGray16Image),
  // counting changed 2-pixel bytes and whether any changed pixel holds a
  // non-endpoint level, which a Du pass would snap to black or white.
-@@ -201,6 +326,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+@@ -201,6 +329,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
    const uint32_t total = epdiyDriver().geometry().bufferSize * 4;
    uint32_t changed = 0;
    approx = false;
@@ -272,7 +283,7 @@ index 93ccaed7..cddfc4c2 100644
    if (g_tuned) {
      // Level 15 - ink with the nibbles swapped is ~byte with the nibbles
      // swapped, four bytes at a time (upstream's bulk path).
-@@ -212,6 +338,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+@@ -212,6 +341,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
        const uint32_t next = ((word >> 4) & 0x0F0F0F0Fu) | ((word << 4) & 0xF0F0F0F0u);
        const uint32_t diff = frontWords[i] ^ next;
        if (diff) {
@@ -280,7 +291,7 @@ index 93ccaed7..cddfc4c2 100644
          for (uint32_t b = 0; b < 4; ++b) {
            if (!((diff >> (b * 8)) & 0xFF)) continue;
            ++changed;  // a changed byte is one pixel pair the DU pass would drive
-@@ -236,17 +363,154 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+@@ -236,17 +366,154 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
    return changed;
  }
  
@@ -435,7 +446,7 @@ index 93ccaed7..cddfc4c2 100644
  };
  
  // Which pass a B/W request wants. `changed` counts 8-pixel groups of `total`;
-@@ -271,11 +535,13 @@ bool planDraw(const RefreshMode mode, const uint32_t changed, const uint32_t tot
+@@ -271,11 +538,13 @@ bool planDraw(const RefreshMode mode, const uint32_t changed, const uint32_t tot
    return true;
  }
  
@@ -454,7 +465,7 @@ index 93ccaed7..cddfc4c2 100644
    // With the calibration table a clean (not fast) image is drawn from a
    // cleared screen, so its levels are the table's own.
    how = g_tuned ? (fast ? Draw::Tuned : Draw::TunedClean) : (fast ? Draw::Gc16Reinforced : Draw::Gc16All);
-@@ -297,12 +563,15 @@ bool planGray16(const bool fast, const uint32_t changed, const uint32_t total, D
+@@ -297,12 +566,15 @@ bool planGray16(const bool fast, const uint32_t changed, const uint32_t total, D
      how = Draw::TunedCleanFromFront;
    } else if (fast && changed == 0 && g_glassMatchesFront && !g_grayApprox) {
      return false;  // already on the glass
@@ -475,7 +486,7 @@ index 93ccaed7..cddfc4c2 100644
    return true;
  }
  
-@@ -315,6 +584,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -315,6 +587,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
    const int64_t startUs = esp_timer_get_time();
    if (g_powerOffTimer) esp_timer_stop(g_powerOffTimer);
@@ -484,7 +495,7 @@ index 93ccaed7..cddfc4c2 100644
    if (!g_powered) {
      epd_poweron();
      g_powered = true;
-@@ -323,7 +594,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -323,7 +597,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (!metalioplus::panelPowerGood()) {
      LOG_ERR(TAG, "panel power failed; frame not drawn");
      powerOffLocked();
@@ -495,7 +506,7 @@ index 93ccaed7..cddfc4c2 100644
      if (clean) g_firstFrameAllPixels = true;
      g_glassMatchesFront = false;
      if (g_powerLock) xSemaphoreGive(g_powerLock);
-@@ -341,7 +614,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -341,7 +617,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
  #ifdef MY_WAVEFORM_HAS_TUNED
    if ((how == Draw::Tuned || how == Draw::TunedClean || how == Draw::TunedCleanFromFront) && my_waveform_tuned())
      waveform = my_waveform_tuned();
@@ -506,7 +517,7 @@ index 93ccaed7..cddfc4c2 100644
    epd_hl_waveform(&g_hl, waveform);
    // Drive every pixel to white with the full GC16 table, keeping the frame.
    const auto whitePass = [&]() -> enum EpdDrawError {
-@@ -360,6 +636,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -360,6 +639,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    const auto run = [&]() -> enum EpdDrawError {
      switch (how) {
        case Draw::Tuned:
@@ -515,7 +526,7 @@ index 93ccaed7..cddfc4c2 100644
          return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
        case Draw::TunedClean: {
          // The frame from before the boot (the sleep cover) showed through a
-@@ -388,6 +666,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -388,6 +669,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
          }
          return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
        }
@@ -523,7 +534,7 @@ index 93ccaed7..cddfc4c2 100644
        case Draw::Du:
          // Every pixel, so the short table's same-color top-ups reach the ones
          // that did not change: each scanned frame darkens undriven white a
-@@ -418,7 +697,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -418,7 +700,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
      // it again drives the same pixels from their recorded level to the target.
      LOG_ERR(TAG, "line stream fault; redrawing frame");
      err = run();
@@ -532,7 +543,7 @@ index 93ccaed7..cddfc4c2 100644
      if (err != EPD_DRAW_SUCCESS) {
        g_resyncPending = true;
        if (clean) g_firstFrameAllPixels = true;
-@@ -429,10 +708,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -429,10 +711,10 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (err == EPD_DRAW_FAILED_ALLOC && clean) g_firstFrameAllPixels = true;
    // The rails drop kPowerHoldUs after the last frame (see kPowerHoldUs).
    if (!g_powerOffTimer || esp_timer_start_once(g_powerOffTimer, kPowerHoldUs) != ESP_OK) powerOffLocked();
@@ -546,7 +557,7 @@ index 93ccaed7..cddfc4c2 100644
    LOG_INF(TAG, "%s frame: %lld ms (power on %lld, waveform %lld) waveform=%s skipped=%d+%d result=0x%x",
            kDrawNames[static_cast<uint8_t>(how)],
            static_cast<long long>((endUs - startUs) / 1000),
-@@ -447,6 +726,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -447,6 +729,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (g_grayApprox) g_glassMatchesFront = false;
    if (err == EPD_DRAW_SUCCESS) {
      g_glassFromBeforeBoot = false;
@@ -556,13 +567,14 @@ index 93ccaed7..cddfc4c2 100644
      g_deepInk = how == Draw::Gc16All || how == Draw::Gc16Clean;
      g_builtinInk = how == Draw::Gc16All || how == Draw::Gc16Clean || how == Draw::Gc16Reinforced;
    }
-@@ -468,11 +750,33 @@ SemaphoreHandle_t g_passDone = nullptr;
+@@ -468,11 +753,43 @@ SemaphoreHandle_t g_passDone = nullptr;
  bool g_passInFlight = false;
  Draw g_queuedDraw = Draw::Gc16All;
  bool g_queuedGrayApprox = false;
 +// What the worker is asked for (task notification bits).
 +constexpr uint32_t kNotifyPass = 1;
 +constexpr uint32_t kNotifyPowerUp = 2;
++constexpr uint32_t kNotifyPowerDown = 4;
 +
 +// The rails, ahead of a frame. They drop after the usual hold if none comes.
 +void powerUpNow() {
@@ -574,6 +586,14 @@ index 93ccaed7..cddfc4c2 100644
 +    g_powered = true;
 +  }
 +  if (esp_timer_start_once(g_powerOffTimer, kPowerHoldUs) != ESP_OK) powerOffLocked();
++  xSemaphoreGive(g_powerLock);
++}
++
++// The rails, after a frame that nothing follows, instead of after the hold.
++void powerDownNow() {
++  if (!g_powerLock || !g_quickSettles || esp_timer_get_time() < g_frameExpectedUntilUs) return;
++  xSemaphoreTake(g_powerLock, portMAX_DELAY);
++  powerOffLocked();
 +  xSemaphoreGive(g_powerLock);
 +}
 +
@@ -590,10 +610,11 @@ index 93ccaed7..cddfc4c2 100644
 +    } else if (asked & kNotifyPowerUp) {
 +      powerUpNow();
 +    }
++    if (asked & kNotifyPowerDown) powerDownNow();
    }
  }
  
-@@ -480,7 +784,11 @@ bool ensurePassTask() {
+@@ -480,7 +797,11 @@ bool ensurePassTask() {
    if (g_passTask) return true;
    g_passDone = xSemaphoreCreateBinary();
    if (!g_passDone) return false;
@@ -606,7 +627,7 @@ index 93ccaed7..cddfc4c2 100644
      vSemaphoreDelete(g_passDone);
      g_passDone = nullptr;
      return false;
-@@ -505,7 +813,7 @@ bool queuePass(Draw how, bool grayApprox) {
+@@ -505,7 +826,7 @@ bool queuePass(Draw how, bool grayApprox) {
    g_queuedDraw = how;
    g_queuedGrayApprox = grayApprox;
    g_passInFlight = true;
@@ -615,7 +636,7 @@ index 93ccaed7..cddfc4c2 100644
    return true;
  }
  
-@@ -587,22 +895,45 @@ void EpdiyDriver::skipInitialResync() {
+@@ -587,22 +908,45 @@ void EpdiyDriver::skipInitialResync() {
    g_resyncPending = false;
  }
  
@@ -666,7 +687,7 @@ index 93ccaed7..cddfc4c2 100644
    if (!g_started) return;
    if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
    powerOffLocked();
-@@ -720,6 +1051,9 @@ bool EpdiyDriver::setGray16Levels(EpdBus& bus, const uint8_t (*paths)[3]) {
+@@ -720,6 +1064,9 @@ bool EpdiyDriver::setGray16Levels(EpdBus& bus, const uint8_t (*paths)[3]) {
    my_tuned_level_t levels[16];
    for (int ink = 0; ink < 16; ++ink) levels[15 - ink] = {paths[ink][0], paths[ink][1], paths[ink][2]};
    if (my_waveform_tuned_set(levels) == 0) return false;
@@ -676,7 +697,7 @@ index 93ccaed7..cddfc4c2 100644
    memcpy(g_tunedPaths, paths, sizeof(g_tunedPaths));
    g_tuned = true;
    return true;
-@@ -759,7 +1093,7 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+@@ -759,7 +1106,7 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
    const uint32_t changed = mapGray16Image(levels, approx, inverted);
    g_basePending = false;  // the image replaces any staged grayscale base
    Draw how;
@@ -685,7 +706,7 @@ index 93ccaed7..cddfc4c2 100644
    const bool duApprox = how == Draw::Du && approx;
    // The renderer falls back to its B/W frame on false, which would draw over a
    // gray image the glass already shows exactly or as an accepted approximation.
-@@ -767,6 +1101,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+@@ -767,6 +1114,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
    return shown && (g_glassMatchesFront || duApprox);
  }
  
@@ -704,7 +725,7 @@ index 93ccaed7..cddfc4c2 100644
  bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool* consumed) {
    (void)bus;
    // The power-off timer drops the rails after every frame (see the blocking
-@@ -782,7 +1128,7 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+@@ -782,7 +1141,7 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
    const uint32_t changed = mapGray16Image(levels, approx);
    g_basePending = false;  // the image replaces any staged grayscale base
    Draw how;
@@ -713,7 +734,7 @@ index 93ccaed7..cddfc4c2 100644
      if (consumed) *consumed = true;  // the glass already shows it
      return false;
    }
-@@ -796,6 +1142,44 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+@@ -796,6 +1155,49 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
    return false;
  }
  
@@ -751,7 +772,12 @@ index 93ccaed7..cddfc4c2 100644
 +
 +void EpdiyDriver::setQuickSettles(const bool settles) { g_quickSettles = settles; }
 +
++void EpdiyDriver::powerDownSoon() {
++  if (g_started && g_passTask) xTaskNotify(g_passTask, kNotifyPowerDown, eSetBits);
++}
++
 +void EpdiyDriver::powerUpSoon() {
++  g_frameExpectedUntilUs = esp_timer_get_time() + static_cast<int64_t>(kPowerHoldUs);
 +  if (g_started && g_passTask) xTaskNotify(g_passTask, kNotifyPowerUp, eSetBits);
 +}
 +
@@ -759,10 +785,10 @@ index 93ccaed7..cddfc4c2 100644
    static EpdiyDriver instance;
    return instance;
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
-index db664323..61cf3c11 100644
+index db664323..a29a06ef 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
-@@ -66,6 +66,14 @@ class EpdiyDriver : public PanelDriver {
+@@ -66,6 +66,15 @@ class EpdiyDriver : public PanelDriver {
    bool supportsGray16Image() const override { return true; }
    bool displayGray16Image(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast = false, bool inverted = false) override;
    bool displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool* consumed) override;
@@ -774,10 +800,11 @@ index db664323..61cf3c11 100644
 +                          uint16_t h) override;
 +  void setQuickSettles(bool settles) override;
 +  void powerUpSoon() override;
++  void powerDownSoon() override;
    // Calibration. paths[l] = {frames toward black from white, frames back
    // toward white after them, frames toward white that clear the level};
    // paths[0] (white) holds the top-up for unchanged pixels instead: its first
-@@ -83,8 +91,9 @@ class EpdiyDriver : public PanelDriver {
+@@ -83,8 +92,9 @@ class EpdiyDriver : public PanelDriver {
    // The next frame drives every pixel with GC16 (as Half).
    void requestResync(uint8_t settlePasses) override;
    void skipInitialResync() override;
@@ -789,10 +816,10 @@ index db664323..61cf3c11 100644
  
  PanelDriver& epdiyDriver();
 diff --git a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-index 32e1b69a..a02e230e 100644
+index 32e1b69a..728e32a8 100644
 --- a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
 +++ b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-@@ -177,6 +177,45 @@ class PanelDriver {
+@@ -177,6 +177,48 @@ class PanelDriver {
      return false;  // completed inline, not deferred
    }
  
@@ -834,11 +861,14 @@ index 32e1b69a..a02e230e 100644
 +  // A frame is about to be requested: power the panel in the background, so
 +  // that drawing the frame and the power-up overlap. Never blocks.
 +  FREEINK_PLUS_VIRTUAL void powerUpSoon() {}
++  // Nothing follows the frame just requested: drop the panel's power once it
++  // is drawn, unless powerUpSoon() was called a moment ago. Never blocks.
++  FREEINK_PLUS_VIRTUAL void powerDownSoon() {}
 +
    // Calibration: choose how each level of a 16-level image is driven.
    // paths[l] holds three numbers for level l (0 = white .. 15 = darkest);
    // what they mean is the driver's (see each driver). nullptr goes back to the
-@@ -319,6 +358,13 @@ class PanelDriver {
+@@ -319,6 +361,13 @@ class PanelDriver {
      (void)bus;
      (void)bw;
    }
