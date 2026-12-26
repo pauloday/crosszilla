@@ -2308,6 +2308,37 @@ void GfxRenderer::remapGray(int x, int y, int width, int height, const uint8_t l
   }
 }
 
+void GfxRenderer::invertRect(int x, int y, int width, int height) const {
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    invertRect(x, y, width, height);
+    return;
+  }
+  if (_stripActive || !frameBuffer) return;
+  const int lx0 = std::max({x, clipLeft_, 0});
+  const int ly0 = std::max({y, clipTop_, 0});
+  const int lx1 = std::min({x + width, clipRight_, getScreenWidth()});
+  const int ly1 = std::min({y + height, clipBottom_, getScreenHeight()});
+  if (lx0 >= lx1 || ly0 >= ly1) return;
+  int ax, ay, bx, by;
+  rotateCoordinates(orientation, lx0, ly0, &ax, &ay, panelWidth, panelHeight);
+  rotateCoordinates(orientation, lx1 - 1, ly1 - 1, &bx, &by, panelWidth, panelHeight);
+  const int px0 = std::max(std::min(ax, bx), 0);
+  const int px1 = std::min(std::max(ax, bx) + 1, static_cast<int>(panelWidth));
+  const int py0 = std::max(std::min(ay, by), 0);
+  const int py1 = std::min(std::max(ay, by) + 1, static_cast<int>(panelHeight));
+  for (int py = py0; py < py1; ++py) {
+    uint8_t* row = frameBuffer + static_cast<uint32_t>(py) * panelWidthBytes;
+    for (int px = px0; px < px1; ++px) row[px >> 3] ^= static_cast<uint8_t>(0x80U >> (px & 7));
+    if (!grayFrameActive_) continue;
+    uint8_t* ink = grayInk_ + static_cast<uint32_t>(py) * panelWidth;
+    for (int px = px0; px < px1; ++px) {
+      if (ink[px] != GRAY_FOLLOWS_FB) ink[px] = static_cast<uint8_t>(15 - ink[px]);
+    }
+  }
+}
+
 // drawIcon at outSize x outSize physical pixels, smoothly scaled from the
 // size x size source.
 void GfxRenderer::drawIconScaled(const uint8_t bitmap[], const int x, const int y, const int size,

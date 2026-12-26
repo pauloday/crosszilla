@@ -481,6 +481,8 @@ class GfxRenderer {
   // In a gray frame, replace every pixel's level in the rect (0 white .. 15
   // black, paper included) with lut[level]: fades, tone curves.
   void remapGray(int x, int y, int width, int height, const uint8_t lut[16]) const;
+  // Swap black and white in the rect, grays included. Twice gives back what was there.
+  void invertRect(int x, int y, int width, int height) const;
   // Board UI scale (BoardProfile::uiScale). While active, every public draw
   // and measure call takes and returns logical coordinates, multiplied by the
   // scale on the way to the panel; glyphs, icons and bitmaps are drawn at
