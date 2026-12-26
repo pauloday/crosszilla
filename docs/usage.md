@@ -68,7 +68,7 @@ The power button sleeps the device while preserving the displayed page and inter
 
 ## Updates and problems
 
-Tools > Check for updates fetches the changed files of your [library](library.md), if you have set one up, and then new firmware. The reader restarts when it has installed firmware. Cancel stops the library part; the next update goes on from there.
+The round arrows on the files screen check for updates: they fetch the changed files of your [library](library.md), if you have set one up, and then new firmware. The reader restarts when it has installed firmware. Cancel stops the library part; the next update goes on from there.
 
 Tools > System > SD card firmware update installs a `.bin` file from the card. Firmware can also be replaced by building and uploading from a computer; this does not erase the SD card.
 

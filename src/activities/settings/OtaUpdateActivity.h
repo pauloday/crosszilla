@@ -7,9 +7,9 @@
 #include "network/CardSync.h"
 #include "network/OtaUpdater.h"
 
-// Tools > Check for updates. One tap does all of it: the files of the library's git repository that changed
-// (CardSync), then the firmware, from the library's own firmware.bin if a new one came with it, else from the
-// project's newest release. New firmware restarts the reader.
+// Check for updates, the round arrows on the files screen. One tap does all of it: the files of the library's git
+// repository that changed (CardSync), then the firmware, from the library's own firmware.bin if a new one came with it,
+// else from the project's newest release. New firmware restarts the reader.
 class OtaUpdateActivity : public Activity {
   enum class State { WifiSelection, Running, Installing, Ended };
 

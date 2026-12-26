@@ -527,12 +527,21 @@ void startRadio() {
         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)largest);
 }
 
-// Bonds of devices that are no longer remembered (forgotten while the radio was off, or dropped to make room).
-void dropStrayBonds() {
-  uint8_t b[16][6];
-  const int n = cf_bt_bonded(b, 16);
-  for (int i = 0; i < n; i++)
-    if (findKnown(b[i]) < 0) cf_bt_unpair(b[i]);
+// Devices that are no longer remembered (forgotten, or dropped to make room), whose bonds go at the next start of the
+// radio. Other unknown bonds stay: they are the phones and computers that send files (btfiles).
+uint8_t s_gone[btaudio::known::kMax][6];
+int s_nGone = 0;
+
+void bondGoes(const uint8_t a[6]) {
+  for (int i = 0; i < s_nGone; i++)
+    if (memcmp(s_gone[i], a, 6) == 0) return;
+  if (s_nGone < btaudio::known::kMax) memcpy(s_gone[s_nGone++], a, 6);
+}
+
+void dropGoneBonds() {
+  for (int i = 0; i < s_nGone; i++)
+    if (findKnown(s_gone[i]) < 0) cf_bt_unpair(s_gone[i]);
+  s_nGone = 0;
 }
 
 void connectTo(const uint8_t a[6]) {
@@ -570,6 +579,7 @@ void linkUp(const cf_bt_event_t& ev) {
     s_link = Link::Dropping;
     s_linkAt = nowMs();
     cf_bt_disconnect(ev.addr);
+    bondGoes(ev.addr);  // forgotten, and the reader restarted before its bond was gone
     return;
   }
   memcpy(s_peer, ev.addr, 6);
@@ -645,7 +655,7 @@ void onEvent(const cf_bt_event_t& ev) {
       }
       s_radio = Radio::Up;
       s_usedAt = nowMs();
-      dropStrayBonds();
+      dropGoneBonds();
       break;
     case CF_BT_EV_FOUND: {
       int i = 0;
@@ -788,7 +798,8 @@ void forgetChosen() {
   if (!d) return;
   uint8_t a[6];
   memcpy(a, d->chosen.val, 6);
-  radioOff("the device was forgotten");  // its bond goes at the next start (dropStrayBonds)
+  radioOff("the device was forgotten");
+  bondGoes(a);
   btaudio::known::remove(s_store, s_store.current);
   save();
   state(LeBudState::Absent, "");
@@ -817,7 +828,12 @@ void choose(const int row) {
     d.used = 1;
     copyText(d.name, sizeof(d.name), n.name);
     d.chosen = n.addr;
-    if (evicted && s_radio == Radio::Up) cf_bt_unpair(old.chosen.val);
+    if (evicted) {
+      if (s_radio == Radio::Up)
+        cf_bt_unpair(old.chosen.val);
+      else
+        bondGoes(old.chosen.val);
+    }
   }
   s_store.current = static_cast<int8_t>(at);
   s_store.dev[at].stamp = btaudio::known::next_stamp(s_store);
