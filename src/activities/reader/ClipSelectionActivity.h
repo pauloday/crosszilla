@@ -80,8 +80,12 @@ class ClipSelectionActivity final : public Activity {
   size_t pageCount() const { return borrowedPages.empty() ? pages.size() : borrowedPages.size(); }
   const Page& pageAt(size_t index) const { return *(borrowedPages.empty() ? pages[index] : borrowedPages[index]); }
   bool isLookup() const { return mode != Mode::Clip; }
-  int firstAction() const { return lookupAvailable ? 0 : 1; }
-  int actionCount() const { return mode == Mode::DefinitionLookup ? 1 : 3 - firstAction(); }
+  // The tools that can be used on this selection; the others are not shown.
+  struct ToolRow {
+    int tool[3] = {};
+    int count = 0;
+  };
+  ToolRow visibleTools() const;
   int actionAt(int x, int y) const;
   bool toolbarAtTop() const;
   bool toolbarContains(int x, int y) const;
