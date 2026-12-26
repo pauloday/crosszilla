@@ -113,6 +113,10 @@ was changed after a device test and has to be looked at again.
   is above the title, with a bar at the very bottom. The text settings sheets, which need the page
   above them, have no strip.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
+- A note of a book is a sheet without controls over its page (`NoteSheet`), with the dotted line along its edge and the text a little
+  smaller than the page's. It is at the foot, or at the top when it would cover its number there. The number is white on
+  black meanwhile. A note that is longer than the space beside its number has a dot for each part, a medium one for the part that is
+  shown. `NoteText` finds the text; a link without one goes to its place.
 - The library has the cover of the selected book at the top and the list under it (`drawBookPanel()`). The selected book
   has a black bar at the left edge of its row. The options beside the cover have the black line under them while on.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line

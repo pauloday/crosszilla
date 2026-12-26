@@ -14,9 +14,14 @@ struct Scale {
   int den;
 };
 
-// SUP/SUB glyphs draw at half size, the number of a note at three quarters.
+// SUP/SUB glyphs draw at half size, the number of a note at seven eighths.
 constexpr Scale supSubScale(const EpdFontFamily::Style style) {
-  return (style & EpdFontFamily::NOTE_MARK) == EpdFontFamily::NOTE_MARK ? Scale{3, 4} : Scale{1, 2};
+  return (style & EpdFontFamily::NOTE_MARK) == EpdFontFamily::NOTE_MARK ? Scale{7, 8} : Scale{1, 2};
+}
+
+// How far raised text stands above the line. The larger number of a note is raised less, to stay clear of the line above.
+constexpr int raise(const int ascender, const EpdFontFamily::Style style) {
+  return (style & EpdFontFamily::NOTE_MARK) == EpdFontFamily::NOTE_MARK ? ascender * 3 / 10 : ascender * 2 / 5;
 }
 
 // Synthesized small caps draw the full-size capitals at this scale.

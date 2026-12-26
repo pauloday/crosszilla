@@ -14,6 +14,8 @@ The library lists all books with how much of each is read. Tap a book in the lis
 
 A book with an [X-Ray file](data.md#x-ray-files) has X-Ray under Navigation in the reader menu: its people, places, terms and chapters, as far as you have read. Hold a name on the page and tap Look up to see who it is. Other words go to the dictionary.
 
+Tap the number of a note to read the note over the page, at its foot or at its top. A swipe goes through a long one, and a tap anywhere closes it. Other links go to their place in the book, and Back returns.
+
 Copy EPUB or TXT files to visible folders on the SD card, or add them over Wi-Fi, OPDS, or Calibre. Copy TTF or OTF fonts to `/fonts`; variable fonts are supported.
 
 ## Files
