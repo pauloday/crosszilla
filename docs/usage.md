@@ -18,7 +18,9 @@ Copy EPUB or TXT files to visible folders on the SD card, or add them over Wi-Fi
 
 ## Files
 
-The files screen lists what is on the SD card. The tiles under the list add to it: USB drive shows the card on a computer, File transfer sends files over Wi-Fi from a browser or Calibre, and Get audio finds podcasts and audiobooks and updates podcasts.
+The files screen lists what is on the SD card. The icons after Add put more on it: the plug shows the card on a computer, the waves send files over Wi-Fi from a browser or Calibre, the tower finds podcasts, and the book finds audiobooks. In a folder, its name and the way back take their place.
+
+A list that does not fit has a scrollbar. The arrows turn a page, a tap goes to that part of the list, and a drag shows where the bar will be when you let go. Where the list goes by the alphabet, tap a letter to go to the names that start with it.
 
 ## Audio and recordings
 
