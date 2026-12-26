@@ -435,8 +435,6 @@ namespace {
 constexpr int FIELD_BLOCK_H = 112;  // 32 + 48 + 32
 constexpr int FIELD_PAD = 32;
 constexpr int FIELD_H = 48;
-constexpr int FIELD_BORDER = 2;
-constexpr int FIELD_TEXT_X = 12;    // inside the border
 constexpr int FIELD_CLEAR = 40;
 constexpr int KEYPAD_H = 188;       // 8 + 4 * 40 + 3 * 4 + 8
 constexpr int KEYPAD_PAD = 8;
@@ -455,18 +453,13 @@ int readerNumberFieldHeight(const GfxRenderer& r) { return readerPx(r, FIELD_BLO
 Rect readerNumberClearRect(const GfxRenderer& r, const Rect& block) {
   const Rect f = fieldRect(r, block);
   const int s = readerPx(r, FIELD_CLEAR);
-  const int inset = readerPx(r, 4);  // 2 border + 2 padding
-  return Rect(f.x + f.width - inset - s, f.y + inset, s, s);
+  return Rect(f.x + f.width - s, f.y + (f.height - s) / 2, s, s);
 }
 
 void readerNumberField(const GfxRenderer& r, const Rect& block, const char* digits, const bool clearable) {
   const Rect f = fieldRect(r, block);
-  const int radius = readerPx(r, PLATE_RADIUS);
-  const int border = readerPx(r, FIELD_BORDER);
-  r.fillRoundedRect(f.x, f.y, f.width, f.height, radius, Color::Black);
-  r.fillRoundedRect(f.x + border, f.y + border, f.width - 2 * border, f.height - 2 * border,
-                    std::max(0, radius - border), Color::White);
-  const int x = f.x + border + readerPx(r, FIELD_TEXT_X);
+  themeEntryLine(r, f);
+  const int x = f.x;
   const int caretH = readerPx(r, 28);
   const int textW = digits && *digits ? r.getTextWidth(KEY_FONT, digits, BOLD) : 0;
   if (textW > 0) r.drawText(KEY_FONT, x, f.y + (f.height - r.getLineHeight(KEY_FONT)) / 2, digits, true, BOLD);

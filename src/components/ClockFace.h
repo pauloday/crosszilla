@@ -2,9 +2,8 @@
 
 class GfxRenderer;
 
-// The clock in place of the battery: a disc that is full to the battery's level like a cup, black on white and white on
-// black, with the hands and, in the last hour of a timer, a wedge from now to the minute it ends. The part that is not
-// full has a dotted border.
+// The clock in place of the battery: the hands, and a border that is solid up to the battery's level like a cup and
+// dotted above it. In the last hour of a timer a dot on the border marks the minute it ends.
 namespace clockface {
 
 constexpr int SIZE = 38;  // design px, as wide as the rings of the lights
@@ -13,7 +12,7 @@ struct Face {
   int hour = 0;
   int minute = 0;
   int percent = 100;   // of the battery
-  int timerLeft = 0;   // minutes, 0 = no wedge
+  int timerEnd = -1;   // the minute of the hour, -1 = no dot
 };
 void draw(const GfxRenderer& r, int centerX, int centerY, const Face& face);
 

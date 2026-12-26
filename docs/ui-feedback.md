@@ -58,9 +58,13 @@ was changed after a device test and has to be looked at again.
   next one or until the typing pauses. Held, letters, signs, space, backspace and the cursor keys repeat
   (`KeyboardEntryActivity::holdLanded()`); a letter that no key types, such as the Ukrainian ґ, comes with a hold instead.
 - The wiki home screen is the keyboard with other things around it (the embedded mode of `KeyboardEntryActivity`): a search
-  line on top, solid while the keys are open and dotted while they are away, a list, and above the keys a strip of sources,
+  line on top, a list, and above the keys a strip of sources,
   which moves to the bottom of the screen with the keys away. The dot above a source marks the one that is listed. The
   order of the strip is fixed: Wikipedia, if it is on the card, dictionary, calculator, the source chosen last, sources.
+- What is typed, text or a number, stands on a dotted line without a box, whether the keys are open or not
+  (`themeEntryLine()`).
+- The slider of the clock screen runs down: a track that is higher than wide is one for `DragLine` and
+  `themeSliderLine()` too. It moves in minutes when dragged; a tap goes to an end at a full five minutes.
 - Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
   open place, the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
   for a new dot. A medium dot before the title marks the chosen row of a list (`themeRowDot()`). Only the 1 px dots of the lines between rows and the places on the map are not among them.
@@ -75,9 +79,8 @@ was changed after a device test and has to be looked at again.
   was on. Invert has a ring while the screen is inverted. These buttons show no
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
-- Once the time is known the battery is a clock (`ClockFace`): black from the bottom to the charge, the empty part with a dotted
-  border and no line, the hands in the opposite color, and a wedge from the minute hand to the end of the next timer in
-  its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
+- Once the time is known the battery is a clock (`ClockFace`): the hands, and a border that is solid from the bottom to the
+  charge and dotted above it, with a medium dot at the minute the next timer ends, in its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
   the stopwatch runs its time replaces the dot above the open place (`stripTick()`).
 - A timer that is up has a bar over the foot of any screen, above the keys of a keyboard (`TimerAlert`). It stays in
   the framebuffer until the next render, so a screen that draws on a page it has shown already, outside of `render()`,

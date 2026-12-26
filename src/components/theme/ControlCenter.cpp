@@ -40,6 +40,12 @@ constexpr int SIGN_WIDTH = 18;  // of the minus and the plus
 constexpr int SLIDER_DOT_STEP = 7;  // from one dot of the line to the next
 constexpr int SLIDER_NEEDLE = 4;
 
+// Where the knob is on the track of a slider that runs down.
+int sliderKnobY(const GfxRenderer& r, const Rect& track, const int permille) {
+  const int dot = D(r, DOT_SMALL);
+  return track.y + dot / 2 + (track.height - dot) * std::clamp(permille, 0, 1000) / 1000;
+}
+
 int sliderKnobX(const GfxRenderer& r, const Rect& track, const int permille) {
   const int knob = D(r, DOT_LARGE);
   return track.x + knob / 2 + (track.width - knob) * std::clamp(permille, 0, 1000) / 1000;
@@ -187,6 +193,14 @@ Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell) {
 }
 
 void themeDots(const GfxRenderer& r, const Rect& line) {
+  if (line.height > line.width) {
+    const int gaps = std::max(1, (line.height - line.width) / D(r, SLIDER_DOT_STEP));
+    for (int i = 0; i <= gaps; ++i) {
+      r.fillRoundedRect(line.x, line.y + (line.height - line.width) * i / gaps, line.width, line.width, line.width / 2,
+                        Color::Black);
+    }
+    return;
+  }
   const int gaps = std::max(1, (line.width - line.height) / D(r, SLIDER_DOT_STEP));
   for (int i = 0; i <= gaps; ++i) {  // a dot at each end
     r.fillRoundedRect(line.x + (line.width - line.height) * i / gaps, line.y, line.height, line.height, line.height / 2,
@@ -196,11 +210,17 @@ void themeDots(const GfxRenderer& r, const Rect& line) {
 
 Rect themeSliderLine(const GfxRenderer& r, const Rect& track) {
   const int line = D(r, DOT_SMALL);
+  if (track.height > track.width) return Rect(track.x + (track.width - line) / 2, track.y, line, track.height);
   return Rect(track.x, track.y + track.height - D(r, DOT_LARGE) / 2 - line / 2, track.width, line);
 }
 
 void themeSliderFill(const GfxRenderer& r, const Rect& track, const int from, const int to) {
   const Rect line = themeSliderLine(r, track);
+  if (track.height > track.width) {
+    const int top = sliderKnobY(r, track, std::min(from, to));
+    r.fillRect(line.x, top, line.width, sliderKnobY(r, track, std::max(from, to)) - top, true);
+    return;
+  }
   const int left = sliderKnobX(r, track, std::min(from, to));
   r.fillRect(left, line.y, sliderKnobX(r, track, std::max(from, to)) - left, line.height, true);
 }

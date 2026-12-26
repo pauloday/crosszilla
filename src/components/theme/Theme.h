@@ -481,8 +481,6 @@ class Theme {
   // The solid (fill/strong) button of a message screen's bottom band; Base draws the wide button.
   void drawStrongButton(const GfxRenderer& renderer, const Rect& rect, const char* label) const;
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
-  void drawTextField(const GfxRenderer& renderer, Rect rect, int textWidth, bool cursorMode = false,
-                     int contentStartX = 0, int contentWidth = 0) const;
   // Keyboard screen: the clear button's icon in `button`, and the hint in the band above the keys.
   void drawTextFieldClear(const GfxRenderer& renderer, Rect button) const;
   void drawKeyboardHint(const GfxRenderer& renderer, Rect band, const char* text) const;
@@ -511,8 +509,13 @@ void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, int
 constexpr int DOT_SMALL = 3;   // of a dotted line; a solid line is as thick
 constexpr int DOT_MEDIUM = 8;  // marks a spot: the open place, the corners of a pressed control, the ends of the chapters
 constexpr int DOT_LARGE = 12;  // a handle: of a slider, of a switch
-// The dots of a slider, also of a switch that is off, along a line as thick as they are (ControlCenter.cpp).
+// The dots of a slider, also of a switch that is off, along a line as thick as they are, across
+// or down (ControlCenter.cpp).
 void themeDots(const GfxRenderer& r, const Rect& line);
+// The line under a text or number that is typed, `box` being the row it is in: dotted, whether the keys are open or not
+// (Keyboard.cpp). A text entry has no border.
+constexpr int ENTRY_LINE_Y = 43;  // design px, from the top of a box of 48
+void themeEntryLine(const GfxRenderer& r, const Rect& box);
 // The dot that marks the chosen row of a list, with its left edge at `x` (List.cpp). Returns how far the row's text
 // moves to the right for it.
 int themeRowDot(const GfxRenderer& r, int x, int centerY);
@@ -526,6 +529,7 @@ void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* 
 // Minus, track and plus of a slider that fills `rc`, which goes to the sides of the screen or, for two, its middle.
 void themeSliderCells(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus);
 Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell);
+// A track that is higher than wide runs down, with its line in the middle.
 // Where the line of a track is, and the line without gaps from one place of the knob to another (DragLine.h).
 Rect themeSliderLine(const GfxRenderer& r, const Rect& track);
 void themeSliderFill(const GfxRenderer& r, const Rect& track, int from, int to);

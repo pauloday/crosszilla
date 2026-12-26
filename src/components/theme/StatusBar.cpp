@@ -505,10 +505,12 @@ int clockState(const timers::Snapshot& timers, clockface::Face& face, bool& know
   if (known) {
     face.hour = t.tm_hour;
     face.minute = t.tm_min;
-    const int left = timers.count > 0 ? (timers.timer[0].left + 59) / 60 : 0;
-    face.timerLeft = left <= 60 ? left : 0;
+    // The next timer, in its last hour.
+    if (timers.count > 0 && timers.timer[0].left <= 60 * 60) {
+      face.timerEnd = (t.tm_min + (timers.timer[0].left + t.tm_sec) / 60) % 60;
+    }
   }
-  return ((face.percent * 61 + face.timerLeft) * 1440 + face.hour * 60 + face.minute) * 4 + (known ? 2 : 0) +
+  return ((face.percent * 61 + face.timerEnd + 1) * 1440 + face.hour * 60 + face.minute) * 4 + (known ? 2 : 0) +
          (gpio.isUsbConnected() ? 1 : 0);
 }
 

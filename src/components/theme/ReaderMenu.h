@@ -37,7 +37,7 @@ void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, co
                   bool divider);
 
 // Number entry for Go to % (Figma 244:15953, 460:76993): a 112 px block holding a 48 px field (32 px
-// round it, 2 px ink border, 8 px radius). The digits are Allo Medium 20 and a 2 px caret follows them;
+// round it) with a dotted line under it. The digits are Allo Medium 20 and a 2 px caret follows them;
 // with digits typed a clear button (40 px, the "clear" icon) sits at the field's right end.
 int readerNumberFieldHeight(const GfxRenderer& r);
 Rect readerNumberClearRect(const GfxRenderer& r, const Rect& block);

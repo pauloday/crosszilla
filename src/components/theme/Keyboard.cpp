@@ -21,8 +21,6 @@ namespace {
 constexpr int PANEL_HEIGHT = 220;                // design px, shared by the rows: 55 each for four, 44 for five
 constexpr int TOOL_COLUMNS = 10;                 // the microphone and turn keys are this part of the panel wide
 constexpr int LABEL_INSET = 2;                   // design px, from the sides of a key to a long label
-constexpr int FIELD_RADIUS = 8;                  // design px
-constexpr int FIELD_BORDER = 2;                  // design px
 constexpr int ICON_SIZE = 24;                    // design px
 constexpr int UNDERLINE_BELOW = 18;              // design px, from the middle of a key to the end of its underline
 constexpr int SPACE_INSET = 14;                  // design px, from the sides of the space key to its bracket
@@ -268,13 +266,8 @@ void Theme::drawKeyboard(const GfxRenderer& renderer, const fui::Rect& panel, co
 }
 
 // Figma "Rename file" field: a 2 design px ink border, 8 radius, paper inside. The caller passes the box.
-void Theme::drawTextField(const GfxRenderer& renderer, const Rect rect, const int /*textWidth*/,
-                          const bool /*cursorMode*/, const int /*contentStartX*/, const int /*contentWidth*/) const {
-  const int radius = designToLogical(renderer, FIELD_RADIUS);
-  const int border = designToLogical(renderer, FIELD_BORDER);
-  renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, radius, Color::Black);
-  renderer.fillRoundedRect(rect.x + border, rect.y + border, rect.width - 2 * border, rect.height - 2 * border,
-                           radius - border, Color::White);
+void themeEntryLine(const GfxRenderer& r, const Rect& box) {
+  themeDots(r, Rect(box.x, box.y + designToLogical(r, ENTRY_LINE_Y), box.width, designToLogical(r, DOT_SMALL)));
 }
 
 // The 24 px clear icon, centred in its 40 design px button.
