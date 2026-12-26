@@ -127,6 +127,8 @@ was changed after a device test and has to be looked at again.
   about a second after the last key ends with one, and so does the next screen's first frame.
   Each scan darkens white paper a little. Three white pushes at the start of a quick frame take that back; two are too
   few for the ten scans of a typed letter.
+  Normal frames and menus have the same rule, a push for about every four scans (`buildDirectTable()`, `kGrayUiLevels`).
+  Grays that stay get no push, so a page with large gray areas still darkens a little with every frame.
 - The panel keeps its power for a second after a frame, so that the next one comes sooner, but power without a frame
   slowly darkens the page. A frame that comes from the time and not from a finger (the clock, the stopwatch, the seconds of
   a timer that is up) drops it at once (`GfxRenderer::powerDownSoon()`).
