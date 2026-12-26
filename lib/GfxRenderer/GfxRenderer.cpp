@@ -496,7 +496,7 @@ enum class TextRotation { None, Rotated90CW };
 
 // Shared glyph rendering logic for normal and rotated text.
 // Coordinate mapping and cursor advance direction are selected at compile time via the template parameter.
-// Render a glyph scaled by scaleNum/scaleDen: 1/2 for SUP/SUB, 3/4 for note numbers and small caps.
+// Render a glyph scaled by scaleNum/scaleDen: 1/2 for SUP/SUB, 7/8 for note numbers, 3/4 for small caps.
 //
 // Each destination pixel takes the area-weighted mean of the source pixels it
 // covers as a 2bpp level, so the gray passes anti-alias scaled glyphs like
