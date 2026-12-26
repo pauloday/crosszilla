@@ -16,10 +16,7 @@ int readerPx(const GfxRenderer& r, int px);
 // Paper band for the header and sheets (surface/default).
 void readerPaper(const GfxRenderer& r, const Rect& rc);
 
-// Tile: 24 px icon, label (Medium 14).
-// `enabled` false draws the icon and label in the tertiary gray (a tile that does nothing now).
-void readerTile(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label, bool enabled = true);
-// The same content in a cell of a grid (themeCell). `on` is a switch that is on: underlined.
+// A cell of a grid (themeCell): 24 px icon over its label (Medium 14). `on` is a switch that is on: underlined.
 void menuCell(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label, bool on = false);
 
 // Sub-sheet header: back chevron button on the left, title (SemiBold 18), divider.

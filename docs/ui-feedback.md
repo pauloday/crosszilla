@@ -115,6 +115,8 @@ was changed after a device test and has to be looked at again.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - The library has the cover of the selected book at the top and the list under it (`drawBookPanel()`). The selected book
   has a black bar at the left edge of its row. The options beside the cover have the black line under them while on.
+- Held words are white on black (`GfxRenderer::invertRect()`), with a large dot at each end to drag. The tools for them are
+  a row of the menu's cells, and one that cannot be used on the selection is left out (`ClipSelectionActivity`).
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line
   along their edge sets them apart.
 - A quick frame could draw only black and white, so gray on white paper did not show on the panel.
