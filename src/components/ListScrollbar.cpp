@@ -85,7 +85,7 @@ void ListScrollbar::draw(const GfxRenderer& r, const Rect& list, const int count
   const int columnWidth = width(r);
   column_ = Rect(list.x + list.width - columnWidth, list.y, columnWidth, list.height);
   // The lines of the rows end before it; the one above the list does not.
-  r.fillRect(column_.x, column_.y + D(r, 1), column_.width, column_.height - D(r, 1), false);
+  r.fillRect(column_.x, column_.y + D(r, 2), column_.width, column_.height - D(r, 2), false);
 
   int cell = D(r, CHEVRON_CELL);
   if (list.height - 2 * cell < D(r, LINE_LEAST)) cell = 0;

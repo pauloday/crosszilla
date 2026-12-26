@@ -34,7 +34,7 @@ was changed after a device test and has to be looked at again.
   goes back to full speed before the panel's power comes up (`loop()`): a clock change in between can break the power-up.
   It stays at full speed while a finger is down, however long, because the panel cannot be fed at the low one.
 - FreeInkUI controls get this from `UiAppHost`. Everything else registers its rect with `inputfeedback::target()` while
-  it draws, after drawing the control: the icon strip, header buttons, segments and breadcrumbs, the library, wide list buttons, the keyboard's
+  it draws, after drawing the control: the icon strip, header buttons and segments, the library, wide list buttons, the keyboard's
   header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
   keep their own faster path. Tracks that follow the finger (scrubbing, sliders, maps) are left out, and so
   is the page beside a menu, where a tap closes the menu (`UiAppHost::quietAction`).
@@ -43,8 +43,12 @@ was changed after a device test and has to be looked at again.
   A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its track and
   `dragline::moveTo()` while it is down, and asks for a frame when it lifts; `ActivityManager` does the rest.
   A frame can still be drawn during a drag, and it moves the knob: `themeSlider()` reports where, and the line starts there.
+- The scrollbar of a list (`ListScrollbar`) follows the finger in the same way: the line fills in to where the bar will be,
+  and the list is drawn once, after the lift. The bar has a column of its own, as wide as one of the icon strip and under
+  the clock, and all of it takes the finger. Letters stand beside it only in a list that goes by the alphabet; on
+  the files screen, that is a folder with only folders or only files in it. A list that fits has no bar.
 - The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
-  (`themeCell()`) without lines between them. So are the tiles of the files, audio and player
+  (`themeCell()`) without lines between them. So are the tiles of the audio and player
   screens, and the bar of tabs in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
   strip a dot above its icon marks the open place instead (`placeDot()`). The sliders
