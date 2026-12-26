@@ -1,6 +1,7 @@
 #include "EpubReaderActivity.h"
 
 #include <BlePageTurner.h>
+#include <Epub/NoteText.h>
 #include <Epub/Page.h>
 #include <Epub/blocks/TextBlock.h>
 #include <FontCacheManager.h>
@@ -820,7 +821,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
 void EpubReaderActivity::openFootnoteSelect(const bool reopenMenuOnCancel) {
   if (!section || currentPageFootnotes.empty()) return;
   if (currentPageFootnotes.size() == 1) {
-    navigateToHref(currentPageFootnotes[0].href, true);
+    followLink(currentPageFootnotes[0].href, /*pageShown=*/!reopenMenuOnCancel);
     return;
   }
 
@@ -851,9 +852,69 @@ void EpubReaderActivity::openFootnoteSelect(const bool reopenMenuOnCancel) {
       return;
     }
     const auto& footnoteResult = std::get<FootnoteResult>(result.data);
-    navigateToHref(footnoteResult.href, true);
+    followLink(footnoteResult.href, /*pageShown=*/false);
     requestUpdate();
   });
+}
+
+void EpubReaderActivity::followLink(const std::string href, const bool pageShown) {
+  if (!openNote(href, pageShown)) navigateToHref(href, true);
+}
+
+bool EpubReaderActivity::openNote(const std::string& href, const bool pageShown) {
+  const size_t hash = href.find('#');
+  if (!epub || hash == std::string::npos || hash + 1 >= href.size()) return false;
+  {
+    RenderLock lock;
+    const auto number = std::find_if(currentPageFootnotes.begin(), currentPageFootnotes.end(),
+                                     [&href](const FootnoteEntry& entry) { return href == entry.href; });
+    const auto link = std::find_if(currentPageLinks.begin(), currentPageLinks.end(),
+                                   [&href](const PageLink& entry) { return href == entry.href; });
+    if (number == currentPageFootnotes.end() || link == currentPageLinks.end() || !NoteText::isNumber(number->number)) {
+      return false;
+    }
+    const int spineIndex = hash == 0 ? currentSpineIndex : epub->resolveHrefToSpineIndex(href);
+    if (spineIndex < 0 ||
+        !note.open(renderer, epub, spineIndex, href.substr(hash + 1), *link, number->number, currentPageLinkMarginLeft,
+                   currentPageLinkMarginTop, buildViewportWidth)) {
+      return false;
+    }
+    noteHref = href;
+  }
+  if (pageShown) {
+    openOverlay(Overlay::Note);
+  } else {
+    overlay = Overlay::Note;
+    requestUpdate();  // the page and the note over it are drawn as one frame
+  }
+  return true;
+}
+
+// A swipe or a key goes through a long note, and past its end back to the page. So does a tap anywhere, or Back.
+void EpubReaderActivity::handleNoteInput() {
+  int x = 0;
+  int y = 0;
+  if (mappedInput.wasScreenTapped(x, y) || mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    closeOverlayToPage();
+    return;
+  }
+  using SwipeDir = MappedInputManager::SwipeDir;
+  const auto swipe = mappedInput.wasSwipe();
+  const auto keys = ReaderUtils::detectPageTurn(mappedInput);
+  const bool rtl = ReaderUtils::isRtlBookLanguage(epub->getLanguage());
+  const bool next = keys.next || swipe == SwipeDir::Up || swipe == (rtl ? SwipeDir::Right : SwipeDir::Left);
+  const bool previous = keys.prev || swipe == SwipeDir::Down || swipe == (rtl ? SwipeDir::Left : SwipeDir::Right);
+  if (!next && !previous) return;
+  bool turned;
+  {
+    RenderLock lock;
+    turned = note.turn(next);
+  }
+  if (turned) {
+    repaintOverlay();
+  } else {
+    closeOverlayToPage();
+  }
 }
 
 void EpubReaderActivity::showNote(const StrId message) {
@@ -1085,6 +1146,11 @@ void EpubReaderActivity::loop() {
     return;
   }
 
+  if (!restoreNoteHref.empty() && ReaderActivity::pageRendered.load()) {
+    openNote(std::exchange(restoreNoteHref, {}), /*pageShown=*/true);
+    return;
+  }
+
   int selectionX = 0;
   int selectionY = 0;
   if (!atEndOfBook && SETTINGS.touchReaderControls && mappedInput.wasScreenLongPress(selectionX, selectionY)) {
@@ -1234,7 +1300,7 @@ void EpubReaderActivity::loop() {
       const auto* link = EpubReaderUtils::linkAtPoint(currentPageLinks, touchX, touchY, currentPageLinkMarginLeft,
                                                       currentPageLinkMarginTop);
       if (link) {
-        navigateToHref(link->href, true);
+        followLink(link->href, /*pageShown=*/true);
         haptic_feedback::touchAction();
         return;
       }
@@ -1726,6 +1792,7 @@ void EpubReaderActivity::applyOrientation(const uint8_t orientation) {
   }
   ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
   appliedOrientation = orientation;
+  if (overlay == Overlay::Note) overlay = Overlay::None;  // laid out for the screen as it was
   section.reset();
 }
 
@@ -2985,6 +3052,7 @@ bool EpubReaderActivity::isTextSheet(const Overlay o) {
 EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
   switch (o) {
     case Overlay::Toolbar:
+    case Overlay::Note:
       return Overlay::None;
     case Overlay::GoToPercent:
       return Overlay::Navigation;
@@ -3181,11 +3249,13 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   mappedInput.resetHomeButtonInput();
   const Overlay previous = overlay;
   const uint32_t paintsBefore = overlayPaintsAfterRender.load();
-  if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);
-  if (previous == Overlay::None) toolbarUi->begin();
-  // The cursor frame and the item cursor (-1) stay hidden until a button moves them.
-  panelCursorShown = !mappedInput.hasTouch();
-  toolbarUi->sheet().cursor = -1;
+  if (target != Overlay::Note) {
+    if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);
+    if (previous == Overlay::None) toolbarUi->begin();
+    // The cursor frame and the item cursor (-1) stay hidden until a button moves them.
+    panelCursorShown = !mappedInput.hasTouch();
+    toolbarUi->sheet().cursor = -1;
+  }
   sliderDirty = false;  // a drag never carries into another sheet
   // Option sheets under Spacing return to it on the same page.
   if (target == Overlay::Spacing && previous != Overlay::Spacing && parentOf(previous) != Overlay::Spacing) {
@@ -3831,6 +3901,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       break;
     }
 
+    case Overlay::Note:
     case Overlay::None:
       break;
   }
@@ -3886,12 +3957,16 @@ void EpubReaderActivity::selectFont(const int index) {
 }
 
 void EpubReaderActivity::renderOverlay() {
-  if (!epub || !section || !toolbarUi) return;
+  if (!epub || !section || (!toolbarUi && overlay != Overlay::Note)) return;
   renderer.liftOverlay();
   // The page under the sheet stays as the framebuffer has it; only what is
   // drawn from here on has its levels recorded.
   if (!overlayGrayFrame) {
     overlayGrayFrame = renderer.beginGrayFrame();
+  }
+  if (overlay == Overlay::Note) {
+    note.draw(renderer);
+    return;
   }
   ReaderToolbarUi::Sheet& sheet = toolbarUi->sheet();
   sheet.clear();
@@ -4238,6 +4313,10 @@ void EpubReaderActivity::flashGoToPercentKey(const int key) {
 }
 
 void EpubReaderActivity::handleOverlayInput() {
+  if (overlay == Overlay::Note) {
+    handleNoteInput();
+    return;
+  }
   if (!toolbarUi) return;
   if (goToPercentFlash >= 0 && millis() - goToPercentFlashAt >= GO_TO_PERCENT_FLASH_MS) {
     // No tap for a while: release the pressed key.
@@ -4478,6 +4557,10 @@ void EpubReaderActivity::saveState(const JsonObject state) const {
   if (isAtEndOfBook()) state["end"] = true;
   if (automaticPageTurnActive) state["turnEvery"] = pageTurnDuration;
   if (overlay == Overlay::None) return;
+  if (overlay == Overlay::Note) {
+    state["note"] = noteHref;
+    return;
+  }
   state["sheet"] = static_cast<int>(overlay.load());
   const JsonArray pages = state["pages"].to<JsonArray>();
   for (const int page : {spacingPage, settingsPage, pickerPage}) pages.add(page);
@@ -4492,6 +4575,7 @@ bool EpubReaderActivity::restoreState(const JsonObjectConst state) {
     lastPageTurnTime = millis();
     automaticPageTurnActive = true;
   }
+  restoreNoteHref = state["note"] | "";
   const int sheet = state["sheet"] | 0;
   const bool open = sheet > static_cast<int>(Overlay::None) && sheet <= static_cast<int>(Overlay::StatusTitle);
   RenderLock lock;

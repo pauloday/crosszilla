@@ -392,11 +392,11 @@ void TextBlock::render(const GfxRenderer& renderer, const int sectionFontId, con
 
     // SUP/SUB shift the baseline passed to drawText; the glyph is also scaled down inside
     // drawText, so these offsets are chosen relative to the full-size ascender:
-    //   SUP: raise by 40% of ascender — sits clearly above the cap-height
+    //   SUP: raise by 40% of ascender — sits clearly above the cap-height (30% for the number of a note)
     //   SUB: lower by 25% of ascender — descends below baseline without clashing with ascenders below
     int wordY = y + rubyShift + (ascender - wordAscender);
     if ((currentStyle & EpdFontFamily::SUP) != 0) {
-      wordY -= ascender * 2 / 5;
+      wordY -= scaledGlyph::raise(ascender, currentStyle);
     } else if ((currentStyle & EpdFontFamily::SUB) != 0) {
       wordY += ascender / 4;
     }

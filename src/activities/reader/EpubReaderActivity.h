@@ -16,6 +16,7 @@
 #include "ClipSelectionActivity.h"
 #include "EpubReaderMenuActivity.h"
 #include "LinkNoteTitle.h"
+#include "NoteSheet.h"
 #include "ProgressMapper.h"
 #include "ReaderActivity.h"
 #include "ReaderToolbarUi.h"
@@ -79,7 +80,8 @@ class EpubReaderActivity final : public ReaderActivity {
   enum class Overlay {
     None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, More, AutoTurn, Font,
     FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher,
-    ImageDisplay, Dictionary, StatusTitle
+    ImageDisplay, Dictionary, StatusTitle,
+    Note  // a note of the book (NoteSheet), not a sheet of the menu
   };
   // Written by the loop task and read by the render task, which paints the
   // overlay as soon as it sees it open.
@@ -276,6 +278,14 @@ class EpubReaderActivity final : public ReaderActivity {
   int currentFontIndex() const;
   void selectFont(int index);
   void openFootnoteSelect(bool reopenMenuOnCancel);
+  // The number of a note shows the note over the page; any other link leads to its place. `pageShown`: the page is on
+  // the screen, not another one that was over it.
+  void followLink(std::string href, bool pageShown);
+  bool openNote(const std::string& href, bool pageShown);
+  void handleNoteInput();
+  NoteSheet note;
+  std::string noteHref;
+  std::string restoreNoteHref;  // the note that was open when the reader slept, until its page is laid out
   void openDictionaryWordSelect();
   // Selection to restore when returning from a dictionary lookup.
   ClipSelectionActivity::Selection pendingLookupSelection;
