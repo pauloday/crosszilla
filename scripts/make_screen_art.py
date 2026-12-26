@@ -72,6 +72,7 @@ UI_ICONS = [
     ("icon_k_library", "library"),
     ("icon_k_hotspot", "hotspot"),
     ("icon_k_usb", "usb"),
+    ("icon_k_bluetooth", "bluetooth"),
     ("icon_k_refresh", "refresh"),
     ("icon_k_search", "search"),
     ("icon_k_cloud", "cloud"),
@@ -180,6 +181,7 @@ EMPTY_ICONS = [
     ("icon_empty_settings", "empty-settings"),
     ("icon_empty_crosspoint", "empty-crosspoint"),
     ("icon_empty_usb", "empty-usb"),
+    ("icon_empty_bluetooth", "empty-bluetooth"),
     ("icon_empty_music", "empty-music"),
     ("icon_empty_podcast", "empty-podcast"),
 ]

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <memory>
 
+#include "AudioFindActivity.h"
 #include "AudioJobs.h"
 #include "AudioListActivity.h"
 #include "AudioModel.h"
@@ -22,6 +23,7 @@
 #include "components/StatusLine.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
+#include "components/icons/controlCenterIcons.h"
 #include "components/icons/uiIcons.h"
 #include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
@@ -31,6 +33,7 @@ namespace fui = freeink::ui;
 namespace {
 enum MusicTile : int { SHUFFLE, ARTISTS, SONGS, PLAYLISTS };
 enum PodcastTile : int { LATEST, DOWNLOADS };
+constexpr int STEP_FIND = 100;  // beside the tiles, for repeat()
 
 // Design px.
 constexpr int COLUMNS = 2;
@@ -156,6 +159,10 @@ bool AudioShelfActivity::repeat(const screenstate::Step& step, const std::string
   if (step.kind != screenstate::Step::Kind::Action || child == "AudioPlayer") {
     return AudioRowsActivity::repeat(step, child);
   }
+  if (!music() && step.index == STEP_FIND) {
+    findPodcasts();
+    return true;
+  }
   if (step.index < 0 || step.index >= tileCount() || (music() && step.index == SHUFFLE)) return false;
   openTile(step.index);
   return true;
@@ -210,6 +217,16 @@ void AudioShelfActivity::onRowLongPress(const int index) {
   requestUpdate();
 }
 
+void AudioShelfActivity::findPodcasts() {
+  auto screen = makeUniqueNoThrow<AudioFindActivity>(renderer, mappedInput, AudioFindActivity::What::Podcasts);
+  if (!screen) {
+    LOG_ERR("AUDIO", "OOM: finder");
+    return;
+  }
+  noteStep({screenstate::Step::Kind::Action, STEP_FIND, {}});
+  startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
+}
+
 void AudioShelfActivity::updatePodcasts() {
   auto transfer =
       makeUniqueNoThrow<AudioTransferActivity>(renderer, mappedInput, tr(STR_APP_PODCASTS), audiojobs::updateFeeds());
@@ -225,13 +242,17 @@ int AudioShelfActivity::headerHeight() const {
 void AudioShelfActivity::drawChrome() {
   AudioRowsActivity::drawChrome();
   for (Rect& r : tiles_) r = Rect{0, 0, 0, 0};
-  refresh_ = Rect{0, 0, 0, 0};
+  find_ = refresh_ = Rect{0, 0, 0, 0};
   const int count = tileCount();
-  if (count == 0) return;
   if (!music() && !statusline::text()) {
-    refresh_ = stripActionCell(renderer);
-    stripAction(renderer, icon_k_refresh);
+    find_ = stripActionCell(renderer, count ? 2 : 1);
+    stripAction(renderer, icon_cc_plus, count ? 2 : 1);
+    if (count) {
+      refresh_ = stripActionCell(renderer);
+      stripAction(renderer, icon_k_refresh);
+    }
   }
+  if (count == 0) return;
   struct Tile {
     const MaskArt* icon;
     const char* label;
@@ -255,10 +276,18 @@ void AudioShelfActivity::drawChrome() {
 }
 
 bool AudioShelfActivity::handleTap(const int x, const int y) {
+  Rect find;
   Rect refresh;
   {
     RenderLock lock(*this);
+    find = find_;
     refresh = refresh_;
+  }
+  if (audioui::contains(find, x, y)) {
+    haptic_feedback::touchAction();
+    app.clearTapFlash();
+    findPodcasts();
+    return true;
   }
   if (audioui::contains(refresh, x, y)) {
     haptic_feedback::touchAction();

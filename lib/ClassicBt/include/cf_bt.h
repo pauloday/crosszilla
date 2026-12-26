@@ -1,6 +1,6 @@
 #pragma once
 
-// CrossFade: classic Bluetooth audio (A2DP source, AVRCP) behind a small C interface.
+// Classic Bluetooth behind a small C interface: audio (A2DP source, AVRCP), and receiving files (Object Push).
 //
 // The implementation (scripts/classic_bt/main/cf_bt.c) is compiled together with ESP-IDF's Bluedroid host and the
 // ESP32-S31's BR/EDR controller into one prebuilt archive, lib/ClassicBt/esp32s31/cf_libbredr_app.a, in which every
@@ -33,6 +33,7 @@ typedef enum {
   CF_BT_EV_VOLUME_SET,    // code 0..127: the volume the device set after cf_bt_volume()
   CF_BT_EV_KEY,           // code: AVRCP passthrough code pressed on the device
   CF_BT_EV_DELAY,         // code: the device's reported delay, in 1/10 ms
+  CF_BT_EV_FILES_READY,   // ok: others can find the reader and send it files; else code is the stack's status
 } cf_bt_event_type_t;
 
 typedef enum { CF_BT_LINK_DOWN = 0, CF_BT_LINK_CONNECTING, CF_BT_LINK_UP, CF_BT_LINK_DISCONNECTING } cf_bt_link_t;
@@ -83,6 +84,17 @@ int cf_bt_unpair(const uint8_t addr[6]);
 
 // One packet of whole SBC frames. 0: taken. 1: the stack's queue is full (try later). -1: not possible now.
 int cf_bt_send(uint16_t handle, const uint8_t* sbc, uint16_t octets, uint16_t frames, uint32_t timestamp);
+
+// Receiving files, instead of audio: cf_bt_files_start() is another cf_bt_start(), and cf_bt_stop() ends both. The reader
+// can be found by any device until then, and a device that sends has to pair. What it sends is OBEX, which the caller
+// reads and answers. These two are called on the Bluetooth host's task, one at a time and in order. data() may wait: the
+// sender waits too then.
+typedef struct {
+  void (*link)(int up);  // a sender connected or left
+  void (*data)(const uint8_t* bytes, uint16_t length);
+} cf_bt_files_t;
+int cf_bt_files_start(const char* localName, cf_bt_callback_t cb, const cf_bt_files_t* files);
+int cf_bt_files_answer(const uint8_t* bytes, uint16_t length);  // 0: sent to the one that is connected
 
 #ifdef __cplusplus
 }

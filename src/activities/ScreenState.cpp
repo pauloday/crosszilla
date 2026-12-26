@@ -29,6 +29,7 @@ bool canReturnTo(const std::string& screen) {
   static constexpr const char* const NO_RETURN[] = {"AudioDevices",
                                                     "AudioSleep",
                                                     "AudioTransfer",
+                                                    "BluetoothFiles",
                                                     "Boot",
                                                     "CalibreConnect",
                                                     "Crash",

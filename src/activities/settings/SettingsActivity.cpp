@@ -27,7 +27,6 @@
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
 #include "OpdsServerStore.h"
-#include "OtaUpdateActivity.h"
 #include "ScreenOffsetActivity.h"
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
@@ -268,7 +267,6 @@ void SettingsActivity::rebuildSettings() {
         // Language leads so a user stuck in an unfamiliar language finds it first.
         addAction(StrId::STR_LANGUAGE, SettingAction::Language);
         addAction(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts);
-        addAction(StrId::STR_CHECK_UPDATES, SettingAction::CheckUpdates);
         addAction(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
         addAction(StrId::STR_ABOUT, SettingAction::About);
         addAction(StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
@@ -764,13 +762,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         requestUpdate();
         break;
       }
-      case SettingAction::CheckUpdates:
-        if (auto activity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInput)) {
-          startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
-        } else {
-          LOG_ERR("SETTINGS", "OOM: OtaUpdateActivity");
-        }
-        return;
       case SettingAction::AudioRow:
         audioRows_.activate(selectedSetting - firstRow(SettingsSection::Audio));
         return;

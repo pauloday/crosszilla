@@ -18,7 +18,9 @@ Copy EPUB or TXT files to visible folders on the SD card, or add them over Wi-Fi
 
 ## Files
 
-The files screen lists what is on the SD card. The icons after Add put more on it: the plug shows the card on a computer, the waves send files over Wi-Fi from a browser or Calibre, the tower finds podcasts, and the book finds audiobooks. In a folder, its name and the way back take their place.
+The files screen lists what is on the SD card. The icons after Add put more on it: the plug shows the card on a computer, the waves send files over Wi-Fi from a browser or Calibre, the Bluetooth sign takes files from other devices, and the round arrows check for updates of the library and the firmware. In a folder, its name and the way back take their place.
+
+While the Bluetooth screen is open, an Android phone or a computer can send files to Crossguide: share a file, choose Bluetooth, and pair when asked. They are saved in the top folder of the card. iPhones and iPads cannot send files over Bluetooth. Wi-Fi, Bluetooth headphones and the page turner are off meanwhile.
 
 A list that does not fit has a scrollbar. The arrows turn a page, a tap goes to that part of the list, and a drag shows where the bar will be when you let go. Where the list goes by the alphabet, tap a letter to go to the names that start with it.
 
@@ -66,7 +68,7 @@ The power button sleeps the device while preserving the displayed page and inter
 
 ## Updates and problems
 
-Tools > Check for updates fetches the changed files of your [library](library.md), if you have set one up, and then new firmware. The reader restarts when it has installed firmware. Cancel stops the library part; the next update goes on from there.
+The round arrows on the files screen check for updates: they fetch the changed files of your [library](library.md), if you have set one up, and then new firmware. The reader restarts when it has installed firmware. Cancel stops the library part; the next update goes on from there.
 
 Tools > System > SD card firmware update installs a `.bin` file from the card. Firmware can also be replaced by building and uploading from a computer; this does not erase the SD card.
 

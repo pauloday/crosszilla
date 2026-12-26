@@ -7,7 +7,8 @@
 // which waits for the headphones. A second task ("bt_send") codes the sound and hands the packets to the stack while a
 // stream runs.
 //
-// One radio, three users: the page turner's Bluetooth (NimBLE, another Bluetooth library altogether), this, and Wi-Fi.
+// One radio: the page turner's Bluetooth (NimBLE, another Bluetooth library altogether), this, Wi-Fi, and the receiver
+// of files (src/btfiles), which uses the same library as this.
 // They take turns: radioClaimed() keeps the page turner off, and Wi-Fi's start shuts this down first (the esp_wifi_*
 // wraps at the end).
 
@@ -38,6 +39,7 @@
 #include "audio/AudioPlayer.h"
 #include "audio/AudioSettings.h"
 #include "audio/LeAudioLink.h"
+#include "btfiles/FileReceiver.h"
 #include "util/BackgroundService.h"
 
 namespace {
@@ -79,6 +81,7 @@ std::atomic<int> s_key{0};  // a key of the headphones, for the main loop
 std::atomic<bool> s_claim{false};           // the radio is held or wanted
 std::atomic<bool> s_pageTurnerDown{false};
 std::atomic<bool> s_wifiBlock{false};
+std::atomic<bool> s_lent{false};  // to the file receiver (src/btfiles)
 std::atomic<bool> s_wifiRan{false};
 std::atomic<bool> s_busy{false};
 std::atomic<bool> s_playerOpen{false};
@@ -143,6 +146,9 @@ std::atomic<bool> s_sending{false};  // the send task is inside a pass
 struct SendStats {
   std::atomic<uint32_t> packets{0}, full{0}, refused{0}, codeUs{0}, codeMaxUs{0};
 } s_sendStats;
+
+// Something else has the radio.
+bool barred() { return s_wifiBlock.load() || s_lent.load(); }
 
 uint32_t nowMs() { return static_cast<uint32_t>(millis()); }
 bool past(const uint32_t since, const uint32_t ms) { return nowMs() - since >= ms; }
@@ -521,12 +527,21 @@ void startRadio() {
         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)largest);
 }
 
-// Bonds of devices that are no longer remembered (forgotten while the radio was off, or dropped to make room).
-void dropStrayBonds() {
-  uint8_t b[16][6];
-  const int n = cf_bt_bonded(b, 16);
-  for (int i = 0; i < n; i++)
-    if (findKnown(b[i]) < 0) cf_bt_unpair(b[i]);
+// Devices that are no longer remembered (forgotten, or dropped to make room), whose bonds go at the next start of the
+// radio. Other unknown bonds stay: they are the phones and computers that send files (btfiles).
+uint8_t s_gone[btaudio::known::kMax][6];
+int s_nGone = 0;
+
+void bondGoes(const uint8_t a[6]) {
+  for (int i = 0; i < s_nGone; i++)
+    if (memcmp(s_gone[i], a, 6) == 0) return;
+  if (s_nGone < btaudio::known::kMax) memcpy(s_gone[s_nGone++], a, 6);
+}
+
+void dropGoneBonds() {
+  for (int i = 0; i < s_nGone; i++)
+    if (findKnown(s_gone[i]) < 0) cf_bt_unpair(s_gone[i]);
+  s_nGone = 0;
 }
 
 void connectTo(const uint8_t a[6]) {
@@ -564,6 +579,7 @@ void linkUp(const cf_bt_event_t& ev) {
     s_link = Link::Dropping;
     s_linkAt = nowMs();
     cf_bt_disconnect(ev.addr);
+    bondGoes(ev.addr);  // forgotten, and the reader restarted before its bond was gone
     return;
   }
   memcpy(s_peer, ev.addr, 6);
@@ -639,7 +655,7 @@ void onEvent(const cf_bt_event_t& ev) {
       }
       s_radio = Radio::Up;
       s_usedAt = nowMs();
-      dropStrayBonds();
+      dropGoneBonds();
       break;
     case CF_BT_EV_FOUND: {
       int i = 0;
@@ -782,7 +798,8 @@ void forgetChosen() {
   if (!d) return;
   uint8_t a[6];
   memcpy(a, d->chosen.val, 6);
-  radioOff("the device was forgotten");  // its bond goes at the next start (dropStrayBonds)
+  radioOff("the device was forgotten");
+  bondGoes(a);
   btaudio::known::remove(s_store, s_store.current);
   save();
   state(LeBudState::Absent, "");
@@ -811,7 +828,12 @@ void choose(const int row) {
     d.used = 1;
     copyText(d.name, sizeof(d.name), n.name);
     d.chosen = n.addr;
-    if (evicted && s_radio == Radio::Up) cf_bt_unpair(old.chosen.val);
+    if (evicted) {
+      if (s_radio == Radio::Up)
+        cf_bt_unpair(old.chosen.val);
+      else
+        bondGoes(old.chosen.val);
+    }
   }
   s_store.current = static_cast<int8_t>(at);
   s_store.dev[at].stamp = btaudio::known::next_stamp(s_store);
@@ -831,7 +853,7 @@ void commands() {
     s_cmdChoose = -1;
     s_cmdOff = false;  // last: the asker waits for it
   }
-  if (s_wifiBlock.load()) {
+  if (barred()) {
     s_cmdConnect = s_cmdStart = s_cmdDiscover = s_cmdOpen = false;
     s_cmdChoose = -1;
     return;
@@ -893,7 +915,7 @@ void stepRadio() {
       s_pageTurnerDown = false;
       s_claim = true;
       // Wi-Fi's start sets its block first and then looks at the claim; this is the other way round, so one sees the other.
-      if (s_wifiBlock.load()) {
+      if (barred()) {
         s_wantConnect = s_wantStream = s_wantDiscover = false;
         showDiscovering(false);
         s_claim = false;
@@ -1143,7 +1165,7 @@ class ClassicLink final : public audio::LeLink {
     portENTER_CRITICAL(&s_mux);
     out = s_status;
     portEXIT_CRITICAL(&s_mux);
-    if (s_wifiBlock.load()) {
+    if (barred()) {
       out.available = false;
       out.wifi = true;
     }
@@ -1213,6 +1235,7 @@ void routeChanged(const bool earbuds) {
 void beforeSleep() { offAndWait("sleep", 4000); }
 
 void beforeWifi() {
+  btfiles::beforeWifi();
   s_wifiRan = true;
   if (!s_wifiBlock.exchange(true)) {
     trace("bt: Wi-Fi starts: Bluetooth audio waits until it has stopped");
@@ -1225,7 +1248,22 @@ void afterWifi(const char* how) {
   trace("bt: Wi-Fi off (%s): Bluetooth audio can be used again", how);
   edit([](LeLinkStatus&) {});  // the screens look again
 }
-bool radioClaimed() { return s_claim.load(); }
+bool radioClaimed() { return s_claim.load() || s_lent.load(); }
+
+void lendRadio() {
+  s_pageTurnerDown = false;
+  s_lent = true;
+  offAndWait("receiving files", 4000);
+}
+bool lentRadioFree() {
+  return !s_claim.load() && s_pageTurnerDown.load() &&
+         esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_IDLE;
+}
+void giveRadioBack() {
+  s_lent = false;
+  edit([](LeLinkStatus&) {});  // the screens look again
+}
+
 void pageTurnerDown(const bool down) { s_pageTurnerDown = down; }
 
 void connectAndPair() { g_link.connect(); }
@@ -1234,7 +1272,7 @@ void off() {
 }
 void playerScreen(const bool open) {
   if (s_playerOpen.exchange(open) == open || !open) return;
-  if (wiredChosen() || s_wifiBlock.load()) return;
+  if (wiredChosen() || barred()) return;
   load();
   if (s_store.current < 0) return;
   ensureTask();
@@ -1278,7 +1316,7 @@ esp_err_t cf_bt_intr_alloc(const int source, const int flags, const intr_handler
   return esp_intr_alloc(source, flags & ~ESP_INTR_FLAG_IRAM, handler, arg, handle);
 }
 // lib/BlePageTurner/src/SdkRadio.cpp asks before it starts its stack.
-bool bluetoothAudioClaimsRadio(void) { return s_claim.load(); }
+bool bluetoothAudioClaimsRadio(void) { return btaudio::radioClaimed(); }
 }
 
 extern void (*audioEarbudsRouteHook)(bool earbuds);

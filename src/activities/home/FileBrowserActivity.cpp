@@ -21,8 +21,9 @@
 #include "ReadStateStore.h"
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
-#include "activities/audio/AudioFindActivity.h"
 #include "activities/audio/AudioUi.h"
+#include "activities/network/BluetoothFilesActivity.h"
+#include "activities/settings/OtaUpdateActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
@@ -700,38 +701,29 @@ bool FileBrowserActivity::handleTileTap() {
     case WIFI:
       activityManager.goToFileTransfer();
       break;
-    default:
-      openFinder(tile);
+    default: {
+      std::unique_ptr<Activity> screen;
+      if (tile == BLUETOOTH) {
+        screen = makeUniqueNoThrow<BluetoothFilesActivity>(renderer, mappedInput);
+      } else {
+        screen = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInput);
+      }
+      if (!screen) {
+        LOG_ERR("FileBrowser", "OOM: transfer screen");
+        break;
+      }
+      startActivityForResult(std::move(screen), [this](const ActivityResult&) {
+        {
+          // There can be new files.
+          RenderLock lock(*this);
+          loadFiles();
+          nav.follow(listCount());
+        }
+        requestUpdate();
+      });
       break;
-  }
-  return true;
-}
-
-void FileBrowserActivity::openFinder(const int tile) {
-  noteStep({screenstate::Step::Kind::Action, tile, {}});
-  auto screen = makeUniqueNoThrow<AudioFindActivity>(
-      renderer, mappedInput,
-      tile == PODCASTS ? AudioFindActivity::What::Podcasts : AudioFindActivity::What::Audiobooks);
-  if (!screen) {
-    LOG_ERR("FileBrowser", "OOM: audio finder");
-    return;
-  }
-  startActivityForResult(std::move(screen), [this](const ActivityResult&) {
-    {
-      // It can have made folders.
-      RenderLock lock(*this);
-      loadFiles();
-      nav.follow(listCount());
     }
-    requestUpdate();
-  });
-}
-
-bool FileBrowserActivity::repeat(const screenstate::Step& step, const std::string& child) {
-  if (step.kind != screenstate::Step::Kind::Action || (step.index != PODCASTS && step.index != AUDIOBOOKS)) {
-    return UiListActivity::repeat(step, child);
   }
-  openFinder(step.index);
   return true;
 }
 
@@ -873,7 +865,7 @@ void FileBrowserActivity::drawAddRow() {
   constexpr int FONT = UI_12_FONT_ID;  // as the name of a folder in its place
   renderer.drawText(FONT, designToLogical(renderer, 16), row.y + (row.height - renderer.getLineHeight(FONT)) / 2,
                     tr(STR_ADD), true, EpdFontFamily::BOLD);
-  const MaskArt* const icons[TILES] = {&icon_k_usb, &icon_k_wifi, &icon_k_podcast, &icon_k_audiobook};
+  const MaskArt* const icons[TILES] = {&icon_k_usb, &icon_k_wifi, &icon_k_bluetooth, &icon_k_refresh};
   for (int i = 0; i < TILES; ++i) {
     tiles[i] = stripActionCell(renderer, TILES - i);
     stripAction(renderer, *icons[i], TILES - i);

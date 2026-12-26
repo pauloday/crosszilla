@@ -19,6 +19,13 @@ void beforeWifi();
 // Wi-Fi has stopped (the esp_wifi_stop and esp_wifi_deinit wraps): the headphones may be connected again.
 void afterWifi(const char* how);
 
+// Receiving files over Bluetooth (src/btfiles) uses the radio in place of Bluetooth audio and the page turner. lendRadio()
+// shuts Bluetooth audio down, which can take up to about 4 s; it stays off until giveRadioBack(). The radio can be used
+// once lentRadioFree() says that the page turner is off too.
+void lendRadio();
+bool lentRadioFree();
+void giveRadioBack();
+
 // The output route changed (AudioPlayer): the other routes shut Bluetooth audio down.
 void routeChanged(bool bluetooth);
 
