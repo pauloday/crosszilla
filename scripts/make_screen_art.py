@@ -85,6 +85,7 @@ UI_ICONS = [
     ("icon_k_backspace", "backspace"),
     ("icon_k_clear", "clear"),
     ("icon_k_shift", "shift-active"),
+    ("icon_k_space", "space"),
     ("icon_k_cursor_left", "cursor-left"),
     ("icon_k_cursor_right", "cursor-right"),
     ("icon_k_microphone", "microphone"),

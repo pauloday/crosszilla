@@ -23,8 +23,6 @@ constexpr int TOOL_COLUMNS = 10;                 // the microphone and turn keys
 constexpr int LABEL_INSET = 2;                   // design px, from the sides of a key to a long label
 constexpr int ICON_SIZE = 24;                    // design px
 constexpr int UNDERLINE_BELOW = 18;              // design px, from the middle of a key to the end of its underline
-constexpr int SPACE_INSET = 14;                  // design px, from the sides of the space key to its bracket
-constexpr int SPACE_SIDE = 9;                    // design px, height of the ends of the bracket
 constexpr int CHAR_FONT = UI_KEYBOARD_FONT_ID;   // Allo Regular 27 px
 constexpr int TEXT_FONT = UI_12_FONT_ID;         // Done, and keys that type more than one character
 constexpr int CONTROL_FONT = UI_10_FONT_ID;      // drawn bold
@@ -93,27 +91,12 @@ void drawGlyph(const GfxRenderer& r, const Rect& rc, const MaskArt& art) {
   drawMaskArt(r, art, UI_ICON_SRC, rc.x + (rc.width - size) / 2, rc.y + (rc.height - size) / 2, size, true);
 }
 
-// A line with its ends turned up.
-void drawSpaceBracket(const GfxRenderer& r, const Rect& rc) {
-  const int line = designToLogical(r, DOT_SMALL);
-  const int side = designToLogical(r, SPACE_SIDE);
-  const int inset = designToLogical(r, SPACE_INSET);
-  const int width = rc.width - 2 * inset;
-  if (width <= 2 * line) return;
-  const int x = rc.x + inset;
-  const int bottom = rc.y + rc.height / 2 + side;
-  r.fillRect(x, bottom - line, width, line, true);
-  r.fillRect(x, bottom - side, line, side, true);
-  r.fillRect(x + width - line, bottom - side, line, side, true);
-}
-
 // What a key shows.
 struct Face {
   const char* label = nullptr;
   const MaskArt* glyph = nullptr;
   int font = CHAR_FONT;
   bool bold = false;
-  bool space = false;
   bool underlined = false;  // shift, 123 and the microphone while they are on
 };
 
@@ -152,7 +135,7 @@ Face faceFor(const fui::KeyboardKey& key, const Theme::KeyboardDrawSpec& spec) {
       control(spec.langLabel);
       break;
     case fui::KeyKind::Space:
-      face.space = true;
+      face.glyph = &icon_k_space;
       break;
     default:
       if (key.value == Theme::KEYBOARD_LEFT) {
@@ -169,9 +152,7 @@ Face faceFor(const fui::KeyboardKey& key, const Theme::KeyboardDrawSpec& spec) {
 
 void drawFace(const GfxRenderer& r, const Rect& rc, const bool pressed, Face face) {
   int width = designToLogical(r, ICON_SIZE);
-  if (face.space) {
-    drawSpaceBracket(r, rc);
-  } else if (face.glyph) {
+  if (face.glyph) {
     drawGlyph(r, rc, *face.glyph);
   } else if (face.label) {
     const EpdFontFamily::Style style = face.bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
