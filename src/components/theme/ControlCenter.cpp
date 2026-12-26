@@ -121,6 +121,7 @@ void radioLine(const GfxRenderer& r, const Rect& rc, const Rect& off, const radi
   themeCell(r, rc);
   const int iconCell = D(r, 2 * (EDGE + 12));
   const MaskArt& art = use.kind == radiouse::Kind::Wifi         ? icon_k_wifi
+                       : use.kind == radiouse::Kind::Files      ? icon_k_bluetooth
                        : use.kind == radiouse::Kind::Headphones ? icon_cc_headphones
                                                                 : icon_cc_pageTurner;
   icon(r, art, Rect(rc.x, rc.y, iconCell, rc.height));

@@ -394,6 +394,7 @@ class Theme {
     Settings,    // gear
     CrossPoint,  // the CrossPoint sync logo
     Usb,
+    Bluetooth,
     Music,
     Podcast,
     None

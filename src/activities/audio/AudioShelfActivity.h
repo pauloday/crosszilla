@@ -45,6 +45,7 @@ class AudioShelfActivity final : public AudioRowsActivity {
   void load();
   void loadMusic();
   void status(const char* text);
+  void findPodcasts();
   void updatePodcasts();
 
   const Kind kind_;
@@ -53,6 +54,7 @@ class AudioShelfActivity final : public AudioRowsActivity {
   bool statusOn_ = false;
   uint32_t statusAt_ = 0;
   Rect tiles_[MAX_TILES];
+  Rect find_;     // more podcasts
   Rect refresh_;  // reads all the podcasts again
   std::atomic<int> cellHeight_{0};
 };

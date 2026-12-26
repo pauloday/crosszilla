@@ -3,11 +3,11 @@
 #include <cstdint>
 #include <string>
 
-// What the radio is used for now, for the line in the quick settings. Wi-Fi, the headphones and the page turner take
+// What the radio is used for now, for the line in the quick settings. Wi-Fi, Bluetooth files, headphones and the page turner take
 // turns with the one radio, so there is at most one. What uses it turns it on and off by itself.
 namespace radiouse {
 
-enum class Kind : uint8_t { None, Wifi, Headphones, PageTurner };
+enum class Kind : uint8_t { None, Wifi, Headphones, PageTurner, Files };
 
 struct Use {
   Kind kind = Kind::None;
