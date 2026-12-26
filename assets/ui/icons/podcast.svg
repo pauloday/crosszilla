@@ -1,5 +1,11 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="podcast">
-<path d="M6.3 14.2A7.8 7.8 0 0 1 6.3 3.6M17.7 3.6A7.8 7.8 0 0 1 17.7 14.2" stroke="#20201F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="9" r="2" fill="#20201F" stroke="#20201F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 11L9.5 18H14.5Z" fill="#20201F" stroke="#20201F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22L12 11L16 22" stroke="#20201F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g stroke="#20201f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 17v4" />
+  <path d="M18 11a6 6 0 0 0-3-5.197" />
+  <path d="M2 11a10 10 0 0 1 5-8.662" />
+  <path d="M22 11a10 10 0 0 0-5-8.662" />
+  <path d="M6 11a6 6 0 0 1 3-5.197" />
+  <path d="M9 21h6" />
+  <rect x="10" y="9" width="4" height="8" rx="2" />
 </g>
 </svg>

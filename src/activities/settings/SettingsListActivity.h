@@ -6,20 +6,17 @@
 #include "components/UITheme.h"
 
 // Tools: the icon strip and the quick settings, a button for each SettingsSection, and under them every setting in one
-// list. A button scrolls the list to its section; the dot is over the section that the list is in.
+// list. A button scrolls the list to its section.
 class SettingsListActivity final : public SettingsActivity {
   static constexpr freeink::ui::ActionId ACTION_SECTION = ACTION_USER;
 
   // Section to scroll to in the next frame (End = none), e.g. returning to Network after the Wi-Fi rows' silent
   // restart. Render lock.
   SettingsSection jumpTo_;
-  // The section of the last jump and where the list stopped: the last sections are too short to reach the top.
-  SettingsSection jumped_ = SettingsSection::End;
-  int jumpedTop_ = -1;
   Theme::LibraryHeaderLayout headerHits_;
   QuickSettings quick_{renderer};
 
-  void drawSections(UiScreen& screen, const freeink::ui::Rect& area, SettingsSection current);
+  void drawSections(UiScreen& screen, const freeink::ui::Rect& area);
   void openSection(int index);
 
   void buildScreen(UiScreen& screen) override;

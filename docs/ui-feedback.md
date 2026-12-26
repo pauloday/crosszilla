@@ -55,8 +55,7 @@ was changed after a device test and has to be looked at again.
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - The settings screen is one list with every setting (`SettingsListActivity`). A button for each section, above it,
-  scrolls the list to that section, and the dot over a button marks the section at the top of the list, or the one last
-  tapped when the list ends before that section reaches the top. In the list a section starts with its icon and a large
+  scrolls the list to that section. Nothing marks the current one. In the list a section starts with its icon and a large
   title (`rowHeadingIcon()`), and Controls has the drawing of the numbered buttons under that.
 - The keyboard is one height for every layout, a grid from edge to edge in black and white with nothing between the
   keys (`Theme::drawKeyboard()`). English and web addresses have ten equal columns, with keys that move the cursor. The
@@ -79,9 +78,9 @@ was changed after a device test and has to be looked at again.
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
 - The quick settings are, below the icon strip: a row with a sun, the warm light (a flame), an "&", the cool light
-  (an icicle), invert and the battery, then a slider for each light that is on (`QuickSettings`). The first four choose what
+  (a snowy mountain), invert and the battery, then a slider for each light that is on (`QuickSettings`). The first four choose what
   shines, one of them at a time: the sun both lights linked, with one slider and a brightness of their own; the
-  flame or the icicle that light alone; the "&" both, each with its own brightness. A tap on what is already chosen
+  flame or the mountain that light alone; the "&" both, each with its own brightness. A tap on what is already chosen
   turns the light off (`HalFrontlight::toggle()`). The one that is chosen has a ring. A
   line joins the "&" to both lights: dotted, and solid while the "&" is chosen, when both lights have a dotted ring. The light button or a double tap on Home turns the light off and brings back what
   was on. Invert has a ring while the screen is inverted. These buttons show no

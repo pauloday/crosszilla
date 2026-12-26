@@ -51,14 +51,10 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
       screen.takeTop(static_cast<int16_t>((wide ? 1 : 2) * designToLogical(renderer, SECTION_HEIGHT)));
   const SettingsSection jump = std::exchange(jumpTo_, SettingsSection::End);
   drawList(screen, jump == SettingsSection::End ? -1 : firstRow(jump));
-  if (jump != SettingsSection::End) {
-    jumped_ = jump;
-    jumpedTop_ = nav.top;
-  }
-  drawSections(screen, sections, nav.top == jumpedTop_ ? jumped_ : sectionOfRow(nav.top));
+  drawSections(screen, sections);
 }
 
-void SettingsListActivity::drawSections(UiScreen& screen, const fui::Rect& area, const SettingsSection current) {
+void SettingsListActivity::drawSections(UiScreen& screen, const fui::Rect& area) {
   const int count = static_cast<int>(SETTINGS_SECTION_COUNT);
   const int height = designToLogical(renderer, SECTION_HEIGHT);
   const int columns = count / (area.height / height);
@@ -70,8 +66,7 @@ void SettingsListActivity::drawSections(UiScreen& screen, const fui::Rect& area,
     screen.frame().hit(fui::Rect{static_cast<int16_t>(cell.x), static_cast<int16_t>(cell.y),
                                  static_cast<int16_t>(cell.width), static_cast<int16_t>(cell.height)},
                        ACTION_SECTION, static_cast<int16_t>(i), fui::InputTouch, fui::StateNormal);
-    GUI.drawSectionButton(renderer, cell, sectionIcon(section), I18N.get(SETTINGS_SECTION_TITLES[i]),
-                          section == current);
+    GUI.drawSectionButton(renderer, cell, sectionIcon(section), I18N.get(SETTINGS_SECTION_TITLES[i]));
   }
   const int line = designToLogical(renderer, 1);
   themeDottedHLine(renderer, area.x, area.y + area.height - line, area.width, line);

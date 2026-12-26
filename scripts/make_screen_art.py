@@ -12,7 +12,7 @@
 Run it after changing a drawing or one of the lists below, and commit the headers
 with the drawing: the firmware build does not run it.
 
-  assets/ui/icons/*.svg    24x24 icons
+  assets/ui/icons/*.svg    24x24 icons, most of them Lucide outline icons under the names used here
   assets/ui/titles/*.png   title blocks at 2x (556 px wide); only the title rows
                            are used, the subtitle is UI text
 

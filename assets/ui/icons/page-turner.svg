@@ -1,4 +1,6 @@
-<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<rect x="6.5" y="2" width="11" height="20" rx="4.5" fill="none" stroke="#000" stroke-width="2.2"/>
-<circle cx="12" cy="8.3" r="1.8"/><path d="M9.3 13h5.4L12 16.6z"/>
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#20201f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="rotate(90 12 12)">
+  <circle cx="9" cy="12" r="3" />
+  <rect width="20" height="14" x="2" y="5" rx="7" />
+</g>
 </svg>
