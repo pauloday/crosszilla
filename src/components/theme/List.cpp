@@ -33,13 +33,6 @@ constexpr int TITLE_BOX = 24;     // title line of a row with a description
 constexpr int DESC_LINE = 20;
 constexpr int DESC_MIN_ROW = 80;
 constexpr int COMPACT_PAD = 5;    // above and below the text of a compact row
-// The scrollbar: its middle from the side, the ends of its line, the room without row lines, its dots' distance (that
-// of a slider) and the least length of its solid part.
-constexpr int SCROLLBAR_EDGE = 7;
-constexpr int SCROLLBAR_PAD = 8;
-constexpr int SCROLLBAR_CLEAR = 6;
-constexpr int SCROLLBAR_STEP = 7;
-constexpr int SCROLLBAR_MIN = 16;
 constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
 constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
 constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "List Item", Cover)
@@ -328,24 +321,6 @@ int themeRowDot(const GfxRenderer& r, const int x, const int centerY) {
   const int dot = D(r, DOT_MEDIUM);
   r.fillRoundedRect(x, centerY - dot / 2, dot, dot, dot / 2, Color::Black);
   return dot + D(r, ROW_DOT_GAP);
-}
-
-void themeListScrollbar(const GfxRenderer& r, const Rect& list, const int count, const int shown, const int top) {
-  if (shown <= 0 || count <= shown) return;
-  const int thick = D(r, DOT_SMALL);
-  const int middle = list.x + list.width - D(r, SCROLLBAR_EDGE);
-  const int left = middle - D(r, SCROLLBAR_CLEAR);
-  // The lines between the rows end before it; those above and below the list do not.
-  r.fillRect(left, list.y + D(r, 1), list.x + list.width - left, list.height - 2 * D(r, 1), false);
-  const int y = list.y + D(r, SCROLLBAR_PAD);
-  const int height = list.height - 2 * D(r, SCROLLBAR_PAD);
-  const int gaps = std::max(1, (height - thick) / D(r, SCROLLBAR_STEP));
-  for (int i = 0; i <= gaps; ++i) {
-    r.fillRoundedRect(middle - thick / 2, y + (height - thick) * i / gaps, thick, thick, thick / 2, Color::Black);
-  }
-  const int solid = std::clamp(height * shown / count, std::min(D(r, SCROLLBAR_MIN), height), height);
-  r.fillRoundedRect(middle - thick / 2, y + (height - solid) * std::min(top, count - shown) / (count - shown), thick,
-                    solid, thick / 2, Color::Black);
 }
 
 int descriptionLines(const GfxRenderer& r, const char* text, const int maxW, const int maxLines) {

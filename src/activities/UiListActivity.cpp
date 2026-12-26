@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "MappedInputManager.h"
+#include "components/DragLine.h"
 #include "components/FocusVisibility.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
@@ -116,8 +117,20 @@ void UiListActivity::moveSelectionTo(const int index) {
   requestUpdate();
 }
 
+bool UiListActivity::dragScrollbar() {
+  int rows = 0;
+  if (!scrollbar_.handle(renderer, mappedInput, rows)) return false;
+  if (!scrollbar_.dragging()) {
+    if (rows != 0) activeNav().requestScroll(rows);
+    if (rows != 0 || dragline::shown()) requestUpdate();
+  }
+  return true;
+}
+
 void UiListActivity::loop() {
+  if (scrollbar_.dragging() && dragScrollbar()) return;
   if (handleCustomInput()) return;
+  if (dragScrollbar()) return;
   if (handleButtons()) return;
   if (routeListTouch()) return;
 
@@ -223,10 +236,14 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
 }
 
 void UiListActivity::drawThemedRows(UiScreen& screen, const fui::ListProps& props, const ThemedRowOptions& options) {
-  rowPitch_ = drawThemedRowList(screen, renderer, props, options);
+  ThemedRowOptions own = options;
+  own.scrollbar = &scrollbar_;
+  own.letters = &letters;
+  rowPitch_ = drawThemedRowList(screen, renderer, props, own);
 }
 
 void UiListActivity::render(RenderLock&&) {
+  scrollbar_.hide();  // for a screen that draws no list now
   renderer.clearScreen();
   drawChrome();
   renderUi();

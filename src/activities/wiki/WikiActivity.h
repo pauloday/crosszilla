@@ -6,6 +6,7 @@
 
 #include "WikiSources.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/ListScrollbar.h"
 #include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
 
@@ -77,6 +78,7 @@ class WikiActivity final : public KeyboardEntryActivity {
   bool openLastRead();
   void start(std::unique_ptr<Activity> screen);
   bool handleTap(int x, int y);
+  bool handleScrollbar();
   void drawRows(const Layout& at);
   void drawStrip(const Rect& strip);
   void drawEmpty(const Rect& area);
@@ -100,4 +102,5 @@ class WikiActivity final : public KeyboardEntryActivity {
   std::vector<int> listedSources_;
 
   Theme::LibraryHeaderLayout header_;
+  ListScrollbar scrollbar_;
 };

@@ -114,8 +114,19 @@ void AudioListActivity::readIds() {
     default:
       break;
   }
+  ListScrollbar::Letters artists;
+  if (kind_ == Kind::Artists) {
+    for (uint32_t i = 0; i < idx.artistCount(); ++i) {
+      audio::IndexArtist artist{};
+      if (!idx.getArtist(i, artist)) continue;
+      char key[sizeof(artist.name)];
+      audio::sortKey(artist.name, key, sizeof(key));  // without "The"
+      ListScrollbar::addLetter(artists, static_cast<int>(i), key);
+    }
+  }
   RenderLock lock(*this);
   ids_.swap(ids);
+  letters.swap(artists);
 }
 
 int AudioListActivity::listCount() const {

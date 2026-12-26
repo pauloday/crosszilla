@@ -5,6 +5,7 @@
 #include <atomic>
 
 #include "activities/Activity.h"
+#include "components/ListScrollbar.h"
 #include "components/UiAppHost.h"
 #include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
@@ -134,6 +135,9 @@ class UiListActivity : public Activity, protected UiAppHost {
   // activeNav() in shared code; `nav` is the single-list default storage.
   freeink::ui::ListNav nav;
   ButtonNavigator buttonNavigator;
+  // The first letters of the rows, beside the scrollbar. For a list in alphabetical order: set it with the rows, holding
+  // the render lock.
+  ListScrollbar::Letters letters;
 
  private:
   static void screenTrampoline(UiScreen& screen, void* user);
@@ -141,9 +145,11 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Named apart from UiAppHost::routeTouch so the host overload stays visible
   // (not name-hidden) to subclasses with extra touch surfaces.
   bool routeListTouch();
+  bool dragScrollbar();
 
   const bool wantsTouchLongPress;
   // Height of the list band and of one drawn row at the last build (render task writes).
   std::atomic<int> listHeight_{0};
   std::atomic<int> rowPitch_{0};  // 0: not measured
+  ListScrollbar scrollbar_;
 };

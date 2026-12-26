@@ -22,16 +22,15 @@
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
 #include "activities/audio/AudioFindActivity.h"
-#include "activities/audio/AudioJobs.h"
-#include "activities/audio/AudioTransferActivity.h"
 #include "activities/audio/AudioUi.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/InputFeedback.h"
+#include "components/StatusLine.h"
 #include "components/icons/uiIcons.h"
-#include "components/theme/ReaderMenu.h"
+#include "components/theme/Theme.h"
 #include "fontIds.h"
 #include "sync/SyncEngine.h"
 #include "util/BookCacheUtils.h"
@@ -64,25 +63,6 @@ void rollBackStatePath(const std::string& oldPath, const std::string& newPath, c
     LOG_ERR("FileBrowser", "Failed to roll back rename state: %s -> %s", newPath.c_str(), oldPath.c_str());
   }
 }
-
-size_t pathDepth(const std::string& path) {
-  size_t depth = 0;
-  for (size_t i = 0; i < path.size(); ++i) {
-    if (path[i] != '/' && (i == 0 || path[i - 1] == '/')) ++depth;
-  }
-  return depth;
-}
-
-// "/a/b/c" keeping 2 folders is "/a/b".
-std::string pathPrefix(const std::string& path, const size_t depth) {
-  size_t end = 0;
-  size_t seen = 0;
-  for (size_t i = 0; i < path.size(); ++i) {
-    if (path[i] != '/' && (i == 0 || path[i - 1] == '/') && ++seen > depth) break;
-    if (seen > 0 && (i + 1 == path.size() || path[i + 1] == '/')) end = i + 1;
-  }
-  return end == 0 ? "/" : path.substr(0, end);
-}
 }  // namespace
 
 std::string getFileExtension(const std::string& filename);
@@ -114,6 +94,7 @@ FileBrowserActivity::FileBrowserActivity(GfxRenderer& renderer, MappedInputManag
 
 void FileBrowserActivity::loadFiles() {
   files.clear();
+  letters.clear();
   prewarmedStart = -1;  // new folder contents: re-prewarm the visible window
 
   auto root = Storage.open(basepath.c_str());
@@ -161,6 +142,11 @@ void FileBrowserActivity::loadFiles() {
   }
   root.close();
   FsHelpers::sortFileList(files);
+
+  // Folders come before files, so with both the letters would go from A to Z twice.
+  letters.clear();
+  if (files.empty() || (files.front().back() == '/') != (files.back().back() == '/')) return;
+  for (size_t i = 0; i < files.size(); ++i) ListScrollbar::addLetter(letters, static_cast<int>(i), files[i]);
 }
 
 // fui::ListProps::rowProvider — formats row `index` from files[index] into the
@@ -185,7 +171,7 @@ void FileBrowserActivity::provideRow(void* ctx, const uint16_t index, fui::ListI
 // starting at the viewport top — one SD pass per list page (the reader TOC's
 // refreshTocWindow pattern) instead of one unbounded pass over the whole
 // folder. Getter form: no concatenated copy (a bare-new string append aborts
-// under heap pressure). The last index covers the bottom path band: basepath
+// under heap pressure). The last index covers the header: basepath
 // (possibly a CJK folder name) draws in the same small font, so it must live
 // in the same batch or it would evict the rows' glyphs when the heap gate
 // disables union merging. (prewarmFallbackText appends the truncation
@@ -695,36 +681,6 @@ UIIcon FileBrowserActivity::rowIcon(const int index) const {
   return UIIcon::FileOther;
 }
 
-// Folder rows end in a right-pointing triangle in icon/tertiary.
-UIIcon FileBrowserActivity::rowTrailingIcon(const int index) const {
-  const std::string& name = files[index];
-  return !name.empty() && name.back() == '/' ? UIIcon::NextTertiary : UIIcon::None;
-}
-
-bool FileBrowserActivity::handleBreadcrumbTap() {
-  int x = 0;
-  int y = 0;
-  if (!mappedInput.wasScreenTapped(x, y)) return false;
-  std::string target;
-  {
-    // The render task writes `crumbs` while it draws the header.
-    RenderLock lock(*this);
-    const size_t current = pathDepth(basepath);
-    for (int i = 0; i < crumbs.count; ++i) {
-      const Rect& r = crumbs.rect[i];
-      if (x < r.x || x >= r.x + r.width || y < r.y || y >= r.y + r.height) continue;
-      if (static_cast<size_t>(crumbs.depth[i]) >= current) return false;
-      target = pathPrefix(basepath, crumbs.depth[i]);
-      break;
-    }
-  }
-  if (target.empty()) return false;
-  haptic_feedback::touchAction();
-  app.clearTapFlash();
-  showFolder(target);
-  return true;
-}
-
 bool FileBrowserActivity::handleTileTap() {
   int x = 0;
   int y = 0;
@@ -745,58 +701,43 @@ bool FileBrowserActivity::handleTileTap() {
       activityManager.goToFileTransfer();
       break;
     default:
-      showAudioSheet();
+      openFinder(tile);
       break;
   }
   return true;
 }
 
-void FileBrowserActivity::showAudioSheet() {
-  noteStep({screenstate::Step::Kind::Action, AUDIO, {}});
-  const char* const options[] = {tr(STR_PODCAST_FIND_PODCASTS), tr(STR_PODCAST_UPDATE_ALL),
-                                 tr(STR_AUDIO_FIND_AUDIOBOOKS)};
-  {
-    RenderLock lock(*this);
-    optionPopup.show(tr(STR_AUDIO_GET), options, 3, /*currentIndex=*/-1, [this](const int choice) {
-      std::unique_ptr<Activity> screen;
-      if (choice == 0) {
-        screen = makeUniqueNoThrow<AudioFindActivity>(renderer, mappedInput, AudioFindActivity::What::Podcasts);
-      } else if (choice == 1) {
-        screen = makeUniqueNoThrow<AudioTransferActivity>(renderer, mappedInput, tr(STR_APP_PODCASTS),
-                                                          audiojobs::updateFeeds());
-      } else if (choice == 2) {
-        screen = makeUniqueNoThrow<AudioFindActivity>(renderer, mappedInput, AudioFindActivity::What::Audiobooks);
-      } else {
-        return;
-      }
-      if (!screen) {
-        LOG_ERR("FileBrowser", "OOM: audio screen");
-        return;
-      }
-      startActivityForResult(std::move(screen), [this](const ActivityResult&) {
-        {
-          // It can have made folders.
-          RenderLock lock(*this);
-          loadFiles();
-          nav.follow(listCount());
-        }
-        requestUpdate();
-      });
-    });
+void FileBrowserActivity::openFinder(const int tile) {
+  noteStep({screenstate::Step::Kind::Action, tile, {}});
+  auto screen = makeUniqueNoThrow<AudioFindActivity>(
+      renderer, mappedInput,
+      tile == PODCASTS ? AudioFindActivity::What::Podcasts : AudioFindActivity::What::Audiobooks);
+  if (!screen) {
+    LOG_ERR("FileBrowser", "OOM: audio finder");
+    return;
   }
-  requestUpdate();
+  startActivityForResult(std::move(screen), [this](const ActivityResult&) {
+    {
+      // It can have made folders.
+      RenderLock lock(*this);
+      loadFiles();
+      nav.follow(listCount());
+    }
+    requestUpdate();
+  });
 }
 
 bool FileBrowserActivity::repeat(const screenstate::Step& step, const std::string& child) {
-  if (step.kind != screenstate::Step::Kind::Action || step.index != AUDIO) return UiListActivity::repeat(step, child);
-  showAudioSheet();
+  if (step.kind != screenstate::Step::Kind::Action || (step.index != PODCASTS && step.index != AUDIOBOOKS)) {
+    return UiListActivity::repeat(step, child);
+  }
+  openFinder(step.index);
   return true;
 }
 
 bool FileBrowserActivity::handleCustomInput() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
   if (handleTileTap()) return true;
-  if (handleBreadcrumbTap()) return true;
 
   // Long press BACK (1s+) goes to root folder (Books mode only).
   // In firmware-pick mode we keep navigation simple: short Back = up dir / cancel.
@@ -833,7 +774,7 @@ bool FileBrowserActivity::handleButtons() {
     // Short press: go up one directory, or go home if at root
     if (mappedInput.getHeldTime() < GO_HOME_MS) {
       if (basepath != "/") {
-        showFolder(pathPrefix(basepath, pathDepth(basepath) - 1));
+        showFolder(basepath.substr(0, std::max<size_t>(1, basepath.rfind('/'))));
       } else if (mode == Mode::PickFirmware) {
         // Firmware picker at root: cancel back to caller instead of going home.
         ActivityResult res;
@@ -871,14 +812,12 @@ std::string getFileExtension(const std::string& filename) {
 
 void FileBrowserActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getMetrics();
-  const int bottomInset = renderer.getScreenHeight() - bottomTop();
+  const Rect content = UITheme::getContentArea(renderer);
+  const int bottomInset = renderer.getScreenHeight() - content.y - content.height;
   screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                                                 static_cast<int16_t>(bottomInset), 0});
   fui::ListProps props;
   prepareThemedRows(props);
-
-  // Full path band at the bottom: separator on top, left-truncated so the
-  // deepest directory stays visible.
 
   if (files.empty()) {
     return;
@@ -907,57 +846,37 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   drawRows(screen, props);
 }
 
-// The bar with the path is also the way back up, so the top folder has none.
-int FileBrowserActivity::footTop() const {
-  const Rect content = UITheme::getContentArea(renderer);
-  return content.y + content.height - (atTop() ? 0 : GUI.breadcrumbBarHeight(renderer));
-}
-
-int FileBrowserActivity::bottomTop() const {
-  if (mode != Mode::Books) return footTop();
-  return footTop() - designToLogical(renderer, CELL_HEIGHT) - designToLogical(renderer, 1);
-}
-
 void FileBrowserActivity::drawChrome() {
-  const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getMetrics();
-  const Rect band{0, metrics.topPadding, pageWidth, metrics.headerHeight};
-  // The firmware picker looks like the file browser: folder name in the header, path in the bar.
-  std::string folderName =
-      ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1));
-  GUI.drawHeader(renderer, band, folderName.c_str(), nullptr, /*backButton=*/!atTop(),
-                 /*battery=*/mode == Mode::Books);
+  const Rect band{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight};
+  const std::string name = atTop()            ? std::string()
+                           : basepath == "/" ? std::string(tr(STR_SD_CARD))
+                                             : basepath.substr(basepath.rfind('/') + 1);
+  GUI.drawHeader(renderer, band, name.c_str(), nullptr, /*backButton=*/!atTop(), /*battery=*/mode == Mode::Books);
+  drawAddRow();
 
-  const Rect content = UITheme::getContentArea(renderer);
-  crumbs.count = 0;
-  if (!atTop()) {
-    GUI.drawBreadcrumbBar(renderer, Rect{0, footTop(), pageWidth, GUI.breadcrumbBarHeight(renderer)}, tr(STR_SD_CARD),
-                          basepath.c_str(), crumbs);
-  }
   if (files.empty()) {
+    const Rect content = UITheme::getContentArea(renderer);
     const int top = metrics.topPadding + metrics.headerHeight;
-    GUI.drawEmptyState(renderer, Rect{content.x, top, content.width, bottomTop() - top}, Theme::EmptyIcon::File,
-                       mode == Mode::PickFirmware ? tr(STR_NO_BIN_FILES) : tr(STR_NO_FILES_FOUND), nullptr);
+    GUI.drawEmptyState(renderer, Rect{content.x, top, content.width, content.y + content.height - top},
+                       Theme::EmptyIcon::File, mode == Mode::PickFirmware ? tr(STR_NO_BIN_FILES) : tr(STR_NO_FILES_FOUND),
+                       nullptr);
   }
 }
 
-// The ways to put something on the card, under the files.
-void FileBrowserActivity::drawFooter() {
-  if (mode != Mode::Books) return;
-  const int width = renderer.getScreenWidth();
-  const int line = designToLogical(renderer, 1);
-  const int top = bottomTop();
-  themeDottedHLine(renderer, 0, top, width, line);
-  const struct {
-    const MaskArt* icon;
-    const char* label;
-  } items[TILES] = {
-      {&icon_k_usb, tr(STR_USB_DRIVE)}, {&icon_k_wifi, tr(STR_FILE_TRANSFER)}, {&icon_k_download, tr(STR_AUDIO_GET)}};
+// The ways to put something on the card, each under an icon of the strip. A folder has its name there.
+void FileBrowserActivity::drawAddRow() {
+  std::fill(std::begin(tiles), std::end(tiles), Rect{});
+  // A status line message takes the row while it lasts.
+  if (!atTop() || statusline::text()) return;
+  const Rect row = stripActionCell(renderer);
+  constexpr int FONT = UI_12_FONT_ID;  // as the name of a folder in its place
+  renderer.drawText(FONT, designToLogical(renderer, 16), row.y + (row.height - renderer.getLineHeight(FONT)) / 2,
+                    tr(STR_ADD), true, EpdFontFamily::BOLD);
+  const MaskArt* const icons[TILES] = {&icon_k_usb, &icon_k_wifi, &icon_k_podcast, &icon_k_audiobook};
   for (int i = 0; i < TILES; ++i) {
-    const int x = width * i / TILES;
-    tiles[i] = Rect{x, top + line, width * (i + 1) / TILES - x, designToLogical(renderer, CELL_HEIGHT)};
-    menuCell(renderer, tiles[i], items[i].icon, items[i].label);
-    inputfeedback::target(renderer, tiles[i]);
+    tiles[i] = stripActionCell(renderer, TILES - i);
+    stripAction(renderer, *icons[i], TILES - i);
   }
 }
 

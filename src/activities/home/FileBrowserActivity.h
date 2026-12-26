@@ -55,7 +55,6 @@ class FileBrowserActivity final : public UiListActivity {
 
   int listCount() const override { return static_cast<int>(files.size()); }
   UIIcon rowIcon(int index) const override;
-  UIIcon rowTrailingIcon(int index) const override;
   // Figma "Examples": the extension is label/medium.
   bool rowValueMedium(int) const override { return true; }
   void buildScreen(UiScreen& screen) override;
@@ -66,25 +65,18 @@ class FileBrowserActivity final : public UiListActivity {
   bool handleCustomInput() override;
   bool handleButtons() override;
   std::string rowKey(int index) const override { return files[index]; }
-  // The folders in the top one, and the firmware picker, have a back arrow and the bar with the path.
+  // The top folder has the ways to add something in the row of the clock; the folders in it, and the firmware picker,
+  // have a back arrow and their name there.
   bool atTop() const { return mode == Mode::Books && basepath == "/"; }
-  // The header shows the current folder's name and the battery.
   void drawChrome() override;
-  void drawFooter() override;
+  void drawAddRow();
   void activateSelected();
-  // A tap on an ancestor in the breadcrumb bar opens that folder.
-  bool handleBreadcrumbTap();
   // Opens `path`; the folder we came from is selected when it is below it.
   void showFolder(const std::string& path);
-  // Breadcrumb bar as last drawn (render task writes, loop task reads).
-  Theme::BreadcrumbLayout crumbs;
-  // Under the files.
-  enum Tile : int { USB, WIFI, AUDIO, TILES };
-  Rect tiles[TILES];
+  enum Tile : int { USB, WIFI, PODCASTS, AUDIOBOOKS, TILES };
+  Rect tiles[TILES];  // as last drawn (render task writes, loop task reads)
   bool handleTileTap();
-  void showAudioSheet();
-  int footTop() const;
-  int bottomTop() const;  // where the files end
+  void openFinder(int tile);
 
   // Data loading
   void loadFiles();

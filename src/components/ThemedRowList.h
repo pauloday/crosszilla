@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 
+#include "components/ListScrollbar.h"
 #include "components/UiAppHost.h"
 #include "components/theme/Theme.h"
 
@@ -26,6 +27,8 @@ struct ThemedRowOptions {
   bool currentDot = false;                        // the selected row has a dot at its left, by touch and by button
   bool inkValue = false;                          // values in black
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit
+  ListScrollbar* scrollbar = nullptr;             // drawn when the rows do not all fit
+  const ListScrollbar::Letters* letters = nullptr;  // beside it
 };
 
 // List screens: the content area under the header, flush with it and

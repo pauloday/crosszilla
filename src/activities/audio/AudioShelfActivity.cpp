@@ -225,8 +225,13 @@ int AudioShelfActivity::headerHeight() const {
 void AudioShelfActivity::drawChrome() {
   AudioRowsActivity::drawChrome();
   for (Rect& r : tiles_) r = Rect{0, 0, 0, 0};
+  refresh_ = Rect{0, 0, 0, 0};
   const int count = tileCount();
   if (count == 0) return;
+  if (!music() && !statusline::text()) {
+    refresh_ = stripActionCell(renderer);
+    stripAction(renderer, icon_k_refresh);
+  }
   struct Tile {
     const MaskArt* icon;
     const char* label;
@@ -250,6 +255,17 @@ void AudioShelfActivity::drawChrome() {
 }
 
 bool AudioShelfActivity::handleTap(const int x, const int y) {
+  Rect refresh;
+  {
+    RenderLock lock(*this);
+    refresh = refresh_;
+  }
+  if (audioui::contains(refresh, x, y)) {
+    haptic_feedback::touchAction();
+    app.clearTapFlash();
+    updatePodcasts();
+    return true;
+  }
   for (int i = 0; i < MAX_TILES; ++i) {
     Rect tile;
     {
