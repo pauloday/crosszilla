@@ -34,6 +34,15 @@ constexpr int DESC_LINE = 20;
 constexpr int DESC_MIN_ROW = 80;
 constexpr int COMPACT_PAD = 5;    // above and below the text of a compact row
 constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
+constexpr int TITLE_BAND = 60;    // the same with an icon and a large title
+constexpr int TITLE_ICON = 26;
+constexpr int DEVICE_BAND = 136;  // the device drawing under such a title
+// A section button of the settings list, from its left and its top.
+constexpr int SECTION_PAD = 12;
+constexpr int SECTION_ICON = 20;
+constexpr int SECTION_GAP = 5;
+constexpr int SECTION_DOT = 3;      // the top of the dot
+constexpr int SECTION_MIDDLE = 26;  // the middle of the icon and the label
 constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
 constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "List Item", Cover)
 constexpr int COVER_H = 48;
@@ -162,6 +171,15 @@ void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, co
     return;
   }
   drawMaskArt(r, art, UI_ICON_SRC, x, y, size, true);
+}
+
+// The same all in ink, also an icon of one gray layer.
+void drawInkIcon(const GfxRenderer& r, const UIIcon icon, const int x, const int y, const int size) {
+  const MaskArt* art = iconArt(icon);
+  if (!art) return;
+  MaskArt solid = *art;
+  if (!solid.ink && !solid.gray) solid.ink = solid.dark;
+  drawRowIcon(r, icon, solid, x, y, size, true);
 }
 
 // The icon text starts at: the row's content left plus icon (or cover) and gap.
@@ -342,10 +360,14 @@ void Theme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* tex
 }
 
 // Band plus divider, summed the way drawRowListRow draws them.
-int Theme::rowListHeadingHeight(const GfxRenderer& r) const { return D(r, HEADING_BAND) + D(r, 1); }
+int Theme::rowListHeadingHeight(const GfxRenderer& r, const ListRowSpec& spec) const {
+  if (!spec.heading) return 0;
+  if (spec.headingIcon == UIIcon::None) return D(r, HEADING_BAND) + D(r, 1);
+  return D(r, TITLE_BAND) + (spec.headingDevice ? D(r, DEVICE_BAND) : 0) + D(r, 1);
+}
 
 int Theme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, const int width) const {
-  const int heading = spec.heading ? rowListHeadingHeight(r) : 0;
+  const int heading = rowListHeadingHeight(r, spec);
   const int noDivider = spec.divider ? 0 : D(r, 1);
   if (spec.compact) return heading + compactRowHeight(r) - noDivider;
   const bool cover = spec.cover != ListRowSpec::Cover::None;
@@ -392,10 +414,19 @@ int syncBlock(const GfxRenderer& r, const Rect& area, const UIIcon icon, const c
   return y + D(r, 1) - area.y;
 }
 
-void Theme::drawMenuTile(const GfxRenderer& r, const Rect& tile, const UIIcon icon, const char* const label,
-                         const bool highlight) const {
-  menuCell(r, tile, iconArt(icon), label);
-  if (highlight) readerFocus(r, tile);
+void Theme::drawSectionButton(const GfxRenderer& r, const Rect& cell, const UIIcon icon, const char* const label,
+                              const bool open) const {
+  const int size = D(r, SECTION_ICON);
+  const int x = cell.x + D(r, SECTION_PAD);
+  const int middle = cell.y + D(r, SECTION_MIDDLE);
+  drawInkIcon(r, icon, x, middle - size / 2, size);
+  if (open) {
+    const int dot = D(r, DOT_MEDIUM);
+    r.fillRoundedRect(x + (size - dot) / 2, cell.y + D(r, SECTION_DOT), dot, dot, dot / 2, Color::Black);
+  }
+  const int textX = x + size + D(r, SECTION_GAP);
+  const std::string text = r.truncatedText(UI_TILE_FONT_ID, label, cell.x + cell.width - textX, BOLD);
+  r.drawText(UI_TILE_FONT_ID, textX, middle - r.getLineHeight(UI_TILE_FONT_ID) / 2, text.c_str(), true, BOLD);
 }
 
 void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRowSpec& spec,
@@ -406,9 +437,25 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
   const bool twoLine = spec.description != nullptr;
   const int padY = spec.compact ? D(r, COMPACT_PAD) : pad;
 
-  // Heading band: bold label in the value gray, divider below.
+  // Heading band: bold label in the value gray, or an icon and a large title, divider below.
   Rect row = full;
-  if (spec.heading) {
+  if (spec.heading && spec.headingIcon != UIIcon::None) {
+    const int height = rowListHeadingHeight(r, spec);
+    const int band = D(r, TITLE_BAND);
+    const int size = D(r, TITLE_ICON);
+    drawInkIcon(r, spec.headingIcon, full.x + pad, full.y + (band - size) / 2, size);
+    const int x = full.x + pad + size + D(r, ICON_GAP);
+    const std::string title =
+        r.truncatedText(UI_SECTION_FONT_ID, spec.heading, full.x + full.width - pad - x, BOLD);
+    r.drawText(UI_SECTION_FONT_ID, x, full.y + (band - r.getLineHeight(UI_SECTION_FONT_ID)) / 2, title.c_str(), true,
+               BOLD);
+    if (spec.headingDevice) {
+      drawButtonDevice(r, Rect(full.x, full.y + band, full.width, height - band));
+    } else {
+      themeDottedHLine(r, full.x, full.y + band, full.width, divider);
+    }
+    row = Rect(full.x, full.y + height, full.width, full.height - height);
+  } else if (spec.heading) {
     const int band = D(r, HEADING_BAND);
     const int x = full.x + pad;
     const int y = full.y + (band - lineH) / 2;

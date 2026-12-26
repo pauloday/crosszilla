@@ -426,6 +426,8 @@ class Theme {
     const char* value = nullptr;        // right aligned, e.g. a file extension
     UIIcon icon = UIIcon::None;
     const char* heading = nullptr;      // section label above the row
+    UIIcon headingIcon = UIIcon::None;  // with it the label is a large title behind this icon
+    bool headingDevice = false;         // and under that the device drawing with its numbered buttons
     uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
     UIIcon trailingIcon = UIIcon::None;  // right edge, before the value (e.g. a lock)
     bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)
@@ -449,14 +451,13 @@ class Theme {
   int rowListMinHeight(const GfxRenderer& renderer) const;
   int compactRowHeight(const GfxRenderer& renderer) const;
   int rowListHeight(const GfxRenderer& renderer, const ListRowSpec& spec, int width) const;
-  // Height of the heading band that rowListHeight adds when `heading` is set.
-  int rowListHeadingHeight(const GfxRenderer& renderer) const;
+  // Height of what rowListHeight adds above the row when `heading` is set.
+  int rowListHeadingHeight(const GfxRenderer& renderer, const ListRowSpec& spec) const;
   // `highlight` paints the focus plate. `row` includes the heading band, if any.
   void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec, bool highlight) const;
-  // A menu tile, as in the reader menu: the icon over the label.
-  // `highlight` draws the button cursor round it.
-  void drawMenuTile(const GfxRenderer& renderer, const Rect& tile, UIIcon icon, const char* label,
-                    bool highlight) const;
+  // A button of the settings list: the icon before the label, with the dot over the icon of the open one.
+  void drawSectionButton(const GfxRenderer& renderer, const Rect& cell, UIIcon icon, const char* label,
+                         bool open) const;
   // Settings > Controls: the device drawing with its numbered badges, centred in `area`.
   // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
@@ -488,7 +489,7 @@ void themeCell(const GfxRenderer& r, const Rect& rc);
 // icon or text in it (`contentWidth`).
 void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
 // A text button: its label centred in `rc`, bold, with no plate and no underline. Shared by the keyboard's Done key
-// and the settings list's updates row (ControlCenter.cpp).
+// and the timer alert (ControlCenter.cpp).
 void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, int font);
 // The sizes of the dots, in design px. There is no other size on the screens, apart from the 1 px dots of the lines
 // between rows (themeDottedHLine) and the places on the map.
