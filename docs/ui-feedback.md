@@ -115,6 +115,8 @@ was changed after a device test and has to be looked at again.
   charged, and the whole screen turns grayer.
   The keyboard leaves that phase out so that typing is not slower (`setQuickSettles()`). The normal frame that it draws
   about a second after the last key ends with one, and so does the next screen's first frame.
+  Each scan darkens white paper a little. Three white pushes at the start of a quick frame take that back; two are too
+  few for the ten scans of a typed letter.
 - The panel keeps its power for a second after a frame, so that the next one comes sooner, but power without a frame
   slowly darkens the page. A frame that comes from the time and not from a finger (the clock, the stopwatch, the seconds of
   a timer that is up) drops it at once (`GfxRenderer::powerDownSoon()`).
