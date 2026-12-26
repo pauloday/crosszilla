@@ -221,6 +221,8 @@ void UiListActivity::prepareThemedRows(fui::ListProps& props) { prepareThemedRow
 void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
   ThemedRowOptions options;
   options.icon = [this](const int index) { return rowIcon(index); };
+  options.headingIcon = [this](const int index) { return rowHeadingIcon(index); };
+  options.headingDevice = [this](const int index) { return rowHeadingDevice(index); };
   options.trailingIcon = [this](const int index) { return rowTrailingIcon(index); };
   options.muted = [this](const int index) { return rowMuted(index); };
   options.valueMedium = [this](const int index) { return rowValueMedium(index); };

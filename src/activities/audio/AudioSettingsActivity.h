@@ -1,12 +1,12 @@
 #pragma once
 
 #include "AudioRowsActivity.h"
-#include "audio/AudioOutput.h"
+#include "AudioSettingRows.h"
 #ifndef SIMULATOR
 #include "audio/LeAudioLink.h"
 #endif
 
-// Audio settings: where the sound goes (USB-C or Bluetooth), how loud it starts, and the Bluetooth headphones.
+// The audio settings on a screen of their own, which the player opens. The settings list has the same rows.
 class AudioSettingsActivity final : public AudioRowsActivity {
  public:
   AudioSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -14,26 +14,19 @@ class AudioSettingsActivity final : public AudioRowsActivity {
   void onEnter() override;
 
  protected:
-  int listCount() const override { return count_; }
+  int listCount() const override { return rows_.count(); }
   void fillRow(int index, Row& row) override;
   void activateIndex(int index) override;
   void onRowLongPress(int index) override { activateIndex(index); }
-  std::string rowKey(int index) const override { return std::to_string(static_cast<int>(items_[index])); }
+  std::string rowKey(int index) const override { return std::to_string(rows_.key(index)); }
   const char* headerTitle() const override;
   void work() override;
 
  private:
-  enum class Item : uint8_t { Output, Volume, Device, Find, Forget };
-  void rebuild();
-  void chooseOutput(audio::OutputRoute route);
-  void pickVolume();
+  void changed();
+  void findDevices();
 
-  static constexpr int MAX = 8;
-  Item items_[MAX] = {};
-  int count_ = 0;
-  uint32_t shown_ = 0;
-  uint32_t polledAt_ = 0;
-  uint32_t drawnAt_ = 0;
+  AudioSettingRows rows_{popup, [this] { changed(); }, [this] { findDevices(); }};
 };
 
 #ifndef SIMULATOR

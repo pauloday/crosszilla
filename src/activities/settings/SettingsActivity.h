@@ -1,6 +1,7 @@
 #pragma once
 #include <I18n.h>
 
+#include <array>
 #include <atomic>
 #include <functional>
 #include <span>
@@ -10,6 +11,7 @@
 #include "CrossPointSettings.h"
 #include "SettingsSection.h"
 #include "activities/UiListActivity.h"
+#include "activities/audio/AudioSettingRows.h"
 #include "components/OptionPopup.h"
 
 enum class SettingType { TOGGLE, ENUM, ACTION, VALUE, STRING };
@@ -22,6 +24,7 @@ enum class SettingAction {
   Bluetooth,
   ClearCache,
   RefreshLibrary,
+  CheckUpdates,
   SdFirmwareUpdate,
   Language,
   KeyboardLayouts,
@@ -40,6 +43,7 @@ enum class SettingAction {
   OpenAutoWarmth,
   OpenScreenOffset,
   About,
+  AudioRow,
 };
 
 struct SettingInfo {
@@ -189,20 +193,20 @@ struct SettingInfo {
   }
 };
 
-// The page a SettingsActivity shows: a section's own rows (Root), or one of
-// the small screens a row of it opens.
+// The page a SettingsActivity shows: every section in one list (Root, which is the
+// SettingsListActivity), or one of the small screens a row of it opens.
 enum class SettingsGroup : uint8_t { Root, Haptic, PageTurning, UiFont, SleepScreen, AutoWarmth };
 
-// The rows of one SettingsSection (Figma "Settings / <section>"): list rows
-// with the value or a toggle at the right. A toggle flips on tap; a row with
-// choices opens a full-screen radio list (ButtonChoiceActivity); other rows open
-// their screen. The list scrolls; in Controls it does so under the device drawing.
-class SettingsActivity final : public UiListActivity {
-  const SettingsSection section;
+// The rows of the settings: list rows with the value or a toggle at the right.
+// A toggle flips on tap; a row with choices opens a full-screen radio list
+// (ButtonChoiceActivity); other rows open their screen.
+class SettingsActivity : public UiListActivity {
   const SettingsGroup group;
   std::vector<SettingInfo> settings;
+  // Of the list with every section: the first row of each, and one past the last.
+  std::array<int, SETTINGS_SECTION_COUNT + 1> firstRow_{};
 
-  // The clear cache confirmation and the UI font error message.
+  // The clear cache confirmation, the UI font error message and the audio choices.
   OptionPopup optionPopup;
   bool redrawPopupBackground = false;
 
@@ -210,6 +214,7 @@ class SettingsActivity final : public UiListActivity {
   // changes; rowValues_ holds the live value text, refreshed every
   // buildScreen() by assigning into the existing strings.
   std::vector<std::string> rowValues_;
+  std::vector<std::string> rowTitles_;  // of the audio rows; the others have fixed ones
   std::vector<freeink::ui::ListItem> rowItems_;
 
   // Warmth in the Auto warmth header; the schedule can move it while the screen is open.
@@ -221,8 +226,12 @@ class SettingsActivity final : public UiListActivity {
   // Sleep screen labels, for the Display row's "Cover, crop" value.
   std::span<const StrId> sleepScreenLabels_;
 
+  AudioSettingRows audioRows_{optionPopup, [this] { rebuildAndDraw(); }, [this] { findAudioDevices(); }};
+
   void rebuildSettings();
   void rebuildRowItems();
+  void rebuildAndDraw();
+  void findAudioDevices();
   void activateSetting(int index);
   // `defaultIndex` marks that row with "Default" (-1 = none).
   void openChoice(StrId title, std::vector<StrId> labels, int current, std::function<void(int)> apply,
@@ -239,16 +248,31 @@ class SettingsActivity final : public UiListActivity {
 
   int listCount() const override { return static_cast<int>(rowItems_.size()); }
   bool rowValueMedium(int) const override { return true; }
+  uint8_t rowSubtitleLines() const override { return 3; }
   UIIcon rowIcon(int index) const override;
+  UIIcon rowHeadingIcon(int index) const override;
+  bool rowHeadingDevice(int index) const override;
+  std::string rowKey(int index) const override;
+  const char* headerTitle() const override;
+
+ protected:
+  SettingsActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsGroup group);
+
+  int firstRow(SettingsSection section) const { return firstRow_[static_cast<size_t>(section)]; }
+  SettingsSection sectionOfRow(int index) const;
+  static UIIcon sectionIcon(SettingsSection section);
+  // The list in the room that is left on `screen`. `top` is the row to scroll to, or as near to it as the list goes;
+  // -1 leaves it where it is.
+  void drawList(UiScreen& screen, int top = -1);
+
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   bool handleCustomInput() override;
-  const char* headerTitle() const override;
   void drawChrome() override;
 
  public:
-  SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsSection section,
-                   SettingsGroup group = SettingsGroup::Root);
+  SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsGroup group)
+      : SettingsActivity("Settings", renderer, mappedInput, group) {}
   void onEnter() override;
   void render(RenderLock&& lock) override;
 };

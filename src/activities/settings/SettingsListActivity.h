@@ -1,43 +1,28 @@
 #pragma once
 
-#include <array>
-#include <string>
-
+#include "SettingsActivity.h"
 #include "SettingsSection.h"
-#include "activities/UiListActivity.h"
 #include "components/QuickSettings.h"
 #include "components/UITheme.h"
 
-// Tools: one entry per SettingsSection and one for
-// audio, each opening a SettingsActivity with that group's settings. The icon strip and the quick
-// settings on top, and tiles as in the reader menu. Check for updates is in the middle of the room
-// under them and the version at the bottom.
-class SettingsListActivity final : public UiListActivity {
-  // Section opened on the first loop pass (End = none), e.g. returning to
-  // Network after the Wi-Fi rows' silent restart.
-  SettingsSection pendingSection;
+// Tools: the icon strip and the quick settings, a button for each SettingsSection, and under them every setting in one
+// list. A button scrolls the list to its section; the dot is over the section that the list is in.
+class SettingsListActivity final : public SettingsActivity {
+  static constexpr freeink::ui::ActionId ACTION_SECTION = ACTION_USER;
 
-  enum class Row : uint8_t { Section, Audio, Update };
-  static constexpr size_t MAX_ROWS = SETTINGS_SECTION_COUNT + 2;
-
-  std::array<freeink::ui::ListItem, MAX_ROWS> rowItems_{};
-  std::array<Row, MAX_ROWS> rowKinds_{};
-  std::array<SettingsSection, MAX_ROWS> rowSections_{};
-  int rowCount_ = 0;
+  // Section to scroll to in the next frame (End = none), e.g. returning to Network after the Wi-Fi rows' silent
+  // restart. Render lock.
+  SettingsSection jumpTo_;
+  // The section of the last jump and where the list stopped: the last sections are too short to reach the top.
+  SettingsSection jumped_ = SettingsSection::End;
+  int jumpedTop_ = -1;
   Theme::LibraryHeaderLayout headerHits_;
   QuickSettings quick_{renderer};
 
-  void rebuildRows();
-  void openSection(SettingsSection section);
-  int rowOf(SettingsSection section) const;
+  void drawSections(UiScreen& screen, const freeink::ui::Rect& area, SettingsSection current);
+  void openSection(int index);
 
-  int listCount() const override { return rowCount_; }
-  UIIcon rowIcon(int index) const override;
   void buildScreen(UiScreen& screen) override;
-  void drawTiles(UiScreen& screen);
-  void drawUpdateButton(UiScreen& screen);
-  int tileColumns() const;
-  int tilesHeight() const;
   bool handleCustomInput() override;
   void activateIndex(int index) override;
   void onBackButton() override;
@@ -50,5 +35,4 @@ class SettingsListActivity final : public UiListActivity {
   // The quick settings are on this screen already.
   bool handleLightPanelGesture() override { return true; }
   navstrip::Place place() const override { return navstrip::Place::Settings; }
-  void loop() override;
 };

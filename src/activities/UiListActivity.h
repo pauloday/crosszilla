@@ -85,6 +85,9 @@ class UiListActivity : public Activity, protected UiAppHost {
   // drawRows instead of screen.list.
   // rowIcon names the icon of row `index`.
   virtual UIIcon rowIcon(int index) const { return UIIcon::None; }
+  // The heading above row `index` as a large title: its icon, and whether the device drawing is under it.
+  virtual UIIcon rowHeadingIcon(int index) const { return UIIcon::None; }
+  virtual bool rowHeadingDevice(int index) const { return false; }
   // Trailing icon and secondary-gray text of row `index`.
   virtual UIIcon rowTrailingIcon(int index) const { return UIIcon::None; }
   virtual bool rowMuted(int index) const { return false; }

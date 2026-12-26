@@ -12,6 +12,8 @@ class GfxRenderer;
 // Per-row inputs of drawThemedRowList. Unset callbacks mean no icon.
 struct ThemedRowOptions {
   std::function<UIIcon(int index)> icon;          // leading icon of row `index`
+  std::function<UIIcon(int index)> headingIcon;   // makes the heading above row `index` a large title behind this icon
+  std::function<bool(int index)> headingDevice;   // the device drawing under that title
   std::function<UIIcon(int index)> trailingIcon;  // trailing icon of row `index`
   std::function<bool(int index)> valueMedium;     // row `index` draws its value in Medium
   std::function<bool(int index)> muted;           // row `index` in the secondary gray

@@ -36,6 +36,9 @@
 #define UI_LENGTH_FONT_ID (1263682141)
 #define UI_TIME_FONT_ID (1263682142)
 
+// The title of a section in the settings list (23 px): Allo with its Bold style at wght 700.
+#define UI_SECTION_FONT_ID (1263682143)
+
 static_assert(UI_SMALL_FONT_ID != UI_CAPTION_FONT_ID && UI_SMALL_FONT_ID != UI_KEY_FONT_ID,
               "UI font id collision");
 static_assert(UI_VALUE_FONT_ID != UI_CAPTION_FONT_ID && UI_VALUE_FONT_ID != UI_KEY_FONT_ID &&
