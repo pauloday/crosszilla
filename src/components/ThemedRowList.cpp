@@ -20,8 +20,10 @@ Theme::ListRowSpec rowSpec(const fui::ListProps& props, const ThemedRowOptions& 
                           item.subtitle,
                           item.value,
                           options.icon ? options.icon(i) : UIIcon::None,
-                          hasHeading ? item.sectionHeading : nullptr,
-                          options.subtitleLines};
+                          hasHeading ? item.sectionHeading : nullptr};
+  spec.descriptionLines = options.subtitleLines;
+  if (hasHeading && options.headingIcon) spec.headingIcon = options.headingIcon(i);
+  if (hasHeading && options.headingDevice) spec.headingDevice = options.headingDevice(i);
   spec.trailingIcon = options.trailingIcon ? options.trailingIcon(i) : UIIcon::None;
   spec.valueMedium = options.valueMedium && options.valueMedium(i);
   spec.muted = options.muted && options.muted(i);
@@ -93,7 +95,6 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
   if (props.count == 0 || (!props.items && !props.rowProvider)) return 0;
   auto& frame = screen.frame();
   const fui::Rect area = screen.body();
-  const int headingHeight = GUI.rowListHeadingHeight(renderer);
   const uint16_t top = std::min<uint16_t>(props.topIndex, props.count - 1);
   const fui::Rect previousClip = frame.target().clipRect();
   const bool bar = options.scrollbar && props.scrollIndicator && overflows(renderer, props, options, area);
@@ -113,7 +114,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     const int height = GUI.rowListHeight(renderer, spec, width);
     const bool partial = y + height > area.bottom();
     if (partial && (!options.partialRow || area.bottom() - y < props.partialTrailingMinHeight)) break;
-    const int rowOffset = hasHeading ? headingHeight : 0;  // the row proper starts below its heading
+    const int rowOffset = GUI.rowListHeadingHeight(renderer, spec);  // the row proper starts below its heading
     if (partial) {
       // Inside any clip already set, as the SDK list does.
       const int cx0 = std::max<int>(area.x, previousClip.x);

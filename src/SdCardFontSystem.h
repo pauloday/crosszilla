@@ -214,7 +214,7 @@ class SdCardFontSystem {
   std::unique_ptr<TtfEpdFont> uiTtf_[3];
   // The fixed-weight faces (kUiMediumFaces): each has its own FreeType faces
   // over the same sources, since a variable font's weight is fixed per face.
-  std::unique_ptr<TtfEpdFont> uiMediumTtf_[11];
+  std::unique_ptr<TtfEpdFont> uiMediumTtf_[12];
 };
 
 // Global SD card font system instance (defined in main.cpp).

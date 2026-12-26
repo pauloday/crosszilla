@@ -27,11 +27,13 @@
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
 #include "OpdsServerStore.h"
+#include "OtaUpdateActivity.h"
 #include "ScreenOffsetActivity.h"
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
+#include "activities/audio/AudioSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/reader/TapTargetsActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
@@ -193,8 +195,13 @@ const char* englishLanguageName(const Language language) {
   return "";
 }
 
-// Device-only action rows added per section, beyond the shared list.
-constexpr size_t EXTRA_ROWS_PER_SECTION = 10;
+// The section that a page's rows come from.
+SettingsSection sectionOf(const SettingsGroup group) {
+  return group == SettingsGroup::Haptic || group == SettingsGroup::PageTurning ? SettingsSection::Controls
+                                                                               : SettingsSection::Display;
+}
+
+constexpr size_t ROWS = 40;  // about as many as all sections have
 }  // namespace
 
 void SettingsActivity::rebuildSettings() {
@@ -207,11 +214,12 @@ void SettingsActivity::rebuildSettings() {
   auto all = getSettingsList(&sdFontSystem.registry(), &dictionaries);
   std::vector<bool> used(all.size(), false);
 
-  const auto inSection = [this](const SettingInfo& setting) {
+  SettingsSection section = sectionOf(group);
+  const auto inSection = [&section](const SettingInfo& setting) {
     return sectionFor(setting) == section && showOnDevice(setting);
   };
   settings.clear();
-  settings.reserve(EXTRA_ROWS_PER_SECTION + 8);
+  settings.reserve(ROWS);
 
   const auto addAction = [this](const StrId name, const SettingAction action) {
     settings.push_back(SettingInfo::Action(name, action));
@@ -254,128 +262,180 @@ void SettingsActivity::rebuildSettings() {
     }
   };
 
-  switch (section) {
-    case SettingsSection::General:
-      // Language leads so a user stuck in an unfamiliar language finds it first.
-      addAction(StrId::STR_LANGUAGE, SettingAction::Language);
-      addAction(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts);
-      addAction(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
-      addAction(StrId::STR_ABOUT, SettingAction::About);
-      addAction(StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
-      takeRest();
-      break;
+  const auto addSection = [&] {
+    switch (section) {
+      case SettingsSection::General:
+        // Language leads so a user stuck in an unfamiliar language finds it first.
+        addAction(StrId::STR_LANGUAGE, SettingAction::Language);
+        addAction(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts);
+        addAction(StrId::STR_CHECK_UPDATES, SettingAction::CheckUpdates);
+        addAction(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
+        addAction(StrId::STR_ABOUT, SettingAction::About);
+        addAction(StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
+        takeRest();
+        break;
 
-    case SettingsSection::Display:
-      switch (group) {
-        case SettingsGroup::UiFont:
-          addAction(StrId::STR_READER_FONT_FAMILY, SettingAction::UiFont);  // the reader's wording
-          addAction(StrId::STR_UI_SIZE, SettingAction::UiFontScale);
-          take(&CrossPointSettings::uiTextWeight, StrId::STR_READER_TEXT_WEIGHT);
-          break;
-        case SettingsGroup::AutoWarmth:
-          takeAny(&CrossPointSettings::autoWarmthEnabled);
-          takeAny(&CrossPointSettings::autoWarmthDayLevel);
-          takeAny(&CrossPointSettings::autoWarmthStartHour);
-          takeAny(&CrossPointSettings::autoWarmthPeakHour);
-          takeAny(&CrossPointSettings::autoWarmthPeakLevel);
-          takeAny(&CrossPointSettings::autoWarmthResetHour);
-          break;
-        case SettingsGroup::SleepScreen:
-          take(&CrossPointSettings::sleepScreen, StrId::STR_SHOW);
-          // Fit and filter only change a cover sleep screen.
-          if (isCoverSleepScreen()) {
-            take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_SLEEP_COVER_FIT);
-            take(&CrossPointSettings::sleepScreenCoverFilter, StrId::STR_SLEEP_COVER_FILTER_SHORT);
-          }
-          break;
-        default: {
-          if (autowarmth::available()) addAction(StrId::STR_AUTO_WARMTH, SettingAction::OpenAutoWarmth);
-          addAction(StrId::STR_UI_FONT, SettingAction::OpenUiFont);
-          // Sleep screen choices directly on this screen, with Picture size under them
-          // while one of the two picture choices is active.
-          take(&CrossPointSettings::sleepScreen);
-          if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreen) {
-            settings.back().staticEnumValues = {};
-            settings.back().enumValues = sleepScreenLabels();
-          }
-            if (SETTINGS.sleepScreen != CrossPointSettings::QUICK_RESUME) {
-              take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_PICTURE_SIZE);
-              if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreenCoverMode) {
-                settings.back().enumValues = {StrId::STR_PICTURE_SHOW_ALL, StrId::STR_PICTURE_FILL};
-              }
+      case SettingsSection::Display:
+        switch (group) {
+          case SettingsGroup::UiFont:
+            addAction(StrId::STR_READER_FONT_FAMILY, SettingAction::UiFont);  // the reader's wording
+            addAction(StrId::STR_UI_SIZE, SettingAction::UiFontScale);
+            take(&CrossPointSettings::uiTextWeight, StrId::STR_READER_TEXT_WEIGHT);
+            break;
+          case SettingsGroup::AutoWarmth:
+            takeAny(&CrossPointSettings::autoWarmthEnabled);
+            takeAny(&CrossPointSettings::autoWarmthDayLevel);
+            takeAny(&CrossPointSettings::autoWarmthStartHour);
+            takeAny(&CrossPointSettings::autoWarmthPeakHour);
+            takeAny(&CrossPointSettings::autoWarmthPeakLevel);
+            takeAny(&CrossPointSettings::autoWarmthResetHour);
+            break;
+          case SettingsGroup::SleepScreen:
+            take(&CrossPointSettings::sleepScreen, StrId::STR_SHOW);
+            // Fit and filter only change a cover sleep screen.
+            if (isCoverSleepScreen()) {
+              take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_SLEEP_COVER_FIT);
+              take(&CrossPointSettings::sleepScreenCoverFilter, StrId::STR_SLEEP_COVER_FILTER_SHORT);
             }
-            addAction(StrId::STR_SCREEN_OFFSET, SettingAction::OpenScreenOffset);
-          take(&CrossPointSettings::sleepTimeoutMinutes);
-          take(&CrossPointSettings::frontlightRestoreOnWake);
-          take(&CrossPointSettings::quickResumeSleepScreen);
-          take(&CrossPointSettings::refreshFrequency);
-          skip([](const SettingInfo& s) {
-            return s.valuePtr == &CrossPointSettings::uiTextWeight || s.valuePtr == &CrossPointSettings::sleepScreen ||
-                   s.valuePtr == &CrossPointSettings::sleepScreenCoverMode ||
-                   s.valuePtr == &CrossPointSettings::sleepScreenCoverFilter;
-          });
-          takeRest();
+            break;
+          default: {
+            if (autowarmth::available()) addAction(StrId::STR_AUTO_WARMTH, SettingAction::OpenAutoWarmth);
+            addAction(StrId::STR_UI_FONT, SettingAction::OpenUiFont);
+            // Sleep screen choices directly on this screen, with Picture size under them
+            // while one of the two picture choices is active.
+            take(&CrossPointSettings::sleepScreen);
+            if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreen) {
+              settings.back().staticEnumValues = {};
+              settings.back().enumValues = sleepScreenLabels();
+            }
+              if (SETTINGS.sleepScreen != CrossPointSettings::QUICK_RESUME) {
+                take(&CrossPointSettings::sleepScreenCoverMode, StrId::STR_PICTURE_SIZE);
+                if (!settings.empty() && settings.back().valuePtr == &CrossPointSettings::sleepScreenCoverMode) {
+                  settings.back().enumValues = {StrId::STR_PICTURE_SHOW_ALL, StrId::STR_PICTURE_FILL};
+                }
+              }
+              addAction(StrId::STR_SCREEN_OFFSET, SettingAction::OpenScreenOffset);
+            take(&CrossPointSettings::sleepTimeoutMinutes);
+            take(&CrossPointSettings::frontlightRestoreOnWake);
+            take(&CrossPointSettings::quickResumeSleepScreen);
+            take(&CrossPointSettings::refreshFrequency);
+            skip([](const SettingInfo& s) {
+              return s.valuePtr == &CrossPointSettings::uiTextWeight || s.valuePtr == &CrossPointSettings::sleepScreen ||
+                     s.valuePtr == &CrossPointSettings::sleepScreenCoverMode ||
+                     s.valuePtr == &CrossPointSettings::sleepScreenCoverFilter;
+            });
+            takeRest();
+            break;
+          }
+        }
+        break;
+
+      case SettingsSection::Controls:
+        if (group == SettingsGroup::Haptic) {
+          take(&CrossPointSettings::vibration, StrId::STR_HAPTIC_WHEN);
+          take(&CrossPointSettings::vibrateOnType);
+          take(&CrossPointSettings::hapticIntensity, StrId::STR_HAPTIC_STRENGTH);
           break;
         }
-      }
-      break;
-
-    case SettingsSection::Controls:
-      if (group == SettingsGroup::Haptic) {
+        if (group == SettingsGroup::PageTurning) {
+          takeAny(&CrossPointSettings::tapTargets);
+          takeAny(&CrossPointSettings::pageTurnGesture);
+          takeAny(&CrossPointSettings::previousPageGesture);
+          takeAny(&CrossPointSettings::longPressButtonBehavior, StrId::STR_PAGE_TURN_LONG_PRESS);
+          break;
+        }
+        for (size_t i = 0; i < std::size(BUTTON_ACTIONS); ++i) {
+          addAction(button_mapping::label(button_mapping::BUTTONS[i]), BUTTON_ACTIONS[i]);
+        }
+        addAction(StrId::STR_PAGE_TURNING, SettingAction::OpenPageTurning);
+        // Haptic rows directly on this screen, named to stand alone without the
+        // submenu title; intensity only shows while something vibrates.
         take(&CrossPointSettings::vibration, StrId::STR_HAPTIC_WHEN);
         take(&CrossPointSettings::vibrateOnType);
-        take(&CrossPointSettings::hapticIntensity, StrId::STR_HAPTIC_STRENGTH);
+        take(&CrossPointSettings::hapticIntensity);
+        skip([](const SettingInfo& s) { return isButtonMappingSetting(s) || isHapticSetting(s); });
+        takeRest();
         break;
-      }
-      if (group == SettingsGroup::PageTurning) {
-        takeAny(&CrossPointSettings::tapTargets);
-        takeAny(&CrossPointSettings::pageTurnGesture);
-        takeAny(&CrossPointSettings::previousPageGesture);
-        takeAny(&CrossPointSettings::longPressButtonBehavior, StrId::STR_PAGE_TURN_LONG_PRESS);
+
+      case SettingsSection::Library:
+        take(&CrossPointSettings::libraryUseMetadata);
+        addAction(StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);
+        // No rows on the device (still saved and on the web page): the Library shelves ignore the two recent-list
+        // options, and moving finished books to /read is hidden until the owner decides on it.
+        skip([](const SettingInfo& s) {
+          return s.valuePtr == &CrossPointSettings::libraryRecentOpenedOnly ||
+                 s.valuePtr == &CrossPointSettings::removeReadBooksFromRecents ||
+                 s.valuePtr == &CrossPointSettings::moveFinishedToReadFolder;
+        });
+        takeRest();
         break;
-      }
-      for (size_t i = 0; i < std::size(BUTTON_ACTIONS); ++i) {
-        addAction(button_mapping::label(button_mapping::BUTTONS[i]), BUTTON_ACTIONS[i]);
-      }
-      addAction(StrId::STR_PAGE_TURNING, SettingAction::OpenPageTurning);
-      // Haptic rows directly on this screen, named to stand alone without the
-      // submenu title; intensity only shows while something vibrates.
-      take(&CrossPointSettings::vibration, StrId::STR_HAPTIC_WHEN);
-      take(&CrossPointSettings::vibrateOnType);
-      take(&CrossPointSettings::hapticIntensity);
-      skip([](const SettingInfo& s) { return isButtonMappingSetting(s) || isHapticSetting(s); });
-      takeRest();
-      break;
 
-    case SettingsSection::Library:
-      take(&CrossPointSettings::libraryUseMetadata);
-      addAction(StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);
-      // No rows on the device (still saved and on the web page): the Library shelves ignore the two recent-list
-      // options, and moving finished books to /read is hidden until the owner decides on it.
-      skip([](const SettingInfo& s) {
-        return s.valuePtr == &CrossPointSettings::libraryRecentOpenedOnly ||
-               s.valuePtr == &CrossPointSettings::removeReadBooksFromRecents ||
-               s.valuePtr == &CrossPointSettings::moveFinishedToReadFolder;
-      });
-      takeRest();
-      break;
+      case SettingsSection::Network:
+        addAction(StrId::STR_WIFI_NETWORKS, SettingAction::Network);
+        if (bleturner::status().compiledIn) addAction(StrId::STR_BT_PAGE_TURNER, SettingAction::Bluetooth);
+        addAction(StrId::STR_KOREADER_SYNC, SettingAction::KOReaderSync);
+        addAction(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser);
+        break;
 
-    case SettingsSection::Network:
-      addAction(StrId::STR_WIFI_NETWORKS, SettingAction::Network);
-      if (bleturner::status().compiledIn) addAction(StrId::STR_BT_PAGE_TURNER, SettingAction::Bluetooth);
-      addAction(StrId::STR_KOREADER_SYNC, SettingAction::KOReaderSync);
-      addAction(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser);
-      break;
+      case SettingsSection::Audio:
+        audioRows_.rebuild();
+        for (int i = 0; i < audioRows_.count(); ++i) addAction(StrId::STR_AUDIO, SettingAction::AudioRow);
+        break;
 
-    case SettingsSection::End:
-      break;
+      case SettingsSection::End:
+        break;
+    }
+  };
+
+  if (group == SettingsGroup::Root) {
+    for (size_t s = 0; s < SETTINGS_SECTION_COUNT; ++s) {
+      section = static_cast<SettingsSection>(s);
+      firstRow_[s] = static_cast<int>(settings.size());
+      addSection();
+    }
+    firstRow_[SETTINGS_SECTION_COUNT] = static_cast<int>(settings.size());
+  } else {
+    addSection();
   }
   rebuildRowItems();
 }
 
-SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                   const SettingsSection section, const SettingsGroup group)
-    : UiListActivity("Settings", renderer, mappedInput), section(section), group(group) {}
+void SettingsActivity::rebuildAndDraw() {
+  {
+    RenderLock lock(*this);
+    rebuildSettings();
+  }
+  requestUpdate();
+}
+
+void SettingsActivity::findAudioDevices() {
+#ifndef SIMULATOR
+  auto devices = makeUniqueNoThrow<AudioDevicesActivity>(renderer, mappedInput);
+  if (!devices) {
+    LOG_ERR("SET", "OOM: Bluetooth devices");
+    return;
+  }
+  startActivityForResult(std::move(devices), [this](const ActivityResult&) { rebuildAndDraw(); });
+#endif
+}
+
+SettingsSection SettingsActivity::sectionOfRow(const int index) const {
+  size_t s = SETTINGS_SECTION_COUNT - 1;
+  while (s > 0 && index < firstRow_[s]) --s;
+  return static_cast<SettingsSection>(s);
+}
+
+UIIcon SettingsActivity::sectionIcon(const SettingsSection section) {
+  static constexpr UIIcon ICONS[SETTINGS_SECTION_COUNT] = {
+      UIIcon::SettingsSystem,  UIIcon::SettingsDisplay, UIIcon::SettingsControls,
+      UIIcon::SettingsLibrary, UIIcon::SettingsWifi,    UIIcon::Speaker,
+  };
+  return ICONS[static_cast<size_t>(section)];
+}
+
+SettingsActivity::SettingsActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                   const SettingsGroup group)
+    : UiListActivity(name, renderer, mappedInput), group(group) {}
 
 void SettingsActivity::onEnter() {
   UiListActivity::onEnter();
@@ -396,6 +456,7 @@ void SettingsActivity::onEnter() {
 // pointers in place.
 void SettingsActivity::rebuildRowItems() {
   rowValues_.assign(settings.size(), std::string());
+  rowTitles_.assign(settings.size(), std::string());
   rowItems_.clear();
   rowItems_.reserve(settings.size());
   for (size_t i = 0; i < settings.size(); i++) {
@@ -405,6 +466,12 @@ void SettingsActivity::rebuildRowItems() {
     if (settings[i].valuePtr == &CrossPointSettings::quickResumeSleepScreen) item.subtitle = tr(STR_QUICK_RESUME_DESC);
     if (settings[i].valuePtr == &CrossPointSettings::longPressButtonBehavior) {
       item.subtitle = tr(STR_PAGE_TURN_LONG_PRESS_DESC);
+    }
+    if (group == SettingsGroup::Root) {
+      const SettingsSection section = sectionOfRow(static_cast<int>(i));
+      if (static_cast<int>(i) == firstRow(section)) {
+        item.sectionHeading = I18N.get(SETTINGS_SECTION_TITLES[static_cast<size_t>(section)]);
+      }
     }
     rowItems_.push_back(item);
   }
@@ -425,7 +492,25 @@ const char* SettingsActivity::headerTitle() const {
     case SettingsGroup::Root:
       break;
   }
-  return I18N.get(SETTINGS_SECTION_TITLES[static_cast<size_t>(section)]);
+  return tr(STR_SETTINGS_TITLE);
+}
+
+UIIcon SettingsActivity::rowHeadingIcon(const int index) const {
+  return group == SettingsGroup::Root ? sectionIcon(sectionOfRow(index)) : UIIcon::None;
+}
+
+bool SettingsActivity::rowHeadingDevice(const int index) const {
+  return group == SettingsGroup::Root && index == firstRow(SettingsSection::Controls);
+}
+
+std::string SettingsActivity::rowKey(const int index) const {
+  if (index < 0 || index >= static_cast<int>(settings.size())) return {};
+  const auto& setting = settings[index];
+  std::string key = std::to_string(static_cast<int>(setting.nameId));
+  if (setting.action == SettingAction::AudioRow) {
+    key += '.' + std::to_string(audioRows_.key(index - firstRow(SettingsSection::Audio)));
+  }
+  return key;
 }
 
 UIIcon SettingsActivity::rowIcon(const int index) const {
@@ -462,7 +547,9 @@ bool SettingsActivity::handleCustomInput() {
     const uint8_t warmth = Frontlight.tones().warmth();
     if (shownWarmth_.exchange(warmth) != warmth) requestUpdate();
   }
-  return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+  if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  if (group == SettingsGroup::Root && audioRows_.poll()) rebuildAndDraw();
+  return false;
 }
 
 // A full-screen radio list; `apply` runs when a choice is made, then the rows rebuild.
@@ -489,7 +576,7 @@ void SettingsActivity::openChoice(const StrId title, std::vector<StrId> labels, 
 
 void SettingsActivity::openGroup(const SettingsGroup target) {
   // The activity stack owns the child until Back returns to this menu.
-  auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, section, target);
+  auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, target);
   if (!activity) {
     LOG_ERR("SET", "OOM: settings group (%u bytes)", static_cast<unsigned>(sizeof(SettingsActivity)));
     return;
@@ -677,6 +764,16 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         requestUpdate();
         break;
       }
+      case SettingAction::CheckUpdates:
+        if (auto activity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInput)) {
+          startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+        } else {
+          LOG_ERR("SETTINGS", "OOM: OtaUpdateActivity");
+        }
+        return;
+      case SettingAction::AudioRow:
+        audioRows_.activate(selectedSetting - firstRow(SettingsSection::Audio));
+        return;
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
         break;
@@ -1100,7 +1197,11 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
 }
 
 void SettingsActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getMetrics();
+  setThemedListMargins(renderer, screen);
+  drawList(screen);
+}
+
+void SettingsActivity::drawList(UiScreen& screen, const int top) {
   fui::ListProps props;
   prepareThemedRows(props);
 
@@ -1113,20 +1214,15 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
       const bool checked = setting.valuePtr ? SETTINGS.*(setting.valuePtr) != 0 : setting.valueGetter() != 0;
       rowValues_[i].clear();
       GUI.setCheckboxRow(rowItems_[i], checked);
+    } else if (setting.action == SettingAction::AudioRow) {
+      AudioSettingRows::Text text = audioRows_.text(static_cast<int>(i) - firstRow(SettingsSection::Audio));
+      rowValues_[i] = std::move(text.value);
+      rowTitles_[i] = std::move(text.title);
+      rowItems_[i].label = rowTitles_[i].c_str();
+      rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
     } else {
       rowValues_[i] = settingValueText(setting);
       rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
-    }
-  }
-
-  setThemedListMargins(renderer, screen);
-  if (section == SettingsSection::Controls && group == SettingsGroup::Root) {
-    // The drawing takes what the button rows leave, less half a row, so that the next row shows there is more.
-    const int rows = (2 * static_cast<int>(std::size(BUTTON_ACTIONS)) + 1) * GUI.rowListMinHeight(renderer) / 2;
-    const int art = screen.body().height - rows;
-    if (art > 0) {
-      const fui::Rect band = screen.takeTop(static_cast<int16_t>(art));
-      GUI.drawButtonDevice(renderer, Rect{band.x, band.y, band.width, band.height});
     }
   }
 
@@ -1136,6 +1232,25 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   // The last row keeps its line, as in the design.
   syncListViewport(screen, props);
+  if (top >= 0) {
+    // Not past the last page, on which the list ends at the bottom.
+    int first = props.count;
+    int room = screen.body().height;
+    while (first > 0) {
+      Theme::ListRowSpec row;
+      row.description = rowItems_[first - 1].subtitle;
+      row.descriptionLines = rowSubtitleLines();
+      row.heading = rowItems_[first - 1].sectionHeading;
+      if (row.heading) row.headingIcon = rowHeadingIcon(first - 1);
+      row.headingDevice = row.heading && rowHeadingDevice(first - 1);
+      room -= GUI.rowListHeight(renderer, row, screen.body().width);
+      if (room < 0) break;
+      --first;
+    }
+    nav.top = std::min({top, first, std::max(0, props.count - 1)});
+    nav.followPending = false;
+    props.topIndex = static_cast<uint16_t>(nav.top);
+  }
   drawRows(screen, props);
 }
 
