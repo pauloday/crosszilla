@@ -47,13 +47,17 @@ was changed after a device test and has to be looked at again.
   and the list is drawn once, after the lift. The bar has a column of its own, as wide as one of the icon strip and under
   the clock, and all of it takes the finger. Letters stand beside it only in a list that goes by the alphabet; on
   the files screen, that is a folder with only folders or only files in it. A list that fits has no bar.
-- The icon strip, the quick settings, the settings screen and the menu tiles are grids from edge to edge: cells
+- The icon strip, the quick settings and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the audio and player
   screens, and the bar of tabs in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
   strip a dot above its icon marks the open place instead (`placeDot()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
+- The settings screen is one list with every setting (`SettingsListActivity`). A button for each section, above it,
+  scrolls the list to that section, and the dot over a button marks the section at the top of the list, or the one last
+  tapped when the list ends before that section reaches the top. In the list a section starts with its icon and a large
+  title (`rowHeadingIcon()`), and Controls has the drawing of the numbered buttons under that.
 - The keyboard is one height for every layout, a grid from edge to edge in black and white with nothing between the
   keys (`Theme::drawKeyboard()`). English and web addresses have ten equal columns, with keys that move the cursor. The
   microphone and the key that turns the screen take their columns from the space key. Shift and 123 are underlined while
