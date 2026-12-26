@@ -58,9 +58,10 @@ constexpr int ENTRY_LINE = 368;
 constexpr int ENTRY_LINE_WIDTH = 190;
 
 constexpr int KEYS_TOP = 374;
-constexpr int KEY_HEIGHT = 46;
-constexpr int FOOT_TOP = 560;
-constexpr int FOOT_Y = 584;
+constexpr int KEY_HEIGHT = 45;
+constexpr int FOOT_TOP = 554;
+constexpr int FOOT_Y = 576;   // of the rings, which keep off the bottom of the screen as they do off its side
+constexpr int WORDS_Y = 582;  // in their place, below the dot of am and pm
 constexpr int RING = 38;
 constexpr int COLUMNS = 3;
 constexpr char KEYS[][COLUMNS] = {{'1', '2', '3'}, {'4', '5', '6'}, {'7', '8', '9'}, {':', '0', '<'}};
@@ -649,8 +650,8 @@ void ClockActivity::drawLink(const int fromX, const int fromY, const int toY, co
                              const bool overOthers) const {
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
   const int sliderX = stripIconX(renderer, SLIDER_COLUMN);
-  const int x[4] = {fromX, std::max(fromX, D(LINK_BEND)), sliderX - D(LINK_END), sliderX - D(end)};
-  const int y[4] = {fromY, fromY, toY, toY};
+  int x[4] = {fromX, std::max(fromX, D(LINK_BEND)), sliderX - D(LINK_END), sliderX - D(end)};
+  int y[4] = {fromY, fromY, toY, toY};
   // `place` for each point of it, `step` apart.
   const auto walk = [&](const float step, const auto& place) {
     float at = 0;
@@ -671,8 +672,15 @@ void ClockActivity::drawLink(const int fromX, const int fromY, const int toY, co
                                Color::White);
     });
   }
-  // The dots of the lines between rows (themeDottedHLine).
-  const int dot = D(1);
+  // The dots of the lines between rows (themeDottedHLine), in panel pixels as there: a logical unit is not a whole
+  // number of them.
+  for (int i = 0; i < 4; ++i) {
+    int width = D(1);
+    int height = width;
+    renderer.physicalRect(x[i], y[i], width, height);
+  }
+  const int dot = std::max(1, static_cast<int>(std::lround(2.0f * renderer.uiScale() / REFERENCE_UI_SCALE)));
+  const GfxRenderer::PhysicalScope physical(renderer);
   walk(3.0f * dot, [&](const float px, const float py) {
     renderer.fillRect(static_cast<int>(std::lround(px)), static_cast<int>(std::lround(py)), dot, dot, true);
   });
@@ -810,7 +818,7 @@ void ClockActivity::drawKeys() {
 
 void ClockActivity::drawFoot(const timers::Snapshot& timers) {
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
-  const int middle = D(FOOT_Y);
+  const int middle = D(settingTime_ ? WORDS_Y : FOOT_Y);
   for (int i = 0; i < COLUMNS; ++i) inputfeedback::target(renderer, footCell(i));
   if (settingTime_) {
     const char* const words[COLUMNS] = {tr(STR_CLOCK_AM), tr(STR_CLOCK_PM), tr(STR_DONE)};
@@ -819,7 +827,7 @@ void ClockActivity::drawFoot(const timers::Snapshot& timers) {
                         middle - renderer.getLineHeight(TITLE_FONT) / 2, words[i], true, BOLD);
     }
     const int dot = D(DOT_MEDIUM);
-    renderer.fillRoundedRect(keyX(pm_ ? 1 : 0) - dot / 2, D(FOOT_TOP + 7) - dot / 2, dot, dot, dot / 2, Color::Black);
+    renderer.fillRoundedRect(keyX(pm_ ? 1 : 0) - dot / 2, D(FOOT_TOP + 9) - dot / 2, dot, dot, dot / 2, Color::Black);
     return;
   }
   const timers::Timer* const timer = chosen(timers);
