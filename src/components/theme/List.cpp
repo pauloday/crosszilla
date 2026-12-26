@@ -41,8 +41,6 @@ constexpr int DEVICE_BAND = 136;  // the device drawing under such a title
 constexpr int SECTION_PAD = 12;
 constexpr int SECTION_ICON = 20;
 constexpr int SECTION_GAP = 5;
-constexpr int SECTION_DOT = 3;      // the top of the dot
-constexpr int SECTION_MIDDLE = 26;  // the middle of the icon and the label
 constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
 constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "List Item", Cover)
 constexpr int COVER_H = 48;
@@ -414,16 +412,12 @@ int syncBlock(const GfxRenderer& r, const Rect& area, const UIIcon icon, const c
   return y + D(r, 1) - area.y;
 }
 
-void Theme::drawSectionButton(const GfxRenderer& r, const Rect& cell, const UIIcon icon, const char* const label,
-                              const bool open) const {
+void Theme::drawSectionButton(const GfxRenderer& r, const Rect& cell, const UIIcon icon,
+                              const char* const label) const {
   const int size = D(r, SECTION_ICON);
   const int x = cell.x + D(r, SECTION_PAD);
-  const int middle = cell.y + D(r, SECTION_MIDDLE);
+  const int middle = cell.y + cell.height / 2;
   drawInkIcon(r, icon, x, middle - size / 2, size);
-  if (open) {
-    const int dot = D(r, DOT_MEDIUM);
-    r.fillRoundedRect(x + (size - dot) / 2, cell.y + D(r, SECTION_DOT), dot, dot, dot / 2, Color::Black);
-  }
   const int textX = x + size + D(r, SECTION_GAP);
   const std::string text = r.truncatedText(UI_TILE_FONT_ID, label, cell.x + cell.width - textX, BOLD);
   r.drawText(UI_TILE_FONT_ID, textX, middle - r.getLineHeight(UI_TILE_FONT_ID) / 2, text.c_str(), true, BOLD);

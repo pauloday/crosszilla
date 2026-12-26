@@ -456,9 +456,8 @@ class Theme {
   int rowListHeadingHeight(const GfxRenderer& renderer, const ListRowSpec& spec) const;
   // `highlight` paints the focus plate. `row` includes the heading band, if any.
   void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec, bool highlight) const;
-  // A button of the settings list: the icon before the label, with the dot over the icon of the open one.
-  void drawSectionButton(const GfxRenderer& renderer, const Rect& cell, UIIcon icon, const char* label,
-                         bool open) const;
+  // A button of the settings list: the icon before the label.
+  void drawSectionButton(const GfxRenderer& renderer, const Rect& cell, UIIcon icon, const char* label) const;
   // Settings > Controls: the device drawing with its numbered badges, centred in `area`.
   // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
