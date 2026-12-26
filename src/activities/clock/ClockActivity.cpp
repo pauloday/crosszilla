@@ -262,6 +262,7 @@ void ClockActivity::loop() {
     drawStopwatchText(timers.stopwatch);
     const Rect rect = stopwatchText();
     renderer.displayPress(rect.x, rect.y, rect.width, rect.height);
+    renderer.powerDownSoon();
     renderer.endGrayFrame();
   }
 }

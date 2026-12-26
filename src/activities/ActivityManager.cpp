@@ -312,6 +312,7 @@ void ActivityManager::loop() {
       ++screenVisit;
       pendingAction = PendingAction::None;
       currentActivity = std::move(pendingActivity);
+      renderer.setQuickSettles(true);  // the wiki may have drawn its keyboard once more since leaveKeys()
 
       lock.unlock();  // onEnter may acquire its own lock
       currentActivity->onEnter();

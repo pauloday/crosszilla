@@ -358,6 +358,9 @@ class GfxRenderer {
   bool storedGrays() const;
   // A frame is about to be drawn (a finger just landed): lets the panel's power come up while it is.
   void powerUpSoon() const;
+  // After a displayPress() that comes from the time and not from a finger: the panel's power drops once it is drawn,
+  // instead of a second later. Power without a frame slowly darkens the page.
+  void powerDownSoon() const;
   // One-shot: the next displayBuffer(), displayBufferAsync(), or
   // displayGrayscaleBase() call uses `mode`
   // instead of what its caller asked for, then the override clears itself.

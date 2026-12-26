@@ -2778,6 +2778,12 @@ void GfxRenderer::setQuickSettles(const bool settles) const {
 #endif
 }
 
+void GfxRenderer::powerDownSoon() const {
+#ifndef SIMULATOR
+  display.powerDownSoon();
+#endif
+}
+
 void GfxRenderer::powerUpSoon() const {
 #ifndef SIMULATOR
   display.powerUpSoon();
