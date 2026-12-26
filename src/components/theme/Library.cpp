@@ -202,6 +202,9 @@ int Theme::drawEmptyState(GfxRenderer& renderer, const Rect area, const EmptyIco
     case EmptyIcon::Usb:
       art = &icon_empty_usb;
       break;
+    case EmptyIcon::Bluetooth:
+      art = &icon_empty_bluetooth;
+      break;
     case EmptyIcon::Music:
       art = &icon_empty_music;
       break;

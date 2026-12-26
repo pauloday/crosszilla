@@ -65,7 +65,7 @@ class FileBrowserActivity final : public UiListActivity {
   bool handleCustomInput() override;
   bool handleButtons() override;
   std::string rowKey(int index) const override { return files[index]; }
-  // The top folder has the ways to add something in the row of the clock; the folders in it, and the firmware picker,
+  // The top folder has the ways to add something, and to update what is there, in the row of the clock; the folders in it, and the firmware picker,
   // have a back arrow and their name there.
   bool atTop() const { return mode == Mode::Books && basepath == "/"; }
   void drawChrome() override;
@@ -73,10 +73,9 @@ class FileBrowserActivity final : public UiListActivity {
   void activateSelected();
   // Opens `path`; the folder we came from is selected when it is below it.
   void showFolder(const std::string& path);
-  enum Tile : int { USB, WIFI, PODCASTS, AUDIOBOOKS, TILES };
+  enum Tile : int { USB, WIFI, BLUETOOTH, UPDATES, TILES };
   Rect tiles[TILES];  // as last drawn (render task writes, loop task reads)
   bool handleTileTap();
-  void openFinder(int tile);
 
   // Data loading
   void loadFiles();
@@ -92,5 +91,4 @@ class FileBrowserActivity final : public UiListActivity {
   void onExit() override;
   void render(RenderLock&& lock) override;
   void saveState(JsonObject state) const override;
-  bool repeat(const screenstate::Step& step, const std::string& child) override;
 };

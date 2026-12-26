@@ -8,6 +8,7 @@
 #include <mutex>
 
 #include "activities/ActivityManager.h"
+#include "btfiles/FileReceiver.h"
 #include "network/WifiSwitch.h"
 #ifndef SIMULATOR
 #include "audio/LeAudioLink.h"
@@ -28,6 +29,9 @@ Use now() {
   if (wifiswitch::isOn()) {
     const char* screen = activityManager.wifiUse();
     return {Kind::Wifi, screen ? screen : tr(STR_WIFI), tr(STR_RADIO_OFF_ON_LEAVE)};
+  }
+  if (btfiles::status().state != btfiles::State::Off) {
+    return {Kind::Files, tr(STR_FILE_TRANSFER), tr(STR_RADIO_OFF_ON_LEAVE)};
   }
 #ifndef SIMULATOR
   if (audio::LeLink* link = audio::defaultLeLink(); link && link->radioUp()) {
@@ -80,6 +84,9 @@ void end(const Kind kind) {
 #ifndef SIMULATOR
       btaudio::off();
 #endif
+      break;
+    case Kind::Files:
+      activityManager.leaveFor(activityManager.place());
       break;
     case Kind::PageTurner:
       bleturner::stopForVisit();

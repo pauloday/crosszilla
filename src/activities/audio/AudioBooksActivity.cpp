@@ -9,17 +9,22 @@
 #include <cstring>
 #include <memory>
 
+#include "AudioFindActivity.h"
 #include "AudioJobs.h"
 #include "AudioListActivity.h"
 #include "AudioModel.h"
 #include "AudioTransferActivity.h"
 #include "AudioUi.h"
+#include "HapticFeedback.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
+#include "components/icons/controlCenterIcons.h"
+#include "components/theme/Theme.h"
 
 namespace {
 // A long read shows how far it is this often.
 constexpr uint32_t STATUS_EVERY_MS = 3000;
+constexpr int STEP_FIND = 100;  // for repeat(); AudioRowsActivity has its own from 0
 }  // namespace
 
 void AudioBooksActivity::onEnter() {
@@ -128,6 +133,40 @@ void AudioBooksActivity::onRowLongPress(const int index) {
     }
   });
   requestUpdate();
+}
+
+void AudioBooksActivity::drawChrome() {
+  AudioRowsActivity::drawChrome();
+  find_ = Rect{0, 0, 0, 0};
+  if (statusline::text()) return;
+  find_ = stripActionCell(renderer);
+  stripAction(renderer, icon_cc_plus);
+}
+
+bool AudioBooksActivity::handleTap(const int x, const int y) {
+  Rect find;
+  {
+    RenderLock lock(*this);
+    find = find_;
+  }
+  if (!audioui::contains(find, x, y)) return false;
+  haptic_feedback::touchAction();
+  app.clearTapFlash();
+  findBooks();
+  return true;
+}
+
+void AudioBooksActivity::findBooks() {
+  noteStep({screenstate::Step::Kind::Action, STEP_FIND, {}});
+  openOver(makeUniqueNoThrow<AudioFindActivity>(renderer, mappedInput, AudioFindActivity::What::Audiobooks));
+}
+
+bool AudioBooksActivity::repeat(const screenstate::Step& step, const std::string& child) {
+  if (step.kind != screenstate::Step::Kind::Action || step.index != STEP_FIND) {
+    return AudioRowsActivity::repeat(step, child);
+  }
+  findBooks();
+  return true;
 }
 
 void AudioBooksActivity::drawEmpty(const Rect& area) {

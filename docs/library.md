@@ -1,6 +1,6 @@
 # Library
 
-The library is a private git repository on GitHub with the files of the SD card, in the same folders as on the card. `setup/install.py` fills it, and **Tools > Check for updates** on the reader fetches what changed.
+The library is a private git repository on GitHub with the files of the SD card, in the same folders as on the card. `setup/install.py` fills it, and **Files > Check for updates** (the round arrows) on the reader fetches what changed.
 
 ## Set it up
 
