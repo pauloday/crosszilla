@@ -779,8 +779,11 @@ void GfxRenderer::grayArcEdge(const int radius, const int innerRadius, const int
 // levels 1..14). Neighbours that share a recipe are the same gray. The ramp
 // was measured; the screen changes with it were judged bad on the device,
 // since every gray area passes through black on its way in.
+// White's second number is the white pushes that paper gets which stays white.
+// Each scan darkens it a little, and one push takes back about four: six for
+// the 25 scans of a whole frame.
 static constexpr uint8_t kGrayUiLevels[16][3] = {
-    {1, 2, 1},                                          // 0
+    {1, 6, 1},                                          // 0
     {10, 4, 8},  {8, 3, 8},   {4, 2, 8},   {10, 3, 8},  // 1..4
     {6, 2, 9},   {6, 2, 9},   {8, 2, 9},   {8, 2, 9},   // 5..8
     {10, 2, 10}, {10, 2, 10}, {6, 1, 10},  {8, 1, 10},  // 9..12
