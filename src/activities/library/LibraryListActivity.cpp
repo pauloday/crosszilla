@@ -320,6 +320,7 @@ void LibraryListActivity::applyFilter() {
   filtered.reset();
   filteredCount = 0;
   filterFailed = false;
+  letters.clear();
   coverBook.clear();
   for (WinRow& row : winRows) row.path.clear();  // their percentages can have changed
 
@@ -345,7 +346,14 @@ void LibraryListActivity::applyFilter() {
       continue;
     library::ClixRecord record{};
     if (!index.readRecord(ordinal, record)) continue;
-    if (index.readPath(record, path) && passesFilter(path)) matches[matchCount++] = ordinal;
+    if (!index.readPath(record, path) || !passesFilter(path)) continue;
+    // What the order goes by.
+    if (APP_STATE.libraryOrder == Order::Title) {
+      ListScrollbar::addLetter(letters, matchCount, std::string_view(record.fold, record.foldLen));
+    } else if (APP_STATE.libraryOrder == Order::Author) {
+      ListScrollbar::addLetter(letters, matchCount, std::string_view(record.authorKey, record.authorKeyLen));
+    }
+    matches[matchCount++] = ordinal;
   }
   filtered = std::move(matches);
   filteredCount = matchCount;

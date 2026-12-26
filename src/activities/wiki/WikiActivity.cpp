@@ -16,6 +16,7 @@
 #include "WikiFold.h"
 #include "activities/ActivityManager.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
+#include "components/DragLine.h"
 #include "components/FocusVisibility.h"
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
@@ -210,7 +211,7 @@ void WikiActivity::scroll(const int delta) {
     const bool words = !inSources_ && source_ == WikiSources::DICTIONARY && listed_.empty();
     if (words && delta > 0 && delta < static_cast<int>(items_.size())) {
       top_ = items_[delta].id;
-    } else if (words && delta > 0 && !items_.empty()) {
+    } else if (words && delta > 0 && delta <= layout().rows && !items_.empty()) {
       top_ = items_.back().id + 1;
     } else {
       top_ = static_cast<uint32_t>(std::max<int64_t>(0, static_cast<int64_t>(top_) + delta));
@@ -341,7 +342,20 @@ bool WikiActivity::handleTap(const int x, const int y) {
   return false;
 }
 
+bool WikiActivity::handleScrollbar() {
+  int rows = 0;
+  if (!scrollbar_.handle(renderer, mappedInput, rows)) return false;
+  if (scrollbar_.dragging()) return true;
+  if (rows != 0) {
+    scroll(rows);
+  } else if (dragline::shown()) {
+    requestWholeFrame();
+  }
+  return true;
+}
+
 bool WikiActivity::handleAround() {
+  if (handleScrollbar()) return true;
   int x = 0;
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y) && handleTap(x, y)) return true;
@@ -563,6 +577,7 @@ void WikiActivity::drawAround() {
   const Layout at = layout();
   const int line = designToLogical(renderer, 1);
   header_ = Theme::LibraryHeaderLayout();
+  scrollbar_.hide();
   if (!inLandscape()) {
     const auto& metrics = UITheme::getMetrics();
     GUI.drawLibraryHeader(
@@ -581,12 +596,16 @@ void WikiActivity::drawAround() {
 void WikiActivity::drawRows(const Layout& at) {
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
   const int count = std::min(at.rows, static_cast<int>(rows_.size()));
+  const bool bar = size_ > static_cast<uint32_t>(count);
+  // The end of the rows goes a little under the scrollbar, which covers it.
+  const int touchWidth = at.list.width - (bar ? ListScrollbar::width(renderer) : 0);
+  const int width = touchWidth + (bar ? D(ListScrollbar::ROW_OVERLAP) : 0);
   Rect cells[16];
   for (int i = 0; i < count; ++i) {
     const Row& row = rows_[i];
     const int y = at.list.y + at.list.height * i / at.rows;
-    const Rect cell(at.list.x, y, at.list.width, at.list.y + at.list.height * (i + 1) / at.rows - y);
-    if (i < static_cast<int>(std::size(cells))) cells[i] = cell;
+    const Rect cell(at.list.x, y, width, at.list.y + at.list.height * (i + 1) / at.rows - y);
+    if (i < static_cast<int>(std::size(cells))) cells[i] = Rect(cell.x, cell.y, touchWidth, cell.height);
     Theme::ListRowSpec spec;
     spec.title = row.title.c_str();
     spec.description = at.twoLines ? row.sub.c_str() : nullptr;
@@ -608,8 +627,8 @@ void WikiActivity::drawRows(const Layout& at) {
       drawCheck(renderer, column, middle - D(CHECK_COLUMN) / 2, sources_.isChecked(row.source));
     }
   }
-  themeListScrollbar(renderer, at.list, static_cast<int>(std::min<uint32_t>(size_, INT32_MAX / 1024)), count,
-                     static_cast<int>(std::min<uint32_t>(top_, INT32_MAX / 1024)));
+  scrollbar_.draw(renderer, at.list, static_cast<int>(std::min<uint32_t>(size_, INT32_MAX)), count,
+                  static_cast<int>(std::min<uint32_t>(top_, INT32_MAX)));
   for (int i = 0; i < std::min<int>(count, std::size(cells)); ++i) {
     const Rect& cell = cells[i];
     if (!inSources_ || rows_[i].source == WikiSources::SAVED) {

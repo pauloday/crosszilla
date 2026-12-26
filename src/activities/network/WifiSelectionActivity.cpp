@@ -12,6 +12,7 @@
 #include "MappedInputManager.h"
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/DragLine.h"
 #include "components/MaskIcon.h"  // designToLogical
 #include "components/RadioNote.h"
 #include "components/StatusLine.h"
@@ -872,6 +873,14 @@ void WifiSelectionActivity::loop() {
       }
     }
 
+    int rows = 0;
+    if (scrollbar.handle(renderer, mappedInput, rows)) {
+      if (scrollbar.dragging()) return;
+      const bool moved = rows != 0 && listNav.scrollBy(rows, static_cast<int>(networks.size()));
+      if (moved || dragline::shown()) requestUpdate();
+      return;
+    }
+
     // Touch goes through the FreeInkApp: render() registered the row hit
     // rects; route the snapshot and let onRowEvent dispatch. Long-press on a
     // network row fires "forget" while the finger is down.
@@ -1039,6 +1048,7 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
     return network.isEncrypted ? UIIcon::Lock : UIIcon::None;
   };
   options.partialRow = true;
+  options.scrollbar = &scrollbar;
   options.lastDivider = !hiddenOnly;
   screen.syncListViewport(listNav, props, static_cast<int>(networks.size()));
   rowPitch = drawThemedRowList(screen, renderer, props, options);

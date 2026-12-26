@@ -587,16 +587,16 @@ int themeBatteryLeft(const GfxRenderer& r) {
   return stripIconX(r, stripPlaces() - 1) + designToLogical(r, BOOK_GLYPH_HALF) - batteryWidth(r);
 }
 
-Rect stripActionCell(const GfxRenderer& r) {
-  const int column = stripPlaces() - 2;
+Rect stripActionCell(const GfxRenderer& r, const int beforeClock) {
+  const int column = stripPlaces() - 1 - beforeClock;
   const int x = stripColumnX(r, column);
   return Rect(x, stripHeaderHeight(r), stripColumnX(r, column + 1) - x, designToLogical(r, ROW_UNDER_STRIP));
 }
 
-void stripAction(const GfxRenderer& r, const MaskArt& art) {
-  const Rect cell = stripActionCell(r);
+void stripAction(const GfxRenderer& r, const MaskArt& art, const int beforeClock) {
+  const Rect cell = stripActionCell(r, beforeClock);
   const int icon = designToLogical(r, 24);
-  drawMaskArt(r, art, UI_ICON_SRC, stripIconX(r, stripPlaces() - 2) - icon / 2, cell.y + (cell.height - icon) / 2, icon,
+  drawMaskArt(r, art, UI_ICON_SRC, stripIconX(r, stripPlaces() - 1 - beforeClock) - icon / 2, cell.y + (cell.height - icon) / 2, icon,
               true);
   inputfeedback::target(r, cell);
 }

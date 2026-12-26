@@ -53,5 +53,6 @@ class AudioShelfActivity final : public AudioRowsActivity {
   bool statusOn_ = false;
   uint32_t statusAt_ = 0;
   Rect tiles_[MAX_TILES];
+  Rect refresh_;  // reads all the podcasts again
   std::atomic<int> cellHeight_{0};
 };

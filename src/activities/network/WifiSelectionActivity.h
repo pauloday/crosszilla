@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "activities/Activity.h"
+#include "components/ListScrollbar.h"
 #include "components/OptionPopup.h"
 #include "components/UiAppHost.h"
 #include "util/ButtonNavigator.h"
@@ -135,6 +136,7 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   // Viewport memory (top/visibleRows) for the network list; `selected` is
   // mirrored from selectedNetworkIndex at build/move time.
   freeink::ui::ListNav listNav;
+  ListScrollbar scrollbar;
   std::atomic<int> rowPitch{0};  // height of one drawn row (render task writes)
 
   static void listScreen(UiScreen& screen, void* user);

@@ -307,20 +307,6 @@ class Theme {
   int keyboardPanelHeight(const GfxRenderer& renderer) const;
   void drawKeyboard(const GfxRenderer& renderer, const freeink::ui::Rect& panel, const KeyboardDrawSpec& spec,
                     freeink::ui::InteractionSink& interactions) const;
-  // Bar for a folder path ("Root > a > b"), at the bottom of the file
-  // browser. It is
-  // breadcrumbBarHeight() tall; the header then shows only the folder's name.
-  // `path` is "/" or "/a/b". drawBreadcrumbBar fills `layout` with what it drew:
-  // a tap on piece i means "keep the first depth[i] folders of the path".
-  static constexpr int BREADCRUMB_MAX_PIECES = 8;
-  struct BreadcrumbLayout {
-    int count = 0;
-    Rect rect[BREADCRUMB_MAX_PIECES];
-    int depth[BREADCRUMB_MAX_PIECES] = {};
-  };
-  int breadcrumbBarHeight(const GfxRenderer& renderer) const;
-  void drawBreadcrumbBar(const GfxRenderer& renderer, Rect rect, const char* root, const char* path,
-                         BreadcrumbLayout& layout) const;
   // A segmented control, in a header under the title row (Book details) or in a band at the foot of the screen. The
   // hooks fill `layout` with the rects they drew; the activity hit-tests and acts.
   static constexpr int SEGMENTED_HEADER_MAX = 4;
@@ -519,9 +505,6 @@ void themeEntryLine(const GfxRenderer& r, const Rect& box);
 // The dot that marks the chosen row of a list, with its left edge at `x` (List.cpp). Returns how far the row's text
 // moves to the right for it.
 int themeRowDot(const GfxRenderer& r, int x, int centerY);
-// The scrollbar at the right side of a list, in the look of the sliders: a dotted line, solid where the `shown` rows
-// from `top` on are among all `count` (List.cpp). Nothing when all of them are shown.
-void themeListScrollbar(const GfxRenderer& r, const Rect& list, int count, int shown, int top);
 // A slider's track (ControlCenter.cpp): a dotted line, with a knob on it at `permille` (0..1000) and a needle up from the
 // knob, like a radio dial. `left` and `right` are in ink at the track's ends, white where the needle covers them.
 void themeSlider(const GfxRenderer& r, const Rect& track, int font, const char* left, const char* right, int permille);
@@ -554,8 +537,8 @@ void stripTick(const GfxRenderer& r);
 int stripIconX(const GfxRenderer& r, int column);
 int stripColumnX(const GfxRenderer& r, int column);
 // The button of a screen beside the battery, under the last but one icon of the strip: its cell, and `art` in it.
-Rect stripActionCell(const GfxRenderer& r);
-void stripAction(const GfxRenderer& r, const MaskArt& art);
+Rect stripActionCell(const GfxRenderer& r, int beforeClock = 1);
+void stripAction(const GfxRenderer& r, const MaskArt& art, int beforeClock = 1);
 // Where status line messages go on the screen being drawn (StatusBar.cpp).
 void setStatusSlots(const Rect& beside, const Rect& over);
 int themeBatteryLeft(const GfxRenderer& r);  // without the bolt that is before it while it charges

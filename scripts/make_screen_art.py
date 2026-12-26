@@ -156,6 +156,8 @@ UI_ICONS = [
     ("icon_k_album", "album"),
     ("icon_k_sleep", "sleep"),
     ("icon_k_vibrate", "vibrate"),
+    ("icon_k_chevronUp", "chevron-up"),
+    ("icon_k_chevronDown", "chevron-down"),
 ]
 # Screen offset: the 96 px move icon, rendered at 2 panel px per design px.
 MOVE_ICON = 192
