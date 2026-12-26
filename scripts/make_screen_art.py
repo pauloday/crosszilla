@@ -154,7 +154,6 @@ UI_ICONS = [
     ("icon_k_download", "download"),
     ("icon_k_album", "album"),
     ("icon_k_sleep", "sleep"),
-    ("icon_k_stopwatch", "stopwatch"),
     ("icon_k_vibrate", "vibrate"),
 ]
 # Screen offset: the 96 px move icon, rendered at 2 panel px per design px.

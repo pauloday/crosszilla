@@ -30,6 +30,12 @@
 // The result of the calculator (42 px): Allo with its Bold style at wght 700.
 #define UI_RESULT_FONT_ID (1263682139)
 
+// The clock screen. The digits of its keys (30 px), drawn with Regular; the lengths of the timers and the stopwatch
+// (28 px) and the time (58 px), with the Bold style at wght 700.
+#define UI_DIGIT_FONT_ID (1263682140)
+#define UI_LENGTH_FONT_ID (1263682141)
+#define UI_TIME_FONT_ID (1263682142)
+
 static_assert(UI_SMALL_FONT_ID != UI_CAPTION_FONT_ID && UI_SMALL_FONT_ID != UI_KEY_FONT_ID,
               "UI font id collision");
 static_assert(UI_VALUE_FONT_ID != UI_CAPTION_FONT_ID && UI_VALUE_FONT_ID != UI_KEY_FONT_ID &&

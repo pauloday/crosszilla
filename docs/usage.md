@@ -44,15 +44,15 @@ The menu of an article provides sections and bookmarks. Underlined text follows 
 
 ## Clock and timers
 
-The battery is also the clock: once the reader knows the time, it is a round clock that fills up to the charge like a cup. Tap it, clock or battery, for the clock screen. There the battery shows the percent.
+The battery is also the clock: once the reader knows the time, it is a round clock whose border is solid up to the charge, like a cup, and dotted above it. Tap it, clock or battery, for the clock screen. There the battery shows the percent.
 
-The clock screen is a line from now down through the next hour. Choose a length with the slider, a quick time, or + for more than an hour, then tap Start. Each timer shows the time that is left and when it ends. Tap one to change or stop it. The three round buttons turn sound, vibration, and flashing on for a timer. While a timer runs, the clock has a wedge to the minute it ends, in the last hour.
+The clock screen has a slider that runs down from now through the next hour. Enter a length with the keys: 40 is 40 minutes, and 1:30 is an hour and a half, with or without the colon. Or drag the slider to the minute it should end, tap it for the nearest five minutes, or use + and -. Play starts the timer. Each timer shows the time that is left, with a line to the time it ends. Tap one to change it the same way, or to stop it; tap its empty place to leave it as it is. Swipe when there are more than three. The three round buttons turn sound, vibration, and flashing on for a timer. In the last hour of a timer the clock has a dot on its border at the minute it ends.
 
 When a timer is up, a bar comes up at the foot of any screen. A touch on it ends the noise, Stop puts it away, and the slider gives more time. The noise ends by itself after five minutes, and the bar stays.
 
 The stopwatch is at the top of the screen. While it runs, its time stands above the icon of the open screen.
 
-Tap the time to set it by hand, and the two arrows to get it over Wi-Fi.
+Tap the time to set it: enter it with the keys, choose am or pm, and tap Done. The two arrows beside it get it over Wi-Fi.
 
 While a timer runs, the reader does not turn off fully: the power button puts only the screen to sleep, and the timer wakes it. This takes more battery than sleep.
 

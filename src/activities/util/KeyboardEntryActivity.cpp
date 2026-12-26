@@ -771,10 +771,8 @@ namespace {
 constexpr int FIELD_TOP = 32;   // below the header
 constexpr int FIELD_SIDE = 32;  // from the screen edge
 constexpr int FIELD_HEIGHT = 48;
-constexpr int FIELD_INSET = 14;  // box edge to text
 constexpr int UI_TEXT_GAP = 8;   // text to clear button or password toggle
 constexpr int CLEAR_BOX = 40;
-constexpr int CLEAR_PAD = 4;  // clear button from the box's right and top
 constexpr int CARET_HEIGHT = 28;
 constexpr int HINT_BAND = 50;
 
@@ -792,7 +790,6 @@ constexpr int LINE_PAD = 4;     // around it, for the caret
 constexpr int LINE_TOP = 57;
 constexpr int LINE_TOP_LANDSCAPE = 4;  // without the strip
 constexpr int LINE_HEIGHT = 48;
-constexpr int LINE_Y = 43;  // the line under the text, in that height
 constexpr int LINE_CARET_GAP = 6;  // caret to placeholder
 
 // Typed text is Allo Medium 20 (its Bold style).
@@ -851,9 +848,9 @@ bool KeyboardEntryActivity::showsClearButton() const {
   return !embedded_ && inputType != InputType::Password && !text.empty();
 }
 
-// Figma "Rename file" field: a 48 design px box 32 below the header and 32 in
-// from the sides; text 14 in from its edge; the clear button a 40 design px
-// square 4 in from the right and top.
+// Figma "Rename file" field: a 48 design px row 32 below the header and 32 in
+// from the sides with a dotted line under it; the clear button a 40 design px
+// square at its right end.
 KeyboardEntryActivity::FieldLayout KeyboardEntryActivity::fieldLayout() const {
   const auto& metrics = UITheme::getMetrics();
   const Rect content = UITheme::getContentArea(renderer);
@@ -873,27 +870,25 @@ KeyboardEntryActivity::FieldLayout KeyboardEntryActivity::fieldLayout() const {
   const int left = designToLogical(renderer, landscape ? LANDSCAPE_FIELD_LEFT : FIELD_SIDE);
   const int right = content.x + content.width - designToLogical(renderer, landscape ? LANDSCAPE_SIDE : FIELD_SIDE);
   const int height = designToLogical(renderer, FIELD_HEIGHT);
-  const int inset = designToLogical(renderer, FIELD_INSET);
   const int clear = designToLogical(renderer, CLEAR_BOX);
-  const int pad = designToLogical(renderer, CLEAR_PAD);
   const int top = landscape ? content.y + designToLogical(renderer, LANDSCAPE_TITLE_BAND)
                             : metrics.topPadding + metrics.headerHeight + designToLogical(renderer, FIELD_TOP);
   FieldLayout g;
   g.box = fui::Rect{static_cast<int16_t>(content.x + left), static_cast<int16_t>(top),
                     static_cast<int16_t>(right - content.x - left), static_cast<int16_t>(height)};
-  g.clear = fui::Rect{static_cast<int16_t>(g.box.x + g.box.width - pad - clear), static_cast<int16_t>(g.box.y + pad),
+  g.clear = fui::Rect{static_cast<int16_t>(g.box.x + g.box.width - clear), static_cast<int16_t>(top + (height - clear) / 2),
                       static_cast<int16_t>(clear), static_cast<int16_t>(clear)};
-  g.textLeft = g.box.x + inset;
+  g.textLeft = g.box.x;
   const int gap = designToLogical(renderer, UI_TEXT_GAP);
   if (inputType == InputType::Password) {
     const int toggle = std::max(renderer.getTextWidth(fieldFont(), "[abc]", fieldStyle()),
                                 renderer.getTextWidth(fieldFont(), "[***]", fieldStyle()));
     g.toggleWidth = toggle;
-    g.textRight = g.box.x + g.box.width - inset - toggle - gap;
+    g.textRight = g.box.x + g.box.width - toggle - gap;
   } else if (showsClearButton()) {
     g.textRight = g.clear.x - gap;
   } else {
-    g.textRight = g.box.x + g.box.width - inset;
+    g.textRight = g.box.x + g.box.width;
   }
   return g;
 }
@@ -958,19 +953,12 @@ bool KeyboardEntryActivity::fieldCursorFromPoint(const int x, const int y, size_
   return true;
 }
 
-// Box, clear button, one line of text with its caret, and the password toggle.
+// The line under it, clear button, one line of text with its caret, and the password toggle.
 void KeyboardEntryActivity::drawField(std::string& displayText) {
   const FieldLayout g = fieldLayout();
   const bool isPassword = inputType == InputType::Password;
   if (embedded_) {
-    // Solid while the keys are open, as the line of a slider is solid up to its knob.
-    const int thick = designToLogical(renderer, DOT_SMALL);
-    const Rect line{g.textLeft, g.box.y + designToLogical(renderer, LINE_Y), g.textRight - g.textLeft, thick};
-    if (keysOpen_) {
-      renderer.fillRoundedRect(line.x, line.y, line.width, line.height, thick / 2, Color::Black);
-    } else {
-      themeDots(renderer, line);
-    }
+    themeEntryLine(renderer, Rect{g.textLeft, g.box.y, g.textRight - g.textLeft, g.box.height});
     char buffer[48];
     const char* const voice = voiceLine(buffer, sizeof(buffer));
     if (voice || displayText.empty()) {
@@ -989,7 +977,7 @@ void KeyboardEntryActivity::drawField(std::string& displayText) {
       return;
     }
   } else {
-    GUI.drawTextField(renderer, Rect{g.box.x, g.box.y, g.box.width, g.box.height}, 0, cursorMode);
+    themeEntryLine(renderer, Rect{g.box.x, g.box.y, g.box.width, g.box.height});
   }
   if (showsClearButton()) {
     GUI.drawTextFieldClear(renderer, Rect{g.clear.x, g.clear.y, g.clear.width, g.clear.height});
@@ -1050,7 +1038,7 @@ void KeyboardEntryActivity::drawField(std::string& displayText) {
   if (isPassword) {
     const char* label = passwordVisible ? "[***]" : "[abc]";
     const int w = renderer.getTextWidth(font, label, style);
-    const int x = g.box.x + g.box.width - designToLogical(renderer, FIELD_INSET) - w;
+    const int x = g.box.x + g.box.width - w;
     if (cursorMode && togglePos) {
       renderer.fillRect(x - 2, lineY, w + 5, lineHeight, true);
       renderer.drawText(font, x, lineY, label, false, style);
