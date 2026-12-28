@@ -132,12 +132,6 @@ class EpubReaderActivity final : public ReaderActivity {
   int autoTurnOption = 0;  // current auto page-turn rate index (Advanced sheet)
   int goToPercentDraft = -1;  // Go to % sheet: the number typed so far (0-100), -1 when the field is empty
   bool typeGoToPercentDigit(int digit);  // appends a digit; false when it would pass 100
-  // Go to % keypad: the tapped key (grid order, see readerKeypad) is drawn pressed in the
-  // frame that shows its digit, and released after GO_TO_PERCENT_FLASH_MS without taps.
-  static constexpr unsigned long GO_TO_PERCENT_FLASH_MS = 600;
-  int goToPercentFlash = -1;
-  unsigned long goToPercentFlashAt = 0;
-  void flashGoToPercentKey(int key);  // repaints the sheet with `key` pressed
   // Slider drags (font size, screen margin): held frames only move the
   // draft; the sheet changes once, on lift.
   bool sliderDirty = false;

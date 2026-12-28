@@ -8,9 +8,9 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "UiFontIds.h"
 #include "components/UITheme.h"
 #include "components/UiSliderDialog.h"
-#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -19,10 +19,11 @@ constexpr fui::ActionId ACTION_KEYPAD = 1;
 constexpr fui::ActionId ACTION_CHROME = 5;  // absorbs taps on the dialog body; no handler
 constexpr int kDelete = -1;
 constexpr int kOk = -2;
+constexpr fui::FontId DIGIT_SLOT = fui::GfxRendererTarget::FONT_NOTOSANS_18;
 constexpr int kNoFocus = -1;
 constexpr int kColumns = 3;
 constexpr int kRows = 4;
-constexpr int8_t kKeys[kRows * kColumns] = {1, 2, 3, 4, 5, 6, 7, 8, 9, kDelete, 0, kOk};
+constexpr int8_t kKeys[kRows * kColumns] = {1, 2, 3, 4, 5, 6, 7, 8, 9, kOk, 0, kDelete};
 constexpr unsigned long kKeypadHoldMs = 500;
 // Fine/coarse step sizes for physical buttons.
 constexpr int kSmallStep = 1;
@@ -62,12 +63,13 @@ void EpubReaderPercentSelectionActivity::adjustPercent(const int delta) {
 }
 
 void EpubReaderPercentSelectionActivity::onKeypadEvent(const fui::ActionEvent& event, void* user) {
-  static_cast<EpubReaderPercentSelectionActivity*>(user)->handleKey(event.value, true);
+  auto* const self = static_cast<EpubReaderPercentSelectionActivity*>(user);
+  self->app.clearTapFlash();
+  self->handleKey(event.value, true);
 }
 
 void EpubReaderPercentSelectionActivity::handleKey(const int value, const bool fromTouch) {
   if (value == kOk) {
-    app.clearTapFlash();
     confirm();
     return;
   }
@@ -219,7 +221,8 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
                          touch ? fui::clampI16(safe.width) : frame.width, fui::clampI16(safe.height)};
   char readout[8];
   snprintf(readout, sizeof(readout), "%d%%", percent);
-  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, UI_LENGTH_FONT_ID);  // both as on the clock screen
+  uiTarget.setFont(DIGIT_SLOT, UI_DIGIT_FONT_ID);
 
   auto& dialogProps = sliderDialogChrome(screen, tr(STR_GO_TO_PERCENT), readout);
 
@@ -243,14 +246,18 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   static fui::ButtonProps key;
   key.action = ACTION_KEYPAD;
   key.inputMask = touch ? fui::InputTouch : fui::InputNone;
-  key.text = theme.bodyText;
-  key.styles = fui::defaultKeyStyles();
+  key.styles = fui::defaultButtonStyles();
   key.radius = 3;
   key.minTouchSize = std::min({theme.minTouchSize, cellWidth, cellHeight});
   for (int i = 0; i < kRows * kColumns; ++i) {
     key.value = kKeys[i];
     key.label = key.value == kDelete ? nullptr : key.value == kOk ? ok : digits[key.value];
     key.icon = key.value == kDelete ? fui::lucideDeleteIcon28() : fui::BitmapRef{};
+    key.text = theme.bodyText;
+    if (key.value >= 0) {
+      key.text.font = DIGIT_SLOT;
+      key.text.bold = false;
+    }
     key.state = i == keypadFocus ? fui::StateSelected : fui::StateNormal;
     const auto x = static_cast<int16_t>(area.x + (i % kColumns) * (cellWidth + gap));
     const auto y = static_cast<int16_t>(area.y + (i / kColumns) * (cellHeight + gap));
