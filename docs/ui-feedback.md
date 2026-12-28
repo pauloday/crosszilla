@@ -88,7 +88,7 @@ was changed after a device test and has to be looked at again.
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
 - Once the time is known the battery is a clock (`ClockFace`): the hands, and a border that is solid from the bottom to the
-  charge and dotted above it, with a medium dot at the minute the next timer ends, in its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
+  charge. 12, 3, 6 and 9 are drops, the other hours lines on the border and small dots above it, with a medium dot at the minute the next timer ends, in its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
   the stopwatch runs its time above the open place replaces the ring (`stripTick()`).
 - A timer that is up has a bar over the foot of any screen, above the keys of a keyboard (`TimerAlert`). It stays in
   the framebuffer until the next render, so a screen that draws on a page it has shown already, outside of `render()`,

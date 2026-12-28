@@ -43,11 +43,13 @@ It opens with a tap on the clock icon.
 
 It replaces the battery on every screen that shows it, the light row included.
 
-- A circle 38 wide, as wide as the rings of the light row, centered on the book column. Its border is 3 wide and solid
-  from the bottom to the battery level, like a cup. The rest is dotted.
-- Hour hand 7.2 long and 3 wide, minute hand 12 long and 2.2 wide.
+- A circle 38 wide, as wide as the rings of the light row, centered on the book column. Its border is 2 wide and solid
+  from the bottom to the battery level, like a cup.
+- 12, 3, 6 and 9 are always there: drops 4.8 wide with a round back at the border and the point toward the middle. The
+  other hours are lines on the solid border, and dots of 3 where it is empty.
+- Hour hand 7.2 long and 2.3 wide, minute hand 10.6 long and 1.6 wide.
 - A bolt left of it while charging.
-- A dot of 8 on the border at the minute the next timer ends, in its last hour only. The dots of the border that it
+- A dot of 8 on the border at the minute the next timer ends, in its last hour only. The hours that it
   would touch are left out.
 - While no time is set the battery stays as it is, also while a timer runs.
 - Tap it, clock or battery, to open the clock screen. There it is a battery with the percent in it.
