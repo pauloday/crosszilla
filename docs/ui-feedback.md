@@ -135,8 +135,9 @@ was changed after a device test and has to be looked at again.
   few for the ten scans of a typed letter.
   Normal frames and menus have the same rule, a push for about every four scans (`buildDirectTable()`, `kGrayUiLevels`).
   Grays that stay get no push, so a page with large gray areas still darkens a little with every frame.
-- The panel keeps its power for a second after a frame, so that the next one comes sooner, but power without a frame
-  slowly darkens the page. A frame that comes from the time and not from a finger (the clock, the stopwatch, the seconds of
+- The panel keeps its power for a second after a quick frame, as another one follows, and for 0.2 seconds after a normal
+  one (`kPageHoldUs` in `EpdiyDriver.cpp`). Power without a frame slowly darkens the page, but the panel takes about 85 ms
+  to power up again. A frame that comes from the time and not from a finger (the clock, the stopwatch, the seconds of
   a timer that is up) drops it at once (`GfxRenderer::powerDownSoon()`).
 - The map ends above a bar with the zoom slider, in the style of the light sliders (`themeSlider()`). The map is drawn
   once, when the finger lifts; after a tap on the slider the knob moves first, in a quick
