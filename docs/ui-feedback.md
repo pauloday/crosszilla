@@ -113,9 +113,9 @@ was changed after a device test and has to be looked at again.
   five chapters; three small dots beyond an outer big one mean that the book goes on there. In a wiki article the progress
   is above the title, with a bar at the very bottom. The text settings sheets, which need the page
   above them, have no strip.
-  The tiles of a book are one row of icons without labels, the outer ones under those of the strip (`menuIcon()`):
-  navigation, text, bookmark, with a ring while the page has one, and more. Text opens the Font sheet; Font and Layout
-  have the icons of both beside their title (`Kind::Tab`), with a ring around the open one.
+  The tiles of a book are one row of icons without labels, each under one of the strip (`menuIcon()`): navigation, text,
+  advanced, bookmark, with a ring while the page has one, screenshot and QR code. Text opens the Font sheet; Font and
+  Layout have the icons of both beside their title (`Kind::Tab`), with a ring around the open one.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - A note of a book is a sheet without controls over its page (`NoteSheet`), with the dotted line along its edge and the text a little
   smaller than the page's. It is at the foot, or at the top when it would cover its number there. The number is white on
