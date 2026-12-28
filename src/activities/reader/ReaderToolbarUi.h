@@ -47,7 +47,7 @@ class ReaderToolbarUi : public UiAppHost {
     Caption, // centred secondary text under a segmented control
     NumberField,  // Go to %: digits in a boxed field; `label` = digits, `on` = show clear, id = clear target
     Keypad,  // Go to %: 3 x 4 numeric keys; id = id of "0" (digit d routes id + d), id2 = delete, id3 = confirm;
-             // `on` = delete key shown, `label` = confirm text
+             // `label` = confirm text
   };
 
   struct Item {
@@ -58,7 +58,6 @@ class ReaderToolbarUi : public UiAppHost {
     int level = 0;          // Slider: place of the knob in permille 0..1000
     int steps = 1;          // Slider: the values it can have, less one
     bool on = false;        // Toggle state, Radio chosen, Tile drawn as a switch that is on
-    int pressed = -1;       // Keypad: key drawn pressed (grid order), -1 = none
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
     bool enabled2 = true;
     bool divider = false;   // Row/Toggle/Radio: rule below (not on the last row of a run)

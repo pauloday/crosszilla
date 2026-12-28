@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "UiFontIds.h"
 #include "components/UITheme.h"
 #include "components/UiSliderDialog.h"
 #include "fontIds.h"
@@ -19,10 +20,11 @@ constexpr fui::ActionId ACTION_KEYPAD = 1;
 constexpr fui::ActionId ACTION_CHROME = 5;  // absorbs taps on the dialog body; no handler
 constexpr int kDelete = -1;
 constexpr int kOk = -2;
+constexpr fui::FontId DIGIT_SLOT = fui::GfxRendererTarget::FONT_NOTOSANS_18;
 constexpr int kNoFocus = -1;
 constexpr int kColumns = 3;
 constexpr int kRows = 4;
-constexpr int8_t kKeys[kRows * kColumns] = {1, 2, 3, 4, 5, 6, 7, 8, 9, kDelete, 0, kOk};
+constexpr int8_t kKeys[kRows * kColumns] = {1, 2, 3, 4, 5, 6, 7, 8, 9, kOk, 0, kDelete};
 constexpr unsigned long kKeypadHoldMs = 500;
 // Fine/coarse step sizes for physical buttons.
 constexpr int kSmallStep = 1;
@@ -221,6 +223,8 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   snprintf(readout, sizeof(readout), "%d%%", percent);
   uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
 
+  uiTarget.setFont(DIGIT_SLOT, UI_DIGIT_FONT_ID);  // the keys of the clock screen
+
   auto& dialogProps = sliderDialogChrome(screen, tr(STR_GO_TO_PERCENT), readout);
 
   const int16_t width =
@@ -243,14 +247,18 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   static fui::ButtonProps key;
   key.action = ACTION_KEYPAD;
   key.inputMask = touch ? fui::InputTouch : fui::InputNone;
-  key.text = theme.bodyText;
-  key.styles = fui::defaultKeyStyles();
+  key.styles = fui::defaultButtonStyles();
   key.radius = 3;
   key.minTouchSize = std::min({theme.minTouchSize, cellWidth, cellHeight});
   for (int i = 0; i < kRows * kColumns; ++i) {
     key.value = kKeys[i];
     key.label = key.value == kDelete ? nullptr : key.value == kOk ? ok : digits[key.value];
     key.icon = key.value == kDelete ? fui::lucideDeleteIcon28() : fui::BitmapRef{};
+    key.text = theme.bodyText;
+    if (key.value >= 0) {
+      key.text.font = DIGIT_SLOT;
+      key.text.bold = false;
+    }
     key.state = i == keypadFocus ? fui::StateSelected : fui::StateNormal;
     const auto x = static_cast<int16_t>(area.x + (i % kColumns) * (cellWidth + gap));
     const auto y = static_cast<int16_t>(area.y + (i / kColumns) * (cellHeight + gap));

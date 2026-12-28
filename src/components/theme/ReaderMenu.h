@@ -34,18 +34,17 @@ void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, co
                   bool divider);
 
 // Number entry for Go to % (Figma 244:15953, 460:76993): a 112 px block holding a 48 px field (32 px
-// round it) with a dotted line under it. The digits are Allo Medium 20 and a 2 px caret follows them;
+// round it) with a dotted line under it. The digits are as large as the lengths on the clock screen and a 2 px caret follows them;
 // with digits typed a clear button (40 px, the "clear" icon) sits at the field's right end.
 int readerNumberFieldHeight(const GfxRenderer& r);
 Rect readerNumberClearRect(const GfxRenderer& r, const Rect& block);
 void readerNumberField(const GfxRenderer& r, const Rect& block, const char* digits, bool clearable);
 
-// Numeric keypad: 188 px panel, 3 x 4 keys of 40 px, 4 px apart, 8 px padding. Keys in grid order:
-// 1-9, delete, 0, Confirm (index 9, 10, 11). Delete is only drawn with `deleteShown`.
+// Numeric keypad, the keys of the clock screen: 3 x 4 without borders and as far apart.
+// Keys in grid order: 1-9, Confirm, 0, delete (index 9, 10, 11).
 int readerKeypadHeight(const GfxRenderer& r);
 Rect readerKeypadKeyRect(const GfxRenderer& r, const Rect& panel, int key);
-// `pressed` (grid order, -1 none) is drawn inverted, like a tapped keyboard key.
-void readerKeypad(const GfxRenderer& r, const Rect& panel, bool deleteShown, const char* confirmLabel, int pressed);
+void readerKeypad(const GfxRenderer& r, const Rect& panel, const char* confirmLabel);
 
 // Row: label left (SemiBold 15), value right (secondary). Divider below unless last.
 int readerRowHeight(const GfxRenderer& r);

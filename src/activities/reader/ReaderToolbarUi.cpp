@@ -131,12 +131,12 @@ void ReaderToolbarUi::onAction(const fui::ActionEvent& event, void* user) {
   if (event.action == ACTION_DISMISS) {
     self->pendingId_ = kDismiss;
   } else if (event.action == ACTION_KEY) {
-    // Grid order: 1-9, delete (9), 0 (10), Confirm (11).
+    // Grid order: 1-9, Confirm (9), 0 (10), delete (11).
     const int index = event.value / 16;
     const int key = event.value % 16;
     if (index >= 0 && index < self->sheet_.count) {
       const Item& item = self->sheet_.items[index];
-      self->pendingId_ = key == 9 ? item.id2 : key == 11 ? item.id3 : item.id + (key == 10 ? 0 : key + 1);
+      self->pendingId_ = key == 9 ? item.id3 : key == 11 ? item.id2 : item.id + (key == 10 ? 0 : key + 1);
     }
   } else if (event.action == ACTION_ITEM) {
     // value = item index * 4 + part: 0 first target, 1 second (Pager next, Slider plus), 2 Slider track.
@@ -351,7 +351,6 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         endPad = 0;
         break;
       case Kind::Keypad:
-        // Runs flush to the sheet foot; its panel colour also fills the bezel clearance below.
         it.rect = box(l, y, rowW, readerKeypadHeight(r));
         y += readerKeypadHeight(r);
         trailing = 0;
@@ -452,13 +451,9 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
       case Kind::NumberField:
         readerNumberField(r, rc, it.label.c_str(), it.on);
         break;
-      case Kind::Keypad: {
-        // The panel's colour runs on through the bezel clearance at the glass edge.
-        const bool lastItem = i + 1 == sheet_.count;
-        readerKeypad(r, lastItem ? ::Rect(rc.x, rc.y, rc.width, rc.height + bottomInset) : rc, it.on, it.label.c_str(),
-                     it.pressed);
+      case Kind::Keypad:
+        readerKeypad(r, rc, it.label.c_str());
         break;
-      }
       case Kind::Caption:
         readerCaption(r, rc, it.label.c_str());
         break;
@@ -496,7 +491,6 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
       }
     } else if (it.kind == Kind::Keypad) {
       for (int key = 0; key < 12; ++key) {
-        if (key == 9 && !it.on) continue;
         const ::Rect kr = readerKeypadKeyRect(r, asRect(it.rect), key);
         screen.frame().hit(box(kr.x, kr.y, kr.width, kr.height), ACTION_KEY, i * 16 + key, fui::InputTouch);
       }
