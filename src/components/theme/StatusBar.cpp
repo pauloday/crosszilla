@@ -471,9 +471,14 @@ constexpr int STOPWATCH_TOP = 1;  // design px
 
 int stripIconY(const GfxRenderer& r) { return stripRowTop(r) + designToLogical(r, 20); }
 
-void stripIcon(const GfxRenderer& r, const navstrip::Place place, const int middle) {
+Rect stripIconRect(const GfxRenderer& r, const int middle) {
   const int size = designToLogical(r, 24);
-  drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - size / 2, stripIconY(r) - size / 2, size, true);
+  return Rect(middle - size / 2, stripIconY(r) - size / 2, size, size);
+}
+
+void stripIcon(const GfxRenderer& r, const navstrip::Place place, const int middle) {
+  const Rect rc = stripIconRect(r, middle);
+  drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, rc.x, rc.y, rc.width, true);
 }
 
 void placeMark(const GfxRenderer& r, const int middle, const timers::Snapshot& timers) {
@@ -487,8 +492,7 @@ void placeMark(const GfxRenderer& r, const int middle, const timers::Snapshot& t
     r.drawText(STOPWATCH_FONT, x, designToLogical(r, STOPWATCH_TOP), text, true, BOLD);
     return;
   }
-  const int size = designToLogical(r, RING);
-  themeRing(r, Rect(middle - size / 2, stripIconY(r) - size / 2, size, size));
+  themeRing(r, stripIconRect(r, middle));
 }
 
 // What the strip on show has that changes by itself. The render task writes it, both under the render lock.

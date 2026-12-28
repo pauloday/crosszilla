@@ -64,16 +64,35 @@ Rect ringRect(const GfxRenderer& r, const int column, const Rect& cell) {
   return Rect(stripIconX(r, column) - size / 2, cell.y + (cell.height - size) / 2, size, size);
 }
 
+// The square of the icon in `cell`.
+Rect iconRect(const GfxRenderer& r, const int column, const Rect& cell) {
+  const int size = D(r, 24);
+  return Rect(stripIconX(r, column) - size / 2, cell.y + cell.height / 2 - size / 2, size, size);
+}
+
 void ringCell(const GfxRenderer& r, const int column, const Rect& cell, const MaskArt& art, const bool ring) {
-  const Rect rc = ringRect(r, column, cell);
+  const Rect rc = iconRect(r, column, cell);
   icon(r, art, rc);
   if (ring) themeRing(r, rc);
 }
 
+// The square of a ring around an icon, `icon` being the square of the icon, in panel pixels: both have the same middle.
+// In logical units one is an odd number and the other an even one.
+Rect ringPixels(const GfxRenderer& r, const Rect& icon) {
+  int x = icon.x, y = icon.y, width = icon.width, height = icon.height;
+  r.physicalRect(x, y, width, height);
+  int left = 0, top = 0, unit = D(r, 24), unitHeight = unit;
+  r.physicalRect(left, top, unit, unitHeight);
+  const int size = unit * RING / 24;
+  return Rect(x + (width - size) / 2, y + (height - size) / 2, size, size);
+}
+
 // A ring of dots, as wide as the solid one.
-void dottedRing(const GfxRenderer& r, const Rect& rc) {
+void dottedRing(const GfxRenderer& r, const Rect& icon) {
   constexpr int DOTS = 20;
-  const int dot = D(r, DOT_SMALL);
+  const Rect rc = ringPixels(r, icon);
+  const int dot = rc.width * DOT_SMALL / RING;
+  const GfxRenderer::PhysicalScope physical(r);
   const float radius = (rc.width - dot) / 2.0f;
   for (int i = 0; i < DOTS; ++i) {
     const float angle = 2 * static_cast<float>(M_PI) * i / DOTS;
@@ -88,8 +107,8 @@ void bothCell(const GfxRenderer& r, const Rect& cell, const int chosen) {
   const bool on = chosen == BOTH;
   ringCell(r, BOTH, cell, icon_cc_ampersand, on);
   if (on) {
-    dottedRing(r, ringRect(r, WARM, cell));
-    dottedRing(r, ringRect(r, COOL, cell));
+    dottedRing(r, iconRect(r, WARM, cell));
+    dottedRing(r, iconRect(r, COOL, cell));
   }
   const int thick = D(r, DOT_SMALL);
   const int y = cell.y + (cell.height - thick) / 2;
@@ -165,16 +184,12 @@ void themePlate(const GfxRenderer& r, const Rect& rc, const int radius, const bo
   plateLevel(r, rc, radius, left, right, dark ? Shade::INK : PLATE_LEVEL);
 }
 
-void themeRing(const GfxRenderer& r, const Rect& rc) {
+void themeRing(const GfxRenderer& r, const Rect& icon) {
   // In panel pixels: a logical unit is not a whole number of them, and the line would come out thicker.
-  int x = rc.x, y = rc.y, size = rc.width, height = rc.height;
-  r.physicalRect(x, y, size, height);
-  int left = 0, top = 0, icon = D(r, 24), iconHeight = icon;
-  r.physicalRect(left, top, icon, iconHeight);
+  const Rect rc = ringPixels(r, icon);
   const GfxRenderer::PhysicalScope physical(r);
-  const int radius = size / 2;
   // Lucide's lines are 2 of 24. An arc comes out one pixel thicker than it is told.
-  r.drawRoundedRect(x, y, 2 * radius, 2 * radius, std::max(1, icon / 12 - 1), radius, true);
+  r.drawRoundedRect(rc.x, rc.y, rc.width, rc.height, std::max(1, rc.width * 2 / RING - 1), rc.width / 2, true);
 }
 
 void themeCell(const GfxRenderer& r, const Rect& rc) { plateLevel(r, rc, 0, false, false, Shade::PAPER); }
