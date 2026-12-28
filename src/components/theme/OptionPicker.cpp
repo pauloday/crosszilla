@@ -158,7 +158,7 @@ void Theme::drawOptionPicker(const GfxRenderer& renderer, const OptionPickerSpec
                                                        labelWidth - icon - gap, EpdFontFamily::BOLD);
       contentW = icon + gap + renderer.getTextWidth(PILL_FONT, label.c_str(), EpdFontFamily::BOLD);
       const int gx = rc.x + (rc.width - contentW) / 2;
-      drawMaskArt(renderer, icon_k_trash, UI_ICON_SRC, gx, rc.y + (rc.height - icon) / 2, icon, true);
+      drawMaskArt(renderer, icon_k_trash_2, UI_ICON_SRC, gx, rc.y + (rc.height - icon) / 2, icon, true);
       renderer.drawText(PILL_FONT, gx + icon + gap, textY, label.c_str(), true, EpdFontFamily::BOLD);
     } else {
       const std::string label =

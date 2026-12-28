@@ -67,7 +67,7 @@ const MaskArt* iconArt(const UIIcon icon) {
     case UIIcon::Library:
       return &icon_k_library;
     case UIIcon::Hotspot:
-      return &icon_k_hotspot;
+      return &icon_k_router;
     case UIIcon::Usb:
       return &icon_k_usb;
     case UIIcon::Globe:
@@ -75,46 +75,46 @@ const MaskArt* iconArt(const UIIcon icon) {
     case UIIcon::Cloud:
       return &icon_k_cloud;
     case UIIcon::WifiSignal100:
-      return &icon_k_wifiSignal100;
+      return &icon_k_wifi;
     case UIIcon::WifiSignal66:
-      return &icon_k_wifiSignal66;
+      return &icon_k_wifi_high;
     case UIIcon::WifiSignal33:
-      return &icon_k_wifiSignal33;
+      return &icon_k_wifi_low;
     case UIIcon::Lock:
       return &icon_k_lock;
     case UIIcon::Next:
     case UIIcon::NextTertiary:
-      return &icon_k_here;
+      return &icon_k_chevron_right;
     case UIIcon::Bookmark:
-      return &icon_k_bookmarks;
+      return &icon_k_bookmark;
     case UIIcon::ClippingRow:
-      return &icon_k_clippings;
+      return &icon_k_sticky_note;
     case UIIcon::Device:
-      return &icon_k_device;
+      return &icon_k_tablet;
     case UIIcon::BookInSeries:
-      return &icon_k_childTertiary;
+      return &icon_k_corner_down_right;
     case UIIcon::SettingsSystem:
-      return &icon_k_chip;
+      return &icon_k_cpu;
     case UIIcon::SettingsDisplay:
-      return &icon_k_settingsDisplay;
+      return &icon_k_monitor;
     case UIIcon::SettingsControls:
-      return &icon_k_settingsControls;
+      return &icon_k_pointer;
     case UIIcon::SettingsLibrary:
-      return &icon_k_bookOpen;
+      return &icon_k_book_open;
     case UIIcon::SettingsWifi:
       return &icon_k_plug;
     case UIIcon::FileFolder:
-      return &icon_k_fileFolder;
+      return &icon_k_folder;
     case UIIcon::FileBook:
-      return &icon_k_fileBook;
+      return &icon_k_book_open;
     case UIIcon::FileImage:
-      return &icon_k_fileImage;
+      return &icon_k_image;
     case UIIcon::FileFont:
-      return &icon_k_fileFont;
+      return &icon_k_case_sensitive;
     case UIIcon::FileOther:
-      return &icon_k_fileOther;
+      return &icon_k_file;
     case UIIcon::Speaker:
-      return &icon_k_speaker;
+      return &icon_k_volume_1;
     case UIIcon::Headphones:
       return &icon_k_headphones;
     case UIIcon::Music:
@@ -122,9 +122,9 @@ const MaskArt* iconArt(const UIIcon icon) {
     case UIIcon::Podcast:
       return &icon_k_podcast;
     case UIIcon::Artist:
-      return &icon_k_artist;
+      return &icon_k_user;
     case UIIcon::Album:
-      return &icon_k_album;
+      return &icon_k_disc;
     case UIIcon::Playlist:
       return &icon_k_list;
     case UIIcon::Shuffle:
@@ -132,13 +132,13 @@ const MaskArt* iconArt(const UIIcon icon) {
     case UIIcon::Download:
       return &icon_k_download;
     case UIIcon::Playing:
-      return &icon_k_volumeHigh;
+      return &icon_k_volume_2;
     case UIIcon::Done:
-      return &icon_k_finished;
+      return &icon_k_book_check;
     case UIIcon::Here:
-      return &icon_k_here;
+      return &icon_k_chevron_right;
     default:  // files of any kind
-      return &icon_k_book;
+      return &icon_k_book_open;
   }
 }
 
@@ -147,8 +147,7 @@ const MaskArt* iconArt(const UIIcon icon) {
 // their own Figma colors.
 bool ownColors(const UIIcon icon) {
   return icon == UIIcon::WifiSignal100 || icon == UIIcon::WifiSignal66 || icon == UIIcon::WifiSignal33 ||
-         icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::BookInSeries ||
-         icon == UIIcon::Here;
+         icon == UIIcon::Lock || icon == UIIcon::Next || icon == UIIcon::Here;
 }
 
 // The digit of a Number icon, which is text and has no mask; 0 for the others.
@@ -159,7 +158,7 @@ char iconDigit(const UIIcon icon) {
 
 void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, const int x, const int y, const int size,
                  const bool highlighted) {
-  if (icon == UIIcon::NextTertiary) {
+  if (icon == UIIcon::NextTertiary || icon == UIIcon::BookInSeries) {
     drawMaskIcon(r, art.ink, UI_ICON_SRC, UI_ICON_SRC, true, x, y, size, size, true, Shade::TERTIARY);
     return;
   }
@@ -171,13 +170,9 @@ void drawRowIcon(const GfxRenderer& r, const UIIcon icon, const MaskArt& art, co
   drawMaskArt(r, art, UI_ICON_SRC, x, y, size, true);
 }
 
-// The same all in ink, also an icon of one gray layer.
+// The same all in ink.
 void drawInkIcon(const GfxRenderer& r, const UIIcon icon, const int x, const int y, const int size) {
-  const MaskArt* art = iconArt(icon);
-  if (!art) return;
-  MaskArt solid = *art;
-  if (!solid.ink && !solid.gray) solid.ink = solid.dark;
-  drawRowIcon(r, icon, solid, x, y, size, true);
+  if (const MaskArt* art = iconArt(icon)) drawRowIcon(r, icon, *art, x, y, size, true);
 }
 
 // The icon text starts at: the row's content left plus icon (or cover) and gap.
@@ -317,7 +312,7 @@ void bookCover(const GfxRenderer& r, const Rect& box, const Theme::ListRowSpec::
   r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, D(r, COVER_RADIUS));
   if (!art) {
     const int size = D(r, COVER_ICON);
-    const MaskArt& icon = cover == Cover::Pending ? icon_k_time : icon_k_image;
+    const MaskArt& icon = cover == Cover::Pending ? icon_k_clock : icon_k_image;
     drawMaskIcon(r, icon.ink, UI_ICON_SRC, UI_ICON_SRC, true, box.x + (box.width - size) / 2,
                  box.y + (box.height - size) / 2, size, size, true, ICON_LEVEL);
   }

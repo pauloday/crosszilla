@@ -48,11 +48,10 @@ constexpr int SCALE_MAX_WIDTH = 96;
 constexpr uint8_t MAX_STREET_NAMES = 10;
 constexpr int MARKER_SIZE = 24;
 constexpr int PIN_SIZE = 42;  // of the selected place
-// Of the pin in icon_k_map, on its 24 px artboard: its point, and the middle and size of its hole.
+// Of the pin in icon_k_map_pin, on its 24 px artboard: its point and the middle of its circle.
 constexpr int PIN_ART = 24;
 constexpr int PIN_POINT = 22;
 constexpr int PIN_HOLE_Y = 10;
-constexpr int PIN_HOLE = 8;
 constexpr int INFO_ICON = 24;
 constexpr int TOUCH = 40;
 constexpr int DRAG_MIN = 19;  // logical px, 28 on the panel: from here on it is a drag
@@ -241,9 +240,9 @@ void OfflineMapActivity::openMenu(const MenuSheet which) {
   switch (which) {
     case MenuSheet::Main:
       sheet.tiles.resize(TILE_COUNT);
-      sheet.tiles[TILE_AREAS] = {&icon_k_areas, tr(STR_MAP_AREAS)};
-      sheet.tiles[TILE_MARKERS] = {&icon_k_map, tr(STR_MAP_MARKERS)};
-      sheet.tiles[TILE_ADD_MARKER] = {&icon_k_add, tr(STR_MAP_ADD_MARKER)};
+      sheet.tiles[TILE_AREAS] = {&icon_k_map, tr(STR_MAP_AREAS)};
+      sheet.tiles[TILE_MARKERS] = {&icon_k_map_pin, tr(STR_MAP_MARKERS)};
+      sheet.tiles[TILE_ADD_MARKER] = {&icon_k_circle_plus, tr(STR_MAP_ADD_MARKER)};
       if (const int region = nearestRegion(); region >= 0) sheet.foot = regions_[region].name;
       break;
     case MenuSheet::Areas:
@@ -1056,23 +1055,20 @@ void OfflineMapActivity::drawPin(const View& view) const {
     return;
   }
   const int border = designToLogical(renderer, 2);
-  const auto art = [&](const int dx, const int dy, const bool black) {
-    drawMaskIcon(renderer, icon_k_map.ink, UI_ICON_SRC, UI_ICON_SRC, true, pin.x + dx, pin.y + dy, pin.width,
-                 pin.height, black);
+  const auto draw = [&](const MaskArt& art, const int dx, const int dy, const bool black) {
+    drawMaskIcon(renderer, art.ink, UI_ICON_SRC, UI_ICON_SRC, true, pin.x + dx, pin.y + dy, pin.width, pin.height,
+                 black);
   };
-  // A white edge sets the pin apart from the map.
+  // White inside and around its line sets the pin apart from the map.
   for (int dx = -border; dx <= border; dx += border) {
-    for (int dy = -border; dy <= border; dy += border) art(dx, dy, false);
+    for (int dy = -border; dy <= border; dy += border) draw(icon_k_map_pin_fill, dx, dy, false);
   }
-  const int hole = pin.width * PIN_HOLE / PIN_ART;
   const int holeY = pin.y + pin.height * PIN_HOLE_Y / PIN_ART;
   const freeink::Icon* symbol =
       place_ && place_->kind == MapPointKind::Safety ? MapPointMarks::symbolOf(place_->category) : nullptr;
-  renderer.fillRoundedRect(pin.x + (pin.width - hole) / 2, holeY - hole / 2, hole, hole, hole / 2,
-                           symbol ? Color::Black : Color::White);
-  art(0, 0, true);
+  draw(icon_k_map_pin, 0, 0, true);
   if (!symbol) return;
-  // The symbol is a black circle with a white sign: its circle goes into the pin's black.
+  // The symbol is a black circle with a white sign: its circle covers the one in the pin.
   const Rect middle = toPanel(Rect(pin.x + pin.width / 2, holeY, 0, 0));
   const GfxRenderer::PhysicalScope physical(renderer);
   const int left = middle.x - symbol->w / 2;

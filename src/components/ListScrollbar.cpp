@@ -94,8 +94,8 @@ void ListScrollbar::draw(const GfxRenderer& r, const Rect& list, const int count
   const int middle = column_.x + column_.width / 2;
   if (cell > 0) {
     const int icon = D(r, CHEVRON);
-    drawMaskArt(r, icon_k_chevronUp, UI_ICON_SRC, middle - icon / 2, up_.y + (cell - icon) / 2, icon, true);
-    drawMaskArt(r, icon_k_chevronDown, UI_ICON_SRC, middle - icon / 2, down_.y + (cell - icon) / 2, icon, true);
+    drawMaskArt(r, icon_k_chevron_up, UI_ICON_SRC, middle - icon / 2, up_.y + (cell - icon) / 2, icon, true);
+    drawMaskArt(r, icon_k_chevron_down, UI_ICON_SRC, middle - icon / 2, down_.y + (cell - icon) / 2, icon, true);
     inputfeedback::target(r, up_);
     inputfeedback::target(r, down_);
   }

@@ -249,7 +249,7 @@ void AudioShelfActivity::drawChrome() {
     stripAction(renderer, icon_cc_plus, count ? 2 : 1);
     if (count) {
       refresh_ = stripActionCell(renderer);
-      stripAction(renderer, icon_k_refresh);
+      stripAction(renderer, icon_k_refresh_cw);
     }
   }
   if (count == 0) return;
@@ -258,10 +258,10 @@ void AudioShelfActivity::drawChrome() {
     const char* label;
   };
   const Tile musicTiles[] = {{&icon_k_shuffle, tr(STR_AUDIO_SHUFFLE)},
-                             {&icon_k_artist, tr(STR_MUSIC_ARTISTS)},
+                             {&icon_k_user, tr(STR_MUSIC_ARTISTS)},
                              {&icon_k_music, tr(STR_MUSIC_SONGS)},
                              {&icon_k_list, tr(STR_MUSIC_PLAYLISTS)}};
-  const Tile podcastTiles[] = {{&icon_k_time, tr(STR_PODCAST_LATEST)}, {&icon_k_download, tr(STR_PODCAST_DOWNLOADS)}};
+  const Tile podcastTiles[] = {{&icon_k_clock, tr(STR_PODCAST_LATEST)}, {&icon_k_download, tr(STR_PODCAST_DOWNLOADS)}};
   const Tile* tiles = music() ? musicTiles : podcastTiles;
   const int width = renderer.getScreenWidth();
   const int height = designToLogical(renderer, CELL_HEIGHT);

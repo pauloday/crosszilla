@@ -48,11 +48,11 @@ void AudioControls::draw(const GfxRenderer& r, const audio::NowPlaying& np, cons
   const bool podcast = np.source == audio::Source::Podcast;
   const bool book = np.source == audio::Source::Book;
   const MaskArt& play = np.state == audio::PlayState::Playing ? icon_k_pause : icon_k_play;
-  if (!podcast) slots[count++] = {PREVIOUS, &icon_k_previous, 0};
-  if (podcast || book) slots[count++] = {JUMP_BACK, &icon_k_jumpBack, jumpBackSeconds(np.source)};
+  if (!podcast) slots[count++] = {PREVIOUS, &icon_k_skip_back, 0};
+  if (podcast || book) slots[count++] = {JUMP_BACK, &icon_k_rotate_ccw, jumpBackSeconds(np.source)};
   slots[count++] = {PLAY, &play, 0};
-  if (podcast || book) slots[count++] = {JUMP_FORWARD, &icon_k_jumpForward, JUMP_FORWARD_SECONDS};
-  if (!podcast) slots[count++] = {NEXT, &icon_k_next, 0};
+  if (podcast || book) slots[count++] = {JUMP_FORWARD, &icon_k_rotate_cw, JUMP_FORWARD_SECONDS};
+  if (!podcast) slots[count++] = {NEXT, &icon_k_skip_forward, 0};
 
   for (Rect& rc : button_) rc = Rect{0, 0, 0, 0};
   const int width = r.getScreenWidth();
@@ -66,15 +66,11 @@ void AudioControls::draw(const GfxRenderer& r, const audio::NowPlaying& np, cons
     const int ix = cell.x + (cell.width - size) / 2;
     const int iy = cell.y + (height - size) / 2;
     if (active || (main && ready)) {
-      MaskArt art = *slots[i].art;
-      if (!art.ink) art.ink = art.dark;  // the play icon has one gray layer: in ink, like the others
-      drawMaskArt(r, art, UI_ICON_SRC, ix, iy, size);
+      drawMaskArt(r, *slots[i].art, UI_ICON_SRC, ix, iy, size);
       button_[slots[i].button] = cell;
       inputfeedback::target(r, cell);
     } else {
-      const MaskArt& art = *slots[i].art;
-      drawMaskIcon(r, art.ink ? art.ink : art.dark, UI_ICON_SRC, UI_ICON_SRC, true, ix, iy, size, size, true,
-                   Shade::TERTIARY);
+      drawMaskIcon(r, slots[i].art->ink, UI_ICON_SRC, UI_ICON_SRC, true, ix, iy, size, size, true, Shade::TERTIARY);
     }
     if (slots[i].seconds) {
       char text[4];

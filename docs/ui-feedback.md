@@ -51,7 +51,8 @@ was changed after a device test and has to be looked at again.
   (`themeCell()`) without lines between them. So are the tiles of the audio and player
   screens, and the bar of tabs in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
-  strip a dot above its icon marks the open place instead (`placeDot()`). The sliders
+  strip a ring around its icon marks the open place instead (`placeMark()`), the same as in the quick settings. The line
+  of a ring is as thick as the lines of the icons (`themeRing()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - The settings screen is one list with every setting (`SettingsListActivity`). A button for each section, above it,
@@ -72,8 +73,8 @@ was changed after a device test and has to be looked at again.
   (`themeEntryLine()`).
 - The slider of the clock screen runs down: a track that is higher than wide is one for `DragLine` and
   `themeSliderLine()` too. It moves in minutes when dragged; a tap goes to an end at a full five minutes.
-- Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
-  open place, the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
+- Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as
+  the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
   for a new dot. A medium dot before the title marks the chosen row of a list (`themeRowDot()`). Only the 1 px dots of the lines between rows and the places on the map are not among them.
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
@@ -88,7 +89,7 @@ was changed after a device test and has to be looked at again.
   until its next step.
 - Once the time is known the battery is a clock (`ClockFace`): the hands, and a border that is solid from the bottom to the
   charge and dotted above it, with a medium dot at the minute the next timer ends, in its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
-  the stopwatch runs its time replaces the dot above the open place (`stripTick()`).
+  the stopwatch runs its time above the open place replaces the ring (`stripTick()`).
 - A timer that is up has a bar over the foot of any screen, above the keys of a keyboard (`TimerAlert`). It stays in
   the framebuffer until the next render, so a screen that draws on a page it has shown already, outside of `render()`,
   calls `GfxRenderer::liftOverlay()` first. `storeBwBuffer()` does it by itself.

@@ -166,7 +166,7 @@ int batteryPercent() { return std::clamp<int>(powerManager.getBatteryPercentage(
 
 void chargingBolt(const GfxRenderer& r, const int right, const int centerY, const int percent) {
   if (!gpio.isUsbConnected() || percent >= 100) return;
-  drawIcon(r, icon_bolt, right - designToLogical(r, BATTERY_GAP) - iconWidth(icon_bolt), centerY - ROW / 2);
+  drawIcon(r, icon_zap, right - designToLogical(r, BATTERY_GAP) - iconWidth(icon_zap), centerY - ROW / 2);
 }
 
 void batteryLabel(const GfxRenderer& r, const int right, const int centerY, const bool large) {
@@ -464,10 +464,17 @@ int stripPlaces() {
   return places;
 }
 
-// Marks the place that is open: a dot above its icon, halfway to the edge of the screen. A line under the icon looked
-// like one more switch above those of the quick settings. While the stopwatch runs its time is there instead.
+// Marks the place that is open: a ring around its icon, like those of the quick settings. While the stopwatch runs its
+// time is above the icon instead.
 constexpr int STOPWATCH_FONT = UI_CAPTION_FONT_ID;
 constexpr int STOPWATCH_TOP = 1;  // design px
+
+int stripIconY(const GfxRenderer& r) { return stripRowTop(r) + designToLogical(r, 20); }
+
+void stripIcon(const GfxRenderer& r, const navstrip::Place place, const int middle) {
+  const int size = designToLogical(r, 24);
+  drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - size / 2, stripIconY(r) - size / 2, size, true);
+}
 
 void placeMark(const GfxRenderer& r, const int middle, const timers::Snapshot& timers) {
   if (timers.stopwatchRuns) {
@@ -480,8 +487,8 @@ void placeMark(const GfxRenderer& r, const int middle, const timers::Snapshot& t
     r.drawText(STOPWATCH_FONT, x, designToLogical(r, STOPWATCH_TOP), text, true, BOLD);
     return;
   }
-  const int size = designToLogical(r, DOT_MEDIUM);
-  r.fillRoundedRect(middle - size / 2, designToLogical(r, 6), size, size, size / 2, Color::Black);
+  const int size = designToLogical(r, RING);
+  themeRing(r, Rect(middle - size / 2, stripIconY(r) - size / 2, size, size));
 }
 
 // What the strip on show has that changes by itself. The render task writes it, both under the render lock.
@@ -489,8 +496,9 @@ struct LiveStrip {
   bool drawn = false;  // in the last render
   uint32_t page = 0;   // GfxRenderer::inkResetCount() when it was drawn
   GfxRenderer::Orientation orientation = GfxRenderer::Portrait;
-  Rect mark;   // where the stopwatch goes; empty when no place is marked
-  int middle = 0;
+  Rect mark;   // the open place with its ring or the stopwatch; empty when no place is marked
+  navstrip::Place place = navstrip::NOWHERE;
+  int middle = 0;  // of its icon
   Rect clock;  // the cell of the clock; empty without one
   uint32_t seconds = 0;
   bool stopwatch = false;
@@ -557,9 +565,16 @@ void stripTick(const GfxRenderer& r) {
   };
   if (live.mark.width > 0 && !statusline::text() &&
       (live.stopwatch != timers.stopwatchRuns || (live.stopwatch && live.seconds != timers.stopwatch))) {
+    // The icon stays while only the seconds change; the ring around it comes or goes with the stopwatch.
+    const bool whole = live.stopwatch != timers.stopwatchRuns;
     live.stopwatch = timers.stopwatchRuns;
     live.seconds = timers.stopwatch;
-    draw(live.mark, [&] { placeMark(r, live.middle, timers); });
+    Rect rect = live.mark;
+    if (!whole) rect.height = stripIconY(r) - designToLogical(r, 24) / 2;
+    draw(rect, [&] {
+      if (whole) stripIcon(r, live.place, live.middle);
+      placeMark(r, live.middle, timers);
+    });
   }
   if (live.clock.width > 0) {
     clockface::Face face;
@@ -606,8 +621,6 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
   const auto D = [&r](const int px) { return designToLogical(r, px); };
   StripRow row;
   const int height = stripHeaderHeight(r);
-  const int centerY = stripRowTop(r) + D(20);
-  const int icon = D(24);
   const timers::Snapshot timers = timers::snapshot();
   live = LiveStrip();  // LiveStrip{} fails: Rect has an explicit constructor
   live.drawn = true;
@@ -623,13 +636,13 @@ StripRow stripRow(const GfxRenderer& r, const navstrip::Place here, const bool w
     const int middle = stripIconX(r, column++);
     const Rect cell(x, 0, stripColumnX(r, column) - x, height);
     themeCell(r, cell);
-    drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, middle - icon / 2, centerY - icon / 2, icon,
-                true);
+    stripIcon(r, place, middle);
     if (place == here) {
-      // Wide enough for hours, and above the icon.
+      // Wide enough for hours; the icons beside it are further away.
       const int width = D(72);
       const int left = std::clamp(middle - width / 2, 0, r.getScreenWidth() - width);
-      live.mark = Rect(left, 0, width, centerY - icon / 2);
+      live.mark = Rect(left, 0, width, height);
+      live.place = place;
       live.middle = middle;
     }
     row.place[i] = cell;

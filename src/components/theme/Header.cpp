@@ -84,7 +84,7 @@ int drawBackBox(const GfxRenderer& renderer, const Band& band, const bool backBu
     const int box = D(renderer, CONTENT);
     const int boxX = band.x0 - D(renderer, 16);
     const int icon = D(renderer, 24);
-    drawMaskArt(renderer, icon_k_back, UI_ICON_SRC, boxX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon,
+    drawMaskArt(renderer, icon_k_chevron_left, UI_ICON_SRC, boxX + (box - icon) / 2, band.top + (band.height - icon) / 2, icon,
                 true);
     HeaderBackTapTarget::set(boxX, band.top, box, box);
     inputfeedback::target(renderer, Rect(boxX, band.top, box, box));

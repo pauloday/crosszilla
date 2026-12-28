@@ -121,9 +121,9 @@ void layoutCard(const int layout, const Box in, const int gap, const int line, c
 const MaskArt& iconFor(const TapZone zone) {
   switch (zone) {
     case TapZone::Prev:
-      return icon_k_arrowLeft;
+      return icon_k_arrow_left;
     case TapZone::Next:
-      return icon_k_arrowRight;
+      return icon_k_arrow_right;
     case TapZone::Menu:
     default:
       return icon_k_menu;

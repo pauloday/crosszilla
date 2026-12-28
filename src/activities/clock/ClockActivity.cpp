@@ -62,7 +62,6 @@ constexpr int KEY_HEIGHT = 45;
 constexpr int FOOT_TOP = 554;
 constexpr int FOOT_Y = 576;   // of the rings, which keep off the bottom of the screen as they do off its side
 constexpr int WORDS_Y = 582;  // in their place, below the dot of am and pm
-constexpr int RING = 38;
 constexpr int COLUMNS = 3;
 constexpr char KEYS[][COLUMNS] = {{'1', '2', '3'}, {'4', '5', '6'}, {'7', '8', '9'}, {':', '0', '<'}};
 
@@ -642,7 +641,7 @@ void ClockActivity::drawStopwatch(const timers::Snapshot& timers) {
     icon(icon_k_x.ink, stripIconX(renderer, 3), middle, 24);
     inputfeedback::target(renderer, reset);
   }
-  icon(timers.stopwatchRuns ? icon_k_pause.ink : icon_k_play.dark, stripIconX(renderer, 4), middle, 24);
+  icon(timers.stopwatchRuns ? icon_k_pause.ink : icon_k_play.ink, stripIconX(renderer, 4), middle, 24);
   inputfeedback::target(renderer, toggle);
 }
 
@@ -780,12 +779,12 @@ void ClockActivity::drawEntry(const timers::Snapshot& timers) {
   const int iconX = stripIconX(renderer, 0) - D(1);
   const int middle = cell.y + cell.height / 2;
   if (settingTime_) {
-    icon(icon_k_refresh.ink, iconX, middle, 24);
+    icon(icon_k_refresh_cw.ink, iconX, middle, 24);
   } else if (chosen(timers)) {
     const int size = D(14);
     renderer.fillRoundedRect(iconX - size / 2, middle - size / 2, size, size, D(2), Color::Black);
   } else {
-    icon(icon_k_play.dark, iconX, middle, 27);
+    icon(icon_k_play.ink, iconX, middle, 27);
   }
   inputfeedback::target(renderer, cell);
 
@@ -806,7 +805,7 @@ void ClockActivity::drawKeys() {
       const int middle = cell.y + cell.height / 2;
       const char text[2] = {KEYS[row][column], '\0'};
       if (text[0] == '<') {
-        icon(icon_k_backspace.ink, keyX(column), middle, 27);
+        icon(icon_k_delete.ink, keyX(column), middle, 27);
       } else {
         renderer.drawText(KEY_FONT, keyX(column) - renderer.getTextWidth(KEY_FONT, text) / 2,
                           middle - renderer.getLineHeight(KEY_FONT) / 2, text);
@@ -832,12 +831,12 @@ void ClockActivity::drawFoot(const timers::Snapshot& timers) {
   }
   const timers::Timer* const timer = chosen(timers);
   timers::Alarm alarm = timer ? timer->alarm : alarm_;
-  const uint8_t* const icons[COLUMNS] = {icon_k_speaker.ink, icon_k_vibrate.ink, icon_cc_sun.ink};
+  const uint8_t* const icons[COLUMNS] = {icon_k_volume_1.ink, icon_k_vibrate.ink, icon_cc_sun.ink};
   for (int i = 0; i < COLUMNS; ++i) {
     icon(icons[i], keyX(i), middle, 22);
     if (!alarmPart(alarm, i)) continue;
     const int size = D(RING);
-    renderer.drawRoundedRect(keyX(i) - size / 2, middle - size / 2, size, size, D(5) / 2, size / 2, true);
+    themeRing(renderer, Rect(keyX(i) - size / 2, middle - size / 2, size, size));
   }
 }
 

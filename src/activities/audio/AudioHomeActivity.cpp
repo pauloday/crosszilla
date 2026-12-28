@@ -459,7 +459,7 @@ void AudioHomeActivity::drawChrome() {
   GUI.drawLibraryHeader(renderer, Rect{0, metrics.topPadding, width, GUI.libraryHeaderHeight(renderer)},
                         /*divider=*/false, navstrip::Place::Audio, hits_.header, /*battery=*/true);
   if (recording_ == voice::recorder::State::Idle) {
-    stripAction(renderer, icon_k_microphone);
+    stripAction(renderer, icon_k_mic);
   } else {
     // The square that stops it.
     const Rect cell = stripActionCell(renderer);
@@ -471,7 +471,7 @@ void AudioHomeActivity::drawChrome() {
 
   const Layout at = layout();
   drawCover(at.cover);
-  const MaskArt* const icons[TILES] = {&icon_k_music, &icon_k_audiobook, &icon_k_podcast, &icon_k_recordings};
+  const MaskArt* const icons[TILES] = {&icon_k_music, &icon_k_book_headphones, &icon_k_podcast, &icon_k_voicemail};
   const int icon = d(TILE_ICON);
   for (int i = 0; i < TILES; ++i) {
     const Rect& cell = at.tile[i];

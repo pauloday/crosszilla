@@ -62,7 +62,7 @@ bool contains(const Rect& r, const int x, const int y) {
 void drawCheck(const GfxRenderer& r, const int x, const int y, const bool on) {
   const auto D = [&r](const int px) { return designToLogical(r, px); };
   if (on) {
-    drawMaskArt(r, icon_k_checked, UI_ICON_SRC, x, y, D(CHECK_COLUMN), true);
+    drawMaskArt(r, icon_k_square_check, UI_ICON_SRC, x, y, D(CHECK_COLUMN), true);
     return;
   }
   const int inset = D(2);
@@ -622,7 +622,7 @@ void WikiActivity::drawRows(const Layout& at) {
     const int middle = cell.y + D(1) + (cell.height - D(1)) / 2;
     const int column = cell.x + D(SIDE);
     if (row.source == WikiSources::SAVED) {
-      drawMaskArt(renderer, icon_k_bookmarks, UI_ICON_SRC, column, middle - D(CHECK_COLUMN) / 2, D(CHECK_COLUMN), true);
+      drawMaskArt(renderer, icon_k_bookmark, UI_ICON_SRC, column, middle - D(CHECK_COLUMN) / 2, D(CHECK_COLUMN), true);
     } else {
       drawCheck(renderer, column, middle - D(CHECK_COLUMN) / 2, sources_.isChecked(row.source));
     }
@@ -652,7 +652,7 @@ void WikiActivity::drawStrip(const Rect& strip) {
     const Rect cell(x, strip.y, strip.x + strip.width * (i + 1) / count - x, strip.height);
     const int middle = cell.x + cell.width / 2;
     const int source = buttonSource(all[i]);
-    const MaskArt* icon = &icon_k_article;
+    const MaskArt* icon = &icon_k_file_text;
     std::string label;
     switch (all[i]) {
       case Button::Calculator:
@@ -660,13 +660,13 @@ void WikiActivity::drawStrip(const Rect& strip) {
         label = tr(STR_CALCULATOR);
         break;
       case Button::Sources:
-        icon = &icon_k_sources;
+        icon = &icon_k_list_checks;
         label = tr(STR_WIKI_SOURCES);
         break;
       default:
-        if (source == WikiSources::DICTIONARY) icon = &icon_k_dictionary;
-        if (source == WikiSources::BOOKS) icon = &icon_k_book;
-        if (source == WikiSources::SAVED) icon = &icon_k_bookmarks;
+        if (source == WikiSources::DICTIONARY) icon = &icon_k_book_a;
+        if (source == WikiSources::BOOKS) icon = &icon_k_book_open;
+        if (source == WikiSources::SAVED) icon = &icon_k_bookmark;
         label = sources_.name(source);
         break;
     }

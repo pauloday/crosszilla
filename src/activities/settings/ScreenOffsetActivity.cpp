@@ -113,14 +113,14 @@ Layout layoutFor(const GfxRenderer& r) {
 const MaskArt& iconFor(const Arrow arrow) {
   switch (arrow) {
     case Arrow::Up:
-      return icon_k_arrowUp;
+      return icon_k_arrow_up;
     case Arrow::Down:
-      return icon_k_arrowDown;
+      return icon_k_arrow_down;
     case Arrow::Left:
-      return icon_k_arrowLeft;
+      return icon_k_arrow_left;
     case Arrow::Right:
     default:
-      return icon_k_arrowRight;
+      return icon_k_arrow_right;
   }
 }
 
@@ -214,7 +214,7 @@ void ScreenOffsetActivity::render(RenderLock&&) {
   }
 
   const int move = D(renderer, MOVE_ICON);
-  drawPackedMask(renderer, icon_k_arrowMove, l.centreX + (l.centreW - move) / 2, l.moveY, move, move,
+  drawPackedMask(renderer, icon_k_move, l.centreX + (l.centreW - move) / 2, l.moveY, move, move,
                  MASK_SECONDARY_LEVEL);
 
   drawCentred(renderer, UI_12_FONT_ID, Rect(l.centreX, l.titleY, l.centreW, D(renderer, TITLE_LINE)),
