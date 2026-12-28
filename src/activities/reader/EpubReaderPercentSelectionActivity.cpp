@@ -11,7 +11,6 @@
 #include "UiFontIds.h"
 #include "components/UITheme.h"
 #include "components/UiSliderDialog.h"
-#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -64,12 +63,13 @@ void EpubReaderPercentSelectionActivity::adjustPercent(const int delta) {
 }
 
 void EpubReaderPercentSelectionActivity::onKeypadEvent(const fui::ActionEvent& event, void* user) {
-  static_cast<EpubReaderPercentSelectionActivity*>(user)->handleKey(event.value, true);
+  auto* const self = static_cast<EpubReaderPercentSelectionActivity*>(user);
+  self->app.clearTapFlash();
+  self->handleKey(event.value, true);
 }
 
 void EpubReaderPercentSelectionActivity::handleKey(const int value, const bool fromTouch) {
   if (value == kOk) {
-    app.clearTapFlash();
     confirm();
     return;
   }
@@ -221,9 +221,8 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
                          touch ? fui::clampI16(safe.width) : frame.width, fui::clampI16(safe.height)};
   char readout[8];
   snprintf(readout, sizeof(readout), "%d%%", percent);
-  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
-
-  uiTarget.setFont(DIGIT_SLOT, UI_DIGIT_FONT_ID);  // the keys of the clock screen
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, UI_LENGTH_FONT_ID);  // both as on the clock screen
+  uiTarget.setFont(DIGIT_SLOT, UI_DIGIT_FONT_ID);
 
   auto& dialogProps = sliderDialogChrome(screen, tr(STR_GO_TO_PERCENT), readout);
 

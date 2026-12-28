@@ -34,8 +34,8 @@ void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, co
                   bool divider);
 
 // Number entry for Go to % (Figma 244:15953, 460:76993): a 112 px block holding a 48 px field (32 px
-// round it) with a dotted line under it. The digits are as large as the lengths on the clock screen and a 2 px caret follows them;
-// with digits typed a clear button (40 px, the "clear" icon) sits at the field's right end.
+// round it) with a dotted line under it. The digits are as large as the lengths on the clock screen
+// and a 2 px caret follows them; with digits typed a clear button (40 px, the "clear" icon) sits at the field's right end.
 int readerNumberFieldHeight(const GfxRenderer& r);
 Rect readerNumberClearRect(const GfxRenderer& r, const Rect& block);
 void readerNumberField(const GfxRenderer& r, const Rect& block, const char* digits, bool clearable);
