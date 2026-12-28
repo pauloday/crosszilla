@@ -3371,14 +3371,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     t.on = on;
     t.icon = icon;
   };
-  // Font and layout are two sheets behind one icon: each has both icons beside its title.
-  const auto textTabs = [&sheet](const int here) {
-    for (const int id : {ID_TYPOGRAPHY, ID_SPACING}) {
-      auto& t = sheet.add(Kind::Tab, id);
-      t.icon = id == ID_TYPOGRAPHY ? &icon_k_case_sensitive : &icon_k_tablet;
-      t.on = id == here;
-    }
-  };
   // Visible rows of the Advanced settings sheet, in order.
   const auto advancedRows = [](int (&rows)[8]) {
     int n = 0;
@@ -3407,6 +3399,17 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     sheet.backId = ID_BACK;
     sheet.title = I18N.get(title);
     sheet.add(Kind::Back, ID_BACK);
+  };
+  // The three settings sheets are behind the wrench: each has the icons of all of them in place of a title.
+  const auto settingsHeader = [&sheet](const int here) {
+    sheet.sub = true;
+    sheet.backId = ID_BACK;
+    sheet.add(Kind::Back, ID_BACK);
+    for (const int id : {ID_TYPOGRAPHY, ID_SPACING, ID_ADVANCED}) {
+      auto& t = sheet.add(Kind::Tab, id);
+      t.icon = id == ID_TYPOGRAPHY ? &icon_k_case_sensitive : id == ID_SPACING ? &icon_k_tablet : &icon_k_wrench;
+      t.on = id == here;
+    }
   };
   // Rows of a sub-sheet, split into pages so the sheet stays within its height cap:
   // when they don't all fit, a pager joins and the rows spread evenly over the
@@ -3524,7 +3527,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     case Overlay::Toolbar:
       sheet.bottomReserve = menuStatusBar(/*draw=*/false);
       tile(ID_NAVIGATION, &icon_k_list);
-      tile(ID_TYPOGRAPHY, &icon_k_case_sensitive);
       tile(ID_ADVANCED, &icon_k_wrench);
       // A switch: on a bookmarked page it removes the bookmark.
       tile(ID_ADD_BOOKMARK, &icon_k_bookmark, currentPageBookmarked);
@@ -3567,8 +3569,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     }
 
     case Overlay::Typography: {
-      back(StrId::STR_FONT);
-      textTabs(ID_TYPOGRAPHY);
+      settingsHeader(ID_TYPOGRAPHY);
       // Rows in order; Font weight only with vector fonts.
       static constexpr int kIds[] = {ID_FONT, ID_SIZE,
                                      ID_WEIGHT,
@@ -3601,8 +3602,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     }
 
     case Overlay::Spacing:
-      back(StrId::STR_SPACING_AND_LAYOUT);
-      textTabs(ID_SPACING);
+      settingsHeader(ID_SPACING);
       pagedRows(kSpacingRows, spacingPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (i) {
           case 0:
@@ -3643,7 +3643,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       break;
 
     case Overlay::Advanced: {
-      back(StrId::STR_ADVANCED_SETTINGS);
+      settingsHeader(ID_ADVANCED);
       int rows[8];
       const int n = advancedRows(rows);
       pagedRows(n, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {

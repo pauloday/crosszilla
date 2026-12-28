@@ -37,7 +37,7 @@ class ReaderToolbarUi : public UiAppHost {
     Header,  // one icon of the strip, right-aligned in the band; `on` = where the reader is
     Back,    // sub-sheet back chevron
     Tile,    // 3-across tile; a run without labels is one row of icons, in the first and last column of the strip and between
-    Tab,     // icon at the right of a sub-sheet's title, for a sheet beside this one; `on` = this one
+    Tab,     // icon at the right of a sub-sheet's header, for a sheet beside this one; `on` = this one
     Row,     // label left, value right
     Toggle,  // row with a switch at the right
     Radio,   // picker row: label, with a dot when chosen, value; `icon` is a trailing mark

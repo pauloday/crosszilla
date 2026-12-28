@@ -74,7 +74,7 @@ class EpubReaderActivity final : public ReaderActivity {
 
   // Reader menu sheet (ReaderToolbarUi). Toolbar is the main sheet; the others
   // are sub-sheets that replace it in place. Typography, Spacing and Advanced
-  // are text settings sheets, the first two behind one icon; their option sheets sit under them (FontSize and
+  // are text settings sheets behind one icon; their option sheets sit under them (FontSize and
   // FontWeight under Typography, the Spacing rows under Spacing, Publisher,
   // AutoTurn, StatusTitle and the image and dictionary sheets under Advanced).
   enum class Overlay {
