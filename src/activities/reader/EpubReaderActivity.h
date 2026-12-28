@@ -78,7 +78,7 @@ class EpubReaderActivity final : public ReaderActivity {
   // FontWeight under Typography, the Spacing rows under Spacing, Publisher,
   // AutoTurn, StatusTitle and the image and dictionary sheets under Advanced).
   enum class Overlay {
-    None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, AutoTurn, Font,
+    None, Toolbar, Typography, Spacing, Advanced, AutoTurn, Font,
     FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher,
     ImageDisplay, Dictionary, StatusTitle,
     Note  // a note of the book (NoteSheet), not a sheet of the menu
@@ -88,23 +88,29 @@ class EpubReaderActivity final : public ReaderActivity {
   std::atomic<Overlay> overlay{Overlay::None};
   // Text settings sheets keep the page visible above them (no header band, no dim).
   static bool isTextSheet(Overlay o);
+  // The lists of settings, from the icon strip to the foot of the screen.
+  static bool isFullScreen(Overlay o);
   // The sheet Back returns to; None for the main sheet, whose Back closes the menu.
   static Overlay parentOf(Overlay o);
   // Pages of sheets over the page (each at most 60% of the screen height).
   // pickerPage -1 = the page holding the current choice.
-  int spacingPage = 0;  // Spacing & layout; kept while its option sheets are open
-  int settingsPage = 0;   // Font and Advanced settings sheets
   int pickerPage = -1;  // Font picker, Text alignment, Publisher fonts, and the other pickers
   // Dictionary sheet: the folders found when the sheet opened. Filled and freed
   // by openOverlay()/closeOverlayToPage() under the RenderLock, never per render.
   std::vector<DictionaryEntry> dictionaries;
+  // First rows of the full-screen lists; kept while their option sheets are open.
+  int spacingRow = 0;   // Layout
+  int settingsRow = 0;  // Font and Advanced
+  // Written by buildMenuSheet (render task): the rows of such a list that are whole, and how far it can scroll.
+  std::atomic<int> wholeRows{0};
+  std::atomic<int> lastFirstRow{0};
+  bool scrollRows(int by);  // false: there is nothing more that way
   void scanDictionaries();
   void releaseDictionaries();
   // Written by buildMenuSheet (render task): the page shown and the page count.
   std::atomic<int> shownPage{0};
   std::atomic<int> sheetPages{1};
   std::atomic<Overlay> pagedOverlay{Overlay::None};  // the sheet those two belong to
-  int& pageOf(Overlay o);
   // Whether the sheet draws its button cursor. Button boards always do; touch
   // boards only once a button has moved it.
   bool panelCursorShown = false;
@@ -130,8 +136,6 @@ class EpubReaderActivity final : public ReaderActivity {
   void pushOverlayRefresh();
   void settleOverlayRefresh();
   int autoTurnOption = 0;  // current auto page-turn rate index (Advanced sheet)
-  int goToPercentDraft = -1;  // Go to % sheet: the number typed so far (0-100), -1 when the field is empty
-  bool typeGoToPercentDigit(int digit);  // appends a digit; false when it would pass 100
   // Slider drags (font size, screen margin): held frames only move the
   // draft; the sheet changes once, on lift.
   bool sliderDirty = false;
@@ -230,7 +234,8 @@ class EpubReaderActivity final : public ReaderActivity {
   bool pageTurnLocked(bool isForward);  // Caller holds RenderLock.
   void rememberCurrentContentOffset();
   bool saveProgress(int spineIndex, int currentPage, int pageCount);
-  void jumpToPercent(int percent);
+  void jumpTo(float fraction);  // of the book
+  void openNavigation();
   void onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction action);
   int currentTocIndex() const;
   // Live section position, or the values cached before a child screen
@@ -287,22 +292,19 @@ class EpubReaderActivity final : public ReaderActivity {
   void startClipSelection(int initialX = -1, int initialY = -1,
                           ClipSelectionActivity::Mode mode = ClipSelectionActivity::Mode::Clip);
   int clippingAtPoint(const Page& page, int x, int y) const;
-  void openClippings();
   // The book's X-Ray file: its path (empty: none), and what it holds once it was needed.
   std::string xrayPath;
   std::shared_ptr<xray::XRayFile> xrayFile;
   bool loadXRay();  // false: shows that the file cannot be read
   xray::Position xrayPosition() const;
-  void openXRay();
+  void openXRay(const xray::Position& at);
   // The entry, or the entries, a text on the page names. False: none.
   bool openXRayFor(const std::string& text);
   void showNote(StrId message);
   // The word again whose definition was open. It is in the vocabulary already.
   void reopenLookup(const std::string& text);
   void applyProgressChange(const ProgressChangeResult& progress);
-  // fromMenu: the reader menu is on screen, showing "Syncing progress…" on its button.
-  bool launchKOReaderSync(bool fromMenu = false);
-  bool syncStartedFromMenu = false;  // the menu's Sync button reads "Syncing progress…"
+  bool launchKOReaderSync();
   unsigned long confirmLongPressThreshold() const;
   void toggleAutoPageTurn(uint8_t selectedPageTurnOption);
   void loadCachedBookmarks();

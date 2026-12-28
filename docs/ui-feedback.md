@@ -114,9 +114,15 @@ was changed after a device test and has to be looked at again.
   is above the title, with a bar at the very bottom. The text settings sheets, which need the page
   above them, have no strip.
   The tiles of a book are one row of icons without labels, the outer ones under those of the strip (`menuIcon()`):
-  navigation, settings, bookmark, with a ring while the page has one, screenshot and QR code. Settings opens the Advanced
-  sheet. Font, Layout and Advanced have the icons of all three beside their title (`Kind::Tab`), with a ring around the
-  open one, and no progress under them.
+  settings, bookmark, with a ring while the page has one, screenshot and QR code. Settings opens Reading. Font, Layout
+  and Reading fill the screen under the strip (`Sheet::fullScreen`), so that all their rows fit; in landscape they
+  scroll. They have the icons of all three beside their title (`Kind::Tab`), with a ring around the open one. An option
+  that changes the text opens a sheet of its own with the page above it.
+- A tap on the title or progress of a book opens the navigation window (`EpubReaderNavigationActivity`): the title of the
+  book, and a row of three icons at the bottom with a ring around the open view. Chapters and clippings stand on a line
+  that is solid up to the place in the book, with a large dot there to drag; bookmarks are icons left of the line. The
+  percent view has keys and a slider of the whole book that runs down, with a line from each bookmark to its place
+  (`themeSliderLink()`), as the clock screen has for its timers. Hold a bookmark or a clipping for what can be done with it.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - A note of a book is a sheet without controls over its page (`NoteSheet`), with the dotted line along its edge and the text a little
   smaller than the page's. It is at the foot, or at the top when it would cover its number there. The number is white on

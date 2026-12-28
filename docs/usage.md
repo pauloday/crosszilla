@@ -10,9 +10,9 @@ Physical buttons can be reassigned under Tools > Controls. The two keys right of
 
 ## Books
 
-The library lists all books with how much of each is read. Tap a book in the list to see its cover, and the cover to open the book; hold either for details and library actions. Beside the cover, All, Reading, Unread, and Finished choose which books are in the list, and Title, Author, and Date its order: authors by surname, dates with the newest files on the card first. The plus opens the file transfer. While reading, use the screen edges, swipe, or page keys to turn pages. The reader menu contains font, layout, navigation, bookmark, dictionary, and page-turning settings.
+The library lists all books with how much of each is read. Tap a book in the list to see its cover, and the cover to open the book; hold either for details and library actions. Beside the cover, All, Reading, Unread, and Finished choose which books are in the list, and Title, Author, and Date its order: authors by surname, dates with the newest files on the card first. The plus opens the file transfer. While reading, use the screen edges, swipe, or page keys to turn pages. Tap the middle of the page for the reader menu. Its glasses open the settings for reading, font, and layout. Tap the title or progress at its foot to go to a chapter, bookmark, clipping, or percentage; hold a bookmark to rename or delete it, or a clipping to delete it.
 
-A book with an [X-Ray file](data.md#x-ray-files) has X-Ray under Navigation in the reader menu: its people, places, terms and chapters, as far as you have read. Hold a name on the page and tap Look up to see who it is. Other words go to the dictionary.
+A book with an [X-Ray file](data.md#x-ray-files) has an X-Ray, the person icon beside the clock where you go to a chapter: its people, places, terms and chapters, as far as you have read. Hold a name on the page and tap Look up to see who it is. Other words go to the dictionary.
 
 Tap the number of a note to read the note over the page, at its foot or at its top. A swipe goes through a long one, and a tap anywhere closes it. Other links go to their place in the book, and Back returns.
 

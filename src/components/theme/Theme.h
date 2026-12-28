@@ -520,6 +520,9 @@ Rect themeSliderTrack(const GfxRenderer& r, const Rect& cell);
 // Where the line of a track is, and the line without gaps from one place of the knob to another (DragLine.h).
 Rect themeSliderLine(const GfxRenderer& r, const Rect& track);
 void themeSliderFill(const GfxRenderer& r, const Rect& track, int from, int to);
+// A thin dotted line from a text at the left of a slider that runs down, whose line is at `sliderX`, to a place on it. It
+// stops `end` before the slider. `overOthers`: with a gap in what it crosses.
+void themeSliderLink(const GfxRenderer& r, int fromX, int fromY, int toY, int sliderX, int end, bool overOthers);
 // The top row of the screens with the icon strip, in place of the status bar (StatusBar.cpp): a grid with one cell
 // for each place.
 struct StripRow {

@@ -24,30 +24,17 @@ void menuIcon(const GfxRenderer& r, int centerX, int centerY, const MaskArt& art
 
 // Sub-sheet header: back chevron button on the left, title (SemiBold 18), divider.
 // rc is the whole header block (readerSubHeaderHeight tall). `value` is an
-// optional secondary text on the right (Go to %: "17%").
+// optional secondary text on the right.
 int readerSubHeaderHeight(const GfxRenderer& r);
 Rect readerBackRect(const GfxRenderer& r, const Rect& header);
 void readerSubHeader(const GfxRenderer& r, const Rect& rc, const char* title, const char* value = nullptr);
 
-// Slider row for Go to %: [-] [track] [+], 32 px padding, 40 px controls, divider below if asked.
+// Slider row: [-] [track] [+], 32 px padding, 40 px controls, divider below if asked.
 // The track (themeSlider) has its handle at the value (permille 0..1000); static min and max labels sit in it.
 int readerSliderHeight(const GfxRenderer& r);
 void readerSliderRects(const GfxRenderer& r, const Rect& rc, Rect& minus, Rect& track, Rect& plus);
 void readerSlider(const GfxRenderer& r, const Rect& rc, const char* minLabel, const char* maxLabel, int permille,
                   bool divider);
-
-// Number entry for Go to % (Figma 244:15953, 460:76993): a 112 px block holding a 48 px field (32 px
-// round it) with a dotted line under it. The digits are as large as the lengths on the clock screen
-// and a 2 px caret follows them; with digits typed a clear button (40 px, the "clear" icon) sits at the field's right end.
-int readerNumberFieldHeight(const GfxRenderer& r);
-Rect readerNumberClearRect(const GfxRenderer& r, const Rect& block);
-void readerNumberField(const GfxRenderer& r, const Rect& block, const char* digits, bool clearable);
-
-// Numeric keypad, the keys of the clock screen: 3 x 4 without borders and as far apart.
-// Keys in grid order: 1-9, Confirm, 0, delete (index 9, 10, 11).
-int readerKeypadHeight(const GfxRenderer& r);
-Rect readerKeypadKeyRect(const GfxRenderer& r, const Rect& panel, int key);
-void readerKeypad(const GfxRenderer& r, const Rect& panel, const char* confirmLabel);
 
 // Row: label left (SemiBold 15), value right (secondary). Divider below unless last.
 int readerRowHeight(const GfxRenderer& r);

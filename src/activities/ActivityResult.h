@@ -22,9 +22,13 @@ struct ChapterResult {
   std::string anchor;
 };
 
-struct PercentResult {
-  int percent = 0;
+// A place in a book, 0 to 1.
+struct BookPlaceResult {
+  float fraction = 0.0f;
 };
+
+// The book's X-Ray, from its navigation.
+struct XRayResult {};
 
 struct PageResult {
   uint32_t page = 0;
@@ -73,8 +77,8 @@ struct FilePathResult {
 };
 
 using ResultVariant =
-    std::variant<std::monostate, WifiResult, KeyboardResult, ChapterResult, PercentResult, PageResult, ClippingResult,
-                 ProgressChangeResult, NetworkModeResult, FootnoteResult, FilePathResult>;
+    std::variant<std::monostate, WifiResult, KeyboardResult, ChapterResult, BookPlaceResult, XRayResult, PageResult,
+                 ClippingResult, ProgressChangeResult, NetworkModeResult, FootnoteResult, FilePathResult>;
 
 struct ActivityResult {
   bool isCancelled = false;
