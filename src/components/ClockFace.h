@@ -2,8 +2,9 @@
 
 class GfxRenderer;
 
-// The clock in place of the battery: the hands, and a border that is solid up to the battery's level like a cup and
-// dotted above it. In the last hour of a timer a dot on the border marks the minute it ends.
+// The clock in place of the battery: the hands, and a border that is solid up to the battery's level like a cup. 12, 3,
+// 6 and 9 are drops that point to the middle, the other hours lines on the border and dots above it. In the last hour of
+// a timer a dot on the border marks the minute it ends.
 namespace clockface {
 
 constexpr int SIZE = 38;  // design px, as wide as the rings of the lights
