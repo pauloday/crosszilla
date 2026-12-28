@@ -172,7 +172,9 @@ void themeRing(const GfxRenderer& r, const Rect& rc) {
   int left = 0, top = 0, icon = D(r, 24), iconHeight = icon;
   r.physicalRect(left, top, icon, iconHeight);
   const GfxRenderer::PhysicalScope physical(r);
-  r.drawRoundedRect(x, y, size, size, std::max(1, icon / 12), size / 2, true);  // Lucide: 2 of 24
+  const int radius = size / 2;
+  // Lucide's lines are 2 of 24. An arc comes out one pixel thicker than it is told.
+  r.drawRoundedRect(x, y, 2 * radius, 2 * radius, std::max(1, icon / 12 - 1), radius, true);
 }
 
 void themeCell(const GfxRenderer& r, const Rect& rc) { plateLevel(r, rc, 0, false, false, Shade::PAPER); }
