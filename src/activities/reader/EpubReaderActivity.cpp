@@ -3400,11 +3400,9 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     sheet.title = I18N.get(title);
     sheet.add(Kind::Back, ID_BACK);
   };
-  // The three settings sheets are behind the wrench: each has the icons of all of them in place of a title.
-  const auto settingsHeader = [&sheet](const int here) {
-    sheet.sub = true;
-    sheet.backId = ID_BACK;
-    sheet.add(Kind::Back, ID_BACK);
+  // The three settings sheets are behind the wrench: each has the icons of all of them beside its title.
+  const auto settingsHeader = [&sheet, &back](const int here, const StrId title) {
+    back(title);
     for (const int id : {ID_TYPOGRAPHY, ID_SPACING, ID_ADVANCED}) {
       auto& t = sheet.add(Kind::Tab, id);
       t.icon = id == ID_TYPOGRAPHY ? &icon_k_case_sensitive : id == ID_SPACING ? &icon_k_tablet : &icon_k_wrench;
@@ -3416,7 +3414,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   // fewest pages. fill(item, i) sets row i (kind, id, texts); rows are measured through a scratch item, since
   // a sheet holds only the rows it shows. focus = row whose page opens when page < 0.
   // Radio rows (pickers) all have the row height, so they skip the measuring.
-  // Every sub-sheet is capped at 60% of the screen (80% in landscape), over a status bar at its foot; a sheet under the
+  // Every sub-sheet is capped at 60% of the screen (80% in landscape); a sheet under the
   // menu's header band (main menu style, e.g. Navigation) also stays below the band.
   const auto budgetOf = [&](const bool withPager) {
     return sheet.overPage ? ReaderToolbarUi::rowBudget(renderer, withPager)
@@ -3515,10 +3513,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   const Overlay current = overlay;
   // Text settings sheets keep the whole page visible: no header band, no dim.
   sheet.overPage = isTextSheet(current);
-  // The menu's status bar shows under the sheets with its rows, as their live preview.
-  if (current == Overlay::Advanced || current == Overlay::StatusTitle) {
-    sheet.bottomReserve = menuStatusBar(/*draw=*/false);
-  }
   if (!sheet.overPage) {
     sheet.addStrip(navstrip::Place::Books, ID_PLACE);
   }
@@ -3569,7 +3563,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     }
 
     case Overlay::Typography: {
-      settingsHeader(ID_TYPOGRAPHY);
+      settingsHeader(ID_TYPOGRAPHY, StrId::STR_FONT);
       // Rows in order; Font weight only with vector fonts.
       static constexpr int kIds[] = {ID_FONT, ID_SIZE,
                                      ID_WEIGHT,
@@ -3602,7 +3596,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     }
 
     case Overlay::Spacing:
-      settingsHeader(ID_SPACING);
+      settingsHeader(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT);
       pagedRows(kSpacingRows, spacingPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (i) {
           case 0:
@@ -3643,7 +3637,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       break;
 
     case Overlay::Advanced: {
-      settingsHeader(ID_ADVANCED);
+      settingsHeader(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS);
       int rows[8];
       const int n = advancedRows(rows);
       pagedRows(n, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {

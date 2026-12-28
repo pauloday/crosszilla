@@ -115,8 +115,8 @@ was changed after a device test and has to be looked at again.
   above them, have no strip.
   The tiles of a book are one row of icons without labels, the outer ones under those of the strip (`menuIcon()`):
   navigation, settings, bookmark, with a ring while the page has one, screenshot and QR code. Settings opens the Advanced
-  sheet. Font, Layout and Advanced have the icons of all three in place of a title (`Kind::Tab`), with a ring around the
-  open one.
+  sheet. Font, Layout and Advanced have the icons of all three beside their title (`Kind::Tab`), with a ring around the
+  open one, and no progress under them.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
 - A note of a book is a sheet without controls over its page (`NoteSheet`), with the dotted line along its edge and the text a little
   smaller than the page's. It is at the foot, or at the top when it would cover its number there. The number is white on
