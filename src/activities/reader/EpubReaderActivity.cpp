@@ -45,11 +45,8 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DictionaryWordSelectActivity.h"
-#include "EpubReaderBookmarksActivity.h"
-#include "EpubReaderChapterSelectionActivity.h"
-#include "EpubReaderClippingListActivity.h"
 #include "EpubReaderFootnoteSelectActivity.h"
-#include "EpubReaderPercentSelectionActivity.h"
+#include "EpubReaderNavigationActivity.h"
 #include "EpubReaderUtils.h"
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncActivity.h"
@@ -399,8 +396,8 @@ void EpubReaderActivity::openReaderMenu(const Overlay target) {
   // the toolbar on top. The in-reader fast path is openOverlay().
   overlay = target;
   if (target == Overlay::Toolbar) {
-    spacingPage = 0;
-    settingsPage = 0;
+    spacingRow = 0;
+    settingsRow = 0;
     pickerPage = -1;
   }
   panelCursorShown = !mappedInput.hasTouch();
@@ -986,16 +983,15 @@ xray::Position EpubReaderActivity::xrayPosition() const {
   return at;
 }
 
-void EpubReaderActivity::openXRay() {
+void EpubReaderActivity::openXRay(const xray::Position& at) {
   if (!loadXRay()) return;
-  const auto at = xrayPosition();
   auto list =
       makeUniqueNoThrow<XRayActivity>(renderer, mappedInput, tr(STR_XRAY), xrayFile, at, xrayFile->book.visible(at));
   if (!list) {
     LOG_ERR("XRAY", "OOM: list");
     return;
   }
-  startActivityForResult(std::move(list), [this](const ActivityResult&) { openReaderMenu(Overlay::Navigation); });
+  startActivityForResult(std::move(list), [this](const ActivityResult&) { openNavigation(); });
 }
 
 bool EpubReaderActivity::openXRayFor(const std::string& text) {
@@ -1015,25 +1011,55 @@ bool EpubReaderActivity::openXRayFor(const std::string& text) {
   return true;
 }
 
-void EpubReaderActivity::openClippings() {
-  if (!CLIPPINGS.hasClippings()) {
-    requestUpdate();
-    return;
-  }
-  auto list = makeUniqueNoThrow<EpubReaderClippingListActivity>(renderer, mappedInput);
-  if (!list) {
-    LOG_ERR("CLIP", "OOM: clipping list");
-    return;
-  }
-  noteStep({screenstate::Step::Kind::Action, static_cast<int32_t>(MenuAction::VIEW_CLIPPINGS), {}});
-  startActivityForResult(std::move(list), [this](const ActivityResult& result) {
-    if (!result.isCancelled) {
-      if (const auto* progress = std::get_if<ProgressChangeResult>(&result.data)) {
-        applyProgressChange(*progress);
-        return;
-      }
+void EpubReaderActivity::openNavigation() {
+  EpubReaderNavigationActivity::Here here;
+  here.percent = section ? pageEndPercent() : static_cast<int>(epub->calculateProgress(currentSpineIndex, 1.0f) * 100);
+  const auto xrayAt = xrayPath.empty() ? xray::Position{} : xrayPosition();
+  {
+    // Most ways out of it lay the page out again anyway, and its lists need the room. Back returns by the cached place.
+    RenderLock lock;
+    const ChapterPosition at = chapterPosition();
+    here.fraction = std::clamp(epub->calculateProgress(currentSpineIndex, at.chapterFraction()), 0.0f, 1.0f);
+    here.toc = currentTocIndex();
+    if (!chaptersLoaded) loadChapters();
+    const auto next = std::upper_bound(chapterStarts.begin(), chapterStarts.end(), currentSpineIndex);
+    here.chapter = std::max(1, static_cast<int>(next - chapterStarts.begin()));
+    here.chapters = static_cast<int>(chapterStarts.size());
+    if (section) {
+      rememberCurrentContentOffset();
+      cachedSpineIndex = currentSpineIndex;
+      cachedChapterTotalPageCount = section->pageCount;
+      nextPageNumber = section->currentPage;
     }
+    section.reset();
+  }
+  auto navigation =
+      makeUniqueNoThrow<EpubReaderNavigationActivity>(renderer, mappedInput, epub, here, !xrayPath.empty());
+  if (!navigation) {
+    LOG_ERR("ERS", "OOM: navigation");
     requestUpdate();
+    return;
+  }
+  noteStep({screenstate::Step::Kind::Action, static_cast<int32_t>(MenuAction::NAVIGATION), {}});
+  startActivityForResult(std::move(navigation), [this, xrayAt](const ActivityResult& result) {
+    loadCachedBookmarks();  // they can be renamed and deleted there
+    if (result.isCancelled) {
+      openReaderMenu();
+    } else if (std::holds_alternative<XRayResult>(result.data)) {
+      openXRay(xrayAt);
+    } else if (const auto* place = std::get_if<BookPlaceResult>(&result.data)) {
+      jumpTo(place->fraction);
+    } else if (const auto* progress = std::get_if<ProgressChangeResult>(&result.data)) {
+      applyProgressChange(*progress);
+    } else if (const auto* chapter = std::get_if<ChapterResult>(&result.data)) {
+      RenderLock lock;
+      clearDeferredReposition();
+      currentSpineIndex = chapter->spineIndex;
+      pendingAnchor = chapter->anchor;
+      nextPageNumber = 0;
+      section.reset();
+      requestUpdate();
+    }
   });
 }
 
@@ -1448,16 +1474,13 @@ void EpubReaderActivity::loop() {
   requestUpdate();
 }
 
-void EpubReaderActivity::jumpToPercent(int percent) {
+void EpubReaderActivity::jumpTo(const float fraction) {
   if (!epub) return;
   const size_t bookSize = epub->getBookSize();
   if (bookSize == 0) return;
 
-  percent = clampPercent(percent);
-
-  size_t targetSize =
-      (bookSize / 100) * static_cast<size_t>(percent) + (bookSize % 100) * static_cast<size_t>(percent) / 100;
-  if (percent >= 100) targetSize = bookSize - 1;
+  const size_t targetSize =
+      std::min(bookSize - 1, static_cast<size_t>(static_cast<double>(bookSize) * std::clamp(fraction, 0.0f, 1.0f)));
 
   const int spineCount = epub->getSpineItemsCount();
   if (spineCount == 0) return;
@@ -1547,58 +1570,11 @@ int EpubReaderActivity::currentTocIndex() const {
 }
 
 void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction action) {
-  auto progressChangeResultHandler = [this](const ActivityResult& result) {
-    loadCachedBookmarks();
-    if (result.isCancelled) {
-      openReaderMenu();
-    } else {
-      const auto& sync = std::get<ProgressChangeResult>(result.data);
-
-      applyProgressChange(sync);
-    }
-  };
-
   // The openers called below that need more than this note it themselves.
   noteStep({screenstate::Step::Kind::Action, static_cast<int32_t>(action), {}});
   switch (action) {
-    case EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER: {
-      int tocIndex;
-      // Release the section while the chapter list is up: picking a chapter resets it anyway, and its
-      // tens-of-KB footprint is the difference between the chapter list
-      // holding its CJK glyph arena (RAM-only repaints) and re-reading
-      // glyphs from SD on every row step. Cancel restores via the cached-position rebuild.
-      {
-        RenderLock lock;
-        tocIndex = currentTocIndex();
-        if (section) {
-          rememberCurrentContentOffset();
-          cachedSpineIndex = currentSpineIndex;
-          cachedChapterTotalPageCount = section->pageCount;
-          nextPageNumber = section->currentPage;
-        }
-        section.reset();
-      }
-      startActivityForResult(
-          std::make_unique<EpubReaderChapterSelectionActivity>(renderer, mappedInput, epub, tocIndex),
-          [this](const ActivityResult& result) {
-            if (result.isCancelled) {
-              openReaderMenu();
-              return;
-            }
-            if (!std::holds_alternative<ChapterResult>(result.data)) {
-              // Close (X): back to the book, no jump.
-              requestUpdate();
-              return;
-            }
-            const auto& chapterResult = std::get<ChapterResult>(result.data);
-            RenderLock lock;
-            clearDeferredReposition();
-            currentSpineIndex = chapterResult.spineIndex;
-            pendingAnchor = chapterResult.anchor;
-            nextPageNumber = 0;
-            section.reset();
-            requestUpdate();
-          });
+    case EpubReaderMenuActivity::MenuAction::NAVIGATION: {
+      openNavigation();
       break;
     }
     case EpubReaderMenuActivity::MenuAction::FOOTNOTES: {
@@ -1613,19 +1589,6 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     case EpubReaderMenuActivity::MenuAction::FRONTLIGHT:
       // Handled in-place by EpubReaderMenuActivity using the live frontlight HAL.
       break;
-    case EpubReaderMenuActivity::MenuAction::GO_TO_PERCENT: {
-      const int initialPercent = bookPercentFor(chapterPosition());
-      startActivityForResult(
-          std::make_unique<EpubReaderPercentSelectionActivity>(renderer, mappedInput, initialPercent),
-          [this](const ActivityResult& result) {
-            if (result.isCancelled) {
-              openReaderMenu();
-            } else {
-              jumpToPercent(std::get<PercentResult>(result.data).percent);
-            }
-          });
-      break;
-    }
     case EpubReaderMenuActivity::MenuAction::DICTIONARY: {
       openDictionaryWordSelect();
       break;
@@ -1673,23 +1636,8 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       requestUpdate();
       break;
     }
-    case EpubReaderMenuActivity::MenuAction::SYNC: {
-      launchKOReaderSync(syncStartedFromMenu);
-      syncStartedFromMenu = false;
-      break;
-    }
-    case EpubReaderMenuActivity::MenuAction::BOOKMARKS: {
-      startActivityForResult(
-          std::make_unique<EpubReaderBookmarksActivity>(renderer, mappedInput, epub, epub->getPath()),
-          progressChangeResultHandler);
-      break;
-    }
     case EpubReaderMenuActivity::MenuAction::SAVE_CLIPPING: {
       startClipSelection();
-      break;
-    }
-    case EpubReaderMenuActivity::MenuAction::VIEW_CLIPPINGS: {
-      openClippings();
       break;
     }
     case EpubReaderMenuActivity::MenuAction::TOGGLE_BOOKMARK: {
@@ -1697,7 +1645,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       break;
     }
     case EpubReaderMenuActivity::MenuAction::XRAY: {
-      openXRay();
+      openXRay(xrayPosition());
       break;
     }
   }
@@ -1708,7 +1656,7 @@ unsigned long EpubReaderActivity::confirmLongPressThreshold() const {
   return 0;
 }
 
-bool EpubReaderActivity::launchKOReaderSync(const bool fromMenu) {
+bool EpubReaderActivity::launchKOReaderSync() {
   flushReaderSession();
   {
     // The sync lends the framebuffer away; its status lines need this screen back (StatusLine.h).
@@ -1761,7 +1709,6 @@ bool EpubReaderActivity::launchKOReaderSync(const bool fromMenu) {
 
   auto sync = std::make_unique<KOReaderSyncActivity>(renderer, mappedInput, savedEpubPath, localPos,
                                                      std::move(localKoPos), std::move(localChapterName));
-  if (fromMenu) sync->statusInHeaderRow();
   activityManager.replaceActivity(std::move(sync));
   return true;
 }
@@ -2925,27 +2872,7 @@ enum MenuId : int {
   ID_SPACING,
   ID_ADVANCED,
   ID_ADD_BOOKMARK,
-  ID_MORE,
   ID_BACK,
-  ID_CHAPTERS,
-  ID_GO_TO_PERCENT,
-  ID_PERCENT_KEY_0,  // ten consecutive ids: the keypad routes ID_PERCENT_KEY_0 + digit
-  ID_PERCENT_KEY_1,
-  ID_PERCENT_KEY_2,
-  ID_PERCENT_KEY_3,
-  ID_PERCENT_KEY_4,
-  ID_PERCENT_KEY_5,
-  ID_PERCENT_KEY_6,
-  ID_PERCENT_KEY_7,
-  ID_PERCENT_KEY_8,
-  ID_PERCENT_KEY_9,
-  ID_PERCENT_DELETE,
-  ID_PERCENT_CLEAR,
-  ID_PERCENT_CONFIRM,
-  ID_BOOKMARKS,
-  ID_CLIPPINGS,
-  ID_XRAY,
-  ID_SYNC,
   ID_FONT,
   ID_SIZE,
   ID_WEIGHT,
@@ -3023,16 +2950,12 @@ int screenMarginIndexOf(const uint8_t margin) {
 
 // A sheet whose changes you need to see on the page shows the live,
 // undimmed book (no header); every other sheet gets the header band and the dim.
-// So the pickers that change how the page looks are live, and so are the Font,
-// Spacing & layout and Advanced sheets (their toggles change the page).
+// So the pickers that change how the page looks are live. The lists they are opened from fill the screen.
 bool EpubReaderActivity::isTextSheet(const Overlay o) {
   switch (o) {
-    case Overlay::Typography:
     case Overlay::Font:
     case Overlay::FontSize:
     case Overlay::FontWeight:
-    case Overlay::Spacing:
-    case Overlay::Advanced:
     case Overlay::Orientation:
     case Overlay::LineHeight:
     case Overlay::WordSpacing:
@@ -3049,13 +2972,15 @@ bool EpubReaderActivity::isTextSheet(const Overlay o) {
   }
 }
 
+bool EpubReaderActivity::isFullScreen(const Overlay o) {
+  return o == Overlay::Typography || o == Overlay::Spacing || o == Overlay::Advanced;
+}
+
 EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
   switch (o) {
     case Overlay::Toolbar:
     case Overlay::Note:
       return Overlay::None;
-    case Overlay::GoToPercent:
-      return Overlay::Navigation;
     case Overlay::Font:
     case Overlay::FontSize:
     case Overlay::FontWeight:
@@ -3259,11 +3184,11 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   sliderDirty = false;  // a drag never carries into another sheet
   // Option sheets under Spacing return to it on the same page.
   if (target == Overlay::Spacing && previous != Overlay::Spacing && parentOf(previous) != Overlay::Spacing) {
-    spacingPage = 0;
+    spacingRow = 0;
   }
   if ((target == Overlay::Typography || target == Overlay::Advanced) && previous != target &&
       parentOf(previous) != target) {
-    settingsPage = 0;
+    settingsRow = 0;
   }
   // Pickers open on the page that holds the current choice.
   if ((target == Overlay::Font || target == Overlay::Alignment || target == Overlay::Publisher ||
@@ -3367,14 +3292,13 @@ void EpubReaderActivity::closeOverlayToPage() {
 
 void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int bookPercent) {
   using Kind = ReaderToolbarUi::Kind;
-  const auto tile = [&sheet](const int id, const StrId label, const MaskArt* icon, const bool on = false) {
+  const auto tile = [&sheet](const int id, const MaskArt* icon, const bool on = false) {
     auto& t = sheet.add(Kind::Tile, id);
-    t.label = I18N.get(label);
     t.on = on;
     t.icon = icon;
   };
   // Visible rows of the Advanced settings sheet, in order.
-  const auto advancedRows = [](int (&rows)[7]) {
+  const auto advancedRows = [](int (&rows)[8]) {
     int n = 0;
     rows[n++] = ID_STATUS_TITLE;
     rows[n++] = ID_STATUS_BOOK_PERCENT;
@@ -3384,6 +3308,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     if (SETTINGS.embeddedStyle != 0) rows[n++] = ID_PUBLISHER;
     rows[n++] = ID_IMAGE_DISPLAY;
     rows[n++] = ID_DICTIONARY;
+    rows[n++] = ID_DELETE_CACHE;
     return n;
   };
   constexpr int kSpacingRows = 9;
@@ -3401,12 +3326,21 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     sheet.title = I18N.get(title);
     sheet.add(Kind::Back, ID_BACK);
   };
+  // The three settings sheets are behind one icon: each has the icons of all of them beside its title.
+  const auto settingsHeader = [&sheet, &back](const int here, const StrId title) {
+    back(title);
+    for (const int id : {ID_TYPOGRAPHY, ID_SPACING, ID_ADVANCED}) {
+      auto& t = sheet.add(Kind::Tab, id);
+      t.icon = id == ID_TYPOGRAPHY ? &icon_k_case_sensitive : id == ID_SPACING ? &icon_k_pilcrow : &icon_k_glasses;
+      t.on = id == here;
+    }
+  };
   // Rows of a sub-sheet, split into pages so the sheet stays within its height cap:
   // when they don't all fit, a pager joins and the rows spread evenly over the
   // fewest pages. fill(item, i) sets row i (kind, id, texts); rows are measured through a scratch item, since
   // a sheet holds only the rows it shows. focus = row whose page opens when page < 0.
   // Radio rows (pickers) all have the row height, so they skip the measuring.
-  // Every sub-sheet is capped at 60% of the screen (80% in landscape), over a status bar at its foot; a sheet under the
+  // Every sub-sheet is capped at 60% of the screen (80% in landscape); a sheet under the
   // menu's header band (main menu style, e.g. Navigation) also stays below the band.
   const auto budgetOf = [&](const bool withPager) {
     return sheet.overPage ? ReaderToolbarUi::rowBudget(renderer, withPager)
@@ -3491,6 +3425,32 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       p.enabled2 = shown < pages - 1;
     }
   };
+  // The rows of a full-screen list from row `first` on, and one more that the foot of the screen cuts off.
+  const auto scrolledRows = [&](const int count, int& first, const auto& fill) {
+    ReaderToolbarUi::Item scratch;
+    const int budget = ReaderToolbarUi::fullScreenRowBudget(renderer);
+    const auto heightOf = [&](const int i) {
+      scratch = ReaderToolbarUi::Item{};
+      fill(scratch, i);
+      return ReaderToolbarUi::rowHeight(renderer, scratch, /*fullScreen=*/true);
+    };
+    // The last row that can be at the top.
+    int last = count;
+    for (int used = 0; last > 0; --last) {
+      used += heightOf(last - 1);
+      if (used > budget) break;
+    }
+    first = std::clamp(first, 0, last);
+    int used = 0;
+    int whole = 0;
+    for (int i = first; i < count && used < budget; ++i) {
+      used += heightOf(i);
+      if (used <= budget) ++whole;
+      fill(sheet.add(Kind::Row, 0), i);
+    }
+    wholeRows = whole;
+    lastFirstRow = last;
+  };
   // Sets a list row on an item (pagedRows fill helpers).
   const auto setRow = [](ReaderToolbarUi::Item& it, const Kind kind, const int id, const StrId label,
                          std::string value = {}, const bool on = false, const char* detail = nullptr) {
@@ -3505,10 +3465,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   const Overlay current = overlay;
   // Text settings sheets keep the whole page visible: no header band, no dim.
   sheet.overPage = isTextSheet(current);
-  // The menu's status bar shows under the sheets with its rows, as their live preview.
-  if (current == Overlay::Advanced || current == Overlay::StatusTitle) {
-    sheet.bottomReserve = menuStatusBar(/*draw=*/false);
-  }
+  sheet.fullScreen = isFullScreen(current);
   if (!sheet.overPage) {
     sheet.addStrip(navstrip::Place::Books, ID_PLACE);
   }
@@ -3516,56 +3473,21 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   switch (current) {
     case Overlay::Toolbar:
       sheet.bottomReserve = menuStatusBar(/*draw=*/false);
-      tile(ID_NAVIGATION, StrId::STR_NAVIGATION, &icon_k_list);
-      tile(ID_TYPOGRAPHY, StrId::STR_FONT, &icon_k_case_sensitive);
-      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_tablet);
-      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_wrench);
+      tile(ID_ADVANCED, &icon_k_glasses);
       // A switch: on a bookmarked page it removes the bookmark.
-      tile(ID_ADD_BOOKMARK, StrId::STR_BOOKMARK_OPTION, &icon_k_bookmark, currentPageBookmarked);
-      tile(ID_MORE, StrId::STR_MORE_ACTIONS, &icon_k_ellipsis);
+      tile(ID_ADD_BOOKMARK, &icon_k_bookmark, currentPageBookmarked);
+      tile(ID_SCREENSHOT, &icon_k_aperture);
+      tile(ID_PAGE_QR, &icon_k_qr_code);
+      sheet.add(Kind::Foot, ID_NAVIGATION);
       break;
-
-    case Overlay::Navigation: {
-      back(StrId::STR_NAVIGATION);
-      // The TOC entry holding the current page, the one the Chapters list highlights; shown by
-      // its title (a TOC position counts front matter and nested entries, so it misleads).
-      const int toc = epub->getTocItemsCount() > 0 ? currentTocIndex() : -1;
-      row(Kind::Row, ID_CHAPTERS, StrId::STR_CHAPTERS, toc >= 0 ? epub->getTocItem(toc).title : std::string());
-      row(Kind::Row, ID_GO_TO_PERCENT, StrId::STR_GO_TO_PERCENT, std::to_string(bookPercent) + "%");
-      if (!cachedBookmarks.empty())
-        row(Kind::Row, ID_BOOKMARKS, StrId::STR_BOOKMARKS, std::to_string(cachedBookmarks.size()));
-      if (CLIPPINGS.hasClippings())
-        row(Kind::Row, ID_CLIPPINGS, StrId::STR_CLIPPINGS, std::to_string(CLIPPINGS.clippingCount()));
-      if (!xrayPath.empty()) row(Kind::Row, ID_XRAY, StrId::STR_XRAY);
-      if (KOREADER_STORE.hasCredentials()) {
-        auto& b = sheet.add(Kind::Button, ID_SYNC);
-        b.label = I18N.get(syncStartedFromMenu ? StrId::STR_SYNCING_PROGRESS : StrId::STR_SYNC_PROGRESS);
-        b.icon = &icon_k_refresh_cw;
-      }
-      break;
-    }
-
-    case Overlay::GoToPercent: {
-      back(StrId::STR_GO_TO_PERCENT);
-      sheet.titleValue = std::to_string(bookPercent) + "%";  // where the reader is now
-      const bool typed = goToPercentDraft >= 0;
-      auto& field = sheet.add(Kind::NumberField, ID_PERCENT_CLEAR);
-      if (typed) field.label = std::to_string(goToPercentDraft);
-      field.on = typed;
-      auto& keypad = sheet.add(Kind::Keypad, ID_PERCENT_KEY_0);
-      keypad.id2 = ID_PERCENT_DELETE;
-      keypad.id3 = ID_PERCENT_CONFIRM;
-      keypad.label = I18N.get(StrId::STR_CONFIRM);
-      break;
-    }
 
     case Overlay::Typography: {
-      back(StrId::STR_FONT);
+      settingsHeader(ID_TYPOGRAPHY, StrId::STR_FONT);
       // Rows in order; Font weight only with vector fonts.
       static constexpr int kIds[] = {ID_FONT, ID_SIZE,
                                      ID_WEIGHT,
                                      ID_TEXT_AA, ID_FOCUS};
-      pagedRows(static_cast<int>(std::size(kIds)), settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
+      scrolledRows(static_cast<int>(std::size(kIds)), settingsRow, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (kIds[i]) {
           case ID_FONT:
             setRow(it, Kind::Row, ID_FONT, StrId::STR_READER_FONT_FAMILY, fontFamilyLabel());
@@ -3593,8 +3515,8 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
     }
 
     case Overlay::Spacing:
-      back(StrId::STR_SPACING_AND_LAYOUT);
-      pagedRows(kSpacingRows, spacingPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
+      settingsHeader(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT);
+      scrolledRows(kSpacingRows, spacingRow, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (i) {
           case 0:
             setRow(it, Kind::Row, ID_ORIENTATION, StrId::STR_ORIENTATION,
@@ -3634,19 +3556,17 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       break;
 
     case Overlay::Advanced: {
-      back(StrId::STR_ADVANCED_SETTINGS);
-      int rows[7];
+      settingsHeader(ID_ADVANCED, StrId::STR_READING_SETTINGS);
+      int rows[8];
       const int n = advancedRows(rows);
-      pagedRows(n, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
+      scrolledRows(n, settingsRow, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (rows[i]) {
           case ID_EMBEDDED:
-            setRow(it, Kind::Toggle, ID_EMBEDDED, StrId::STR_EMBEDDED_STYLE, {}, SETTINGS.embeddedStyle,
-                   I18N.get(StrId::STR_EMBEDDED_STYLE_DETAIL));
+            setRow(it, Kind::Toggle, ID_EMBEDDED, StrId::STR_EMBEDDED_STYLE, {}, SETTINGS.embeddedStyle);
             break;
           case ID_PUBLISHER:
             setRow(it, Kind::Row, ID_PUBLISHER, StrId::STR_PUBLISHER_FONTS,
-                   I18N.get(kPublisherIds[SETTINGS.publisherFonts % std::size(kPublisherIds)]), false,
-                   I18N.get(StrId::STR_PUBLISHER_FONTS_DETAIL));
+                   I18N.get(kPublisherIds[SETTINGS.publisherFonts % std::size(kPublisherIds)]));
             it.child = true;  // a property of Embedded style
             break;
           case ID_IMAGE_DISPLAY:
@@ -3667,6 +3587,9 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
                        ? std::to_string(PAGE_TURN_RATES[autoTurnOption])
                        : std::string(I18N.get(StrId::STR_STATE_OFF)));
             break;
+          case ID_DELETE_CACHE:
+            setRow(it, Kind::Row, ID_DELETE_CACHE, StrId::STR_DELETE_CACHE);
+            break;
           default:
             setRow(it, Kind::Row, ID_DICTIONARY, StrId::STR_DICTIONARY,
                    SETTINGS.dictionaryName[0] == '\0' ? std::string(I18N.get(StrId::STR_NONE_OPT))
@@ -3674,14 +3597,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             break;
         }
       });
-      break;
-    }
-
-    case Overlay::More: {
-      back(StrId::STR_MORE_ACTIONS);
-      tile(ID_SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON, &icon_k_aperture);
-      tile(ID_PAGE_QR, StrId::STR_PAGE_AS_QR, &icon_k_qr_code);
-      tile(ID_DELETE_CACHE, StrId::STR_DELETE_CACHE, &icon_k_brush_cleaning);
       break;
     }
 
@@ -3905,21 +3820,6 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   }
 }
 
-int& EpubReaderActivity::pageOf(const Overlay o) {
-  switch (o) {
-    case Overlay::Spacing:
-      return spacingPage;
-    case Overlay::Typography:
-    case Overlay::Advanced:
-      return settingsPage;
-    case Overlay::Font:
-    case Overlay::Alignment:
-    case Overlay::Publisher:
-    default:  // sheets without pages never read it
-      return pickerPage;
-  }
-}
-
 // Fonts the picker lists: the built-in font, then every SD family.
 int EpubReaderActivity::fontCount() const { return 1 + static_cast<int>(sdFontSystem.registry().getFamilies().size()); }
 
@@ -3998,7 +3898,7 @@ void EpubReaderActivity::repaintOverlay() {
   }
 }
 
-// Back: a sub-sheet returns to the main sheet (the auto page turn picker to More);
+// Back: a sub-sheet returns to the main sheet (the auto page turn picker to Advanced);
 // the main sheet closes the menu.
 void EpubReaderActivity::menuBack() {
   const Overlay parent = parentOf(overlay);
@@ -4018,16 +3918,7 @@ void EpubReaderActivity::runMenuLeaf(EpubReaderMenuActivity::MenuAction action) 
     settleOverlayRefresh();
     releaseDictionaries();
   }
-  if (action == MA::GO_TO_PERCENT && overlayPageStored) {
-    // The percent dialog is a popup over the current frame: wipe the sheet back
-    // to the clean page first so the dialog draws over the page, not the sheet.
-    RenderLock lock;
-    settleOverlayRefresh();
-    renderer.restoreBwBuffer(/*resyncPanelBaseline=*/false);
-    overlayPageStored = false;
-  } else {
-    discardOverlayPage();
-  }
+  discardOverlayPage();
   if (action == MA::TOGGLE_BOOKMARK) {
     // No child activity here to trigger the re-render the list menu relies on:
     // show the same confirmation popup the long-press path does.
@@ -4083,7 +3974,7 @@ void EpubReaderActivity::activateMenuId(const int id) {
       menuBack();
       return;
     case ID_NAVIGATION:
-      openOverlay(Overlay::Navigation);
+      runMenuLeaf(MA::NAVIGATION);
       return;
     case ID_TYPOGRAPHY:
       openOverlay(Overlay::Typography);
@@ -4094,47 +3985,8 @@ void EpubReaderActivity::activateMenuId(const int id) {
     case ID_ADVANCED:
       openOverlay(Overlay::Advanced);
       return;
-    case ID_MORE:
-      openOverlay(Overlay::More);
-      return;
     case ID_ADD_BOOKMARK:
       runMenuLeaf(MA::TOGGLE_BOOKMARK);
-      return;
-    case ID_CHAPTERS:
-      runMenuLeaf(MA::SELECT_CHAPTER);
-      return;
-    case ID_GO_TO_PERCENT:
-      if (!mappedInput.hasTouch() || renderer.getScreenWidth() > renderer.getScreenHeight()) {
-        // The keypad needs touch and is too tall for landscape: use the slider screen.
-        runMenuLeaf(EpubReaderMenuActivity::MenuAction::GO_TO_PERCENT);
-        return;
-      }
-      goToPercentDraft = -1;  // opens empty; the header shows where the reader is now
-      openOverlay(Overlay::GoToPercent);
-      return;
-    case ID_PERCENT_KEY_0:
-    case ID_PERCENT_KEY_1:
-    case ID_PERCENT_KEY_2:
-    case ID_PERCENT_KEY_3:
-    case ID_PERCENT_KEY_4:
-    case ID_PERCENT_KEY_5:
-    case ID_PERCENT_KEY_6:
-    case ID_PERCENT_KEY_7:
-    case ID_PERCENT_KEY_8:
-    case ID_PERCENT_KEY_9:
-      if (typeGoToPercentDigit(id - ID_PERCENT_KEY_0)) repaintOverlay();
-      return;
-    case ID_PERCENT_DELETE:
-      if (goToPercentDraft >= 0) {
-        goToPercentDraft = goToPercentDraft < 10 ? -1 : goToPercentDraft / 10;
-        repaintOverlay();
-      }
-      return;
-    case ID_PERCENT_CLEAR:
-      if (goToPercentDraft >= 0) {
-        goToPercentDraft = -1;
-        repaintOverlay();
-      }
       return;
     case ID_SIZE_TRACK:
     case ID_MARGIN_TRACK:
@@ -4150,27 +4002,6 @@ void EpubReaderActivity::activateMenuId(const int id) {
       return;
     case ID_MARGIN_PLUS:
       setScreenMarginIndex(screenMarginIndexOf(SETTINGS.screenMargin) + 1);
-      return;
-    case ID_PERCENT_CONFIRM:
-      if (goToPercentDraft < 0) return;  // nothing typed yet
-      // Close the menu first: jumpToPercent() re-renders the book.
-      closeOverlayToPage();
-      jumpToPercent(goToPercentDraft);
-      return;
-    case ID_BOOKMARKS:
-      runMenuLeaf(MA::BOOKMARKS);
-      return;
-    case ID_CLIPPINGS:
-      runMenuLeaf(MA::VIEW_CLIPPINGS);
-      return;
-    case ID_XRAY:
-      runMenuLeaf(MA::XRAY);
-      return;
-    case ID_SYNC:
-      // The button says "Syncing progress…" while the sync runs over the open menu.
-      syncStartedFromMenu = true;
-      repaintOverlay();
-      runMenuLeaf(MA::SYNC);
       return;
     case ID_SCREENSHOT:
       runMenuLeaf(MA::SCREENSHOT);
@@ -4242,7 +4073,7 @@ void EpubReaderActivity::activateMenuId(const int id) {
       const int shown = shownPage;
       const int next = std::clamp(shown + (id == ID_PAGE_NEXT ? 1 : -1), 0, std::max(0, sheetPages - 1));
       if (next == shown) return;
-      pageOf(overlay) = next;
+      pickerPage = next;
       // A new page shows other rows: the button cursor starts over.
       if (toolbarUi) toolbarUi->sheet().cursor = -1;
       repaintOverlay();
@@ -4291,16 +4122,6 @@ void EpubReaderActivity::activateMenuId(const int id) {
   }
 }
 
-// Adds a digit to the Go to % draft. Only sets the draft: the caller repaints
-// the sheet. Returns true when the value changed.
-bool EpubReaderActivity::typeGoToPercentDigit(const int digit) {
-  const int next = goToPercentDraft <= 0 ? digit : goToPercentDraft * 10 + digit;  // "0" is replaced, not extended
-  if (next > 100) return false;                                                    // a book has no more than 100%
-  if (next == goToPercentDraft) return false;
-  goToPercentDraft = next;
-  return true;
-}
-
 void EpubReaderActivity::handleOverlayInput() {
   if (overlay == Overlay::Note) {
     handleNoteInput();
@@ -4341,6 +4162,13 @@ void EpubReaderActivity::handleOverlayInput() {
   if (routed.id != 0) {
     activateMenuId(routed.id);
     return;
+  }
+  if (isFullScreen(overlay)) {
+    const auto swipe = mappedInput.wasSwipe();
+    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+      const int rows = std::max(1, wholeRows - 1);
+      if (scrollRows(swipe == MappedInputManager::SwipeDir::Up ? rows : -rows)) return;
+    }
   }
   // A swipe down closes the whole menu, like a sheet dragged away. It is checked
   // before the routed return: the swipe's release frame counts as routed.
@@ -4391,8 +4219,21 @@ void EpubReaderActivity::handleOverlayInput() {
     return;
   }
   panelCursorShown = true;
-  if (toolbarUi->moveCursor((down || right) ? 1 : -1)) repaintOverlay();
+  const int direction = down || right ? 1 : -1;
+  // The last item of a list that scrolls on is cut off: the cursor stays on it, on the row that takes its place.
+  if (isFullScreen(overlay) && direction > 0 && sheet.cursor == sheet.count - 1 && scrollRows(1)) return;
+  if (toolbarUi->moveCursor(direction)) repaintOverlay();
 }
+
+bool EpubReaderActivity::scrollRows(const int by) {
+  int& first = overlay == Overlay::Spacing ? spacingRow : settingsRow;
+  const int to = std::clamp(first + by, 0, lastFirstRow.load());
+  if (to == first) return false;
+  first = to;
+  repaintOverlay();
+  return true;
+}
+
 void EpubReaderActivity::applyReaderTextSettings() {
   {
     RenderLock lock;
@@ -4546,8 +4387,7 @@ void EpubReaderActivity::saveState(const JsonObject state) const {
   }
   state["sheet"] = static_cast<int>(overlay.load());
   const JsonArray pages = state["pages"].to<JsonArray>();
-  for (const int page : {spacingPage, settingsPage, pickerPage}) pages.add(page);
-  state["percent"] = goToPercentDraft;
+  for (const int page : {spacingRow, settingsRow, pickerPage}) pages.add(page);
   if (toolbarUi && panelCursorShown) state["cursor"] = toolbarUi->sheet().cursor;
 }
 
@@ -4572,10 +4412,9 @@ bool EpubReaderActivity::restoreState(const JsonObjectConst state) {
   // The page and the sheet over it are drawn as one frame.
   openReaderMenu(target);
   const JsonArrayConst pages = state["pages"];
-  spacingPage = pages[0] | 0;
-  settingsPage = pages[1] | 0;
+  spacingRow = pages[0] | 0;
+  settingsRow = pages[1] | 0;
   pickerPage = pages[2] | -1;
-  goToPercentDraft = state["percent"] | -1;
   if (!state["cursor"].isNull()) {
     panelCursorShown = true;
     toolbarUi->sheet().cursor = state["cursor"] | -1;
@@ -4598,11 +4437,8 @@ bool EpubReaderActivity::repeat(const screenstate::Step& step, const std::string
       if (currentPageFootnotes.size() < 2) return false;
       openFootnoteSelect(!step.what.empty());
       return true;
-    case MenuAction::SELECT_CHAPTER:
-    case MenuAction::GO_TO_PERCENT:
-    case MenuAction::BOOKMARKS:
+    case MenuAction::NAVIGATION:
     case MenuAction::SAVE_CLIPPING:
-    case MenuAction::VIEW_CLIPPINGS:
     case MenuAction::XRAY:
     case MenuAction::DISPLAY_QR:
     case MenuAction::DICTIONARY:

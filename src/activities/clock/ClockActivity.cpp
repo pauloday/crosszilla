@@ -75,8 +75,6 @@ constexpr int LABEL_ROOM = 16;  // from one of them to the next
 constexpr int STUB = 27;        // of the knob, to its time
 constexpr int STUB_WIDTH = 4;
 constexpr int LINK_BEND = 220;
-constexpr int LINK_END = 12;  // from the slider
-constexpr int LINK_HALO = 7;
 constexpr int DRAG_LEAST = 12;  // a finger that moves less is a tap
 
 constexpr int SPAN = 62;
@@ -647,42 +645,8 @@ void ClockActivity::drawStopwatch(const timers::Snapshot& timers) {
 
 void ClockActivity::drawLink(const int fromX, const int fromY, const int toY, const int end,
                              const bool overOthers) const {
-  const auto D = [this](const int px) { return designToLogical(renderer, px); };
-  const int sliderX = stripIconX(renderer, SLIDER_COLUMN);
-  int x[4] = {fromX, std::max(fromX, D(LINK_BEND)), sliderX - D(LINK_END), sliderX - D(end)};
-  int y[4] = {fromY, fromY, toY, toY};
-  // `place` for each point of it, `step` apart.
-  const auto walk = [&](const float step, const auto& place) {
-    float at = 0;
-    for (int i = 0; i < 3; ++i) {
-      const float dx = x[i + 1] - x[i];
-      const float dy = y[i + 1] - y[i];
-      const float length = std::hypot(dx, dy);
-      for (; at < length; at += step) place(x[i] + dx * at / length, y[i] + dy * at / length);
-      at -= length;
-    }
-  };
-  if (overOthers) {
-    // What it crosses has a gap there.
-    const int halo = D(LINK_HALO);
-    walk(halo / 4.0f, [&](const float px, const float py) {
-      if (px > x[2]) return;
-      renderer.fillRoundedRect(static_cast<int>(px) - halo / 2, static_cast<int>(py) - halo / 2, halo, halo, halo / 2,
-                               Color::White);
-    });
-  }
-  // The dots of the lines between rows (themeDottedHLine), in panel pixels as there: a logical unit is not a whole
-  // number of them.
-  for (int i = 0; i < 4; ++i) {
-    int width = D(1);
-    int height = width;
-    renderer.physicalRect(x[i], y[i], width, height);
-  }
-  const int dot = std::max(1, static_cast<int>(std::lround(2.0f * renderer.uiScale() / REFERENCE_UI_SCALE)));
-  const GfxRenderer::PhysicalScope physical(renderer);
-  walk(3.0f * dot, [&](const float px, const float py) {
-    renderer.fillRect(static_cast<int>(std::lround(px)), static_cast<int>(std::lround(py)), dot, dot, true);
-  });
+  themeSliderLink(renderer, fromX, fromY, toY, stripIconX(renderer, SLIDER_COLUMN), designToLogical(renderer, end),
+                  overOthers);
 }
 
 void ClockActivity::drawSlider(const timers::Snapshot& timers) {

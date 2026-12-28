@@ -32,8 +32,6 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  // Started from the reader menu: status lines go in the menu's header row, not the page's slot.
-  void statusInHeaderRow() { statusInHeader = true; }
   bool preventAutoSleep() override { return state == CONNECTING || state == SYNCING || state == UPLOADING; }
   // The working and done states draw no screen: a status line goes over the book page.
   bool wantsGrayFrame() const override { return !isQuietState(); }

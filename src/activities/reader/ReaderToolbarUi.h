@@ -36,7 +36,8 @@ class ReaderToolbarUi : public UiAppHost {
   enum class Kind : uint8_t {
     Header,  // one icon of the strip, right-aligned in the band; `on` = where the reader is
     Back,    // sub-sheet back chevron
-    Tile,    // 3-across tile
+    Tile,    // 3-across tile; a run without labels is one row of icons, in the first and last column of the strip and between
+    Tab,     // icon at the right of a sub-sheet's header, for a sheet beside this one; `on` = this one
     Row,     // label left, value right
     Toggle,  // row with a switch at the right
     Radio,   // picker row: label, with a dot when chosen, value; `icon` is a trailing mark
@@ -45,9 +46,7 @@ class ReaderToolbarUi : public UiAppHost {
     Button,  // full-width plate button
     Segment, // one option of a segmented control (a run of Segments); `on` = selected; `icon` + empty label = icon only
     Caption, // centred secondary text under a segmented control
-    NumberField,  // Go to %: digits in a boxed field; `label` = digits, `on` = show clear, id = clear target
-    Keypad,  // Go to %: 3 x 4 numeric keys; id = id of "0" (digit d routes id + d), id2 = delete, id3 = confirm;
-             // `label` = confirm text
+    Foot,    // the title and progress at the foot of the book's menu, in Sheet::bottomReserve
   };
 
   struct Item {
@@ -57,7 +56,7 @@ class ReaderToolbarUi : public UiAppHost {
     int id3 = 0;            // Slider: track, reports a drag position
     int level = 0;          // Slider: place of the knob in permille 0..1000
     int steps = 1;          // Slider: the values it can have, less one
-    bool on = false;        // Toggle state, Radio chosen, Tile drawn as a switch that is on
+    bool on = false;        // Toggle state, Radio chosen, Tile drawn as a switch that is on, Tab open
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
     bool enabled2 = true;
     bool divider = false;   // Row/Toggle/Radio: rule below (not on the last row of a run)
@@ -77,11 +76,12 @@ class ReaderToolbarUi : public UiAppHost {
     navstrip::Place here = navstrip::Place::Books;  // the strip's place that is open
     bool sub = false;      // sub-sheet: back header with `title`
     bool overPage = false; // no header band: the page stays visible above the sheet
+    bool fullScreen = false;  // a sub-sheet from under the icon strip to the foot of the screen
     int bottomReserve = 0;  // paper left at its foot for the page's status bar
     std::string foot;       // under a main menu, where the book's menu has its status bar
     int backId = 0;        // routed when the back chevron is tapped
     std::string title;
-    std::string titleValue;  // sub-sheet header, right-aligned (Go to %: "17%")
+    std::string titleValue;  // sub-sheet header, right-aligned
     std::array<Item, kMaxItems> items{};
     Item overflow{};       // scratch for add() past kMaxItems
     int count = 0;
@@ -89,6 +89,7 @@ class ReaderToolbarUi : public UiAppHost {
     void clear() {
       sub = false;
       overPage = false;
+      fullScreen = false;
       bottomReserve = 0;
       foot.clear();
       backId = 0;
@@ -159,7 +160,9 @@ class ReaderToolbarUi : public UiAppHost {
   static int subSheetTop(const GfxRenderer& renderer);
   // One row of tiles.
   static int tileRowHeight(const GfxRenderer& r);
-  static int rowHeight(const GfxRenderer& renderer, const Item& item);
+  static int rowHeight(const GfxRenderer& renderer, const Item& item, bool fullScreen = false);
+  // Row space of a full-screen sheet.
+  static int fullScreenRowBudget(const GfxRenderer& renderer);
 
  private:
   static void screenFn(UiScreen& screen, void* user);

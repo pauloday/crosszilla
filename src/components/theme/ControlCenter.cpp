@@ -263,6 +263,48 @@ void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const 
   dragline::knobDrawn(r, track, permille);
 }
 
+// The line bends beside the slider, and goes from there to its place on it.
+void themeSliderLink(const GfxRenderer& r, const int fromX, const int fromY, const int toY, const int sliderX,
+                     const int end, const bool overOthers) {
+  constexpr int BEND = 36;  // from the slider, design px
+  constexpr int END = 12;
+  constexpr int HALO = 7;
+  int x[4] = {fromX, std::max(fromX, sliderX - D(r, BEND)), sliderX - D(r, END), sliderX - end};
+  int y[4] = {fromY, fromY, toY, toY};
+  // `place` for each point of it, `step` apart.
+  const auto walk = [&](const float step, const auto& place) {
+    float at = 0;
+    for (int i = 0; i < 3; ++i) {
+      const float dx = x[i + 1] - x[i];
+      const float dy = y[i + 1] - y[i];
+      const float length = std::hypot(dx, dy);
+      for (; at < length; at += step) place(x[i] + dx * at / length, y[i] + dy * at / length);
+      at -= length;
+    }
+  };
+  if (overOthers) {
+    // What it crosses has a gap there.
+    const int halo = D(r, HALO);
+    walk(halo / 4.0f, [&](const float px, const float py) {
+      if (px > x[2]) return;
+      r.fillRoundedRect(static_cast<int>(px) - halo / 2, static_cast<int>(py) - halo / 2, halo, halo, halo / 2,
+                               Color::White);
+    });
+  }
+  // The dots of the lines between rows (themeDottedHLine), in panel pixels as there: a logical unit is not a whole
+  // number of them.
+  for (int i = 0; i < 4; ++i) {
+    int width = D(r, 1);
+    int height = width;
+    r.physicalRect(x[i], y[i], width, height);
+  }
+  const int dot = std::max(1, static_cast<int>(std::lround(2.0f * r.uiScale() / REFERENCE_UI_SCALE)));
+  const GfxRenderer::PhysicalScope physical(r);
+  walk(3.0f * dot, [&](const float px, const float py) {
+    r.fillRect(static_cast<int>(std::lround(px)), static_cast<int>(std::lround(py)), dot, dot, true);
+  });
+}
+
 void Theme::layoutControlCenter(const GfxRenderer& renderer, const ControlCenterSpec& spec,
                                 ControlCenterLayout& layout) const {
   layout = ControlCenterLayout();
