@@ -51,7 +51,8 @@ was changed after a device test and has to be looked at again.
   (`themeCell()`) without lines between them. So are the tiles of the audio and player
   screens, and the bar of tabs in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
-  strip a dot above its icon marks the open place instead (`placeDot()`). The sliders
+  strip a ring around its icon marks the open place instead (`placeMark()`), the same as in the quick settings. The line
+  of a ring is as thick as the lines of the icons (`themeRing()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - The settings screen is one list with every setting (`SettingsListActivity`). A button for each section, above it,
@@ -72,8 +73,8 @@ was changed after a device test and has to be looked at again.
   (`themeEntryLine()`).
 - The slider of the clock screen runs down: a track that is higher than wide is one for `DragLine` and
   `themeSliderLine()` too. It moves in minutes when dragged; a tap goes to an end at a full five minutes.
-- Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as the
-  open place, the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
+- Dots have three sizes, in `Theme.h`: small (3 design px) for the dots of a line, medium (8) to mark a spot, such as
+  the corners of a pressed control or the ends of a chapter, and large (12) for a handle. Use one of these
   for a new dot. A medium dot before the title marks the chosen row of a list (`themeRowDot()`). Only the 1 px dots of the lines between rows and the places on the map are not among them.
 - A switch is a black circle, at the right end of a solid line when it is on and at the left end of a dotted one when it
   is off, as the line of a slider is dotted until a drag fills it (`readerToggle()`).
@@ -88,7 +89,7 @@ was changed after a device test and has to be looked at again.
   until its next step.
 - Once the time is known the battery is a clock (`ClockFace`): the hands, and a border that is solid from the bottom to the
   charge and dotted above it, with a medium dot at the minute the next timer ends, in its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
-  the stopwatch runs its time replaces the dot above the open place (`stripTick()`).
+  the stopwatch runs its time above the open place replaces the ring (`stripTick()`).
 - A timer that is up has a bar over the foot of any screen, above the keys of a keyboard (`TimerAlert`). It stays in
   the framebuffer until the next render, so a screen that draws on a page it has shown already, outside of `render()`,
   calls `GfxRenderer::liftOverlay()` first. `storeBwBuffer()` does it by itself.
@@ -113,8 +114,14 @@ was changed after a device test and has to be looked at again.
   is above the title, with a bar at the very bottom. The text settings sheets, which need the page
   above them, have no strip.
   A sleeping reader that keeps the page has its title and "Off" in the same place, white on black.
+- A note of a book is a sheet without controls over its page (`NoteSheet`), with the dotted line along its edge and the text a little
+  smaller than the page's. It is at the foot, or at the top when it would cover its number there. The number is white on
+  black meanwhile. A note that is longer than the space beside its number has a dot for each part, a medium one for the part that is
+  shown. `NoteText` finds the text; a link without one goes to its place.
 - The library has the cover of the selected book at the top and the list under it (`drawBookPanel()`). The selected book
   has a black bar at the left edge of its row. The options beside the cover have the black line under them while on.
+- Held words are white on black (`GfxRenderer::invertRect()`), with a large dot at each end to drag. The tools for them are
+  a row of the menu's cells, and one that cannot be used on the selection is left out (`ClipSelectionActivity`).
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line
   along their edge sets them apart.
 - A quick frame could draw only black and white, so gray on white paper did not show on the panel.
@@ -127,6 +134,8 @@ was changed after a device test and has to be looked at again.
   about a second after the last key ends with one, and so does the next screen's first frame.
   Each scan darkens white paper a little. Three white pushes at the start of a quick frame take that back; two are too
   few for the ten scans of a typed letter.
+  Normal frames and menus have the same rule, a push for about every four scans (`buildDirectTable()`, `kGrayUiLevels`).
+  Grays that stay get no push, so a page with large gray areas still darkens a little with every frame.
 - The panel keeps its power for a second after a frame, so that the next one comes sooner, but power without a frame
   slowly darkens the page. A frame that comes from the time and not from a finger (the clock, the stopwatch, the seconds of
   a timer that is up) drops it at once (`GfxRenderer::powerDownSoon()`).

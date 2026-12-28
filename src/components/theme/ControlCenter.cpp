@@ -32,7 +32,6 @@ void icon(const GfxRenderer& r, const MaskArt& art, const Rect& rc) {
   drawMaskArt(r, art, CC_ICON_SRC, rc.x + (rc.width - s) / 2, rc.y + (rc.height - s) / 2, s, true);
 }
 
-constexpr int LIGHT_RING = 38;
 constexpr int AND_WIDTH = 14;
 constexpr int RADIO_LINE = 60;
 constexpr int EDGE = 16;        // from the side of the screen to a control
@@ -61,14 +60,14 @@ Rect columnRect(const GfxRenderer& r, const int column, const int y, const int h
 
 // The part of `cell` around the icon: a cell at the side of a wide screen reaches further to one side.
 Rect ringRect(const GfxRenderer& r, const int column, const Rect& cell) {
-  const int size = D(r, LIGHT_RING);
+  const int size = D(r, RING);
   return Rect(stripIconX(r, column) - size / 2, cell.y + (cell.height - size) / 2, size, size);
 }
 
 void ringCell(const GfxRenderer& r, const int column, const Rect& cell, const MaskArt& art, const bool ring) {
   const Rect rc = ringRect(r, column, cell);
   icon(r, art, rc);
-  if (ring) r.drawRoundedRect(rc.x, rc.y, rc.width, rc.height, D(r, 5) / 2, rc.width / 2, true);
+  if (ring) themeRing(r, rc);
 }
 
 // A ring of dots, as wide as the solid one.
@@ -100,9 +99,9 @@ void bothCell(const GfxRenderer& r, const Rect& cell, const int chosen) {
   };
   // From the middle of a button to the end of the line; a solid line begins and ends inside the rings.
   const auto reach = [&](const int column) {
-    if (on) return D(r, LIGHT_RING - 2) / 2;
+    if (on) return D(r, RING - 2) / 2;
     if (column == BOTH) return D(r, AND_WIDTH) / 2 + D(r, 3);
-    return D(r, LIGHT_RING) / 2 + D(r, 3);  // the same with and without a ring
+    return D(r, RING) / 2 + D(r, 3);  // the same with and without a ring
   };
   for (const int first : {WARM, BOTH}) {
     const int next = first == WARM ? BOTH : COOL;
@@ -164,6 +163,16 @@ void plateLevel(const GfxRenderer& r, const Rect& rc, const int radius, const bo
 void themePlate(const GfxRenderer& r, const Rect& rc, const int radius, const bool left, const bool right,
                 const bool dark) {
   plateLevel(r, rc, radius, left, right, dark ? Shade::INK : PLATE_LEVEL);
+}
+
+void themeRing(const GfxRenderer& r, const Rect& rc) {
+  // In panel pixels: a logical unit is not a whole number of them, and the line would come out thicker.
+  int x = rc.x, y = rc.y, size = rc.width, height = rc.height;
+  r.physicalRect(x, y, size, height);
+  int left = 0, top = 0, icon = D(r, 24), iconHeight = icon;
+  r.physicalRect(left, top, icon, iconHeight);
+  const GfxRenderer::PhysicalScope physical(r);
+  r.drawRoundedRect(x, y, size, size, std::max(1, icon / 12), size / 2, true);  // Lucide: 2 of 24
 }
 
 void themeCell(const GfxRenderer& r, const Rect& rc) { plateLevel(r, rc, 0, false, false, Shade::PAPER); }

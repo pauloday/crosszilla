@@ -193,22 +193,21 @@ class Theme {
   // Top of the status row, on every screen.
   static constexpr int HEADER_STATUS_TOP = 10;
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel = nullptr) const;
-  // Selection chrome (ClipSelectionActivity and the link chooser): a toolbar of tiles in a
-  // bar at the bottom or top of the screen, teardrop handles, and a flat highlight.
+  // Selection chrome (ClipSelectionActivity and the link chooser): a row of menu cells at the
+  // bottom or top of the screen, a dot at each end to drag, and white on black words.
   enum class SelectionIcon : uint8_t { None, Lookup, Clip, Bookmark, Previous, Next };
   struct SelectionTool {
     const char* label;
     SelectionIcon icon;
-    bool enabled;
   };
   int selectionToolbarHeight(const GfxRenderer& renderer) const;
   Rect selectionToolbarTile(const GfxRenderer& renderer, bool atTop, int index, int count) const;
   void drawSelectionToolbar(const GfxRenderer& renderer, bool atTop, const SelectionTool* tools, int count) const;
-  // `above`: the handle sits above-left or above-right of the word it marks (the start), else below.
-  // `leftOfWord`: it sits at the word's left edge, else at its right edge.
-  void drawSelectionTeardrop(const GfxRenderer& renderer, Rect rect, bool above, bool leftOfWord) const;
+  // The dot at an end of the selection: over a corner of the black, `above` it at the start, else below it.
+  void drawSelectionDot(const GfxRenderer& renderer, int x, int y, bool above) const;
+  // The side of the square that takes the finger for a dot.
   int selectionHandleSize(const GfxRenderer& renderer) const;
-  // Highlight over a run of words. Gray frames darken the paper by the design's 30% overlay.
+  // Turns a run of words white on black. Rects must not overlap: a second time turns them back.
   void drawSelectionFill(const GfxRenderer& renderer, Rect rect) const;
   // The chapters of a book for its status bar: how long each one is, and which one is read.
   struct BookChapters {
@@ -488,13 +487,17 @@ void themeCell(const GfxRenderer& r, const Rect& rc);
 // Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
 // icon or text in it (`contentWidth`).
 void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
+// The ring around an icon that is chosen or on, `rc` being the square it fills. Its line is as thick as the lines of an
+// icon (ControlCenter.cpp).
+constexpr int RING = 38;  // design px
+void themeRing(const GfxRenderer& r, const Rect& rc);
 // A text button: its label centred in `rc`, bold, with no plate and no underline. Shared by the keyboard's Done key
 // and the timer alert (ControlCenter.cpp).
 void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, int font);
 // The sizes of the dots, in design px. There is no other size on the screens, apart from the 1 px dots of the lines
 // between rows (themeDottedHLine) and the places on the map.
 constexpr int DOT_SMALL = 3;   // of a dotted line; a solid line is as thick
-constexpr int DOT_MEDIUM = 8;  // marks a spot: the open place, the corners of a pressed control, the ends of the chapters
+constexpr int DOT_MEDIUM = 8;  // marks a spot: the corners of a pressed control, the ends of the chapters
 constexpr int DOT_LARGE = 12;  // a handle: of a slider, of a switch
 // The dots of a slider, also of a switch that is off, along a line as thick as they are, across
 // or down (ControlCenter.cpp).
@@ -557,8 +560,7 @@ struct AudioFoot {
 };
 int audioFootHeight(const GfxRenderer& r, const AudioFoot& foot);
 void themeAudioFoot(const GfxRenderer& r, int top, const AudioFoot& foot);
-// Height of a tile, design px: with space around it, and as a cell of a grid.
-constexpr int UI_TILE_HEIGHT = 64;
+// Height of a cell of a grid, design px.
 constexpr int CELL_HEIGHT = 72;
 // The folded corner of a bookmarked book page, at its top right (StatusBar.cpp).
 void bookmarkCorner(const GfxRenderer& r);

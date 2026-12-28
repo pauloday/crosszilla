@@ -62,7 +62,6 @@ constexpr int KEY_HEIGHT = 45;
 constexpr int FOOT_TOP = 554;
 constexpr int FOOT_Y = 576;   // of the rings, which keep off the bottom of the screen as they do off its side
 constexpr int WORDS_Y = 582;  // in their place, below the dot of am and pm
-constexpr int RING = 38;
 constexpr int COLUMNS = 3;
 constexpr char KEYS[][COLUMNS] = {{'1', '2', '3'}, {'4', '5', '6'}, {'7', '8', '9'}, {':', '0', '<'}};
 
@@ -837,7 +836,7 @@ void ClockActivity::drawFoot(const timers::Snapshot& timers) {
     icon(icons[i], keyX(i), middle, 22);
     if (!alarmPart(alarm, i)) continue;
     const int size = D(RING);
-    renderer.drawRoundedRect(keyX(i) - size / 2, middle - size / 2, size, size, D(5) / 2, size / 2, true);
+    themeRing(renderer, Rect(keyX(i) - size / 2, middle - size / 2, size, size));
   }
 }
 

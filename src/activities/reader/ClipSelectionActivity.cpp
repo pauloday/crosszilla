@@ -34,6 +34,9 @@ constexpr int TOUCH_PAGE_END_DWELL_SLOP_PX = 8;
 constexpr ClippingResult::Action SELECTION_ACTIONS[] = {ClippingResult::Action::Lookup, ClippingResult::Action::Clip,
                                                         ClippingResult::Action::Bookmark};
 
+// The black goes this far beyond the words at both ends of a line.
+int highlightPad(const GfxRenderer& renderer) { return designToLogical(renderer, 2); }
+
 const char* cleanWordStart(const char* text) {
   if (!text) return "";
   if (clippingText::hasEmSpacePrefix(text)) text += 3;
@@ -529,8 +532,6 @@ void ClipSelectionActivity::loop() {
     if (rangeStart >= 0) {
       const int action = actionAt(touchX, touchY);
       if (action >= 0) {
-        // A disabled tile does nothing; the selection stays.
-        if (!toolEnabled(action)) return;
         haptic_feedback::touchAction();
         confirmSelection(actionFor(action));
         return;
@@ -685,13 +686,13 @@ bool ClipSelectionActivity::handleButtons(const uint8_t buttons) {
 Rect ClipSelectionActivity::handleRect(const int index, const bool start) const {
   const WordBox& word = words[index];
   const Rect safe = UITheme::getContentArea(renderer);
-  // Figma: a 40 px teardrop whose square corner touches the word: the start handle above-left, the end
-  // handle below-right (mirrored for right-to-left text).
+  // The square that takes the finger, around the dot at a corner of the word: the start above the word's
+  // middle, the end below it, so the two never overlap (left and right are swapped for right-to-left text).
   const int size = GUI.selectionHandleSize(renderer);
   const bool left = start != word.isRtl;
   const int side = std::max(0, marginLeft - safe.x);
-  const int x = left ? word.x - size : word.x + word.width;
-  const int y = word.y + textOffset() + (start ? -size : word.height);
+  const int x = (left ? word.x : word.x + word.width) - size / 2;
+  const int y = word.y + textOffset() + word.height / 2 - (start ? size : 0);
   return Rect{std::clamp(x, safe.x + side, std::max(safe.x + side, safe.x + safe.width - side - size)),
               std::clamp(y, safe.y, std::max(safe.y, safe.y + safe.height - size)), size, size};
 }
@@ -727,6 +728,7 @@ bool ClipSelectionActivity::toolbarAtTop() const {
 }
 
 bool ClipSelectionActivity::toolbarContains(const int x, const int y) const {
+  if (visibleTools().count == 0) return false;
   const int barHeight = GUI.selectionToolbarHeight(renderer);
   return toolbarAtTop() ? y < barHeight : y >= renderer.getScreenHeight() - barHeight;
 }
@@ -737,12 +739,21 @@ bool ClipSelectionActivity::toolEnabled(const int index) const {
   return mode != Mode::DefinitionLookup;
 }
 
+ClipSelectionActivity::ToolRow ClipSelectionActivity::visibleTools() const {
+  ToolRow row;
+  for (int i = 0; i < 3; ++i) {
+    if (toolEnabled(i)) row.tool[row.count++] = i;
+  }
+  return row;
+}
+
 ClippingResult::Action ClipSelectionActivity::actionFor(const int index) const { return SELECTION_ACTIONS[index]; }
 
 int ClipSelectionActivity::actionAt(const int x, const int y) const {
   const bool atTop = toolbarAtTop();
-  for (int i = 0; i < 3; ++i) {
-    if (selectionGeometry::contains(GUI.selectionToolbarTile(renderer, atTop, i, 3), x, y)) return i;
+  const ToolRow row = visibleTools();
+  for (int i = 0; i < row.count; ++i) {
+    if (selectionGeometry::contains(GUI.selectionToolbarTile(renderer, atTop, i, row.count), x, y)) return row.tool[i];
   }
   return -1;
 }
@@ -809,6 +820,10 @@ bool ClipSelectionActivity::renderIncremental() {
   }
   const auto clip = renderer.getClipRect();
   const Rect safe = UITheme::getContentArea(renderer);
+  if (left < right) {
+    left -= highlightPad(renderer);
+    right += highlightPad(renderer);
+  }
   left = std::max({left, clip[0], safe.x});
   top = std::max({top, clip[1], safe.y});
   right = std::min({right, clip[0] + clip[2], safe.x + safe.width});
@@ -831,8 +846,8 @@ bool ClipSelectionActivity::renderIncremental() {
 
 void ClipSelectionActivity::drawHighlight(const int first, const int last, const int offsetX,
                                           const int offset) const {
-  // One fill per row, so a gray frame's overlay darkens every pixel once. A row's bottom stops where the
-  // next row starts when lines are set tighter than their boxes.
+  // One fill per row, and no pixel twice: that would turn it back. A row's bottom stops where the next row
+  // starts when lines are set tighter than their boxes.
   struct Run {
     int left = 0;
     int top = 0;
@@ -841,8 +856,27 @@ void ClipSelectionActivity::drawHighlight(const int first, const int last, const
     uint16_t row = 0;
     bool open = false;
   } run;
-  const auto flush = [this](const Run& r) {
-    GUI.drawSelectionFill(renderer, Rect{r.left, r.top, r.right - r.left, r.bottom - r.top});
+  const int pad = highlightPad(renderer);
+  Rect painted{};
+  const auto flush = [this, pad, &painted](const Run& r) {
+    Rect fill{r.left - pad, r.top, r.right - r.left + 2 * pad, r.bottom - r.top};
+    const int right = fill.x + fill.width;
+    const int paintedRight = painted.x + painted.width;
+    const int paintedBottom = painted.y + painted.height;
+    if (fill.x < paintedRight && painted.x < right && fill.y < paintedBottom && painted.y < fill.y + fill.height) {
+      if (fill.y >= painted.y + painted.height / 2) {  // the next line
+        fill.height -= paintedBottom - fill.y;
+        fill.y = paintedBottom;
+      } else if (fill.x >= painted.x) {  // beside it, in a table
+        fill.x = paintedRight;
+        fill.width = right - paintedRight;
+      } else {
+        fill.width = painted.x - fill.x;
+      }
+    }
+    if (fill.width <= 0 || fill.height <= 0) return;
+    GUI.drawSelectionFill(renderer, fill);
+    painted = fill;
   };
   for (int i = first; i <= last; ++i) {
     const WordBox& word = words[i];
@@ -868,11 +902,15 @@ void ClipSelectionActivity::drawHighlight(const int first, const int last, const
 void ClipSelectionActivity::drawToolbar() const {
   if (wordCount == 0 || rangeStart < 0 || !mappedInput.hasTouch() || touchDragSelecting) return;
   const Theme::SelectionTool tools[3] = {
-      {tr(STR_LOOKUP), Theme::SelectionIcon::Lookup, toolEnabled(0)},
-      {tr(STR_CLIP), Theme::SelectionIcon::Clip, toolEnabled(1)},
-      {tr(STR_BOOKMARK_OPTION), Theme::SelectionIcon::Bookmark, toolEnabled(2)},
+      {tr(STR_LOOKUP), Theme::SelectionIcon::Lookup},
+      {tr(STR_CLIP), Theme::SelectionIcon::Clip},
+      {tr(STR_BOOKMARK_OPTION), Theme::SelectionIcon::Bookmark},
   };
-  GUI.drawSelectionToolbar(renderer, toolbarAtTop(), tools, 3);
+  const ToolRow row = visibleTools();
+  if (row.count == 0) return;
+  Theme::SelectionTool shown[3] = {};
+  for (int i = 0; i < row.count; ++i) shown[i] = tools[row.tool[i]];
+  GUI.drawSelectionToolbar(renderer, toolbarAtTop(), shown, row.count);
 }
 
 void ClipSelectionActivity::drawSelection() const {
@@ -880,15 +918,19 @@ void ClipSelectionActivity::drawSelection() const {
   const int offsetX = textXOffset();
   const int first = rangeStart < 0 ? selected : std::min(rangeStart, selected);
   const int last = rangeStart < 0 ? selected : std::max(rangeStart, selected);
-  // Flat highlight, no outline for the button cursor; handles once a range exists. The toolbar is drawn
+  // White on black, also for the button cursor; a dot at each end once a range exists. The toolbar is drawn
   // by drawToolbar(), outside the page clip.
   drawHighlight(first, last, offsetX, offset);
   if (rangeStart >= 0 && mappedInput.hasTouch()) {
+    const int pad = highlightPad(renderer);
     if (words[first].pageOffset == currentPageOffset) {
-      GUI.drawSelectionTeardrop(renderer, handleRect(first, true), true, !words[first].isRtl);
+      const WordBox& word = words[first];
+      GUI.drawSelectionDot(renderer, word.isRtl ? word.x + word.width + pad : word.x - pad, word.y + offset, true);
     }
     if (words[last].pageOffset == currentPageOffset) {
-      GUI.drawSelectionTeardrop(renderer, handleRect(last, false), false, words[last].isRtl);
+      const WordBox& word = words[last];
+      GUI.drawSelectionDot(renderer, word.isRtl ? word.x - pad : word.x + word.width + pad,
+                           word.y + word.height + offset, false);
     }
   }
 }

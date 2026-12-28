@@ -54,8 +54,8 @@ It replaces the battery on every screen that shows it, the light row included.
 
 ### Running stopwatch in the icon strip
 
-While the stopwatch runs, its time with seconds ("3:42", "12:05", "1:03:42") takes the place of the dot above the icon
-of the open screen: size 13 bold, centered on the icon, baseline at y 14.
+While the stopwatch runs, its time with seconds ("3:42", "12:05", "1:03:42") is above the icon of the open
+screen, in place of the ring around it: size 13 bold, centered on the icon, baseline at y 14.
 
 ## Timer alert
 
@@ -93,9 +93,9 @@ The new code: `src/timers/` (service and alarm sound), `src/activities/clock/`, 
 
 | What | Where |
 | --- | --- |
-| Icon strip, place dot, battery cell | `src/components/theme/StatusBar.cpp`: `stripRow`, `placeDot`, `batteryLabel`, `stripAction` |
+| Icon strip, place ring, battery cell | `src/components/theme/StatusBar.cpp`: `stripRow`, `placeMark`, `batteryLabel`, `stripAction` |
 | Battery outside `stripRow` | `src/activities/reader/ReaderToolbarUi.cpp`, `src/activities/util/FrontlightPanelActivity.cpp` |
-| Sliders, rings, text buttons | `src/components/theme/ControlCenter.cpp`: `themeSlider`, `dottedRing`, `ringCell`, `themeTextButton` |
+| Sliders, rings, text buttons | `src/components/theme/ControlCenter.cpp`: `themeSlider`, `themeRing`, `dottedRing`, `ringCell`, `themeTextButton` |
 | Dragging a slider | `src/components/DragLine.h`: `begin`, `moveTo` |
 | Drawing over any screen | `src/activities/ActivityManager.cpp`: after `currentActivity->render()` in `renderTaskLoop()` |
 | Touches before any screen | same file, `loop()`, before the strip taps |

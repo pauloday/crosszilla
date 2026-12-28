@@ -496,7 +496,7 @@ enum class TextRotation { None, Rotated90CW };
 
 // Shared glyph rendering logic for normal and rotated text.
 // Coordinate mapping and cursor advance direction are selected at compile time via the template parameter.
-// Render a glyph scaled by scaleNum/scaleDen: 1/2 for SUP/SUB, 3/4 for note numbers and small caps.
+// Render a glyph scaled by scaleNum/scaleDen: 1/2 for SUP/SUB, 7/8 for note numbers, 3/4 for small caps.
 //
 // Each destination pixel takes the area-weighted mean of the source pixels it
 // covers as a 2bpp level, so the gray passes anti-alias scaled glyphs like
@@ -779,8 +779,11 @@ void GfxRenderer::grayArcEdge(const int radius, const int innerRadius, const int
 // levels 1..14). Neighbours that share a recipe are the same gray. The ramp
 // was measured; the screen changes with it were judged bad on the device,
 // since every gray area passes through black on its way in.
+// White's second number is the white pushes that paper gets which stays white.
+// Each scan darkens it a little, and one push takes back about four: six for
+// the 25 scans of a whole frame.
 static constexpr uint8_t kGrayUiLevels[16][3] = {
-    {1, 2, 1},                                          // 0
+    {1, 6, 1},                                          // 0
     {10, 4, 8},  {8, 3, 8},   {4, 2, 8},   {10, 3, 8},  // 1..4
     {6, 2, 9},   {6, 2, 9},   {8, 2, 9},   {8, 2, 9},   // 5..8
     {10, 2, 10}, {10, 2, 10}, {6, 1, 10},  {8, 1, 10},  // 9..12
@@ -2302,6 +2305,37 @@ void GfxRenderer::remapGray(int x, int y, int width, int height, const uint8_t l
   for (int py = py0; py < py1; ++py) {
     uint8_t* row = grayInk_ + py * panelWidth;
     for (int px = px0; px < px1; ++px) row[px] = lut[grayUnder(px, py)];
+  }
+}
+
+void GfxRenderer::invertRect(int x, int y, int width, int height) const {
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    invertRect(x, y, width, height);
+    return;
+  }
+  if (_stripActive || !frameBuffer) return;
+  const int lx0 = std::max({x, clipLeft_, 0});
+  const int ly0 = std::max({y, clipTop_, 0});
+  const int lx1 = std::min({x + width, clipRight_, getScreenWidth()});
+  const int ly1 = std::min({y + height, clipBottom_, getScreenHeight()});
+  if (lx0 >= lx1 || ly0 >= ly1) return;
+  int ax, ay, bx, by;
+  rotateCoordinates(orientation, lx0, ly0, &ax, &ay, panelWidth, panelHeight);
+  rotateCoordinates(orientation, lx1 - 1, ly1 - 1, &bx, &by, panelWidth, panelHeight);
+  const int px0 = std::max(std::min(ax, bx), 0);
+  const int px1 = std::min(std::max(ax, bx) + 1, static_cast<int>(panelWidth));
+  const int py0 = std::max(std::min(ay, by), 0);
+  const int py1 = std::min(std::max(ay, by) + 1, static_cast<int>(panelHeight));
+  for (int py = py0; py < py1; ++py) {
+    uint8_t* row = frameBuffer + static_cast<uint32_t>(py) * panelWidthBytes;
+    for (int px = px0; px < px1; ++px) row[px >> 3] ^= static_cast<uint8_t>(0x80U >> (px & 7));
+    if (!grayFrameActive_) continue;
+    uint8_t* ink = grayInk_ + static_cast<uint32_t>(py) * panelWidth;
+    for (int px = px0; px < px1; ++px) {
+      if (ink[px] != GRAY_FOLLOWS_FB) ink[px] = static_cast<uint8_t>(15 - ink[px]);
+    }
   }
 }
 

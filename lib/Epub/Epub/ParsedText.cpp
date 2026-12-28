@@ -4,6 +4,7 @@
 #include <ComplexShaper.h>
 #include <GfxRenderer.h>
 #include <Logging.h>
+#include <ScaledGlyph.h>
 #include <Memory.h>
 #include <TextScan.h>
 #include <Utf8.h>
@@ -1857,8 +1858,9 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
     while (spanIndex < lineLinkIdsSeen.size() && lineLinkIdsSeen[spanIndex] != linkId) spanIndex++;
     int width = willReorder ? reorderedWidthsScratch[i] : wordWidths[lastBreakAt + i];
     const int right = lineXPos[i] + width;
-    const int topLift =
-        (lineWordStyles[i] & EpdFontFamily::SUP) != 0 ? renderer.getFontAscenderSize(fontId) * 2 / 5 : 0;
+    const int topLift = (lineWordStyles[i] & EpdFontFamily::SUP) != 0
+                            ? scaledGlyph::raise(renderer.getFontAscenderSize(fontId), lineWordStyles[i])
+                            : 0;
 
     if (spanIndex == lineLinkIdsSeen.size()) {
       lineLinks.emplace_back();
