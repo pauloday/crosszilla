@@ -103,14 +103,14 @@ TileLines wrapLines(const GfxRenderer& r, const int font, const char* text, cons
 
 // The art is drawn 24 design px, centred in `slot`. A `level` > 0 draws the ink
 // layer at that gray (a tint over the rect would also lighten the plate under it).
-void icon(const GfxRenderer& r, const MaskArt& art, const Rect& slot, const int level, const bool black = true) {
+void icon(const GfxRenderer& r, const MaskArt& art, const Rect& slot, const int level) {
   const int s = readerPx(r, 24);
   const int x = slot.x + (slot.width - s) / 2;
   const int y = slot.y + (slot.height - s) / 2;
   if (level > 0 && art.ink) {
-    drawMaskIcon(r, art.ink, UI_ICON_SRC, UI_ICON_SRC, true, x, y, s, s, black, level);
+    drawMaskIcon(r, art.ink, UI_ICON_SRC, UI_ICON_SRC, true, x, y, s, s, true, level);
   } else {
-    drawMaskArt(r, art, UI_ICON_SRC, x, y, s, black);
+    drawMaskArt(r, art, UI_ICON_SRC, x, y, s, true);
   }
 }
 
@@ -427,11 +427,12 @@ constexpr int FIELD_BLOCK_H = 112;  // 32 + 48 + 32
 constexpr int FIELD_PAD = 32;
 constexpr int FIELD_H = 48;
 constexpr int FIELD_CLEAR = 40;
-constexpr int KEYPAD_H = 188;       // 8 + 4 * 40 + 3 * 4 + 8
-constexpr int KEYPAD_PAD = 8;
-constexpr int KEY_H = 40;
-constexpr int KEY_GAP = 4;
-constexpr int KEY_FONT = UI_KEY_FONT_ID;  // Allo Medium 20 (label/key)
+constexpr int FIELD_FONT = UI_LENGTH_FONT_ID;
+// As on the clock screen (ClockActivity).
+constexpr int KEYPAD_PAD = 6;  // above the keys
+constexpr int KEY_H = 45;
+constexpr int KEY_ICON = 27;
+constexpr int KEY_FONT = UI_DIGIT_FONT_ID;
 
 Rect fieldRect(const GfxRenderer& r, const Rect& block) {
   const int pad = readerPx(r, FIELD_PAD);
@@ -451,46 +452,41 @@ void readerNumberField(const GfxRenderer& r, const Rect& block, const char* digi
   const Rect f = fieldRect(r, block);
   themeEntryLine(r, f);
   const int x = f.x;
-  const int caretH = readerPx(r, 28);
-  const int textW = digits && *digits ? r.getTextWidth(KEY_FONT, digits, BOLD) : 0;
-  if (textW > 0) r.drawText(KEY_FONT, x, f.y + (f.height - r.getLineHeight(KEY_FONT)) / 2, digits, true, BOLD);
-  r.fillRect(x + textW, f.y + (f.height - caretH) / 2, readerPx(r, 2), caretH, true);
+  const int caretH = readerPx(r, 26);
+  const int textW = digits && *digits ? r.getTextWidth(FIELD_FONT, digits, BOLD) : 0;
+  if (textW > 0) r.drawText(FIELD_FONT, x, f.y + (f.height - r.getLineHeight(FIELD_FONT)) / 2, digits, true, BOLD);
+  r.fillRect(x + (textW > 0 ? textW + readerPx(r, 4) : 0), f.y + (f.height - caretH) / 2, readerPx(r, 2), caretH, true);
   if (clearable) icon(r, icon_k_circle_x, readerNumberClearRect(r, block), 0);
 }
 
-int readerKeypadHeight(const GfxRenderer& r) { return readerPx(r, KEYPAD_H); }
+int readerKeypadHeight(const GfxRenderer& r) { return readerPx(r, KEYPAD_PAD + 4 * KEY_H); }
+
+namespace {
+// As far apart as on the clock screen, in the middle of the sheet.
+int keypadX(const GfxRenderer& r, const int column) {
+  return r.getScreenWidth() / 2 + (column - 1) * (stripIconX(r, 3) - stripIconX(r, 0)) / 2;
+}
+}  // namespace
 
 Rect readerKeypadKeyRect(const GfxRenderer& r, const Rect& panel, const int key) {
-  const int pad = readerPx(r, KEYPAD_PAD);
-  const int gap = readerPx(r, KEY_GAP);
-  const int h = readerPx(r, KEY_H);
-  const int w = panel.width - 2 * pad;
-  const int col = key % 3;
-  const int row = key / 3;
-  const int x0 = pad + (w + gap) * col / 3;
-  const int x1 = pad + (w + gap) * (col + 1) / 3 - gap;
-  return Rect(panel.x + x0, panel.y + pad + row * (h + gap), x1 - x0, h);
+  const int column = key % 3;
+  const int left = column == 0 ? panel.x : (keypadX(r, column - 1) + keypadX(r, column)) / 2;
+  const int right = column == 2 ? panel.x + panel.width : (keypadX(r, column) + keypadX(r, column + 1)) / 2;
+  return Rect(left, panel.y + readerPx(r, KEYPAD_PAD + key / 3 * KEY_H), right - left, readerPx(r, KEY_H));
 }
 
-void readerKeypad(const GfxRenderer& r, const Rect& panel, const bool deleteShown, const char* confirmLabel,
-                  const int pressed) {
-  themeGrayFill(r, panel.x, panel.y, panel.width, panel.height, Shade::PLACEHOLDER);
-  const int radius = readerPx(r, PLATE_RADIUS);
+void readerKeypad(const GfxRenderer& r, const Rect& panel, const char* confirmLabel) {
   for (int key = 0; key < 12; ++key) {
-    if (key == 9 && !deleteShown) continue;
     const Rect rc = readerKeypadKeyRect(r, panel, key);
-    // Confirm is ink on paper keys; a pressed key swaps the two, as on the keyboard.
-    const bool ink = (key == 11) != (key == pressed);
-    r.fillRoundedRect(rc.x, rc.y, rc.width, rc.height, radius, ink ? Color::Black : Color::White);
-    if (key == 9) {
-      icon(r, icon_k_delete, rc, 0, !ink);
-    } else if (key == 11) {
-      const int x = rc.x + (rc.width - r.getTextWidth(LABEL_FONT, confirmLabel, BOLD)) / 2;
-      r.drawText(LABEL_FONT, x, rc.y + (rc.height - r.getLineHeight(LABEL_FONT)) / 2, confirmLabel, !ink, BOLD);
+    const int x = keypadX(r, key % 3);
+    if (key == 11) {
+      const int s = readerPx(r, KEY_ICON);
+      drawMaskArt(r, icon_k_delete, UI_ICON_SRC, x - s / 2, rc.y + (rc.height - s) / 2, s, true);
+    } else if (key == 9) {
+      centredY(r, TITLE_FONT, rc, x - r.getTextWidth(TITLE_FONT, confirmLabel, BOLD) / 2, confirmLabel, 0, BOLD);
     } else {
       const char digit[2] = {static_cast<char>('0' + (key == 10 ? 0 : key + 1)), '\0'};
-      const int x = rc.x + (rc.width - r.getTextWidth(KEY_FONT, digit, BOLD)) / 2;
-      r.drawText(KEY_FONT, x, rc.y + (rc.height - r.getLineHeight(KEY_FONT)) / 2, digit, !ink, BOLD);
+      centredY(r, KEY_FONT, rc, x - r.getTextWidth(KEY_FONT, digit, REGULAR) / 2, digit, 0, REGULAR);
     }
   }
 }
