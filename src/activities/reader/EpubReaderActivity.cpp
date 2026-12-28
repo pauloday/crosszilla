@@ -2923,7 +2923,6 @@ enum MenuId : int {
   ID_NAVIGATION = ID_PLACE + navstrip::PLACES,
   ID_TYPOGRAPHY,
   ID_SPACING,
-  ID_ADVANCED,
   ID_ADD_BOOKMARK,
   ID_MORE,
   ID_BACK,
@@ -3024,7 +3023,7 @@ int screenMarginIndexOf(const uint8_t margin) {
 // A sheet whose changes you need to see on the page shows the live,
 // undimmed book (no header); every other sheet gets the header band and the dim.
 // So the pickers that change how the page looks are live, and so are the Font,
-// Spacing & layout and Advanced sheets (their toggles change the page).
+// Layout and More sheets (their toggles change the page or its status bar).
 bool EpubReaderActivity::isTextSheet(const Overlay o) {
   switch (o) {
     case Overlay::Typography:
@@ -3032,7 +3031,7 @@ bool EpubReaderActivity::isTextSheet(const Overlay o) {
     case Overlay::FontSize:
     case Overlay::FontWeight:
     case Overlay::Spacing:
-    case Overlay::Advanced:
+    case Overlay::More:
     case Overlay::Orientation:
     case Overlay::LineHeight:
     case Overlay::WordSpacing:
@@ -3059,13 +3058,12 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
     case Overlay::Font:
     case Overlay::FontSize:
     case Overlay::FontWeight:
-      return Overlay::Typography;
     case Overlay::Publisher:
-    case Overlay::ImageDisplay:
+      return Overlay::Typography;
     case Overlay::Dictionary:
     case Overlay::StatusTitle:
     case Overlay::AutoTurn:
-      return Overlay::Advanced;
+      return Overlay::More;
     case Overlay::Orientation:
     case Overlay::LineHeight:
     case Overlay::WordSpacing:
@@ -3073,6 +3071,7 @@ EpubReaderActivity::Overlay EpubReaderActivity::parentOf(const Overlay o) {
     case Overlay::Indent:
     case Overlay::Alignment:
     case Overlay::Margin:
+    case Overlay::ImageDisplay:
       return Overlay::Spacing;
     default:
       return Overlay::Toolbar;
@@ -3261,7 +3260,7 @@ void EpubReaderActivity::openOverlay(Overlay target) {
   if (target == Overlay::Spacing && previous != Overlay::Spacing && parentOf(previous) != Overlay::Spacing) {
     spacingPage = 0;
   }
-  if ((target == Overlay::Typography || target == Overlay::Advanced) && previous != target &&
+  if ((target == Overlay::Typography || target == Overlay::More) && previous != target &&
       parentOf(previous) != target) {
     settingsPage = 0;
   }
@@ -3367,26 +3366,20 @@ void EpubReaderActivity::closeOverlayToPage() {
 
 void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int bookPercent) {
   using Kind = ReaderToolbarUi::Kind;
-  const auto tile = [&sheet](const int id, const StrId label, const MaskArt* icon, const bool on = false) {
+  const auto tile = [&sheet](const int id, const MaskArt* icon, const bool on = false) {
     auto& t = sheet.add(Kind::Tile, id);
-    t.label = I18N.get(label);
     t.on = on;
     t.icon = icon;
   };
-  // Visible rows of the Advanced settings sheet, in order.
-  const auto advancedRows = [](int (&rows)[7]) {
-    int n = 0;
-    rows[n++] = ID_STATUS_TITLE;
-    rows[n++] = ID_STATUS_BOOK_PERCENT;
-    rows[n++] = ID_AUTO_TURN;
-    rows[n++] = ID_EMBEDDED;
-    // Publisher fonts only apply with the book's styles on; the saved value is kept while hidden.
-    if (SETTINGS.embeddedStyle != 0) rows[n++] = ID_PUBLISHER;
-    rows[n++] = ID_IMAGE_DISPLAY;
-    rows[n++] = ID_DICTIONARY;
-    return n;
+  // Font and layout are two sheets behind one icon: each has both icons beside its title.
+  const auto textTabs = [&sheet](const int here) {
+    for (const int id : {ID_TYPOGRAPHY, ID_SPACING}) {
+      auto& t = sheet.add(Kind::Tab, id);
+      t.icon = id == ID_TYPOGRAPHY ? &icon_k_case_sensitive : &icon_k_tablet;
+      t.on = id == here;
+    }
   };
-  constexpr int kSpacingRows = 9;
+  constexpr int kSpacingRows = 10;
   const auto row = [&sheet](const Kind kind, const int id, const StrId label, std::string value = {},
                             const bool on = false) -> ReaderToolbarUi::Item& {
     auto& r = sheet.add(kind, id);
@@ -3506,7 +3499,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   // Text settings sheets keep the whole page visible: no header band, no dim.
   sheet.overPage = isTextSheet(current);
   // The menu's status bar shows under the sheets with its rows, as their live preview.
-  if (current == Overlay::Advanced || current == Overlay::StatusTitle) {
+  if (current == Overlay::More || current == Overlay::StatusTitle) {
     sheet.bottomReserve = menuStatusBar(/*draw=*/false);
   }
   if (!sheet.overPage) {
@@ -3516,13 +3509,11 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
   switch (current) {
     case Overlay::Toolbar:
       sheet.bottomReserve = menuStatusBar(/*draw=*/false);
-      tile(ID_NAVIGATION, StrId::STR_NAVIGATION, &icon_k_list);
-      tile(ID_TYPOGRAPHY, StrId::STR_FONT, &icon_k_case_sensitive);
-      tile(ID_SPACING, StrId::STR_SPACING_AND_LAYOUT, &icon_k_tablet);
-      tile(ID_ADVANCED, StrId::STR_ADVANCED_SETTINGS, &icon_k_wrench);
+      tile(ID_NAVIGATION, &icon_k_list);
+      tile(ID_TYPOGRAPHY, &icon_k_case_sensitive);
       // A switch: on a bookmarked page it removes the bookmark.
-      tile(ID_ADD_BOOKMARK, StrId::STR_BOOKMARK_OPTION, &icon_k_bookmark, currentPageBookmarked);
-      tile(ID_MORE, StrId::STR_MORE_ACTIONS, &icon_k_ellipsis);
+      tile(ID_ADD_BOOKMARK, &icon_k_bookmark, currentPageBookmarked);
+      tile(ID_MORE, &icon_k_ellipsis);
       break;
 
     case Overlay::Navigation: {
@@ -3561,11 +3552,11 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Typography: {
       back(StrId::STR_FONT);
-      // Rows in order; Font weight only with vector fonts.
-      static constexpr int kIds[] = {ID_FONT, ID_SIZE,
-                                     ID_WEIGHT,
-                                     ID_TEXT_AA, ID_FOCUS};
-      pagedRows(static_cast<int>(std::size(kIds)), settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
+      textTabs(ID_TYPOGRAPHY);
+      static constexpr int kIds[] = {ID_FONT, ID_SIZE, ID_WEIGHT, ID_TEXT_AA, ID_FOCUS, ID_EMBEDDED, ID_PUBLISHER};
+      // Publisher fonts only apply with the book's styles on; the saved value is kept while hidden.
+      const int rows = static_cast<int>(std::size(kIds)) - (SETTINGS.embeddedStyle != 0 ? 0 : 1);
+      pagedRows(rows, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (kIds[i]) {
           case ID_FONT:
             setRow(it, Kind::Row, ID_FONT, StrId::STR_READER_FONT_FAMILY, fontFamilyLabel());
@@ -3583,6 +3574,16 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
             setRow(it, Kind::Toggle, ID_TEXT_AA, StrId::STR_TEXT_AA, {}, SETTINGS.textAntiAliasing,
                    I18N.get(StrId::STR_TEXT_AA_DETAIL));
             break;
+          case ID_EMBEDDED:
+            setRow(it, Kind::Toggle, ID_EMBEDDED, StrId::STR_EMBEDDED_STYLE, {}, SETTINGS.embeddedStyle,
+                   I18N.get(StrId::STR_EMBEDDED_STYLE_DETAIL));
+            break;
+          case ID_PUBLISHER:
+            setRow(it, Kind::Row, ID_PUBLISHER, StrId::STR_PUBLISHER_FONTS,
+                   I18N.get(kPublisherIds[SETTINGS.publisherFonts % std::size(kPublisherIds)]), false,
+                   I18N.get(StrId::STR_PUBLISHER_FONTS_DETAIL));
+            it.child = true;  // a property of Embedded style
+            break;
           default:
             setRow(it, Kind::Toggle, ID_FOCUS, StrId::STR_FOCUS_READING, {}, SETTINGS.focusReadingEnabled,
                    I18N.get(StrId::STR_FOCUS_READING_DETAIL));
@@ -3594,6 +3595,7 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
 
     case Overlay::Spacing:
       back(StrId::STR_SPACING_AND_LAYOUT);
+      textTabs(ID_SPACING);
       pagedRows(kSpacingRows, spacingPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
         switch (i) {
           case 0:
@@ -3626,6 +3628,10 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
           case 7:
             setRow(it, Kind::Row, ID_MARGIN, StrId::STR_SCREEN_MARGIN, std::to_string(SETTINGS.screenMargin));
             break;
+          case 8:
+            setRow(it, Kind::Row, ID_IMAGE_DISPLAY, StrId::STR_IMAGE_DISPLAY,
+                   I18N.get(kImageIds[SETTINGS.imageRendering % CrossPointSettings::IMAGE_RENDERING_COUNT]));
+            break;
           default:
             setRow(it, Kind::Toggle, ID_HYPHENATION, StrId::STR_HYPHENATION, {}, SETTINGS.hyphenationEnabled);
             break;
@@ -3633,26 +3639,12 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
       });
       break;
 
-    case Overlay::Advanced: {
-      back(StrId::STR_ADVANCED_SETTINGS);
-      int rows[7];
-      const int n = advancedRows(rows);
-      pagedRows(n, settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
-        switch (rows[i]) {
-          case ID_EMBEDDED:
-            setRow(it, Kind::Toggle, ID_EMBEDDED, StrId::STR_EMBEDDED_STYLE, {}, SETTINGS.embeddedStyle,
-                   I18N.get(StrId::STR_EMBEDDED_STYLE_DETAIL));
-            break;
-          case ID_PUBLISHER:
-            setRow(it, Kind::Row, ID_PUBLISHER, StrId::STR_PUBLISHER_FONTS,
-                   I18N.get(kPublisherIds[SETTINGS.publisherFonts % std::size(kPublisherIds)]), false,
-                   I18N.get(StrId::STR_PUBLISHER_FONTS_DETAIL));
-            it.child = true;  // a property of Embedded style
-            break;
-          case ID_IMAGE_DISPLAY:
-            setRow(it, Kind::Row, ID_IMAGE_DISPLAY, StrId::STR_IMAGE_DISPLAY,
-                   I18N.get(kImageIds[SETTINGS.imageRendering % CrossPointSettings::IMAGE_RENDERING_COUNT]));
-            break;
+    case Overlay::More: {
+      back(StrId::STR_MORE_ACTIONS);
+      static constexpr int kIds[] = {ID_AUTO_TURN,    ID_DICTIONARY,          ID_SCREENSHOT,  ID_PAGE_QR,
+                                     ID_STATUS_TITLE, ID_STATUS_BOOK_PERCENT, ID_DELETE_CACHE};
+      pagedRows(static_cast<int>(std::size(kIds)), settingsPage, 0, [&](ReaderToolbarUi::Item& it, const int i) {
+        switch (kIds[i]) {
           case ID_STATUS_TITLE:
             setRow(it, Kind::Row, ID_STATUS_TITLE, StrId::STR_STATUS_BAR_TITLE,
                    I18N.get(kStatusTitleIds[SETTINGS.statusBarTitle % std::size(kStatusTitleIds)]));
@@ -3667,21 +3659,22 @@ void EpubReaderActivity::buildMenuSheet(ReaderToolbarUi::Sheet& sheet, const int
                        ? std::to_string(PAGE_TURN_RATES[autoTurnOption])
                        : std::string(I18N.get(StrId::STR_STATE_OFF)));
             break;
-          default:
+          case ID_DICTIONARY:
             setRow(it, Kind::Row, ID_DICTIONARY, StrId::STR_DICTIONARY,
                    SETTINGS.dictionaryName[0] == '\0' ? std::string(I18N.get(StrId::STR_NONE_OPT))
                                                       : std::string(SETTINGS.dictionaryName));
             break;
+          case ID_SCREENSHOT:
+            setRow(it, Kind::Row, ID_SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON);
+            break;
+          case ID_PAGE_QR:
+            setRow(it, Kind::Row, ID_PAGE_QR, StrId::STR_PAGE_AS_QR);
+            break;
+          default:
+            setRow(it, Kind::Row, ID_DELETE_CACHE, StrId::STR_DELETE_CACHE);
+            break;
         }
       });
-      break;
-    }
-
-    case Overlay::More: {
-      back(StrId::STR_MORE_ACTIONS);
-      tile(ID_SCREENSHOT, StrId::STR_SCREENSHOT_BUTTON, &icon_k_aperture);
-      tile(ID_PAGE_QR, StrId::STR_PAGE_AS_QR, &icon_k_qr_code);
-      tile(ID_DELETE_CACHE, StrId::STR_DELETE_CACHE, &icon_k_brush_cleaning);
       break;
     }
 
@@ -3910,7 +3903,7 @@ int& EpubReaderActivity::pageOf(const Overlay o) {
     case Overlay::Spacing:
       return spacingPage;
     case Overlay::Typography:
-    case Overlay::Advanced:
+    case Overlay::More:
       return settingsPage;
     case Overlay::Font:
     case Overlay::Alignment:
@@ -4090,9 +4083,6 @@ void EpubReaderActivity::activateMenuId(const int id) {
       return;
     case ID_SPACING:
       openOverlay(Overlay::Spacing);
-      return;
-    case ID_ADVANCED:
-      openOverlay(Overlay::Advanced);
       return;
     case ID_MORE:
       openOverlay(Overlay::More);
@@ -4282,11 +4272,11 @@ void EpubReaderActivity::activateMenuId(const int id) {
     return;
   }
   if (id >= ID_AUTO_OPTION) {
-    // Auto page turn: apply, then back to Advanced.
+    // Auto page turn: apply, then back to More.
     const int option = id - ID_AUTO_OPTION;
     autoTurnOption = option;
     toggleAutoPageTurn(static_cast<uint8_t>(option));
-    openOverlay(Overlay::Advanced);
+    openOverlay(Overlay::More);
     return;
   }
 }

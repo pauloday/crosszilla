@@ -73,12 +73,12 @@ class EpubReaderActivity final : public ReaderActivity {
   bool pendingReadFolderMove = false;
 
   // Reader menu sheet (ReaderToolbarUi). Toolbar is the main sheet; the others
-  // are sub-sheets that replace it in place. Typography, Spacing and Advanced
-  // are text settings sheets; their option sheets sit under them (FontSize and
-  // FontWeight under Typography, the Spacing rows under Spacing, Publisher,
-  // AutoTurn, StatusTitle and the image and dictionary sheets under Advanced).
+  // are sub-sheets that replace it in place. Typography, Spacing and More
+  // are over the page; their option sheets sit under them (FontSize, FontWeight
+  // and Publisher under Typography, the Spacing rows and ImageDisplay under
+  // Spacing, AutoTurn, StatusTitle and Dictionary under More).
   enum class Overlay {
-    None, Toolbar, Navigation, GoToPercent, Typography, Spacing, Advanced, More, AutoTurn, Font,
+    None, Toolbar, Navigation, GoToPercent, Typography, Spacing, More, AutoTurn, Font,
     FontSize, FontWeight, Orientation, LineHeight, WordSpacing, LetterSpacing, Indent, Alignment, Margin, Publisher,
     ImageDisplay, Dictionary, StatusTitle,
     Note  // a note of the book (NoteSheet), not a sheet of the menu
@@ -93,7 +93,7 @@ class EpubReaderActivity final : public ReaderActivity {
   // Pages of sheets over the page (each at most 60% of the screen height).
   // pickerPage -1 = the page holding the current choice.
   int spacingPage = 0;  // Spacing & layout; kept while its option sheets are open
-  int settingsPage = 0;   // Font and Advanced settings sheets
+  int settingsPage = 0;   // Font and More sheets
   int pickerPage = -1;  // Font picker, Text alignment, Publisher fonts, and the other pickers
   // Dictionary sheet: the folders found when the sheet opened. Filled and freed
   // by openOverlay()/closeOverlayToPage() under the RenderLock, never per render.
@@ -129,7 +129,7 @@ class EpubReaderActivity final : public ReaderActivity {
   bool overlayRefreshPending = false;
   void pushOverlayRefresh();
   void settleOverlayRefresh();
-  int autoTurnOption = 0;  // current auto page-turn rate index (Advanced sheet)
+  int autoTurnOption = 0;  // current auto page-turn rate index (More sheet)
   int goToPercentDraft = -1;  // Go to % sheet: the number typed so far (0-100), -1 when the field is empty
   bool typeGoToPercentDigit(int digit);  // appends a digit; false when it would pass 100
   // Slider drags (font size, screen margin): held frames only move the

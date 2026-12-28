@@ -23,6 +23,7 @@ constexpr fui::ActionId ACTION_ITEM = 2;     // value = item index * 4 + part (s
 constexpr fui::ActionId ACTION_KEY = 3;      // value = item index * 16 + key (grid order, see readerKeypad)
 
 constexpr int PAD = 16;
+constexpr int ICON_ROW_H = 57;  // a row of icons, as high as the icon strip
 constexpr int GAP = 8;
 constexpr int BUTTON_H = 48;
 constexpr int SEGMENT_PAD = 16;  // segmented control block: 16 all round (Figma 261:55399)
@@ -38,6 +39,22 @@ int px(const GfxRenderer& r, const int design) { return readerPx(r, design); }
 
 fui::Rect box(const int x, const int y, const int w, const int h) {
   return fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(w), static_cast<int16_t>(h)};
+}
+
+// The cell of icon `i` of `n` in a row. The outer icons are under those of the strip.
+::Rect iconCell(const GfxRenderer& r, const int i, const int n, const int y, const int h) {
+  const int W = r.getScreenWidth();
+  const int first = stripIconX(r, 0);
+  const int span = W - 2 * first;
+  const int steps = std::max(1, n - 1);
+  const int left = i == 0 ? 0 : first + span * (2 * i - 1) / (2 * steps);
+  const int right = i == n - 1 ? W : first + span * (2 * i + 1) / (2 * steps);
+  return ::Rect(left, y, right - left, h);
+}
+
+int iconX(const GfxRenderer& r, const int i, const int n) {
+  const int first = stripIconX(r, 0);
+  return first + (r.getScreenWidth() - 2 * first) * i / std::max(1, n - 1);
 }
 
 bool isRowKind(const ReaderToolbarUi::Kind kind) {
@@ -245,13 +262,26 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
       case Kind::Header:
         break;  // placed in the header band below
       case Kind::Back:
-        it.rect = box(0, 0, 0, 0);
+      case Kind::Tab:
+        it.rect = box(0, 0, 0, 0);  // placed in the title row below
         break;
       case Kind::Tile: {
         // Position within the run of consecutive tiles.
         int start = i;
         while (start > 0 && sheet_.items[start - 1].kind == Kind::Tile) --start;
         const int run = i - start;
+        if (it.label.empty()) {
+          int end = i;
+          while (end + 1 < sheet_.count && sheet_.items[end + 1].kind == Kind::Tile) ++end;
+          const ::Rect cell = iconCell(r, run, end - start + 1, y, px(r, ICON_ROW_H));
+          it.rect = box(cell.x, cell.y, cell.width, cell.height);
+          if (i == end) {
+            y += cell.height;
+            trailing = 0;
+            endPad = 0;
+          }
+          break;
+        }
         const int c = run % tilesPerRow;
         const int rowIdx = run / tilesPerRow;
         const int left = W * c / tilesPerRow;
@@ -411,15 +441,39 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
         break;
       }
     }
+    // Tabs, in the last columns of the strip, or before a pager that is in this row.
+    int tabs = 0;
+    int shift = 0;
+    for (int i = 0; i < sheet_.count; ++i) {
+      tabs += sheet_.items[i].kind == Kind::Tab;
+      if (compactPager && sheet_.items[i].kind == Kind::Pager) shift = W - sheet_.items[i].rect.x;
+    }
+    const int tabW = stripColumnX(r, 2) - stripColumnX(r, 1);
+    for (int i = 0, tab = 0; i < sheet_.count; ++i) {
+      Item& it = sheet_.items[i];
+      if (it.kind != Kind::Tab) continue;
+      const int middle = shift > 0 ? W - shift - tabW * (2 * (tabs - tab) - 1) / 2
+                                   : stripIconX(r, navstrip::COUNT - tabs + tab);
+      it.rect = box(middle - tabW / 2, header.y, std::min(tabW, W - middle + tabW / 2), back.height);
+      menuIcon(r, middle, header.y + back.height / 2, *it.icon, it.on);
+      ++tab;
+    }
   }
 
   for (int i = 0; i < sheet_.count; ++i) {
     Item& it = sheet_.items[i];
-    if (it.kind == Kind::Header || it.kind == Kind::Back) continue;
+    if (it.kind == Kind::Header || it.kind == Kind::Back || it.kind == Kind::Tab) continue;
     it.rect.y = static_cast<int16_t>(it.rect.y + sheetTop);
     const ::Rect rc = asRect(it.rect);
     switch (it.kind) {
       case Kind::Tile:
+        if (it.label.empty() && it.icon) {
+          int start = i, end = i;
+          while (start > 0 && sheet_.items[start - 1].kind == Kind::Tile) --start;
+          while (end + 1 < sheet_.count && sheet_.items[end + 1].kind == Kind::Tile) ++end;
+          menuIcon(r, iconX(r, i - start, end - start + 1), rc.y + rc.height / 2, *it.icon, it.on);
+          break;
+        }
         menuCell(r, rc, it.icon, it.label.c_str(), it.on);
         break;
       case Kind::Row:

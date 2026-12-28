@@ -36,7 +36,8 @@ class ReaderToolbarUi : public UiAppHost {
   enum class Kind : uint8_t {
     Header,  // one icon of the strip, right-aligned in the band; `on` = where the reader is
     Back,    // sub-sheet back chevron
-    Tile,    // 3-across tile
+    Tile,    // 3-across tile; a run without labels is one row of icons, in the first and last column of the strip and between
+    Tab,     // icon at the right of a sub-sheet's title, for a sheet beside this one; `on` = this one
     Row,     // label left, value right
     Toggle,  // row with a switch at the right
     Radio,   // picker row: label, with a dot when chosen, value; `icon` is a trailing mark
@@ -57,7 +58,7 @@ class ReaderToolbarUi : public UiAppHost {
     int id3 = 0;            // Slider: track, reports a drag position
     int level = 0;          // Slider: place of the knob in permille 0..1000
     int steps = 1;          // Slider: the values it can have, less one
-    bool on = false;        // Toggle state, Radio chosen, Tile drawn as a switch that is on
+    bool on = false;        // Toggle state, Radio chosen, Tile drawn as a switch that is on, Tab open
     bool enabled = true;    // Pager: previous/next available (disabled ones draw gray)
     bool enabled2 = true;
     bool divider = false;   // Row/Toggle/Radio: rule below (not on the last row of a run)

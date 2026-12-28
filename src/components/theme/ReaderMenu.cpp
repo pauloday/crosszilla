@@ -153,6 +153,13 @@ void menuCell(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const ch
   if (on) themeUnderline(r, rc, width);
 }
 
+void menuIcon(const GfxRenderer& r, const int centerX, const int centerY, const MaskArt& art, const bool on) {
+  const int size = readerPx(r, RING);
+  const Rect rc(centerX - size / 2, centerY - size / 2, size, size);
+  icon(r, art, rc, 0);
+  if (on) themeRing(r, rc);
+}
+
 // Header block: a 40 px first line, 8 px padding, then the 1 px border. The
 // sheet's own 8 px top padding is added by the caller, not counted here.
 int readerSubHeaderHeight(const GfxRenderer& r) {

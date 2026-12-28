@@ -19,6 +19,9 @@ void readerPaper(const GfxRenderer& r, const Rect& rc);
 // A cell of a grid (themeCell): 24 px icon over its label (Medium 14). `on` is a switch that is on: underlined.
 void menuCell(const GfxRenderer& r, const Rect& rc, const MaskArt* icon, const char* label, bool on = false);
 
+// An icon on its own, 24 design px, with the ring around it while it is `on`.
+void menuIcon(const GfxRenderer& r, int centerX, int centerY, const MaskArt& art, bool on);
+
 // Sub-sheet header: back chevron button on the left, title (SemiBold 18), divider.
 // rc is the whole header block (readerSubHeaderHeight tall). `value` is an
 // optional secondary text on the right (Go to %: "17%").
