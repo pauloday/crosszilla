@@ -359,6 +359,17 @@ bool WikiActivity::handleAround() {
   int x = 0;
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y) && handleTap(x, y)) return true;
+  const Layout shown = layout();
+  int rows = 0;
+  if (scrollbar_.dragList(renderer, mappedInput,
+                          [&](const int moved) { return rowsForSwipeTravel(moved, shown.pitch(), shown.rows); }, rows)) {
+    if (rows != 0) {
+      scroll(rows);
+    } else if (dragline::shown() && !scrollbar_.draggingList()) {
+      requestWholeFrame();
+    }
+    return true;
+  }
   int startY = 0;
   int travel = 0;
   const auto swipe = mappedInput.wasSwipe(nullptr, &startY, &travel);

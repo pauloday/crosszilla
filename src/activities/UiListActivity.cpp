@@ -134,6 +134,14 @@ void UiListActivity::loop() {
   if (handleButtons()) return;
   if (routeListTouch()) return;
 
+  // So does a drag of the list, which the scrollbar shows, at any speed.
+  int rows = 0;
+  if (scrollbar_.dragList(renderer, mappedInput, [this](const int moved) { return swipeRows(moved); }, rows)) {
+    if (rows != 0) activeNav().requestScroll(rows);
+    if (rows != 0 || (dragline::shown() && !scrollbar_.draggingList())) requestUpdate();
+    return;
+  }
+
   // Swipes scroll the viewport; the selection stays put (it may scroll
   // off-screen) and button navigation pulls the view back to it.
   int travel = 0;
@@ -222,7 +230,6 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
   ThemedRowOptions options;
   options.icon = [this](const int index) { return rowIcon(index); };
   options.headingIcon = [this](const int index) { return rowHeadingIcon(index); };
-  options.headingDevice = [this](const int index) { return rowHeadingDevice(index); };
   options.trailingIcon = [this](const int index) { return rowTrailingIcon(index); };
   options.muted = [this](const int index) { return rowMuted(index); };
   options.valueMedium = [this](const int index) { return rowValueMedium(index); };
@@ -230,6 +237,8 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
   options.chosen = [this](const int index) { return rowChosen(index); };
   if (hasRowMarks()) options.mark = [this](const int index) { return rowMark(index); };
   options.cover = [this](const int index, const char*& path) { return rowCover(index, path); };
+  options.ownRow = [this](const int index) { return ownRow(index); };
+  options.drawOwnRow = [this](const int index, const Rect& row, const bool whole) { drawOwnRow(index, row, whole); };
   options.squareCovers = squareCovers();
   options.lastDivider = lastRowDivider();
   options.subtitleLines = rowSubtitleLines();

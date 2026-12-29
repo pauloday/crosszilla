@@ -85,9 +85,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   // drawRows instead of screen.list.
   // rowIcon names the icon of row `index`.
   virtual UIIcon rowIcon(int index) const { return UIIcon::None; }
-  // The heading above row `index` as a large title: its icon, and whether the device drawing is under it.
+  // The heading above row `index` as a large title: its icon.
   virtual UIIcon rowHeadingIcon(int index) const { return UIIcon::None; }
-  virtual bool rowHeadingDevice(int index) const { return false; }
   // Trailing icon and secondary-gray text of row `index`.
   virtual UIIcon rowTrailingIcon(int index) const { return UIIcon::None; }
   virtual bool rowMuted(int index) const { return false; }
@@ -105,6 +104,9 @@ class UiListActivity : public Activity, protected UiAppHost {
     return Theme::ListRowSpec::Cover::None;
   }
   virtual bool squareCovers() const { return false; }
+  // Row `index` is drawn by drawOwnRow() (ThemedRowOptions::ownRow).
+  virtual bool ownRow(int index) const { return false; }
+  virtual void drawOwnRow(int index, const Rect& row, bool whole) {}
   virtual bool lastRowDivider() const { return true; }
   // Wrap limit of a themed row's subtitle (1 = truncate on one line).
   virtual uint8_t rowSubtitleLines() const { return 2; }

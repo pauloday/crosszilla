@@ -137,9 +137,9 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Enum(StrId::STR_VIBRATION, &CrossPointSettings::vibration,
                          {StrId::STR_VIBRATION_TOUCH, StrId::STR_VIBRATION_TOUCH_PAGE, StrId::STR_STATE_OFF},
                          "vibration", StrId::STR_CAT_CONTROLS));
-  emit(SettingInfo::Enum(StrId::STR_HAPTIC_INTENSITY, &CrossPointSettings::hapticIntensity,
-                         {StrId::STR_HAPTIC_LOW, StrId::STR_HAPTIC_MEDIUM, StrId::STR_HAPTIC_HIGH}, "hapticIntensity",
-                         StrId::STR_CAT_CONTROLS));
+  emit(SettingInfo::Value(StrId::STR_HAPTIC_INTENSITY, &CrossPointSettings::vibrationMs,
+                          {CrossPointSettings::MIN_VIBRATION_MS, CrossPointSettings::MAX_VIBRATION_MS, 1},
+                          "vibrationMs", StrId::STR_CAT_CONTROLS));
   emit(SettingInfo::Toggle(StrId::STR_VIBRATE_ON_TYPE, &CrossPointSettings::vibrateOnType, "vibrateOnType",
                            StrId::STR_CAT_CONTROLS));
 #endif

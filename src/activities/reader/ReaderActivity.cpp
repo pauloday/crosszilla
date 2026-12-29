@@ -201,6 +201,11 @@ bool ReaderActivity::handleEndOfBookPageTurn(const bool prevTriggered, const boo
   return true;
 }
 
+bool ReaderActivity::showsSideMark(sidemark::Turns& turns) const {
+  turns = ReaderUtils::swipeTurns();
+  return pageRendered.load(std::memory_order_acquire) && !isAtEndOfBook() && !inputOverPage();
+}
+
 void ReaderActivity::loop() {
   rememberBookOnceRendered();
   clearEndOfBookOptionsIfNeeded();

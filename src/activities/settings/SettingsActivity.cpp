@@ -5,6 +5,7 @@
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
 #include <HalFrontlight.h>
+#include <HalHaptics.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 
@@ -32,16 +34,20 @@
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
+#include "UiFontIds.h"
 #include "activities/audio/AudioSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/reader/TapTargetsActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
+#include "components/DragLine.h"
+#include "components/InputFeedback.h"
 #include "components/ThemedRowList.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
+#include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
 #include "util/AutoWarmth.h"
 #include "util/BookCacheUtils.h"
@@ -61,8 +67,8 @@ bool showOnDevice(const SettingInfo& setting) {
   // keep loading, saving and showing on the web settings page.
   if (setting.category == StrId::STR_CAT_READER && setting.inTextSettings) return false;
   if (setting.deviceHidden) return false;
-  // Haptic intensity only matters while something vibrates (the value is kept).
-  if (setting.valuePtr == &CrossPointSettings::hapticIntensity &&
+  // The intensity only matters while something vibrates (the value is kept).
+  if (setting.valuePtr == &CrossPointSettings::vibrationMs &&
       SETTINGS.vibration == CrossPointSettings::VIBRATION_OFF && !SETTINGS.vibrateOnType) {
     return false;
   }
@@ -108,7 +114,7 @@ bool isButtonMappingSetting(const SettingInfo& setting) {
 
 bool isHapticSetting(const SettingInfo& setting) {
   return setting.valuePtr == &CrossPointSettings::vibration || setting.valuePtr == &CrossPointSettings::vibrateOnType ||
-         setting.valuePtr == &CrossPointSettings::hapticIntensity;
+         setting.valuePtr == &CrossPointSettings::vibrationMs;
 }
 
 bool isAutoWarmthHour(const SettingInfo& s) {
@@ -196,8 +202,25 @@ const char* englishLanguageName(const Language language) {
 
 // The section that a page's rows come from.
 SettingsSection sectionOf(const SettingsGroup group) {
-  return group == SettingsGroup::Haptic || group == SettingsGroup::PageTurning ? SettingsSection::Controls
-                                                                               : SettingsSection::Display;
+  return group == SettingsGroup::Buttons || group == SettingsGroup::PageTurning ? SettingsSection::Controls
+                                                                                : SettingsSection::Display;
+}
+
+constexpr int VIBRATION_STEP = 5;  // of the minus and plus
+constexpr int VIBRATION_MIN = CrossPointSettings::MIN_VIBRATION_MS;
+constexpr int VIBRATION_MAX = CrossPointSettings::MAX_VIBRATION_MS;
+constexpr int SLIDER_LEAST = 12;  // design px; a finger that moves less is a tap
+
+int vibrationPermille(const int ms) { return (ms - VIBRATION_MIN) * 1000 / (VIBRATION_MAX - VIBRATION_MIN); }
+
+int vibrationAt(const Rect& track, const int x) {
+  const int range = VIBRATION_MAX - VIBRATION_MIN;
+  const int width = std::max(1, track.width);
+  return VIBRATION_MIN + (std::clamp(x - track.x, 0, width) * range + width / 2) / width;
+}
+
+bool inRect(const Rect& r, const int x, const int y) {
+  return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 }
 
 constexpr size_t ROWS = 40;  // about as many as all sections have
@@ -329,10 +352,10 @@ void SettingsActivity::rebuildSettings() {
         break;
 
       case SettingsSection::Controls:
-        if (group == SettingsGroup::Haptic) {
-          take(&CrossPointSettings::vibration, StrId::STR_HAPTIC_WHEN);
-          take(&CrossPointSettings::vibrateOnType);
-          take(&CrossPointSettings::hapticIntensity, StrId::STR_HAPTIC_STRENGTH);
+        if (group == SettingsGroup::Buttons) {
+          for (size_t i = 0; i < std::size(BUTTON_ACTIONS); ++i) {
+            addAction(button_mapping::label(button_mapping::BUTTONS[i]), BUTTON_ACTIONS[i]);
+          }
           break;
         }
         if (group == SettingsGroup::PageTurning) {
@@ -342,15 +365,13 @@ void SettingsActivity::rebuildSettings() {
           takeAny(&CrossPointSettings::longPressButtonBehavior, StrId::STR_PAGE_TURN_LONG_PRESS);
           break;
         }
-        for (size_t i = 0; i < std::size(BUTTON_ACTIONS); ++i) {
-          addAction(button_mapping::label(button_mapping::BUTTONS[i]), BUTTON_ACTIONS[i]);
-        }
+        addAction(StrId::STR_BUTTON_MAPPING, SettingAction::OpenButtons);
         addAction(StrId::STR_PAGE_TURNING, SettingAction::OpenPageTurning);
         // Haptic rows directly on this screen, named to stand alone without the
         // submenu title; intensity only shows while something vibrates.
         take(&CrossPointSettings::vibration, StrId::STR_HAPTIC_WHEN);
         take(&CrossPointSettings::vibrateOnType);
-        take(&CrossPointSettings::hapticIntensity);
+        take(&CrossPointSettings::vibrationMs);
         skip([](const SettingInfo& s) { return isButtonMappingSetting(s) || isHapticSetting(s); });
         takeRest();
         break;
@@ -477,8 +498,8 @@ void SettingsActivity::rebuildRowItems() {
 
 const char* SettingsActivity::headerTitle() const {
   switch (group) {
-    case SettingsGroup::Haptic:
-      return tr(STR_VIBRATION);
+    case SettingsGroup::Buttons:
+      return tr(STR_BUTTON_MAPPING);
     case SettingsGroup::PageTurning:
       return tr(STR_PAGE_TURNING);
     case SettingsGroup::UiFont:
@@ -495,10 +516,6 @@ const char* SettingsActivity::headerTitle() const {
 
 UIIcon SettingsActivity::rowHeadingIcon(const int index) const {
   return group == SettingsGroup::Root ? sectionIcon(sectionOfRow(index)) : UIIcon::None;
-}
-
-bool SettingsActivity::rowHeadingDevice(const int index) const {
-  return group == SettingsGroup::Root && index == firstRow(SettingsSection::Controls);
 }
 
 std::string SettingsActivity::rowKey(const int index) const {
@@ -547,7 +564,88 @@ bool SettingsActivity::handleCustomInput() {
   }
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
   if (group == SettingsGroup::Root && audioRows_.poll()) rebuildAndDraw();
+  if (handleSlider()) return true;
   return false;
+}
+
+bool SettingsActivity::ownRow(const int index) const {
+  return settings[index].valuePtr == &CrossPointSettings::vibrationMs;
+}
+
+void SettingsActivity::drawOwnRow(int, const Rect& row, const bool whole) {
+  const int height = readerSliderHeight(renderer);
+  const Rect slider(row.x, row.y + (row.height - height) / 2, row.width, height);
+  Rect minus, track, plus;
+  readerSliderRects(renderer, slider, minus, track, plus);
+  char value[12];
+  snprintf(value, sizeof(value), "%u ms", static_cast<unsigned>(SETTINGS.vibrationMs));
+  // The full name of the setting is too long beside the value.
+  const int room = track.width - designToLogical(renderer, 32) -
+                   renderer.getTextWidth(UI_SMALL_FONT_ID, value, EpdFontFamily::BOLD);
+  const std::string label = renderer.truncatedText(UI_SMALL_FONT_ID, tr(STR_VIBRATION), room, EpdFontFamily::BOLD);
+  readerSlider(renderer, slider, label.c_str(), value, vibrationPermille(SETTINGS.vibrationMs), false);
+  if (!whole) return;
+  sliderMinus_ = minus;
+  sliderTrack_ = track;
+  sliderPlus_ = plus;
+  inputfeedback::target(renderer, minus);
+  inputfeedback::target(renderer, plus);
+}
+
+void SettingsActivity::setVibration(const int ms) {
+  SETTINGS.vibrationMs = static_cast<uint8_t>(std::clamp(ms, VIBRATION_MIN, VIBRATION_MAX));
+  SETTINGS.saveToFile();
+  HalHaptics::feedback(true, true, SETTINGS.vibrationMs);
+  requestUpdate();
+}
+
+// The value changes when the finger lifts. A finger that goes up or down leaves it, and its swipe scrolls the list.
+bool SettingsActivity::handleSlider() {
+  int x = 0;
+  int y = 0;
+  if (sliderTouch_ != SliderTouch::None) {
+    if (mappedInput.isScreenTouchHeld(x, y)) {
+      const int dx = std::abs(x - sliderX_);
+      const int dy = std::abs(y - sliderY_);
+      if (sliderTouch_ == SliderTouch::Landed && std::max(dx, dy) >= designToLogical(renderer, SLIDER_LEAST)) {
+        sliderTouch_ = dx > dy ? SliderTouch::Dragging : SliderTouch::Scrolling;
+      }
+      if (sliderTouch_ == SliderTouch::Dragging) {
+        sliderX_ = x;
+        dragline::moveTo(vibrationPermille(vibrationAt(sliderHeld_, x)));
+      }
+      return true;
+    }
+    if (std::exchange(sliderTouch_, SliderTouch::None) == SliderTouch::Scrolling) return false;
+    setVibration(vibrationAt(sliderHeld_, sliderX_));
+    return true;
+  }
+  const bool pressed = mappedInput.wasScreenTouchPressed(x, y);
+  if (!pressed && !mappedInput.wasScreenTapped(x, y)) return false;
+  Rect minus, track, plus;
+  {
+    RenderLock lock(*this);
+    minus = sliderMinus_;
+    track = sliderTrack_;
+    plus = sliderPlus_;
+  }
+  if (pressed) {
+    if (!inRect(track, x, y)) return false;
+    sliderTouch_ = SliderTouch::Landed;
+    sliderHeld_ = track;
+    sliderX_ = x;
+    sliderY_ = y;
+    dragline::begin(renderer, track, vibrationPermille(SETTINGS.vibrationMs));
+    return true;
+  }
+  if (inRect(minus, x, y)) {
+    setVibration(SETTINGS.vibrationMs - VIBRATION_STEP);
+  } else if (inRect(plus, x, y)) {
+    setVibration(SETTINGS.vibrationMs + VIBRATION_STEP);
+  } else {
+    return false;
+  }
+  return true;
 }
 
 // A full-screen radio list; `apply` runs when a choice is made, then the rows rebuild.
@@ -657,6 +755,10 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
       return;
     }
     setting.valueSetter(cur ? 0 : 1);
+  } else if (setting.valuePtr == &CrossPointSettings::vibrationMs) {
+    // By button: a step up, and from the end to the start.
+    setVibration(SETTINGS.vibrationMs >= VIBRATION_MAX ? VIBRATION_MIN : SETTINGS.vibrationMs + VIBRATION_STEP);
+    return;
   } else if (setting.type == SettingType::VALUE && setting.valuePtr != nullptr) {
     const int8_t currentValue = SETTINGS.*(setting.valuePtr);
     if (currentValue + setting.valueRange.step > setting.valueRange.max) {
@@ -687,11 +789,11 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
         return;
       }
+      case SettingAction::OpenButtons:
+        openGroup(SettingsGroup::Buttons);
+        return;
       case SettingAction::OpenPageTurning:
         openGroup(SettingsGroup::PageTurning);
-        return;
-      case SettingAction::ControlsHaptic:
-        openGroup(SettingsGroup::Haptic);
         return;
       case SettingAction::OpenUiFont:
         openGroup(SettingsGroup::UiFont);
@@ -1118,19 +1220,12 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
     case SettingAction::ButtonLeft:
     case SettingAction::ButtonRight:
       return button_mapping::value(*buttonOf(setting.action));
+    case SettingAction::OpenButtons:
+      snprintf(buf, sizeof(buf), tr(STR_N_OPTIONS), static_cast<int>(std::size(button_mapping::BUTTONS)));
+      return buf;
     case SettingAction::OpenPageTurning:
       snprintf(buf, sizeof(buf), tr(STR_N_OPTIONS), 4);
       return buf;
-    case SettingAction::ControlsHaptic: {
-      const bool touchOff = SETTINGS.vibration == CrossPointSettings::VIBRATION_OFF;
-      if (touchOff && !SETTINGS.vibrateOnType) return tr(STR_STATE_OFF);
-      static constexpr StrId WHEN[] = {StrId::STR_VIBRATION_TOUCH, StrId::STR_VIBRATION_TOUCH_PAGE};
-      static constexpr StrId STRENGTH[] = {StrId::STR_HAPTIC_LOW, StrId::STR_HAPTIC_MEDIUM, StrId::STR_HAPTIC_HIGH};
-      std::string text =
-          touchOff ? tr(STR_HAPTIC_TYPING_ONLY) : I18N.get(WHEN[std::min<uint8_t>(SETTINGS.vibration, 1)]);
-      appendLower(text, I18N.get(STRENGTH[std::min<uint8_t>(SETTINGS.hapticIntensity, 2)]));
-      return text;
-    }
     case SettingAction::OpenSleepScreen: {
       const auto labels = sleepScreenLabels_;
       std::string text = SETTINGS.sleepScreen < labels.size() ? I18N.get(labels[SETTINGS.sleepScreen]) : "";
@@ -1189,10 +1284,17 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
 
 void SettingsActivity::buildScreen(UiScreen& screen) {
   setThemedListMargins(renderer, screen);
+  if (group == SettingsGroup::Buttons) {
+    // The device drawing takes all that the rows leave of the screen.
+    const int rows = GUI.rowListMinHeight(renderer) * static_cast<int>(settings.size());
+    const fui::Rect area = screen.takeTop(static_cast<int16_t>(std::max(0, screen.body().height - rows)));
+    GUI.drawButtonDevice(renderer, Rect(area.x, area.y, area.width, area.height));
+  }
   drawList(screen);
 }
 
 void SettingsActivity::drawList(UiScreen& screen, const int top) {
+  sliderMinus_ = sliderTrack_ = sliderPlus_ = Rect{0, 0, 0, 0};
   fui::ListProps props;
   prepareThemedRows(props);
 
@@ -1233,7 +1335,6 @@ void SettingsActivity::drawList(UiScreen& screen, const int top) {
       row.descriptionLines = rowSubtitleLines();
       row.heading = rowItems_[first - 1].sectionHeading;
       if (row.heading) row.headingIcon = rowHeadingIcon(first - 1);
-      row.headingDevice = row.heading && rowHeadingDevice(first - 1);
       room -= GUI.rowListHeight(renderer, row, screen.body().width);
       if (room < 0) break;
       --first;

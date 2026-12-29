@@ -261,6 +261,12 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   }
 
 #if FREEINK_CAP_HAPTIC
+  // The intensity used to be Low, Medium or High: about as long as the motor ran for each.
+  if (doc["vibrationMs"].isNull() && !doc["hapticIntensity"].isNull()) {
+    const uint8_t old = doc["hapticIntensity"] | uint8_t{2};
+    vibrationMs = old == 0 ? 30 : old == 1 ? 45 : MAX_VIBRATION_MS;
+    needsResave = true;
+  }
   // Keyboard keys used to follow the touch vibration: older files keep what they had.
   if (doc["vibrateOnType"].isNull()) {
     vibrateOnType = vibration != VIBRATION_OFF;

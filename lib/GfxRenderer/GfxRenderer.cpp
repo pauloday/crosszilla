@@ -2800,6 +2800,31 @@ bool GfxRenderer::displayPress(int x, int y, int width, int height) const {
 #endif
 }
 
+bool GfxRenderer::displayPressPair(int x, int y, int width, int height, int x2, int y2, int width2,
+                                   int height2) const {
+#if defined(SIMULATOR)
+  (void)x2;
+  (void)y2;
+  (void)width2;
+  (void)height2;
+  return displayPress(x, y, width, height);
+#else
+  if (uiScaleActive_) {
+    const PhysicalScope off(*this);
+    spRect(x, y, width, height);
+    spRect(x2, y2, width2, height2);
+    return displayPressPair(x, y, width, height, x2, y2, width2, height2);
+  }
+  if (displayHeld_ || !grayFrameActive_ || promotedRefreshPending_) return false;
+  const auto a = screenRectToAlignedMemRect(orientation, x, y, width, height, panelWidth, panelHeight);
+  const auto b = screenRectToAlignedMemRect(orientation, x2, y2, width2, height2, panelWidth, panelHeight);
+  if (!a.valid || !b.valid) return false;
+  composeGrayImageRows(a.y, a.y + a.h);
+  composeGrayImageRows(b.y, b.y + b.h);
+  return display.displayGray16Press(grayImage_, a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h);
+#endif
+}
+
 bool GfxRenderer::storedGrays() const {
   return grayInkStored_;
 }

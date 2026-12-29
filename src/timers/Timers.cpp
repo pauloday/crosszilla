@@ -312,7 +312,7 @@ void tick() {
   }
   if (vibrate && millis() - vibratedAt >= VIBRATE_STEP_MS) {
     vibratedAt = millis();
-    HalHaptics::alarm(SETTINGS.hapticIntensity);
+    HalHaptics::alarm(SETTINGS.vibrationMs);
   }
 }
 

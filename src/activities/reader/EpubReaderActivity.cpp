@@ -1908,6 +1908,12 @@ bool EpubReaderActivity::remoteShortcut(const bool readerMenu) {
   return true;
 }
 
+bool EpubReaderActivity::showsSideMark(sidemark::Turns& turns) const {
+  if (!epub || !ReaderActivity::showsSideMark(turns)) return false;
+  turns = ReaderUtils::swipeTurns(ReaderUtils::isRtlBookLanguage(epub->getLanguage()));
+  return true;
+}
+
 bool EpubReaderActivity::isAtEndOfBook() const { return epub && currentSpineIndex >= epub->getSpineItemsCount(); }
 
 void EpubReaderActivity::onReturnFromEndOfBook() {

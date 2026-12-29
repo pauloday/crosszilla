@@ -36,7 +36,6 @@ constexpr int COMPACT_PAD = 5;    // above and below the text of a compact row
 constexpr int HEADING_BAND = 32;  // section label above a row, then its divider
 constexpr int TITLE_BAND = 60;    // the same with an icon and a large title
 constexpr int TITLE_ICON = 26;
-constexpr int DEVICE_BAND = 136;  // the device drawing under such a title
 // A section button of the settings list, from its left and its top.
 constexpr int SECTION_PAD = 12;
 constexpr int SECTION_ICON = 20;
@@ -356,7 +355,7 @@ void Theme::drawRowPager(const GfxRenderer& r, const Rect& rect, const char* tex
 int Theme::rowListHeadingHeight(const GfxRenderer& r, const ListRowSpec& spec) const {
   if (!spec.heading) return 0;
   if (spec.headingIcon == UIIcon::None) return D(r, HEADING_BAND) + D(r, 1);
-  return D(r, TITLE_BAND) + (spec.headingDevice ? D(r, DEVICE_BAND) : 0) + D(r, 1);
+  return D(r, TITLE_BAND) + D(r, 1);
 }
 
 int Theme::rowListHeight(const GfxRenderer& r, const ListRowSpec& spec, const int width) const {
@@ -438,11 +437,7 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
         r.truncatedText(UI_SECTION_FONT_ID, spec.heading, full.x + full.width - pad - x, BOLD);
     r.drawText(UI_SECTION_FONT_ID, x, full.y + (band - r.getLineHeight(UI_SECTION_FONT_ID)) / 2, title.c_str(), true,
                BOLD);
-    if (spec.headingDevice) {
-      drawButtonDevice(r, Rect(full.x, full.y + band, full.width, height - band));
-    } else {
-      themeDottedHLine(r, full.x, full.y + band, full.width, divider);
-    }
+    themeDottedHLine(r, full.x, full.y + band, full.width, divider);
     row = Rect(full.x, full.y + height, full.width, full.height - height);
   } else if (spec.heading) {
     const int band = D(r, HEADING_BAND);
@@ -594,7 +589,7 @@ constexpr DeviceArt kDeviceArt = {&kButtonDeviceMask,
                                    {DeviceNumber::Side::Below, 0.804f}}};
 }  // namespace
 
-// Settings > Controls: the device drawing with a number by each button, centred in `area`, then the 1 design
+// Settings > Button mapping: the device drawing with a number by each button, centred in `area`, then the 1 design
 // px divider above the rows at the bottom of `area`. The drawing scales to fill the area (within the
 // width); the numbers keep their size and gap to the art, at the same fraction of its height, so they
 // follow the buttons.

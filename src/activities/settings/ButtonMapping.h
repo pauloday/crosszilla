@@ -7,7 +7,7 @@
 #include "ButtonOptionsActivity.h"
 #include "components/UITheme.h"
 
-// The buttons as rows of Settings > Controls, under the device drawing. A row shows the button's number in
+// The buttons as rows of Settings > Controls > Button mapping, under the device drawing. A row shows the button's number in
 // the drawing and what it does now, and opens its options (ButtonOptionsActivity).
 namespace button_mapping {
 using Button = ButtonOptionsActivity::Kind;

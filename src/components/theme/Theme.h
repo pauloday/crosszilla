@@ -427,7 +427,6 @@ class Theme {
     UIIcon icon = UIIcon::None;
     const char* heading = nullptr;      // section label above the row
     UIIcon headingIcon = UIIcon::None;  // with it the label is a large title behind this icon
-    bool headingDevice = false;         // and under that the device drawing with its numbered buttons
     uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
     UIIcon trailingIcon = UIIcon::None;  // right edge, before the value (e.g. a lock)
     bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)
@@ -491,6 +490,8 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
 // an icon (ControlCenter.cpp).
 constexpr int RING = 38;  // design px
 void themeRing(const GfxRenderer& r, const Rect& icon);
+// The square of that ring, in panel pixels.
+Rect themeRingPixels(const GfxRenderer& r, const Rect& icon);
 // A text button: its label centred in `rc`, bold, with no plate and no underline. Shared by the keyboard's Done key
 // and the timer alert (ControlCenter.cpp).
 void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, int font);

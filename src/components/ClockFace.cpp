@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 
 #include "components/MaskIcon.h"
 #include "components/theme/Theme.h"
@@ -33,12 +34,16 @@ constexpr float DROP_MIDDLE = EDGE - DROP_HALF;
 constexpr float DROP_POINT = 12.2f;
 constexpr float TIMER_HALF = DOT_MEDIUM / 2.0f;
 constexpr float TIMER_ROOM = 6.3f;  // from the dot of the timer to one of an hour
-constexpr int HOURS = 12;
-static_assert(RADIUS + TIMER_HALF <= BOX / 2.0f);
-
+// Lucide's zap, filled: from the middle of the bolt, around its outline.
 struct Point {
   float x, y;
 };
+constexpr Point BOLT[] = {{1.6f, -5.2f}, {-3.7f, 1.0f}, {-0.4f, 1.0f}, {-1.6f, 5.2f}, {3.7f, -1.0f}, {0.4f, -1.0f}};
+constexpr Point BOLT_MIDDLE = {0, -16.4f};
+constexpr float BOLT_ROOM = 5.4f;  // of the border around it
+constexpr int HOURS = 12;
+static_assert(RADIUS + TIMER_HALF <= BOX / 2.0f);
+
 // Clockwise from the top, in parts of a turn.
 Point direction(const float turn) {
   const float angle = 2 * static_cast<float>(M_PI) * turn;
@@ -61,6 +66,20 @@ bool within(const Point& p, const Point& middle, const float distance) {
 Point onBorder(const float turn) {
   const Point to = direction(turn);
   return {to.x * RADIUS, to.y * RADIUS};
+}
+
+bool onBolt(const Point& p) {
+  const Point at = {p.x - BOLT_MIDDLE.x, p.y - BOLT_MIDDLE.y};
+  bool inside = false;
+  const Point* last = std::end(BOLT) - 1;
+  for (const Point& corner : BOLT) {
+    if ((corner.y > at.y) != (last->y > at.y) &&
+        at.x < corner.x + (at.y - corner.y) * (last->x - corner.x) / (last->y - corner.y)) {
+      inside = !inside;
+    }
+    last = &corner;
+  }
+  return inside;
 }
 
 enum class Mark : uint8_t { None, Drop, Line, Dot };
@@ -107,7 +126,7 @@ void draw(const GfxRenderer& r, const int centerX, const int centerY, const Face
   for (int i = 0; i < HOURS; ++i) {
     toHour[i] = direction(static_cast<float>(i) / HOURS);
     if (i % 3 == 0) {
-      marks[i] = Mark::Drop;
+      marks[i] = i == 0 && face.charging ? Mark::None : Mark::Drop;
       continue;
     }
     const float turn = static_cast<float>(std::min(i, HOURS - i)) / HOURS;
@@ -124,11 +143,12 @@ void draw(const GfxRenderer& r, const int centerX, const int centerY, const Face
     for (int x = 0; x < SRC; ++x) {
       const Point p = {(x + 0.5f) / SCALE - BOX / 2.0f, (y + 0.5f) / SCALE - BOX / 2.0f};
       bool ink = onHand(p, hour, HOUR_LENGTH, HOUR_HALF) || onHand(p, minute, MINUTE_LENGTH, MINUTE_HALF) ||
-                 (timer && within(p, end, TIMER_HALF));
+                 (timer && within(p, end, TIMER_HALF)) || (face.charging && onBolt(p));
       const float square = p.x * p.x + p.y * p.y;
       if (!ink && square >= (DROP_POINT - 1) * (DROP_POINT - 1) && square <= EDGE * EDGE) {
         const float turn = std::atan2(p.x, -p.y) / (2 * static_cast<float>(M_PI));
-        const bool border = square >= (EDGE - 2 * LINE_HALF) * (EDGE - 2 * LINE_HALF);
+        const bool border = square >= (EDGE - 2 * LINE_HALF) * (EDGE - 2 * LINE_HALF) &&
+                            !(face.charging && p.y < 0 && std::fabs(p.x) < BOLT_ROOM);
         ink = border && (std::fabs(turn) >= open || within(p, ends[0], LINE_HALF) || within(p, ends[1], LINE_HALF));
         if (!ink) {
           const int hourMark = (std::lround(turn * HOURS) + HOURS) % HOURS;

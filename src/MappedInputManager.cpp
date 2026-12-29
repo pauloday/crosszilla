@@ -101,7 +101,7 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
       SETTINGS.vibration == CrossPointSettings::VIBRATION_TOUCH_PAGE && gpio.wasCapacitivePagePressed();
   // Runs every frame, and "not enabled" stops a pulse: typing alone must keep the motor enabled.
   const bool motorInUse = SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF || SETTINGS.vibrateOnType;
-  HalHaptics::feedback(motorInUse, pagePressed, SETTINGS.hapticIntensity);
+  HalHaptics::feedback(motorInUse, pagePressed, SETTINGS.vibrationMs);
   homeAction = HomeButtonAction::Ignore;
   homeAction = homeButtonInput.update(gpio.touchFrameTime(), gpio.wasHomeKeyTapped(), gpio.wasHomeKeyLongPressed(),
                                       wasSwipe() != SwipeDir::None, gpio.wasHomeKeyPressed(),
@@ -109,9 +109,9 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
                                       static_cast<HomeButtonAction>(SETTINGS.homeButtonDoubleTapAction),
                                       static_cast<HomeButtonAction>(SETTINGS.homeButtonLongPressAction));
   if (gpio.wasHomeKeyLongPressed() && homeAction != HomeButtonAction::Ignore) {
-    HalHaptics::longPress(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, SETTINGS.hapticIntensity);
+    HalHaptics::longPress(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, SETTINGS.vibrationMs);
   } else if (homeAction != HomeButtonAction::Ignore) {
-    HalHaptics::feedback(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, true, SETTINGS.hapticIntensity);
+    HalHaptics::feedback(SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF, true, SETTINGS.vibrationMs);
   }
   // The shortcut key runs the actions chosen for it, like the Home key.
   const auto shortcutAction = updateGestureKey(shortcutKey, HalGPIO::BTN_CONFIRM, shortcut_button::FIELDS);
@@ -613,7 +613,7 @@ bool MappedInputManager::wasLongPressed(const Button button, const unsigned long
   longPressFiredButtons |= bit;
   suppressNextRelease(button);
   if (mapButton(button, &HalGPIO::isCapacitivePagePressed)) {
-    HalHaptics::longPress(SETTINGS.vibration == CrossPointSettings::VIBRATION_TOUCH_PAGE, SETTINGS.hapticIntensity);
+    HalHaptics::longPress(SETTINGS.vibration == CrossPointSettings::VIBRATION_TOUCH_PAGE, SETTINGS.vibrationMs);
   }
   return true;
 }
