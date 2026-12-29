@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-// Where the lines of SideMark.h are, without any drawing. All lengths are in one unit, whichever the caller has.
+// What SideMark.h shows and where, without any drawing. All lengths are in one unit, whichever the caller has.
 namespace sidemark {
 struct Turns {
   bool left = false;  // a swipe to the left turns the page
@@ -17,16 +17,20 @@ struct Span {
   bool operator==(const Span& other) const { return from == other.from && to == other.to; }
 };
 
-struct Spans {
-  Span left;
-  Span right;
-  bool operator==(const Spans& other) const { return left == other.left && right == other.right; }
+struct Side {
+  Span line;          // empty without one
+  bool dark = false;  // lifting now turns the page this way
+  bool operator==(const Side& other) const { return line == other.line && dark == other.dark; }
+};
+
+struct Sides {
+  Side left;
+  Side right;
+  bool operator==(const Sides& other) const { return left == other.left && right == other.right; }
 };
 
 struct Sizes {
-  int tap = 0;    // the length of a line
-  int drag = 0;
-  int turn = 0;
+  int turn = 0;   // the length of a line that turns the page
   int least = 0;  // a finger that moves less is a tap
   int swipe = 0;  // the least travel of a swipe
   int top = 0;    // of the screen
@@ -43,38 +47,45 @@ struct Finger {
   uint32_t heldMs = 0;
 };
 
-inline Spans spansOf(const Finger& finger, const Sizes& sizes, const Turns& turns) {
-  const auto around = [&](const int length) {
-    return Span{std::max(sizes.top, finger.y - length / 2), std::min(sizes.bottom, finger.y + length / 2)};
-  };
-  Spans spans{around(sizes.tap), around(sizes.tap)};
+inline Sides sidesOf(const Finger& finger, const Sizes& sizes, const Turns& turns) {
+  const int start = std::clamp(finger.y, sizes.top, sizes.bottom);
+  Sides sides;
+  sides.left.line = sides.right.line = Span{start, start};
   const int across = std::abs(finger.dx);
   const int along = std::abs(finger.dy);
-  if (std::max(across, along) < sizes.least) return spans;
+  if (std::max(across, along) < sizes.least) return sides;
   if (across >= along) {
     const bool left = finger.dx < 0;
-    const bool turning = across >= sizes.swipe && finger.heldMs <= SWIPE_MS && (left ? turns.left : turns.right);
-    (left ? spans.left : spans.right) = around(turning ? sizes.turn : sizes.drag);
-    return spans;
+    Side& side = left ? sides.left : sides.right;
+    const int half = sizes.turn * std::min(across, sizes.swipe) / sizes.swipe / 2;
+    side.line = Span{std::max(sizes.top, start - half), std::min(sizes.bottom, start + half)};
+    side.dark = across >= sizes.swipe && finger.heldMs <= SWIPE_MS && (left ? turns.left : turns.right);
+    return sides;
   }
   const int end = std::clamp(finger.y + finger.dy, sizes.top, sizes.bottom);
-  if (finger.dy < 0) {
-    spans.left.from = std::min(spans.left.from, end);
-  } else {
-    spans.left.to = std::max(spans.left.to, end);
-  }
-  spans.right = spans.left;
-  return spans;
+  sides.left.line = sides.right.line = Span{std::min(start, end), std::max(start, end)};
+  return sides;
 }
 
-// Nothing of `before` has to be erased for `after`.
-inline bool onlyGrows(const Spans& before, const Spans& after) {
-  const auto holds = [](const Span& a, const Span& b) { return a.from <= b.from && a.to >= b.to; };
+// Nothing of `before` has to get lighter for `after`.
+inline bool onlyGrows(const Sides& before, const Sides& after) {
+  const auto holds = [](const Side& a, const Side& b) {
+    return a.line.from <= b.line.from && a.line.to >= b.line.to && (a.dark || !b.dark);
+  };
   return holds(after.left, before.left) && holds(after.right, before.right);
 }
 
-inline int farthest(const Spans& a, const Spans& b) {
-  return std::max({std::abs(a.left.from - b.left.from), std::abs(a.left.to - b.left.to),
-                   std::abs(a.right.from - b.right.from), std::abs(a.right.to - b.right.to)});
+// The most that an end of a line has to move.
+inline int farthest(const Sides& a, const Sides& b) {
+  return std::max({std::abs(a.left.line.from - b.left.line.from), std::abs(a.left.line.to - b.left.line.to),
+                   std::abs(a.right.line.from - b.right.line.from), std::abs(a.right.line.to - b.right.line.to)});
+}
+
+// A line comes or goes, or a side changes its shade: not to be put off.
+inline bool turnsInto(const Sides& a, const Sides& b) {
+  const auto differ = [](const Side& c, const Side& d) {
+    return c.dark != d.dark || (c.line.from == c.line.to) != (d.line.from == d.line.to);
+  };
+  return differ(a.left, b.left) || differ(a.right, b.right);
 }
 }  // namespace sidemark
