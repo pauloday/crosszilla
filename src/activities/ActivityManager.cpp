@@ -105,6 +105,9 @@ void ActivityManager::renderTaskLoop() {
       // The sleep screen forces normal polarity itself (SleepActivity).
       // A timer that is up turns it around for a moment.
       display.setInverted((SETTINGS.screenInverted != 0) != timers::flashed());
+      if (display.threeShades() != (SETTINGS.screenShades == CrossPointSettings::SHADES_3)) {
+        display.setThreeShades(!display.threeShades());
+      }
       sdFontSystem.applyTextWeights();
       const uint32_t renderingVisit = screenVisit;
       // Frames this render shows go out as 16-level images.

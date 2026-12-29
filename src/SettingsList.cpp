@@ -48,6 +48,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          {StrId::STR_PAGES_1, StrId::STR_PAGES_5, StrId::STR_PAGES_10, StrId::STR_PAGES_15,
                           StrId::STR_PAGES_30, StrId::STR_NEVER},
                          "refreshFrequency", StrId::STR_CAT_DISPLAY));
+  emit(SettingInfo::Enum(StrId::STR_SCREEN_SHADES, &CrossPointSettings::screenShades,
+                         {StrId::STR_SHADES_3, StrId::STR_SHADES_16}, "screenShades", StrId::STR_CAT_DISPLAY));
   // .ttf/.otf fonts only: built-in and .cpfont faces have no outlines to grow.
   emit(SettingInfo::Enum(StrId::STR_UI_TEXT_WEIGHT, &CrossPointSettings::uiTextWeight,
                          {StrId::STR_WEIGHT_NORMAL, StrId::STR_WEIGHT_1, StrId::STR_WEIGHT_2, StrId::STR_WEIGHT_3},

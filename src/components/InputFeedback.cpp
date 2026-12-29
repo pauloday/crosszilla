@@ -190,8 +190,10 @@ void mark(const GfxRenderer& renderer, const Rect& control, const Shape& shape, 
     themeCornerAngles(renderer, markedPart(control), !dark);
   } else {
     uint8_t lut[16];
+    // With three shades there is one gray, for paper and for ink.
+    const int onInk = display.threeShades() ? Shade::INTERACTION_PRESS : Shade::INK - Shade::INTERACTION_PRESS;
     for (int ink = 0; ink < 16; ++ink) {
-      lut[ink] = dark ? std::min(ink, Shade::INK - Shade::INTERACTION_PRESS) : std::max(ink, Shade::INTERACTION_PRESS);
+      lut[ink] = dark ? std::min(ink, onInk) : std::max(ink, Shade::INTERACTION_PRESS);
     }
     int left = 0, top = 0, line = designToLogical(renderer, LINE), other = line;
     renderer.physicalRect(left, top, line, other);

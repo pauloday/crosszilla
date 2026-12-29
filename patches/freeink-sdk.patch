@@ -1,8 +1,8 @@
 diff --git a/libs/display/FreeInkDisplay/include/FreeInkDisplay.h b/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
-index dcd1ab3a..3d47fedf 100644
+index dcd1ab3a..ce3f4634 100644
 --- a/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
 +++ b/libs/display/FreeInkDisplay/include/FreeInkDisplay.h
-@@ -118,6 +118,27 @@ class FreeInkDisplay {
+@@ -118,6 +118,30 @@ class FreeInkDisplay {
    // consume the image before returning need no framebuffer-intact window, so
    // the caller may rebuild the image buffer immediately.
    bool displayGray16ImageAsync(const uint8_t* levels, bool turnOffScreen = true, bool fast = false);
@@ -22,6 +22,9 @@ index dcd1ab3a..3d47fedf 100644
 +  // False: quick frames and presses leave out the phase that lets the pixels
 +  // settle, to be sooner. A normal image has to follow soon.
 +  void setQuickSettles(bool settles);
++  // Draw everything in black, one light gray and white, in shorter frames. An
++  // ink from 3 to 9 is the gray. Set it before the first frame or setGlassGray16().
++  void setThreeShades(bool on);
 +  // Power the panel in the background, ahead of a frame. Never blocks.
 +  void powerUpSoon();
 +  // Nothing follows the frame just requested: drop the power once it is drawn,
@@ -30,7 +33,7 @@ index dcd1ab3a..3d47fedf 100644
    // Calibration hooks: three numbers per level (0 = white .. 15 = darkest),
    // 16 rows, whose meaning is the panel driver's. setGray16Levels(nullptr)
    // returns to the built-in levels; getGray16Levels() reads the ones in use,
-@@ -338,6 +359,8 @@ class FreeInkDisplay {
+@@ -338,6 +362,8 @@ class FreeInkDisplay {
    // The glass shows this B/W frame, e.g. an image left on the panel before a
    // reboot (see PanelDriver::setGlassFrame).
    void setGlassFrame(const uint8_t* bwBuffer);
@@ -40,10 +43,10 @@ index dcd1ab3a..3d47fedf 100644
    void abortPostRefresh();
    bool postRefreshAborted() const;
 diff --git a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
-index f125bdb5..dc253aa7 100644
+index f125bdb5..ebee3478 100644
 --- a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
 +++ b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
-@@ -1080,6 +1080,54 @@ bool FreeInkDisplay::displayGray16ImageAsync(const uint8_t* levels, bool turnOff
+@@ -1080,6 +1080,60 @@ bool FreeInkDisplay::displayGray16ImageAsync(const uint8_t* levels, bool turnOff
    return consumed;
  }
  
@@ -83,6 +86,12 @@ index f125bdb5..dc253aa7 100644
 +  return true;
 +}
 +
++void FreeInkDisplay::setThreeShades(const bool on) {
++  if (!_driver) return;
++  syncPendingAsync();
++  _driver->setThreeShades(on);
++}
++
 +void FreeInkDisplay::setQuickSettles(const bool settles) {
 +  if (_driver) _driver->setQuickSettles(settles);
 +}
@@ -98,7 +107,7 @@ index f125bdb5..dc253aa7 100644
  bool FreeInkDisplay::setGray16Levels(const uint8_t (*paths)[3]) {
    if (!_driver || !_driver->supportsGray16Image()) return false;
    cancelGrayscalePass();
-@@ -1316,7 +1364,15 @@ void FreeInkDisplay::skipInitialResync() {
+@@ -1316,7 +1370,15 @@ void FreeInkDisplay::skipInitialResync() {
  }
  
  void FreeInkDisplay::setGlassFrame(const uint8_t* bwBuffer) {
@@ -116,10 +125,16 @@ index f125bdb5..dc253aa7 100644
  
  void FreeInkDisplay::beginDisplayWork() {
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-index 93ccaed7..007bfff2 100644
+index 93ccaed7..c07a9bba 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.cpp
-@@ -8,8 +8,10 @@
+@@ -1,4 +1,5 @@
+ #include "EpdiyDriver.h"
++#include "ThreeShades.h"
+ 
+ #include <BoardConfig.h>
+ 
+@@ -8,8 +9,10 @@
  #include <esp_log.h>
  #include <esp_timer.h>
  #include <freertos/FreeRTOS.h>
@@ -130,7 +145,7 @@ index 93ccaed7..007bfff2 100644
  
  // Use the firmware serial logger when available; IDF logs may use another console.
  #if __has_include(<Logging.h>)
-@@ -19,6 +21,9 @@
+@@ -19,6 +22,9 @@
  #define LOG_ERR ESP_LOGE
  #endif
  
@@ -140,7 +155,17 @@ index 93ccaed7..007bfff2 100644
  #include <cstring>
  
  extern "C" {
-@@ -65,16 +70,31 @@ RefreshMode g_baseMode = RefreshMode::Fast;
+@@ -49,6 +55,9 @@ bool g_firstFrameAllPixels = false;
+ // True from begin() until a frame succeeds: the glass holds a frame this boot
+ // did not draw.
+ bool g_glassFromBeforeBoot = false;
++// Only black, one gray and white, driven by the tables of ThreeShades.h. The
++// front and back buffers then hold no other levels.
++bool g_threeShades = false;
+ // False after a failed draw: the glass then differs from the front buffer, so
+ // an unchanged next frame must still be drawn.
+ bool g_glassMatchesFront = false;
+@@ -65,16 +74,31 @@ RefreshMode g_baseMode = RefreshMode::Fast;
  
  // The TPS65185 rails stay up this long after a frame, so frames in quick
  // succession (typing, list scrolling) skip the ~85 ms power-up. EPDiy advises
@@ -175,7 +200,19 @@ index 93ccaed7..007bfff2 100644
  }
  
  void powerOffTimerFired(void*) {
-@@ -193,6 +213,131 @@ bool g_deepInk = false;
+@@ -152,8 +176,9 @@ bool overlayGray() {
+   bool any = false;
+   uint8_t* front = epd_hl_get_framebuffer(&g_hl);
+   const uint32_t total = epdiyDriver().geometry().bufferSize;
+-  const uint8_t dark = g_pictureTones ? kPictureDark : kGrayDark;
+-  const uint8_t light = g_pictureTones ? kPictureLight : kGrayLight;
++  const bool three = g_threeShades;
++  const uint8_t dark = three ? threeshades::kBlack : g_pictureTones ? kPictureDark : kGrayDark;
++  const uint8_t light = three ? threeshades::kGray : g_pictureTones ? kPictureLight : kGrayLight;
+   for (uint32_t i = 0; i < total; ++i) {
+     const uint8_t l = g_lsb[i];
+     const uint8_t m = g_msb[i];
+@@ -193,14 +218,149 @@ bool g_deepInk = false;
  // its ink is deeper than the calibration table's clearing reaches.
  bool g_builtinInk = false;
  
@@ -307,7 +344,17 @@ index 93ccaed7..007bfff2 100644
  // Map a 16-level image into EPDiy's front buffer (see displayGray16Image),
  // counting changed 2-pixel bytes and whether any changed pixel holds a
  // non-endpoint level, which a Du pass would snap to black or white.
-@@ -201,6 +346,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
++uint32_t mapThreeShades(const uint8_t* levels, bool inverted, bool quick, uint32_t firstRow, uint32_t rows,
++                        uint32_t firstGroup, uint32_t groups);
++bool threeShadeImages();
++
+ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = false) {
++  if (threeShadeImages()) {
++    approx = false;
++    const PanelGeometry geom = epdiyDriver().geometry();
++    return mapThreeShades(levels, inverted, /*quick=*/false, 0, geom.height, 0, geom.widthBytes);
++  }
+   uint8_t* front = epd_hl_get_framebuffer(&g_hl);
    const uint32_t total = epdiyDriver().geometry().bufferSize * 4;
    uint32_t changed = 0;
    approx = false;
@@ -315,7 +362,7 @@ index 93ccaed7..007bfff2 100644
    if (g_tuned) {
      // Level 15 - ink with the nibbles swapped is ~byte with the nibbles
      // swapped, four bytes at a time (upstream's bulk path).
-@@ -212,6 +358,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+@@ -212,6 +372,7 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
        const uint32_t next = ((word >> 4) & 0x0F0F0F0Fu) | ((word << 4) & 0xF0F0F0F0u);
        const uint32_t diff = frontWords[i] ^ next;
        if (diff) {
@@ -323,7 +370,7 @@ index 93ccaed7..007bfff2 100644
          for (uint32_t b = 0; b < 4; ++b) {
            if (!((diff >> (b * 8)) & 0xFF)) continue;
            ++changed;  // a changed byte is one pixel pair the DU pass would drive
-@@ -236,17 +383,186 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
+@@ -236,24 +397,254 @@ uint32_t mapGray16Image(const uint8_t* levels, bool& approx, bool inverted = fal
    return changed;
  }
  
@@ -493,6 +540,61 @@ index 93ccaed7..007bfff2 100644
 +  }
 +}
 +
++// The last frame left out the scan that takes the voltage off the pixels: the
++// next one has it even where nothing changes.
++bool g_unsettled = false;
++threeshades::Luts g_threeLuts[threeshades::kPhases];
++threeshades::Luts g_threeCleanLuts[threeshades::kCleanPhases];
++
++template <const threeshades::Luts* luts, int phaseCount>
++const EpdWaveform* threeWaveform() {
++  static const EpdWaveformPhases phases = {
++      .phases = phaseCount, .luts = reinterpret_cast<const uint8_t*>(luts), .phase_times = nullptr};
++  static const EpdWaveformPhases* const ranges[] = {&phases};
++  static const EpdWaveformMode mode = {
++      .type = MODE_GC16, .temp_ranges = 1, .range_data = const_cast<const EpdWaveformPhases**>(ranges)};
++  static const EpdWaveformMode* const modes[] = {&mode};
++  static const EpdWaveformTempInterval interval = {.min = 0, .max = 50};
++  static const EpdWaveform waveform = {.num_modes = 1,
++                                       .num_temp_ranges = 1,
++                                       .mode_data = const_cast<const EpdWaveformMode**>(modes),
++                                       .temp_intervals = &interval};
++  return &waveform;
++}
++
++// Map a part of a 16-level image into the front buffer as three shades: rows,
++// and 8-pixel groups of each. Returns the changed 2-pixel bytes.
++uint32_t mapThreeShades(const uint8_t* levels, const bool inverted, const bool quick, const uint32_t firstRow,
++                        const uint32_t rows, const uint32_t firstGroup, const uint32_t groups) {
++  uint8_t pairs[256];  // the left pixel is in the high nibble of the image, and in the low one of the buffer
++  for (int b = 0; b < 256; ++b) {
++    pairs[b] = static_cast<uint8_t>(threeshades::shadeOf(b >> 4, inverted, quick) |
++                                    (threeshades::shadeOf(b & 15, inverted, quick) << 4));
++  }
++  uint8_t* front = epd_hl_get_framebuffer(&g_hl);
++  const uint32_t rowBytes = epdiyDriver().geometry().widthBytes * 4u;
++  uint32_t changed = 0;
++  for (uint32_t row = firstRow; row < firstRow + rows; ++row) {
++    for (uint32_t i = row * rowBytes + firstGroup * 4; i < row * rowBytes + (firstGroup + groups) * 4; ++i) {
++      uint8_t next = pairs[levels[i]];
++      if (next == front[i]) continue;
++      if (quick) {
++        // A mark over black stays black: nobody sees the difference.
++        if ((next & 0x0F) == threeshades::kMark && (front[i] & 0x0F) == threeshades::kBlack) next &= 0xF0;
++        if ((next >> 4) == threeshades::kMark && (front[i] >> 4) == threeshades::kBlack) next &= 0x0F;
++        if (next == front[i]) continue;
++      }
++      front[i] = next;
++      ++changed;
++    }
++  }
++  return changed;
++}
++
++// Whether 16-level images are drawn in three shades. A picture that is drawn
++// with the built-in levels (setGray16Levels(nullptr)) keeps all of its grays.
++bool threeShadeImages() { return g_threeShades && g_tuned; }
++
  // How a frame reaches the glass.
  enum class Draw : uint8_t {
    Gc16Reinforced,  // trimmed transitions with gentle black/white same-color reinforcement
@@ -507,10 +609,23 @@ index 93ccaed7..007bfff2 100644
    Du,           // changed pixels driven straight to black/white, unchanged black and white topped up: a few
                  // frames, grey lands as its nearest tone
 +  Quick,        // a typing or press frame (mapGray16Quick): changed pixels straight to black, white or the press gray
++  Three,        // changed pixels from shade to shade (ThreeShades.h)
++  ThreeQuick,   // the same for typing or a press
++  ThreeClean,   // every pixel to white, black, white and its shade, with the charge of each kept
  };
  
  // Which pass a B/W request wants. `changed` counts 8-pixel groups of `total`;
-@@ -271,11 +587,13 @@ bool planDraw(const RefreshMode mode, const uint32_t changed, const uint32_t tot
+ // false when the glass already shows the frame and nothing needs driving.
+ // Full and Half drive every pixel (driving only the changed ones left traces
+ // of earlier frames); a small Fast change takes DU on the changed pixels.
++bool planThree(bool fast, uint32_t changed, Draw& how);
++
+ bool planDraw(const RefreshMode mode, const uint32_t changed, const uint32_t total, Draw& how) {
++  if (g_threeShades) return planThree(mode == RefreshMode::Fast, changed, how);
+   how = mode == RefreshMode::Fast ? Draw::Gc16Reinforced : Draw::Gc16All;
+   if (g_firstFrameAllPixels || g_resyncPending) {
+     how = g_firstFrameAllPixels ? Draw::Gc16Clean : Draw::Gc16All;
+@@ -271,11 +662,29 @@ bool planDraw(const RefreshMode mode, const uint32_t changed, const uint32_t tot
    return true;
  }
  
@@ -519,6 +634,21 @@ index 93ccaed7..007bfff2 100644
 -// frame does not count: a zero-change request over one falls through to the
 -// initial whole-panel pass, which redraws the snapped grey edges exactly.
 -bool planGray16(const bool fast, const uint32_t changed, const uint32_t total, Draw& how) {
++// Which pass a frame in three shades wants; false when the glass shows it.
++bool planThree(const bool fast, const uint32_t changed, Draw& how) {
++  if (g_firstFrameAllPixels) {
++    how = Draw::TunedClean;  // the charge of what is on the glass is not known: it counts from here
++  } else if (!fast || g_resyncPending) {
++    how = Draw::ThreeClean;
++  } else {
++    how = Draw::Three;
++    return changed != 0 || !g_glassMatchesFront || g_unsettled;
++  }
++  g_firstFrameAllPixels = false;
++  g_resyncPending = false;
++  return true;
++}
++
 +// Which pass a 16-level image wants. `changed` counts 2-pixel bytes; false
 +// when the glass already shows the image. A window pass that snapped grey
 +// (g_grayApprox) does not count as shown: the whole-panel pass redraws it.
@@ -526,10 +656,11 @@ index 93ccaed7..007bfff2 100644
 +// whole-panel pass, so light greys go missing in the meantime, and its black is
 +// deeper than the table's, which leaves visible patches.
 +bool planGray16(const bool fast, const uint32_t changed, Draw& how, const bool menu = false) {
++  if (threeShadeImages()) return planThree(fast, changed, how);
    // With the calibration table a clean (not fast) image is drawn from a
    // cleared screen, so its levels are the table's own.
    how = g_tuned ? (fast ? Draw::Tuned : Draw::TunedClean) : (fast ? Draw::Gc16Reinforced : Draw::Gc16All);
-@@ -297,12 +615,15 @@ bool planGray16(const bool fast, const uint32_t changed, const uint32_t total, D
+@@ -297,12 +706,15 @@ bool planGray16(const bool fast, const uint32_t changed, const uint32_t total, D
      how = Draw::TunedCleanFromFront;
    } else if (fast && changed == 0 && g_glassMatchesFront && !g_grayApprox) {
      return false;  // already on the glass
@@ -550,7 +681,7 @@ index 93ccaed7..007bfff2 100644
    return true;
  }
  
-@@ -315,7 +636,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -315,7 +727,12 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
    const int64_t startUs = esp_timer_get_time();
    if (g_powerOffTimer) esp_timer_stop(g_powerOffTimer);
@@ -564,18 +695,18 @@ index 93ccaed7..007bfff2 100644
      epd_poweron();
      g_powered = true;
    }
-@@ -323,7 +649,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -323,7 +740,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (!metalioplus::panelPowerGood()) {
      LOG_ERR(TAG, "panel power failed; frame not drawn");
      powerOffLocked();
 -    g_resyncPending = true;
 +    // Nothing was driven: the glass still shows the recorded frame, and the next one starts from that. Only a pass
 +    // over every pixel stays owed.
-+    if (how == Draw::Gc16All) g_resyncPending = true;
++    if (how == Draw::Gc16All || how == Draw::ThreeClean) g_resyncPending = true;
      if (clean) g_firstFrameAllPixels = true;
      g_glassMatchesFront = false;
      if (g_powerLock) xSemaphoreGive(g_powerLock);
-@@ -341,7 +669,17 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -341,7 +760,27 @@ bool drawFront(Draw how, const bool grayApprox = false) {
  #ifdef MY_WAVEFORM_HAS_TUNED
    if ((how == Draw::Tuned || how == Draw::TunedClean || how == Draw::TunedCleanFromFront) && my_waveform_tuned())
      waveform = my_waveform_tuned();
@@ -583,6 +714,13 @@ index 93ccaed7..007bfff2 100644
 +  if (how == Draw::TunedMenu) waveform = directWaveform<g_menuTable>();
 +#endif
 +  if (how == Draw::Quick) waveform = g_quickSettles ? quickWaveform<kQuickPhases>() : quickWaveform<kQuickDrive>();
++  const bool three = how == Draw::Three || how == Draw::ThreeQuick;
++  if (three) {
++    waveform = how == Draw::ThreeQuick && !g_quickSettles ? threeWaveform<g_threeLuts, threeshades::kDrive>()
++                                                          : threeWaveform<g_threeLuts, threeshades::kPhases>();
++  }
++  if (how == Draw::TunedClean && g_threeShades) waveform = threeWaveform<g_threeLuts, threeshades::kPhases>();
++  if (how == Draw::ThreeClean) waveform = threeWaveform<g_threeCleanLuts, threeshades::kCleanPhases>();
 +  const bool pushWhite = g_scansSinceWhite >= kWhiteScans;
 +#ifdef MY_WAVEFORM_HAS_TUNED
 +  if (how == Draw::TunedDirect) topUpWhite(g_directTable.phases, g_directTable.whitePush, pushWhite);
@@ -590,19 +728,25 @@ index 93ccaed7..007bfff2 100644
  #endif
 +  const bool shortTable = how == Draw::Quick || (how == Draw::Du && waveform == shortDu);
 +  if (shortTable) topUpWhite(*waveform->mode_data[0]->range_data[0], 0, pushWhite);
++  if (three || (how == Draw::TunedClean && g_threeShades)) {
++    topUpWhite(*waveform->mode_data[0]->range_data[0], threeshades::kWhiteTopUp, three && pushWhite);
++  }
    epd_hl_waveform(&g_hl, waveform);
    // Drive every pixel to white with the full GC16 table, keeping the frame.
    const auto whitePass = [&]() -> enum EpdDrawError {
-@@ -360,6 +698,8 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -360,6 +799,11 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    const auto run = [&]() -> enum EpdDrawError {
      switch (how) {
        case Draw::Tuned:
 +      case Draw::TunedDirect:
 +      case Draw::TunedMenu:
++      case Draw::Three:
++      case Draw::ThreeQuick:
++      case Draw::ThreeClean:
          return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
        case Draw::TunedClean: {
          // The frame from before the boot (the sleep cover) showed through a
-@@ -388,6 +728,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -388,6 +832,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
          }
          return epd_hl_update_screen_full(&g_hl, MODE_GC16, temperature);
        }
@@ -610,7 +754,7 @@ index 93ccaed7..007bfff2 100644
        case Draw::Du:
          // Every pixel, so the short table's same-color top-ups reach the ones
          // that did not change: each scanned frame darkens undriven white a
-@@ -418,7 +759,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -418,7 +863,7 @@ bool drawFront(Draw how, const bool grayApprox = false) {
      // it again drives the same pixels from their recorded level to the target.
      LOG_ERR(TAG, "line stream fault; redrawing frame");
      err = run();
@@ -619,7 +763,7 @@ index 93ccaed7..007bfff2 100644
      if (err != EPD_DRAW_SUCCESS) {
        g_resyncPending = true;
        if (clean) g_firstFrameAllPixels = true;
-@@ -427,18 +768,28 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+@@ -427,19 +872,36 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    // No memory for the white pass: nothing was drawn, so the next frame still
    // owes the clean pass.
    if (err == EPD_DRAW_FAILED_ALLOC && clean) g_firstFrameAllPixels = true;
@@ -629,10 +773,10 @@ index 93ccaed7..007bfff2 100644
 -                                           "tuned clean from front", "DU"};
 +  // The rails drop a moment after the last frame (see kPowerHoldUs). A normal
 +  // frame follows a quick one.
-+  const uint64_t hold = how == Draw::Quick ? kPowerHoldUs : kPageHoldUs;
++  const uint64_t hold = how == Draw::Quick || how == Draw::ThreeQuick ? kPowerHoldUs : kPageHoldUs;
 +  if (!g_powerOffTimer || esp_timer_start_once(g_powerOffTimer, hold) != ESP_OK) powerOffLocked();
 +  static const char* const kDrawNames[] = {"GC16 reinforced", "GC16 all", "GC16 clean", "tuned", "tuned direct", "tuned menu", "tuned clean",
-+                                           "tuned clean from front", "DU", "quick"};
++                                           "tuned clean from front", "DU", "quick", "three", "three quick", "three clean"};
    const int64_t endUs = esp_timer_get_time();
 -  const char* waveName = how == Draw::Du ? "short" : how == Draw::Gc16Reinforced && fast ? "trimmed" : "full";
 +  const char* waveName = how == Draw::Du || how == Draw::Quick ? "short" : how == Draw::Gc16Reinforced && fast ? "trimmed" : "full";
@@ -643,7 +787,7 @@ index 93ccaed7..007bfff2 100644
            waveName, epd_last_leading_skip(), epd_last_trailing_skip(),
            static_cast<unsigned>(err));
 +  // The other frames have their own push for white, or drive every pixel.
-+  if (shortTable || how == Draw::TunedDirect || how == Draw::TunedMenu) {
++  if (shortTable || three || how == Draw::TunedDirect || how == Draw::TunedMenu) {
 +    if (pushWhite) g_scansSinceWhite = 0;
 +    g_scansSinceWhite +=
 +        waveform->mode_data[0]->range_data[0]->phases - epd_last_leading_skip() - epd_last_trailing_skip();
@@ -651,19 +795,27 @@ index 93ccaed7..007bfff2 100644
 +    g_scansSinceWhite = 0;
 +  }
    g_glassMatchesFront = err == EPD_DRAW_SUCCESS;
++  if (err == EPD_DRAW_SUCCESS) {
++    g_unsettled = how == Draw::ThreeQuick && !g_quickSettles;
++    // A frame of another table: the charges start over with the next one.
++    if (g_threeShades && !three && how != Draw::ThreeClean && how != Draw::TunedClean) g_firstFrameAllPixels = true;
++  } else if (g_threeShades) {
++    g_firstFrameAllPixels = true;  // half driven
++  }
    // A Du frame that snapped grey targets to their nearest tone left the
    // glass approximating the front buffer; record that (a later unchanged
-@@ -447,6 +798,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
+   // request then converges instead of skipping) and keep the match false.
+@@ -447,6 +909,9 @@ bool drawFront(Draw how, const bool grayApprox = false) {
    if (g_grayApprox) g_glassMatchesFront = false;
    if (err == EPD_DRAW_SUCCESS) {
      g_glassFromBeforeBoot = false;
 +  }
 +  // A quick frame draws on what is there: the clearing that is owed for it stays owed.
-+  if (err == EPD_DRAW_SUCCESS && how != Draw::Quick) {
++  if (err == EPD_DRAW_SUCCESS && how != Draw::Quick && !three) {
      g_deepInk = how == Draw::Gc16All || how == Draw::Gc16Clean;
      g_builtinInk = how == Draw::Gc16All || how == Draw::Gc16Clean || how == Draw::Gc16Reinforced;
    }
-@@ -468,11 +822,43 @@ SemaphoreHandle_t g_passDone = nullptr;
+@@ -468,11 +933,43 @@ SemaphoreHandle_t g_passDone = nullptr;
  bool g_passInFlight = false;
  Draw g_queuedDraw = Draw::Gc16All;
  bool g_queuedGrayApprox = false;
@@ -710,7 +862,7 @@ index 93ccaed7..007bfff2 100644
    }
  }
  
-@@ -480,7 +866,11 @@ bool ensurePassTask() {
+@@ -480,7 +977,11 @@ bool ensurePassTask() {
    if (g_passTask) return true;
    g_passDone = xSemaphoreCreateBinary();
    if (!g_passDone) return false;
@@ -723,7 +875,7 @@ index 93ccaed7..007bfff2 100644
      vSemaphoreDelete(g_passDone);
      g_passDone = nullptr;
      return false;
-@@ -505,7 +895,7 @@ bool queuePass(Draw how, bool grayApprox) {
+@@ -505,7 +1006,7 @@ bool queuePass(Draw how, bool grayApprox) {
    g_queuedDraw = how;
    g_queuedGrayApprox = grayApprox;
    g_passInFlight = true;
@@ -732,7 +884,7 @@ index 93ccaed7..007bfff2 100644
    return true;
  }
  
-@@ -518,30 +908,73 @@ PanelGeometry EpdiyDriver::geometry() const {
+@@ -518,30 +1019,73 @@ PanelGeometry EpdiyDriver::geometry() const {
    return {w, h, wb, static_cast<uint32_t>(wb) * h};
  }
  
@@ -816,7 +968,7 @@ index 93ccaed7..007bfff2 100644
  }
  
  void EpdiyDriver::begin(EpdBus& bus) {
-@@ -559,11 +992,17 @@ void EpdiyDriver::begin(EpdBus& bus) {
+@@ -559,11 +1103,17 @@ void EpdiyDriver::begin(EpdBus& bus) {
    epd_set_rotation(EPD_ROT_LANDSCAPE);
    my_waveform_init();
    g_hl = epd_hl_init(&MY_WAVEFORM);
@@ -838,7 +990,7 @@ index 93ccaed7..007bfff2 100644
    // Skip leading phases only when none of the selected transitions drive a pixel.
    epd_set_leading_skip(true);
    // The glass is not cleared here: the first frame starts with a clear cycle
-@@ -587,22 +1026,45 @@ void EpdiyDriver::skipInitialResync() {
+@@ -587,22 +1137,45 @@ void EpdiyDriver::skipInitialResync() {
    g_resyncPending = false;
  }
  
@@ -889,7 +1041,20 @@ index 93ccaed7..007bfff2 100644
    if (!g_started) return;
    if (g_powerLock) xSemaphoreTake(g_powerLock, portMAX_DELAY);
    powerOffLocked();
-@@ -720,6 +1182,9 @@ bool EpdiyDriver::setGray16Levels(EpdBus& bus, const uint8_t (*paths)[3]) {
+@@ -686,9 +1259,12 @@ void EpdiyDriver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, cons
+   if (g_basePending) {
+     if (g_baseMode != RefreshMode::Fast || g_resyncPending) how = Draw::Gc16All;
+     if (g_firstFrameAllPixels) how = Draw::Gc16Clean;
++    if (g_threeShades) planThree(g_baseMode == RefreshMode::Fast, /*changed=*/1, how);
+     g_resyncPending = false;
+     g_firstFrameAllPixels = false;
+     g_basePending = false;
++  } else if (g_threeShades) {
++    planThree(/*fast=*/true, /*changed=*/1, how);
+   }
+   drawFront(how);
+ }
+@@ -720,6 +1296,9 @@ bool EpdiyDriver::setGray16Levels(EpdBus& bus, const uint8_t (*paths)[3]) {
    my_tuned_level_t levels[16];
    for (int ink = 0; ink < 16; ++ink) levels[15 - ink] = {paths[ink][0], paths[ink][1], paths[ink][2]};
    if (my_waveform_tuned_set(levels) == 0) return false;
@@ -899,7 +1064,7 @@ index 93ccaed7..007bfff2 100644
    memcpy(g_tunedPaths, paths, sizeof(g_tunedPaths));
    g_tuned = true;
    return true;
-@@ -759,7 +1224,7 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+@@ -759,7 +1338,7 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
    const uint32_t changed = mapGray16Image(levels, approx, inverted);
    g_basePending = false;  // the image replaces any staged grayscale base
    Draw how;
@@ -908,7 +1073,7 @@ index 93ccaed7..007bfff2 100644
    const bool duApprox = how == Draw::Du && approx;
    // The renderer falls back to its B/W frame on false, which would draw over a
    // gray image the glass already shows exactly or as an accepted approximation.
-@@ -767,6 +1232,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
+@@ -767,6 +1346,18 @@ bool EpdiyDriver::displayGray16Image(EpdBus& bus, const uint8_t* levels, bool tu
    return shown && (g_glassMatchesFront || duApprox);
  }
  
@@ -927,7 +1092,7 @@ index 93ccaed7..007bfff2 100644
  bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool* consumed) {
    (void)bus;
    // The power-off timer drops the rails after every frame (see the blocking
-@@ -782,7 +1259,7 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+@@ -782,7 +1373,7 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
    const uint32_t changed = mapGray16Image(levels, approx);
    g_basePending = false;  // the image replaces any staged grayscale base
    Draw how;
@@ -936,7 +1101,7 @@ index 93ccaed7..007bfff2 100644
      if (consumed) *consumed = true;  // the glass already shows it
      return false;
    }
-@@ -796,6 +1273,54 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
+@@ -796,6 +1387,77 @@ bool EpdiyDriver::displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bo
    return false;
  }
  
@@ -951,6 +1116,10 @@ index 93ccaed7..007bfff2 100644
 +    return false;
 +  }
 +  const PanelGeometry geom = geometry();
++  if (g_threeShades) {
++    if (mapThreeShades(levels, inverted, /*quick=*/true, 0, geom.height, 0, geom.widthBytes) == 0) return true;
++    return drawFront(Draw::ThreeQuick);
++  }
 +  if (mapGray16Quick(levels, inverted, 0, geom.height, 0, geom.widthBytes) == 0) return true;  // already on the glass
 +  return drawFront(Draw::Quick);
 +}
@@ -969,12 +1138,31 @@ index 93ccaed7..007bfff2 100644
 +  if (!g_tuned || !g_glassMatchesFront || g_firstFrameAllPixels || g_resyncPending || g_grayApprox || g_basePending) {
 +    return false;
 +  }
++  if (g_threeShades) {
++    uint32_t count = mapThreeShades(levels, inverted, /*quick=*/true, y, h, x / 8, w / 8);
++    if (second) count += mapThreeShades(levels, inverted, /*quick=*/true, y2, h2, x2 / 8, w2 / 8);
++    if (count == 0) return true;
++    return queuePass(Draw::ThreeQuick, /*grayApprox=*/false) || drawFront(Draw::ThreeQuick);
++  }
 +  const bool changed = mapGray16Quick(levels, inverted, y, h, x / 8, w / 8) != 0;
 +  const bool changed2 = second && mapGray16Quick(levels, inverted, y2, h2, x2 / 8, w2 / 8) != 0;
 +  if (!changed && !changed2) return true;
 +  if (changed) redrivePressGray(y, h, x / 8, w / 8);
 +  if (changed2) redrivePressGray(y2, h2, x2 / 8, w2 / 8);
 +  return queuePass(Draw::Quick, /*grayApprox=*/false) || drawFront(Draw::Quick);
++}
++
++void EpdiyDriver::setThreeShades(const bool on) {
++  if (!g_started || on == g_threeShades) return;
++  waitPass();
++  if (on) {
++    threeshades::build(g_threeLuts);
++    threeshades::buildClean(g_threeCleanLuts);
++  }
++  g_threeShades = on;
++  // What was on the glass before the boot is cleared by the first frame, unless
++  // it is known: then it was drawn in the same shades.
++  if (!g_glassFromBeforeBoot) g_firstFrameAllPixels = true;
 +}
 +
 +void EpdiyDriver::setQuickSettles(const bool settles) { g_quickSettles = settles; }
@@ -992,10 +1180,10 @@ index 93ccaed7..007bfff2 100644
    static EpdiyDriver instance;
    return instance;
 diff --git a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
-index db664323..c0999601 100644
+index db664323..b9154a06 100644
 --- a/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
 +++ b/libs/display/FreeInkDisplay/src/driver/EpdiyDriver.h
-@@ -66,6 +66,15 @@ class EpdiyDriver : public PanelDriver {
+@@ -66,6 +66,16 @@ class EpdiyDriver : public PanelDriver {
    bool supportsGray16Image() const override { return true; }
    bool displayGray16Image(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast = false, bool inverted = false) override;
    bool displayGray16ImageStart(EpdBus& bus, const uint8_t* levels, bool turnOff, bool fast, bool* consumed) override;
@@ -1005,13 +1193,14 @@ index db664323..c0999601 100644
 +  bool displayGray16Quick(EpdBus& bus, const uint8_t* levels, bool inverted) override;
 +  bool displayGray16Press(EpdBus& bus, const uint8_t* levels, bool inverted, uint16_t x, uint16_t y, uint16_t w,
 +                          uint16_t h, uint16_t x2, uint16_t y2, uint16_t w2, uint16_t h2) override;
++  void setThreeShades(bool on) override;
 +  void setQuickSettles(bool settles) override;
 +  void powerUpSoon() override;
 +  void powerDownSoon() override;
    // Calibration. paths[l] = {frames toward black from white, frames back
    // toward white after them, frames toward white that clear the level};
    // paths[0] (white) holds the top-up for unchanged pixels instead: its first
-@@ -83,8 +92,9 @@ class EpdiyDriver : public PanelDriver {
+@@ -83,8 +93,9 @@ class EpdiyDriver : public PanelDriver {
    // The next frame drives every pixel with GC16 (as Half).
    void requestResync(uint8_t settlePasses) override;
    void skipInitialResync() override;
@@ -1023,10 +1212,10 @@ index db664323..c0999601 100644
  
  PanelDriver& epdiyDriver();
 diff --git a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-index 32e1b69a..57bf5174 100644
+index 32e1b69a..a7e2129f 100644
 --- a/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
 +++ b/libs/display/FreeInkDisplay/src/driver/PanelDriver.h
-@@ -177,6 +177,53 @@ class PanelDriver {
+@@ -177,6 +177,57 @@ class PanelDriver {
      return false;  // completed inline, not deferred
    }
  
@@ -1066,6 +1255,10 @@ index 32e1b69a..57bf5174 100644
 +    (void)h;
 +    return false;
 +  }
++  // Draw everything in black, one light gray and white: shorter frames, and a
++  // charge on every pixel that depends on its shade alone. The next frame
++  // clears the glass.
++  FREEINK_PLUS_VIRTUAL void setThreeShades(bool on) { (void)on; }
 +  // Whether quick frames and presses end with a phase that lets the pixels
 +  // settle (the default). Without it they are a phase shorter, and a normal
 +  // image has to follow soon.
@@ -1080,7 +1273,7 @@ index 32e1b69a..57bf5174 100644
    // Calibration: choose how each level of a 16-level image is driven.
    // paths[l] holds three numbers for level l (0 = white .. 15 = darkest);
    // what they mean is the driver's (see each driver). nullptr goes back to the
-@@ -319,6 +366,13 @@ class PanelDriver {
+@@ -319,6 +370,13 @@ class PanelDriver {
      (void)bus;
      (void)bw;
    }
@@ -1094,6 +1287,112 @@ index 32e1b69a..57bf5174 100644
    // Content-polarity hint: true while the facade is rendering inverted (dark
    // background) frames. Differential drivers idle unchanged pixels, so on a
    // dark background the residue of every white->black transition parks in the
+diff --git a/libs/display/FreeInkDisplay/src/driver/ThreeShades.h b/libs/display/FreeInkDisplay/src/driver/ThreeShades.h
+new file mode 100644
+index 00000000..9a01ac7b
+--- /dev/null
++++ b/libs/display/FreeInkDisplay/src/driver/ThreeShades.h
+@@ -0,0 +1,100 @@
++#pragma once
++
++#include <cstdint>
++#include <cstring>
++
++// Drives a panel with black, one light gray and white only, as a state machine:
++// every shade has a fixed charge, the number of pushes toward black that a
++// pixel of that shade has had more than pushes toward white, and every change
++// from one shade to another pushes by exactly the difference. So the charge of
++// a pixel follows from its shade alone, however it came to it, and is back at
++// zero whenever the pixel is white.
++//
++// The gray is always drawn as one push from full white, also over black, so it
++// looks the same wherever it came from.
++//
++// One push is outside this count: the one that takes back what scans darken
++// (topUpWhite() in EpdiyDriver.cpp).
++namespace freeink::threeshades {
++
++// The shades by their level in EPDiy's buffers (0 black .. 15 white).
++constexpr uint8_t kBlack = 0;
++constexpr uint8_t kMark = 2;  // near-black for the marks of a touch: as fast as a gray. Quick frames only
++constexpr uint8_t kGray = 10;
++constexpr uint8_t kWhite = 15;
++constexpr uint8_t kShades[] = {kBlack, kMark, kGray, kWhite};
++
++constexpr int kFullPush = 8;  // from white to black, and back
++constexpr int kMarkPush = 3;
++constexpr int kGrayPush = 1;
++
++constexpr int charge(const uint8_t shade) {
++  return shade == kBlack ? kFullPush : shade == kMark ? kMarkPush : shade == kGray ? kGrayPush : 0;
++}
++
++// A frame drives in kDrive scans, and one more that drives nothing takes the
++// voltage off the pixels. Changes end together, on the last driving scan.
++constexpr int kDrive = kFullPush + kGrayPush;
++constexpr int kPhases = kDrive + 1;
++constexpr int kWhiteTopUp = kDrive - 2;  // the scan for topUpWhite(): not the last
++
++// A frame that takes every pixel to white, to black, to white and to its shade.
++constexpr int kCleanPhases = 2 * kDrive + 2 * kFullPush + 1;
++
++using Luts = uint8_t[16][4];  // [to][from / 4], two bits for each from, 0 in the top two
++
++// Adds the pushes of one change to `luts`, in the kDrive scans from `first`.
++inline void addChange(Luts* luts, const int first, const uint8_t to, const uint8_t from, const uint8_t lutTo,
++                      const uint8_t lutFrom) {
++  int at = first + kDrive;
++  const auto before = [&](const int black, const int white) {  // `black` pushes, then `white` pushes, ending at `at`
++    at -= black + white;
++    for (int f = 0; f < black + white; ++f) {
++      luts[at + f][lutTo][lutFrom / 4] |= static_cast<uint8_t>((f < black ? 1 : 2) << (6 - 2 * (lutFrom % 4)));
++    }
++  };
++  if (to == from) return;
++  if (to == kGray && from != kWhite) {
++    before(kGrayPush, 0);
++    before(0, charge(from));  // by way of white
++  } else if (charge(to) > charge(from)) {
++    before(charge(to) - charge(from), 0);
++  } else if (from == kBlack) {
++    before(0, kFullPush - charge(to));
++  } else {
++    // One white push is little to clear a gray with, so two pushes to black that
++    // two more to white cancel go before it.
++    before(2, charge(from) - charge(to) + 2);
++  }
++}
++
++inline void build(Luts (&luts)[kPhases]) {
++  memset(luts, 0, sizeof(luts));
++  for (const uint8_t to : kShades) {
++    for (const uint8_t from : kShades) addChange(luts, 0, to, from, to, from);
++  }
++}
++
++inline void buildClean(Luts (&luts)[kCleanPhases]) {
++  memset(luts, 0, sizeof(luts));
++  for (const uint8_t to : kShades) {
++    for (const uint8_t from : kShades) {
++      addChange(luts, 0, kWhite, from, to, from);
++      for (int f = 0; f < 2 * kFullPush; ++f) {
++        luts[kDrive + f][to][from / 4] |= static_cast<uint8_t>((f < kFullPush ? 1 : 2) << (6 - 2 * (from % 4)));
++      }
++      addChange(luts, kDrive + 2 * kFullPush, to, kWhite, to, from);
++    }
++  }
++}
++
++// The shade for an ink of a 16-level image (0 white .. 15 darkest). An inverted
++// screen swaps black and white and keeps the gray, so that nothing that shows
++// on paper is lost there. `quick`: a frame for a touch, which has kMark.
++constexpr uint8_t shadeOf(const int ink, const bool inverted, const bool quick) {
++  if (quick && !inverted && ink == 13) return kMark;
++  if (ink >= 3 && ink <= 9) return kGray;
++  return (ink < 3) != inverted ? kWhite : kBlack;
++}
++
++}  // namespace freeink::threeshades
 diff --git a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py b/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py
 index c626ca2e..d5bc3b8e 100644
 --- a/libs/display/FreeInkDisplay/test/host/run_epdiy_policy.py

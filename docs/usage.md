@@ -6,6 +6,8 @@ The firmware reopens the book, map, article, or audio screen that was last activ
 
 Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag draws a dotted circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
 
+Screen shades under Tools > Settings chooses how the screen is drawn. Three shades, black, light gray and white, are faster; edges are rougher and pictures are made of dots. With 16 they are smoother and slower.
+
 Physical buttons can be reassigned under Tools > Controls > Button mapping. The two keys right of Home are Left and Right there, each with its own tap, double tap, and long press.
 
 ## Books

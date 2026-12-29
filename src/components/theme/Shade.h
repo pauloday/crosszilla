@@ -2,7 +2,8 @@
 
 #include <HalDisplay.h>
 
-// The design's gray tokens as panel levels (0 paper .. 15 ink), named after Figma's UI colour tokens.
+// The design's gray tokens as panel levels (0 paper .. 15 ink), named after Figma's UI colour tokens. On a screen with
+// three shades 3 to 9 are its one gray, less is paper and more is ink.
 namespace Shade {
 constexpr int PAPER = 0;         // surface/default
 constexpr int PLACEHOLDER = 1;   // surface/placeholder, #d0cec9

@@ -340,6 +340,7 @@ void SettingsActivity::rebuildSettings() {
             take(&CrossPointSettings::frontlightRestoreOnWake);
             take(&CrossPointSettings::quickResumeSleepScreen);
             take(&CrossPointSettings::refreshFrequency);
+            take(&CrossPointSettings::screenShades);
             skip([](const SettingInfo& s) {
               return s.valuePtr == &CrossPointSettings::uiTextWeight || s.valuePtr == &CrossPointSettings::sleepScreen ||
                      s.valuePtr == &CrossPointSettings::sleepScreenCoverMode ||

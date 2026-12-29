@@ -127,6 +127,14 @@ class HalDisplay {
                           uint16_t y2 = 0, uint16_t w2 = 0, uint16_t h2 = 0) {
     return einkDisplay.displayGray16Press(levels, x, y, w, h, x2, y2, w2, h2);
   }
+  // Black, one light gray and white only, in shorter frames. Inks from 3 to 9 are the gray.
+  void setThreeShades(const bool on) {
+    threeShades_ = on;
+#ifndef SIMULATOR
+    einkDisplay.setThreeShades(on);
+#endif
+  }
+  bool threeShades() const { return threeShades_; }
   // False while someone types: both of the above are then a phase shorter, and a normal image settles the pixels.
   void setQuickSettles(bool settles) { einkDisplay.setQuickSettles(settles); }
   bool displayGray16ImageAsync(const uint8_t* levels, bool fast) {
@@ -145,6 +153,7 @@ class HalDisplay {
   uint32_t getBufferSize() const;
 
  private:
+  bool threeShades_ = false;
   EInkDisplay einkDisplay;
 };
 
