@@ -42,6 +42,8 @@ was changed after a device test and has to be looked at again.
   fills in from the knob to where the knob will be after the lift, and it stays so until the frame with the new value.
   A slider calls `dragline::begin()` (`src/components/DragLine.cpp`) when the finger lands on its track and
   `dragline::moveTo()` while it is down, and asks for a frame when it lifts; `ActivityManager` does the rest.
+  The line is near-black, so it can grow every 110 ms; where it gets shorter the dots under it are drawn again, which
+  takes 230.
   A frame can still be drawn during a drag, and it moves the knob: `themeSlider()` reports where, and the line starts there.
 - The scrollbar of a list (`ListScrollbar`) follows the finger in the same way: the line fills in to where the bar will be,
   and the list is drawn once, after the lift. The bar has a column of its own, as wide as one of the icon strip and under
@@ -88,7 +90,7 @@ was changed after a device test and has to be looked at again.
   press, as the light or the screen changes at once. Auto warmth keeps the brightness of the brighter light and sets the other; a switch or slider pauses it
   until its next step.
 - Once the time is known the battery is a clock (`ClockFace`): the hands, and a border that is solid from the bottom to the
-  charge. 12, 3, 6 and 9 are drops, the other hours lines on the border and small dots above it, with a medium dot at the minute the next timer ends, in its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While
+  charge. 12, 3, 6 and 9 are drops, the other hours lines on the border and small dots above it, with a medium dot at the minute the next timer ends, in its last hour. It opens the clock screen, where it is a larger battery with the percentage (`batteryLabel()`). While it charges, a bolt takes the place of the drop at 12. While
   the stopwatch runs its time above the open place replaces the ring (`stripTick()`).
 - A timer that is up has a bar over the foot of any screen, above the keys of a keyboard (`TimerAlert`). It stays in
   the framebuffer until the next render, so a screen that draws on a page it has shown already, outside of `render()`,
@@ -135,7 +137,8 @@ was changed after a device test and has to be looked at again.
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line
   along their edge sets them apart.
 - A quick frame could draw only black and white, so gray on white paper did not show on the panel.
-  `EpdiyDriver.cpp` now draws two grays in it as well, which the map's drag marks use (`Shade::INTERACTION_PRESS`). The calibration table reaches that gray through black, which
+  `EpdiyDriver.cpp` now draws two grays in it as well, for pressed controls (`Shade::INTERACTION_PRESS`), and a near-black
+  (`Shade::STRONG`) for the map's drag marks and the line that a slider fills in. All three take 4 scans, and black 11. The calibration table reaches that gray through black, which
   showed as a black flash, so the quick frame has its own way: one to three pushes from whatever is on the glass straight
   toward the gray. Their number (`kQuickGrayLightPushes`, `kQuickGrayDarkPushes`) is an estimate that only the device can confirm.
   Every quick frame ends with a phase that drives nothing (`kQuickPhases`): a frame that ends on a push leaves the pixels
@@ -160,8 +163,8 @@ was changed after a device test and has to be looked at again.
   frame of its own. After a drag the filled line of the slider stays until the new map is there.
 - A map drag draws a circle where the finger landed. On release a straight arrow goes from it to the finger, with a
   circle around its end too, until the moved map is drawn. On the moved map the circle stays around the end for a
-  moment, over the place that was grabbed. All of it is dots, in the darker gray that a
-  quick frame can draw, with white around them against dark parts of the map.
+  moment, over the place that was grabbed. All of it is dots, in the darkest shade that a
+  quick frame can draw in its fewest scans (`Shade::STRONG`), with white around them against dark parts of the map.
   Nothing follows the finger, but an arrow head goes around the outside of the first circle, on the side of the finger.
   It is the same head as that of the straight arrow.
   The quick frames that turn it cannot put back grays, so the map in the ring that it goes through is black and white

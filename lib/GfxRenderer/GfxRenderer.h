@@ -344,9 +344,6 @@ class GfxRenderer {
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
   // displayBuffer() for a menu that opens, changes or closes over a page: a shorter frame, whose grays are less exact.
   void displayMenu() const;
-  // displayMenu() in the quick frame, for a menu whose pixels are only paper or levels 5, 10 and 13. False: the panel
-  // cannot use that frame now, and this was displayMenu().
-  bool displayMenuQuick() const;
   // For typing: the changed pixels go straight to black or white, in fewer scan phases than a normal
   // frame. True: follow with displayBuffer() when the typing stops; it draws the real grays. False: the
   // panel has no such frame, or cannot use it now, and this was displayBuffer().

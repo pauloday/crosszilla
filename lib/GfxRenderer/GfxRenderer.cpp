@@ -2766,18 +2766,6 @@ void GfxRenderer::displayMenu() const {
   displayBuffer();
 }
 
-bool GfxRenderer::displayMenuQuick() const {
-#ifndef SIMULATOR
-  if (!displayHeld_ && grayFrameActive_ && !promotedRefreshPending_) {
-    drawOverlay();
-    composeGrayImageRows(0, panelHeight);
-    if (display.displayGray16Quick(grayImage_)) return true;
-  }
-#endif
-  displayMenu();
-  return false;
-}
-
 bool GfxRenderer::displayBufferQuick() const {
 #ifndef SIMULATOR
   if (!displayHeld_ && grayFrameActive_ && !promotedRefreshPending_) {

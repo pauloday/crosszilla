@@ -137,8 +137,6 @@ class ReaderToolbarUi : public UiAppHost {
   Sheet& sheet() { return sheet_; }
   // Paint into the framebuffer (no refresh, no clear). Run from the render task.
   void render();
-  // After render(), in a gray frame: gives all but the page only the levels of GfxRenderer::displayMenuQuick().
-  void useQuickLevels();
   // Route one loop-task input frame; returns the id it mapped to, if any.
   Routed route(const MappedInputManager& input);
   // Button cursor: moves to the next/previous focusable item. False at the ends.
@@ -176,8 +174,6 @@ class ReaderToolbarUi : public UiAppHost {
 
   GfxRenderer& gfx_;
   Sheet sheet_;
-  int pageTop_ = 0;     // what render() left of the page
-  int pageBottom_ = 0;
   QuickSettings quick_;
   std::atomic<bool> quickShown_{false};  // set by the render task
   int pendingId_ = 0;

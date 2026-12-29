@@ -260,10 +260,7 @@ void ContentMenu::finishFrame() {
 }
 
 void ContentMenu::show() {
-  if (isOpen()) {
-    ui_->useQuickLevels();
-    renderer_.displayMenuQuick();
-  } else if (erased_) {
+  if (isOpen() || erased_) {
     renderer_.displayMenu();
   } else {
     renderer_.displayBuffer();

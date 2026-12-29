@@ -242,14 +242,17 @@ Rect themeSliderLine(const GfxRenderer& r, const Rect& track) {
 }
 
 void themeSliderFill(const GfxRenderer& r, const Rect& track, const int from, const int to) {
-  const Rect line = themeSliderLine(r, track);
+  Rect fill = themeSliderLine(r, track);
   if (track.height > track.width) {
-    const int top = sliderKnobY(r, track, std::min(from, to));
-    r.fillRect(line.x, top, line.width, sliderKnobY(r, track, std::max(from, to)) - top, true);
-    return;
+    fill.y = sliderKnobY(r, track, std::min(from, to));
+    fill.height = sliderKnobY(r, track, std::max(from, to)) - fill.y;
+  } else {
+    fill.x = sliderKnobX(r, track, std::min(from, to));
+    fill.width = sliderKnobX(r, track, std::max(from, to)) - fill.x;
   }
-  const int left = sliderKnobX(r, track, std::min(from, to));
-  r.fillRect(left, line.y, sliderKnobX(r, track, std::max(from, to)) - left, line.height, true);
+  r.fillRect(fill.x, fill.y, fill.width, fill.height, true);
+  // A quick frame draws it in 4 scans, and black in 11.
+  r.tintGray(fill.x, fill.y, fill.width, fill.height, Shade::STRONG);
 }
 
 void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const char* left, const char* right,
