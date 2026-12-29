@@ -659,10 +659,15 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
   const uint16_t spineIndex = static_cast<uint16_t>(currentSpineIndex);
   std::vector<std::unique_ptr<Page>> pages;
   pages.reserve(CLIP_SELECTION_PAGE_WINDOW);
-  for (int pageOffset = 0; pageOffset < CLIP_SELECTION_PAGE_WINDOW && pageNumber + pageOffset < pageCount;
-       ++pageOffset) {
-    auto page = section->loadPage(pageNumber + pageOffset);
+  const MovedPages text = movedPages();
+  const bool moved = viewPlace().top > 0;
+  MovedPages::Place at = viewPlace();
+  for (int pageOffset = 0; pageOffset < CLIP_SELECTION_PAGE_WINDOW && at.page < pageCount; ++pageOffset) {
+    MovedPages::Place next;
+    auto page = text.view(at, &next);
     if (!page) break;
+    for (auto& element : page->elements) element->pageStep += static_cast<uint8_t>(at.page - pageNumber);
+    at = next;
     if (pageOffset == 0 && initialX >= 0 && CLIPPINGS.hasClippings()) {
       RenderLock lock;
       const int clippingIndex = clippingAtPoint(*page, initialX, initialY);
@@ -718,7 +723,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
             static_cast<int32_t>(mode == ClipSelectionActivity::Mode::Clip ? MenuAction::SAVE_CLIPPING
                                                                            : MenuAction::DICTIONARY),
             {}});
-  startActivityForResult(std::move(activity), [this, spineIndex, pageNumber, pageCount, layoutSignature,
+  startActivityForResult(std::move(activity), [this, spineIndex, pageNumber, pageCount, layoutSignature, moved,
                                                bookTitle = std::move(bookTitle), author = std::move(author),
                                                chapterTitle = std::move(chapterTitle)](const ActivityResult& result) {
     if (result.isCancelled) {
@@ -728,7 +733,9 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
     const auto& clipping = std::get<ClippingResult>(result.data);
     const uint16_t startPage = static_cast<uint16_t>(pageNumber + clipping.startPageOffset);
     const uint16_t endPage = static_cast<uint16_t>(pageNumber + clipping.endPageOffset);
-    if (section && currentSpineIndex == spineIndex && endPage < section->pageCount) {
+    // Moved text shows the start of the next page too, and stays.
+    if (section && currentSpineIndex == spineIndex && endPage < section->pageCount &&
+        !(moved && endPage <= pageNumber + 1)) {
       section->currentPage = endPage;
       currentPageVisibleOffset = section->getVisibleTextOffsetForPage(endPage);
     }
@@ -746,7 +753,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
         if (!showClippingMessage) showNote(StrId::STR_XRAY_NOT_FOUND);  // or the file could not be read
         return;
       }
-      auto page = section ? section->loadPage(section->currentPage) : nullptr;
+      auto page = section ? loadView() : nullptr;
       if (!page) {
         LOG_ERR("CLIP", "Failed to load lookup page");
         requestUpdate();
@@ -822,7 +829,7 @@ void EpubReaderActivity::openFootnoteSelect(const bool reopenMenuOnCancel) {
     return;
   }
 
-  auto page = section->loadPage(section->currentPage);
+  auto page = loadView();
   if (!page) return;
 
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
@@ -1416,6 +1423,11 @@ void EpubReaderActivity::loop() {
     }
   }
 
+  if (sidemark::liftedAlong() != 0 && SETTINGS.touchReaderControls && !atEndOfBook && !turnGuardActive && pendingManualTurn == 0) {
+    moveText(sidemark::liftedAlong());
+    return;
+  }
+
   auto [prevTriggered, nextTriggered, fromTilt] = ReaderUtils::detectPageTurn(mappedInput);
   prevTriggered = prevTriggered || touch.prev;
   nextTriggered = nextTriggered || touch.next;
@@ -1503,6 +1515,7 @@ void EpubReaderActivity::jumpTo(const float fraction) {
   {
     RenderLock lock;
     clearDeferredReposition();
+    movedText = {};
     currentSpineIndex = targetSpineIndex;
     nextPageNumber = 0;
     pendingPercentJump = true;
@@ -1518,6 +1531,7 @@ void EpubReaderActivity::applyProgressChange(const ProgressChangeResult& sync) {
     const auto page = section && currentSpineIndex == sync.spineIndex
                           ? section->getPageForVisibleTextOffset(sync.visibleTextOffset)
                           : std::nullopt;
+    movedText = {};
     if (page) {
       section->currentPage = *page;
     } else {
@@ -1547,6 +1561,7 @@ void EpubReaderActivity::applyProgressChange(const ProgressChangeResult& sync) {
 
   RenderLock lock;
   clearDeferredReposition();
+  movedText = {};
 
   if (currentSpineIndex != targetSpineIndex) {
     currentSpineIndex = targetSpineIndex;
@@ -1759,11 +1774,64 @@ bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
   return pageTurnLocked(isForwardTurn);
 }
 
+uint32_t EpubReaderActivity::layoutSignature() const {
+  return readerRenderSpecSignature(SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight));
+}
+
+MovedPages EpubReaderActivity::movedPages() const {
+  return MovedPages(renderer, SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight), section->pageCount,
+                    [this](const int page) { return section->loadPage(page); });
+}
+
+MovedPages::Place EpubReaderActivity::viewPlace() const {
+  const bool moved = movedText.at.top > 0 && movedText.spine == currentSpineIndex &&
+                     movedText.at.page == section->currentPage && movedText.layout == layoutSignature();
+  return MovedPages::Place{section->currentPage, moved ? movedText.at.top : 0};
+}
+
+void EpubReaderActivity::setViewPlace(const MovedPages::Place place) {
+  section->currentPage = place.page;
+  movedText = MovedText{currentSpineIndex, place, layoutSignature()};
+}
+
+std::unique_ptr<Page> EpubReaderActivity::loadView(MovedPages::Place* const next) const {
+  return movedPages().view(viewPlace(), next);
+}
+
+void EpubReaderActivity::moveText(const int down) {
+  RenderLock lock;
+  if (!section || section->currentPage < 0 || section->currentPage >= section->pageCount) return;
+  const MovedPages::Place from = viewPlace();
+  const MovedPages::Place to = movedPages().moved(from, -down);
+  if (to.page == from.page && to.top == from.top) return;
+  clearDeferredReposition();
+  setViewPlace(to);
+  lastPageTurnTime = millis();
+  requestUpdate();
+}
+
 bool EpubReaderActivity::pageTurnLocked(bool isForwardTurn) {
   if (!section) return false;
   // A "Bluetooth failed" note has been read: the page this turn paints shows the title again.
   bleturner::acknowledgeLinkNote();
   clearDeferredReposition();
+  const MovedPages::Place from = viewPlace();
+  movedText = {};
+  if (from.top > 0) {
+    // From moved text a turn goes on where the screen ends.
+    MovedPages::Place to = from;
+    if (isForwardTurn) {
+      movedPages().view(from, &to);
+    } else {
+      to = movedPages().before(from);
+    }
+    if (to.page < section->pageCount || section->isBuilding()) {
+      setViewPlace(to);
+      lastPageTurnTime = millis();
+      return true;
+    }
+    section->currentPage = section->pageCount - 1;  // and from the last one to the next chapter
+  }
   if (isForwardTurn) {
     if (section->currentPage < section->pageCount - 1 || section->isBuilding()) {
       section->currentPage++;
@@ -1800,6 +1868,7 @@ bool EpubReaderActivity::pageTurnLocked(bool isForwardTurn) {
 bool EpubReaderActivity::skipPages(int amount) {
   if (!section) return false;
   bleturner::acknowledgeLinkNote();
+  movedText = {};
   if (amount > 0) {
     RenderLock lock;
     nextPageNumber = 0;
@@ -2231,7 +2300,7 @@ void EpubReaderActivity::renderBook() {
   updateBookmarkFlag();
 
   {
-    auto p = section->loadPage(section->currentPage);
+    auto p = loadView();
     if (!p) {
       LOG_ERR("ERS", "Failed to load page from SD - clearing section cache");
       automaticPageTurnActive = false;
@@ -2602,8 +2671,13 @@ int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int
   const uint32_t signature =
       readerRenderSpecSignature(SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight));
   uint16_t wordIndex = 0;
+  uint8_t pageStep = 0;
   for (const auto& element : page.elements) {
     if (element->getTag() != TAG_PageLine) continue;
+    if (pageStep != element->pageStep) {
+      pageStep = element->pageStep;
+      wordIndex = 0;
+    }
     const auto& line = static_cast<const PageLine&>(*element);
     const auto& block = line.getBlock();
     if (!block || !block->valid()) continue;
@@ -2615,13 +2689,14 @@ int EpubReaderActivity::clippingAtPoint(const Page& page, const int x, const int
                                                  style, block->getBlockStyle().characterSpacing);
       if (width <= 0) continue;
       const uint16_t index = wordIndex++;
+      if (line.hidden) continue;
       const Rect rect =
           clippingWordRect(renderer, fontId, line, i, top + SETTINGS.screenMargin, left + SETTINGS.screenMargin, width);
       if (x < rect.x || x >= rect.x + rect.width || y < rect.y || y >= rect.y + rect.height) continue;
       const auto range = block->wordSourceRange(i);
       for (size_t j = 0; j < CLIPPINGS.clippingCount(); ++j) {
-        if (clippingContainsWord(*CLIPPINGS.clippingAt(j), currentSpineIndex, section->currentPage, section->pageCount,
-                                 signature, index, range.start, range.end))
+        if (clippingContainsWord(*CLIPPINGS.clippingAt(j), currentSpineIndex, section->currentPage + pageStep,
+                                 section->pageCount, signature, index, range.start, range.end))
           return static_cast<int>(j);
       }
     }
@@ -2643,14 +2718,15 @@ bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
 
   const auto started = millis();
   size_t highlightedWords = 0;
-  const uint16_t currentPage = static_cast<uint16_t>(section->currentPage);
+  uint8_t pageStep = 0;
   const uint32_t layoutSignature =
       readerRenderSpecSignature(SETTINGS.readerRenderSpec(buildViewportWidth, buildViewportHeight));
   const auto isHighlighted = [&](const uint16_t wordIndex, const TextBlock::SourceRange range) {
     // Scans every clipping for each word; index them by chapter if this becomes slow.
     for (size_t index = 0; index < CLIPPINGS.clippingCount(); ++index) {
       const Clipping& clipping = *CLIPPINGS.clippingAt(index);
-      if (clippingContainsWord(clipping, static_cast<uint16_t>(currentSpineIndex), currentPage, section->pageCount,
+      if (clippingContainsWord(clipping, static_cast<uint16_t>(currentSpineIndex),
+                               static_cast<uint16_t>(section->currentPage + pageStep), section->pageCount,
                                layoutSignature, wordIndex, range.start, range.end))
         return true;
     }
@@ -2664,6 +2740,10 @@ bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
   uint16_t pageWordIndex = 0;
   for (const auto& element : page.elements) {
     if (element->getTag() != TAG_PageLine) continue;
+    if (pageStep != element->pageStep) {
+      pageStep = element->pageStep;
+      pageWordIndex = 0;
+    }
     const auto& line = static_cast<const PageLine&>(*element);
     const auto& block = line.getBlock();
     if (!block || !block->valid()) continue;
@@ -2678,7 +2758,7 @@ bool EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
                                            block->getBlockStyle().characterSpacing);
       if (width <= 0) continue;
       const uint16_t wordIndex = pageWordIndex++;
-      if (!isHighlighted(wordIndex, block->wordSourceRange(i))) {
+      if (line.hidden || !isHighlighted(wordIndex, block->wordSourceRange(i))) {
         hasPreviousHighlight = false;
         continue;
       }
@@ -4385,6 +4465,13 @@ void EpubReaderActivity::prepareForSleep() {
 void EpubReaderActivity::saveState(const JsonObject state) const {
   ReaderActivity::saveState(state);
   if (isAtEndOfBook()) state["end"] = true;
+  if (movedText.at.top > 0 && movedText.spine == currentSpineIndex) {
+    const JsonArray moved = state["moved"].to<JsonArray>();
+    moved.add(movedText.spine);
+    moved.add(movedText.at.page);
+    moved.add(movedText.at.top);
+    moved.add(movedText.layout);
+  }
   if (automaticPageTurnActive) state["turnEvery"] = pageTurnDuration;
   if (overlay == Overlay::None) return;
   if (overlay == Overlay::Note) {
@@ -4405,6 +4492,9 @@ bool EpubReaderActivity::restoreState(const JsonObjectConst state) {
     automaticPageTurnActive = true;
   }
   restoreNoteHref = state["note"] | "";
+  if (const JsonArrayConst moved = state["moved"]; moved.size() == 4) {
+    movedText = MovedText{moved[0] | -1, MovedPages::Place{moved[1] | 0, moved[2] | 0}, moved[3] | 0u};
+  }
   const int sheet = state["sheet"] | 0;
   const bool open = sheet > static_cast<int>(Overlay::None) && sheet <= static_cast<int>(Overlay::StatusTitle);
   RenderLock lock;
@@ -4456,7 +4546,7 @@ bool EpubReaderActivity::repeat(const screenstate::Step& step, const std::string
 }
 
 void EpubReaderActivity::reopenLookup(const std::string& text) {
-  auto page = section ? section->loadPage(section->currentPage) : nullptr;
+  auto page = section ? loadView() : nullptr;
   if (!page) return;
   int top, right, bottom, left;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);

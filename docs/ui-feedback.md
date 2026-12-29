@@ -45,12 +45,20 @@ was changed after a device test and has to be looked at again.
   The line is near-black, so it can grow every 110 ms; where it gets shorter the dots under it are drawn again, which
   takes 230.
   A frame can still be drawn during a drag, and it moves the knob: `themeSlider()` reports where, and the line starts there.
-- A page that is read (a book or a wiki article) has no control under the finger, so a line at each side of the screen
-  shows it instead, at the height where the finger landed (`src/components/SideMark.cpp`). A tap has two short ones. A
-  finger that moves sideways makes the line at that side longer, and longer again while its lift would turn the page. One
-  that moves up or down pulls an end of both lines along with it. They are near-black, the darkest shade a quick frame
-  has, and both are drawn in one frame that changes only them (`GfxRenderer::displayPressPair()`). They are only drawn on
-  blank paper of a page with its gray levels: there are none where a picture reaches the side, or without text smoothing.
+- A page that is read (a book or a wiki article) has no control under the finger, so a light gray dot at each side of the
+  screen shows it instead, at the height where the finger landed (`src/components/SideMark.cpp`). It is a large dot of
+  which the half on the screen shows, behind the text. A tap has only the dots. A finger that moves sideways draws a line
+  out of the dot at the opposite side, the edge of the page that turns, both ways along it. The line and its dot turn
+  near-black when the lift would turn the page, however slow the drag is. One that moves up or down draws a line from
+  both dots to where it is. These are the two shades that a quick frame draws in few scans, also with three shades, and both sides
+  are drawn in one frame that changes only them
+  (`GfxRenderer::displayPressPair()`). They are only drawn on blank paper of a page with its gray levels: there are none
+  where a picture reaches the side, or without text smoothing.
+- A drag up or down on a page that is read moves its text by as much when it ends, to the nearest whole line
+  (`src/activities/reader/MovedPages.cpp`). The pages of a chapter or an article are then one strip: the screen starts at
+  a line of one page and goes on with the next. It does not go past the first and the last line of the strip. A page turn
+  goes on from there, a jump shows the page as it was laid out. One below 45 design px in less than 0.3 seconds is a tap that
+  drifted.
 - The vibration intensity is a slider in its row of the settings list, 20 to 70 ms (`SettingsActivity::handleSlider()`).
   That is how long the motor runs for a touch: it is only on or off, so length is all there is. The new value is played
   when the finger lifts. A finger that goes up or down on the slider turns the page instead.

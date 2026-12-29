@@ -13,7 +13,7 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
-#include "components/SideSpans.h"
+#include "components/SideMark.h"
 
 namespace ReaderUtils {
 
@@ -152,7 +152,10 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
   }
 
   // A slow swipe never becomes a long-press chapter skip.
-  const auto dir = input.wasSwipe();
+  auto dir = input.wasSwipe();
+  if (dir == MappedInputManager::SwipeDir::None && sidemark::liftedAcross() != 0) {
+    dir = sidemark::liftedAcross() < 0 ? MappedInputManager::SwipeDir::Left : MappedInputManager::SwipeDir::Right;
+  }
   if (dir != MappedInputManager::SwipeDir::None) {
     result.next = dir == (rtlBook ? MappedInputManager::SwipeDir::Right : MappedInputManager::SwipeDir::Left) &&
                   gestureAllowsSwipe(SETTINGS.pageTurnGesture);

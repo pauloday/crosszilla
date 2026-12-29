@@ -9,6 +9,7 @@
 #include "WikiArchive.h"
 #include "WikiPages.h"
 #include "activities/Activity.h"
+#include "activities/reader/MovedPages.h"
 #include "components/ContentMenu.h"
 #include "components/OptionPopup.h"
 #include "components/theme/Theme.h"
@@ -57,6 +58,8 @@ class WikiArticleActivity final : public Activity {
   // For the counts in a menu that is opened again.
   void layOutRest();
   void turn(int delta);
+  MovedPages movedPages();
+  void moveText(int down);  // pixels
   void toggleSaved();
   void rememberPlace();
   void showLinks();
@@ -83,6 +86,7 @@ class WikiArticleActivity final : public Activity {
   std::vector<Place> trail_;  // the articles whose links led here
   WikiPages pages_;
   int page_ = 0;
+  int top_ = 0;               // of the page, where the text was moved up or down
   uint32_t target_ = 0;       // open at this place, once its page is laid out
   bool placed_ = false;       // the page to show is known
   bool turnWhenReady_ = false;

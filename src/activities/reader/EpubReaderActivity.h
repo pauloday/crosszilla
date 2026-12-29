@@ -16,6 +16,7 @@
 #include "ClipSelectionActivity.h"
 #include "EpubReaderMenuActivity.h"
 #include "LinkNoteTitle.h"
+#include "MovedPages.h"
 #include "NoteSheet.h"
 #include "ProgressMapper.h"
 #include "ReaderActivity.h"
@@ -232,6 +233,20 @@ class EpubReaderActivity final : public ReaderActivity {
   bool applyDeferredReposition();
   void clearDeferredReposition();
   bool pageTurnLocked(bool isForward);  // Caller holds RenderLock.
+  // Where the text was moved to with a finger. It counts for this page in this layout only: any other page is shown as
+  // it was laid out.
+  struct MovedText {
+    int spine = -1;
+    MovedPages::Place at;
+    uint32_t layout = 0;
+  } movedText;
+  uint32_t layoutSignature() const;
+  MovedPages movedPages() const;
+  // What is on the screen: from here to where the next screen starts.
+  MovedPages::Place viewPlace() const;
+  void setViewPlace(MovedPages::Place place);
+  std::unique_ptr<Page> loadView(MovedPages::Place* next = nullptr) const;
+  void moveText(int down);  // pixels
   void rememberCurrentContentOffset();
   bool saveProgress(int spineIndex, int currentPage, int pageCount);
   void jumpTo(float fraction);  // of the book

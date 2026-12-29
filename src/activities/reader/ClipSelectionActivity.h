@@ -64,7 +64,8 @@ class ClipSelectionActivity final : public Activity {
     int16_t width = 0;
     int16_t height = 0;
     uint16_t row = 0;
-    uint8_t pageOffset = 0;
+    uint8_t pageOffset = 0;  // of the pages to look at
+    uint8_t sourcePage = 0;  // the page of the book, from the first one
     uint16_t pageWordIndex = 0;
     uint32_t startOffset = UINT32_MAX;
     uint32_t endOffset = UINT32_MAX;

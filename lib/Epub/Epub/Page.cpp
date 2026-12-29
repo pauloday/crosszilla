@@ -12,7 +12,7 @@ template <typename Predicate>
 void renderFilteredPageElements(const std::vector<std::unique_ptr<PageElement>>& elements, GfxRenderer& renderer,
                                 const int fontId, const int xOffset, const int yOffset, Predicate&& predicate) {
   for (const auto& element : elements) {
-    if (predicate(*element)) {
+    if (!element->hidden && predicate(*element)) {
       element->render(renderer, fontId, xOffset, yOffset);
     }
   }
@@ -23,7 +23,7 @@ bool isBorderBox(const PageElement& element) { return element.getTag() == TAG_Pa
 void renderBoxBackgrounds(const std::vector<std::unique_ptr<PageElement>>& elements, GfxRenderer& renderer,
                           const int xOffset, const int yOffset) {
   for (const auto& element : elements) {
-    if (isBorderBox(*element)) {
+    if (!element->hidden && isBorderBox(*element)) {
       static_cast<const PageBorderBox&>(*element).renderBackground(renderer, xOffset, yOffset);
     }
   }
@@ -190,6 +190,11 @@ void PageDropCap::render(GfxRenderer& renderer, const int sectionFontId, const i
   }
 }
 
+int PageDropCap::height(const GfxRenderer& renderer, const int sectionFontId) const {
+  const int font = renderer.getFontMap().count(fontId) ? fontId : sectionFontId;
+  return renderer.getFontAscenderSize(font) * scale256 / 256 * 6 / 10;
+}
+
 bool PageDropCap::serialize(HalFile& file) {
   serialization::writePod(file, xPos);
   serialization::writePod(file, yPos);
@@ -230,6 +235,17 @@ void PageBorderBox::renderBackground(GfxRenderer& renderer, const int xOffset, c
   if (shaded && (renderer.getRenderMode() == GfxRenderer::BW || renderer.grayPlanesAreAbsolute())) {
     renderer.fillRectDither(xPos + xOffset, yPos + yOffset, width, height, Color::LightGray);
   }
+}
+
+void PageBorderBox::clip(const int from, const int to) {
+  const int top = std::max<int>(yPos, from);
+  const int bottom = std::min<int>(yPos + height, to);
+  hidden = bottom <= top;
+  if (hidden) return;
+  if (top != yPos) sides[0].width = 0;
+  if (bottom != yPos + height) sides[2].width = 0;
+  yPos = static_cast<int16_t>(top);
+  height = static_cast<uint16_t>(bottom - top);
 }
 
 void PageBorderBox::render(GfxRenderer& renderer, const int, const int xOffset, const int yOffset) {
@@ -307,7 +323,7 @@ void Page::renderWithImagePlaceholders(GfxRenderer& renderer, const int fontId, 
   renderBoxBackgrounds(elements, renderer, xOffset, yOffset);
   renderFilteredPageElements(elements, renderer, fontId, xOffset, yOffset, isBorderBox);
   for (const auto& element : elements) {
-    if (isBorderBox(*element)) continue;
+    if (element->hidden || isBorderBox(*element)) continue;
     if (element->getTag() == TAG_PageImage) {
       static_cast<const PageImage&>(*element).renderPlaceholder(renderer, xOffset, yOffset);
     } else {
