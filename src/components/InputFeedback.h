@@ -8,10 +8,10 @@ class GfxRenderer;
 class MappedInputManager;
 struct Rect;
 
-// The mark of a control: a gray outline while the finger is on it, filled with the same gray from the lift until what
+// The mark in the corners of a control: right angles while the finger is on it, dots with them from the lift until what
 // the tap started is finished. A finger that leaves the control cancels the tap. FeedbackState.h has the rules, docs/ui-feedback.md the ways to use it.
 namespace inputfeedback {
-// Loop task. Paints the press at once; the same rect again keeps its token. The fill comes
+// Loop task. Paints the press at once; the same rect again keeps its token. The dots come
 // when the finger is up, or before that when the action starts under it (`acting`, a long press).
 Token show(const GfxRenderer& renderer, const Rect& rect, bool acting = false);
 // For a key of the keyboard whose action leaves the keys or turns them: only the right angles, at its edges, as the typed
@@ -52,9 +52,6 @@ void redrawn(const GfxRenderer& renderer, const Rect& rect);
 void target(const GfxRenderer& renderer, const Rect& rect);
 // The same with the corners marked around `marked`, a part of what can be touched.
 void target(const GfxRenderer& renderer, const Rect& rect, const Rect& marked);
-// An icon that has a ring when it is chosen, `icon` being its square: the press of the control it stands on goes on that
-// circle, not on the whole control. Say it before target().
-void circle(const GfxRenderer& renderer, const Rect& icon);
 void clearTargets();  // for an overlay: what lies under it cannot be pressed
 void coverTargets(const Rect& rect);  // the same for an overlay on a part of the screen, before it adds its own
 // Loop task. ActivityManager calls it on every pass, so only loops that block a pass need to.

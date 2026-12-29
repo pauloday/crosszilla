@@ -76,10 +76,21 @@ void ringCell(const GfxRenderer& r, const int column, const Rect& cell, const Ma
   if (ring) themeRing(r, rc);
 }
 
+// The square of a ring around an icon, `icon` being the square of the icon, in panel pixels: both have the same middle.
+// In logical units one is an odd number and the other an even one.
+Rect ringPixels(const GfxRenderer& r, const Rect& icon) {
+  int x = icon.x, y = icon.y, width = icon.width, height = icon.height;
+  r.physicalRect(x, y, width, height);
+  int left = 0, top = 0, unit = D(r, 24), unitHeight = unit;
+  r.physicalRect(left, top, unit, unitHeight);
+  const int size = unit * RING / 24;
+  return Rect(x + (width - size) / 2, y + (height - size) / 2, size, size);
+}
+
 // A ring of dots, as wide as the solid one.
 void dottedRing(const GfxRenderer& r, const Rect& icon) {
   constexpr int DOTS = 20;
-  const Rect rc = themeRingPixels(r, icon);
+  const Rect rc = ringPixels(r, icon);
   const int dot = rc.width * DOT_SMALL / RING;
   const GfxRenderer::PhysicalScope physical(r);
   const float radius = (rc.width - dot) / 2.0f;
@@ -173,20 +184,9 @@ void themePlate(const GfxRenderer& r, const Rect& rc, const int radius, const bo
   plateLevel(r, rc, radius, left, right, dark ? Shade::INK : PLATE_LEVEL);
 }
 
-// The square of a ring around an icon, `icon` being the square of the icon, in panel pixels: both have the same middle.
-// In logical units one is an odd number and the other an even one.
-Rect themeRingPixels(const GfxRenderer& r, const Rect& icon) {
-  int x = icon.x, y = icon.y, width = icon.width, height = icon.height;
-  r.physicalRect(x, y, width, height);
-  int left = 0, top = 0, unit = D(r, 24), unitHeight = unit;
-  r.physicalRect(left, top, unit, unitHeight);
-  const int size = unit * RING / 24;
-  return Rect(x + (width - size) / 2, y + (height - size) / 2, size, size);
-}
-
 void themeRing(const GfxRenderer& r, const Rect& icon) {
   // In panel pixels: a logical unit is not a whole number of them, and the line would come out thicker.
-  const Rect rc = themeRingPixels(r, icon);
+  const Rect rc = ringPixels(r, icon);
   const GfxRenderer::PhysicalScope physical(r);
   // Lucide's lines are 2 of 24. An arc comes out one pixel thicker than it is told.
   r.drawRoundedRect(rc.x, rc.y, rc.width, rc.height, std::max(1, rc.width * 2 / RING - 1), rc.width / 2, true);
@@ -242,17 +242,14 @@ Rect themeSliderLine(const GfxRenderer& r, const Rect& track) {
 }
 
 void themeSliderFill(const GfxRenderer& r, const Rect& track, const int from, const int to) {
-  Rect fill = themeSliderLine(r, track);
+  const Rect line = themeSliderLine(r, track);
   if (track.height > track.width) {
-    fill.y = sliderKnobY(r, track, std::min(from, to));
-    fill.height = sliderKnobY(r, track, std::max(from, to)) - fill.y;
-  } else {
-    fill.x = sliderKnobX(r, track, std::min(from, to));
-    fill.width = sliderKnobX(r, track, std::max(from, to)) - fill.x;
+    const int top = sliderKnobY(r, track, std::min(from, to));
+    r.fillRect(line.x, top, line.width, sliderKnobY(r, track, std::max(from, to)) - top, true);
+    return;
   }
-  r.fillRect(fill.x, fill.y, fill.width, fill.height, true);
-  // A quick frame draws it in 4 scans, and black in 11.
-  r.tintGray(fill.x, fill.y, fill.width, fill.height, Shade::STRONG);
+  const int left = sliderKnobX(r, track, std::min(from, to));
+  r.fillRect(left, line.y, sliderKnobX(r, track, std::max(from, to)) - left, line.height, true);
 }
 
 void themeSlider(const GfxRenderer& r, const Rect& track, const int font, const char* left, const char* right,

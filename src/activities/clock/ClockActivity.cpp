@@ -798,10 +798,9 @@ void ClockActivity::drawFoot(const timers::Snapshot& timers) {
   const uint8_t* const icons[COLUMNS] = {icon_k_volume_1.ink, icon_k_vibrate.ink, icon_cc_sun.ink};
   for (int i = 0; i < COLUMNS; ++i) {
     icon(icons[i], keyX(i), middle, 24);
+    if (!alarmPart(alarm, i)) continue;
     const int size = D(24);
-    const Rect square(keyX(i) - size / 2, middle - size / 2, size, size);
-    inputfeedback::circle(renderer, square);
-    if (alarmPart(alarm, i)) themeRing(renderer, square);
+    themeRing(renderer, Rect(keyX(i) - size / 2, middle - size / 2, size, size));
   }
 }
 

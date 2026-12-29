@@ -21,8 +21,6 @@ constexpr int LEAST = 12;  // design px; a finger that moves less is a tap
 // A little more than the panel needs for a quick frame. One that comes sooner waits for the last, and the loop with it:
 // the light would lag behind the finger.
 constexpr uint32_t FRAME_MS = 230;
-// The same for one that only makes the line longer, which takes fewer scans (themeSliderFill()).
-constexpr uint32_t LONGER_FRAME_MS = 110;
 // The frame of the lift takes the fill off. Without one by then, the slider has asked for none.
 constexpr uint32_t UNANSWERED_MS = 1000;
 
@@ -37,7 +35,6 @@ int startX = -1;  // where the finger landed; -1: not seen yet
 int startY = 0;
 uint32_t visit = 0;
 uint32_t shownAt = 0;
-uint32_t frameMs = FRAME_MS;  // that the last one takes
 bool refused = false;  // the panel cannot draw it alone
 
 // The line without the fill. Under the render lock.
@@ -113,9 +110,6 @@ void draw(const GfxRenderer& renderer) {
   }
   const auto clip = renderer.getClipRect();
   renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
-  // The line that is there already, if any, is within the new one.
-  const bool longer = !shown() || (from <= drawnTo ? to >= drawnTo : to <= drawnTo);
-  frameMs = longer && !display.isInverted() ? LONGER_FRAME_MS : FRAME_MS;
   putBack(renderer);
   const Rect line = themeSliderLine(renderer, track);
   if (save(renderer, line)) {
@@ -176,7 +170,7 @@ void follow(const GfxRenderer& renderer, const MappedInputManager& input) {
     const int dy = y - startY;
     if (dx * dx + dy * dy >= least * least) phase = Phase::Dragging;
   }
-  const bool due = phase == Phase::Dragging && !refused && (!held || millis() - shownAt >= frameMs);
+  const bool due = phase == Phase::Dragging && !refused && (!held || millis() - shownAt >= FRAME_MS);
   if (!held) phase = Phase::Lifted;
   if (!due) return;
   // A frame in progress takes the fill off anyway, and the next pass draws it again.
