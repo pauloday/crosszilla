@@ -22,6 +22,7 @@ class AudioControls {
   const Rect& volumeTrack() const { return track_; }
 
   static void togglePlay();
+  static constexpr int VOLUME_STEP = 5;
 
  private:
   enum Button : int { PREVIOUS, JUMP_BACK, PLAY, JUMP_FORWARD, NEXT, BUTTONS };
@@ -44,9 +45,12 @@ class VolumeKeys {
   uint32_t changedAt_ = 0;
 };
 
-// The volume follows a finger on the slider, which is drawn once, when the finger lifts.
+// The volume follows a finger on the slider, which is drawn once, when the finger lifts. On a slider that runs down, the
+// most is at the top.
 class VolumeDrag {
  public:
+  // Where themeSliderFill() and dragline have the knob.
+  static int permille(const Rect& track, int volume);
   // True: this pass is the drag's. Draw the volume once held() is false.
   bool update(const GfxRenderer& r, const MappedInputManager& input, const Rect& track);
   bool held() const { return held_; }

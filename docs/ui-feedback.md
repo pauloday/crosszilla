@@ -63,11 +63,16 @@ was changed after a device test and has to be looked at again.
   lower rows with every letter that a name starts with, or the page numbers. It has nothing in it that leads nowhere, and
   a tap beside it puts it away. A swipe to the left or up is the next page, wherever it is on the screen. The page keys
   move the selection, and the page goes with it. The books screen always has three books on a page, and its
-  page line is higher, to start where the third one ends. The audio screen has three as well; its line is a row
-  of 40 without numbers.
+  page line is higher, to start where the third one ends.
+- The audio screen (`AudioHomeActivity`) has the picture of what plays, its name in the form "title - *artist*" and the
+  line of where it is, which is solid up to the dot while it plays and dotted while it is paused. The volume runs down
+  beside the picture, with the handle of the clock screen. Below is one of two views, which the first two icons of the
+  foot choose: the next and the previous song, chapter or downloaded episode of the show, or three rows of what else was
+  heard lately, with a page line of 40 without numbers. The other icons of the foot open music, audiobooks, podcasts
+  and recordings. They stand in the columns of the icon strip, with the same ring.
 - The icon strip, the quick settings and the menu tiles are grids from edge to edge: cells
-  (`themeCell()`) without lines between them. So are the tiles of the audio and player
-  screens, and the bar of tabs in the book details. A cell that is on or selected has a black
+  (`themeCell()`) without lines between them. So are the foot of the audio screen, the tiles of the
+  player screen, and the bar of tabs in the book details. A cell that is on or selected has a black
   line under its icon or text (`themeUnderline()`), as has the chosen option of a picker or a text setting. In the icon
   strip a ring around its icon marks the open place instead (`placeMark()`), the same as in the quick settings. The line
   of a ring is as thick as the lines of the icons (`themeRing()`). The sliders

@@ -24,6 +24,19 @@ void invalidate();
 // Goes on with what was heard last, when nothing is loaded. False when there is nothing, or its file is gone.
 bool resumeLast();
 
+// What is before (-1) or after (1) what plays: the song in the queue, the chapter of the book, or the downloaded episode
+// of the show, the older one before. Reads the card only when `out` is about another one.
+struct Beside {
+  std::string key;  // empty: there is none
+  std::string title;
+  std::string by;     // empty where it is the same as of what plays
+  std::string under;  // the album, the length of the chapter, the date of the episode
+  audio::CoverRef cover;
+};
+void readBeside(int direction, Beside& out);
+// Plays it from its start, or an episode from where it was left.
+bool playBeside(int direction);
+
 // Music. Ids of the whole library, mixed.
 bool shuffleLibrary();
 

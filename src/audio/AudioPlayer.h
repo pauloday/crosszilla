@@ -149,6 +149,7 @@ class Player {
   int queuePosition() const { return queuePos_; }
   uint32_t queueTrack(int position) const;  // library id at a queue position
   uint32_t currentTrack() const;
+  void playInQueue(int position);
 
   // --- Sleep ---
   // True while sound plays, or was paused less than a minute ago: the Picco
