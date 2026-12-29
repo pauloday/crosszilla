@@ -13,6 +13,7 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
+#include "components/SideSpans.h"
 
 namespace ReaderUtils {
 
@@ -93,6 +94,14 @@ inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
                     pageButtonTriggered(MappedInputManager::Button::PageForward) || powerTurn ||
                     pageButtonTriggered(frontButtons.next);
   return {prev, next, tiltPrev || tiltNext};
+}
+
+// The swipes that detectTouchPageTurn() takes.
+inline sidemark::Turns swipeTurns(const bool rtlBook = false) {
+  const bool on = SETTINGS.touchReaderControls;
+  const bool next = on && gestureAllowsSwipe(SETTINGS.pageTurnGesture);
+  const bool previous = on && gestureAllowsSwipe(SETTINGS.previousPageGesture);
+  return {rtlBook ? previous : next, rtlBook ? next : previous};
 }
 
 struct TouchPageTurn {

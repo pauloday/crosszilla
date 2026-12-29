@@ -29,6 +29,7 @@ constexpr int LETTER_X = 46;     // their middle, from the left side of the colu
 constexpr int LETTER_STEP = 19;  // the least distance between two
 constexpr int LETTER_REACH = 10; // a tap this near to a letter means it
 constexpr int DRAG_LEAST = 12;   // a finger that moves less is a tap, as in DragLine
+constexpr int LIST_LEAST = 45;   // the travel of a swipe (InputManager::TOUCH_SWIPE_MIN_PX)
 constexpr int FONT = UI_10_FONT_ID;
 
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
@@ -84,6 +85,7 @@ void ListScrollbar::draw(const GfxRenderer& r, const Rect& list, const int count
 
   const int columnWidth = width(r);
   column_ = Rect(list.x + list.width - columnWidth, list.y, columnWidth, list.height);
+  list_ = Rect(list.x, list.y, list.width - columnWidth, list.height);
   // The lines of the rows end before it; the one above the list does not.
   r.fillRect(column_.x, column_.y + D(r, 2), column_.width, column_.height - D(r, 2), false);
 
@@ -128,6 +130,40 @@ void ListScrollbar::follow(const int y) {
   target_ = rowAt(y - hold_);
   // The fill goes under the bar: down to its end after the lift, or up to its top.
   dragline::moveTo(permille(barTop(target_) + (target_ > top_ ? bar_ : 0)));
+}
+
+int ListScrollbar::listTravel(const GfxRenderer& r, const MappedInputManager& input) {
+  int x = 0;
+  int y = 0;
+  if (input.wasScreenTouchPressed(x, y)) {
+    RenderLock lock;
+    listDragged_ = false;
+    listRows_ = 0;
+    listLanded_ = count_ > 0 && contains(list_, x, y);
+    if (!listLanded_) return 0;
+    listX_ = x;
+    listY_ = y;
+    dragline::begin(r, line_, permille(barTop(top_)));
+  }
+  if (!listLanded_) return 0;
+  listHeld_ = input.isScreenTouchHeld(x, y);
+  if (!listHeld_) {
+    listLanded_ = false;
+    return 0;
+  }
+  const int dx = std::abs(x - listX_);
+  const int dy = std::abs(y - listY_);
+  const bool scrolls = dy >= D(r, LIST_LEAST) && dy > dx;
+  if (scrolls) listDragged_ = true;
+  return scrolls ? y - listY_ : 0;
+}
+
+void ListScrollbar::showListTarget(const int rows) {
+  RenderLock lock;
+  if (count_ == 0) return;
+  const int target = std::clamp(top_ + rows, 0, most());
+  listRows_ = target - top_;
+  dragline::moveTo(permille(barTop(target) + (target > top_ ? bar_ : 0)));
 }
 
 bool ListScrollbar::handle(const GfxRenderer& r, const MappedInputManager& input, int& rows) {

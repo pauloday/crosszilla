@@ -19,6 +19,7 @@
 #include "components/DragLine.h"
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
+#include "components/SideMark.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/theme/Theme.h"
 #include "fontIds.h"
@@ -179,6 +180,7 @@ bool update(const GfxRenderer& r, const Rect* const part, const Paint& paint) {
   if (!onPage(r) || !r.hasFrameBuffer() || !r.grayLevelsCurrent()) return false;
   HalPowerManager::Lock powerLock;
   dragline::restorePage(r);
+  sidemark::restorePage(r);
   if (!part) inputfeedback::restorePage(r);
   if (!r.beginGrayFrame()) return false;
   paint();
@@ -219,7 +221,12 @@ void flash(const GfxRenderer& r) {
 }
 }  // namespace
 
-void begin(GfxRenderer& renderer) { renderer.setOverlay(&overlay, &takeOff); }
+void begin(GfxRenderer& renderer) {
+  renderer.setOverlay(&overlay, [](const GfxRenderer& r) {
+    sidemark::restorePage(r);
+    takeOff(r);
+  });
+}
 
 void beforeRender(const GfxRenderer& renderer, const bool isAllowed, const int newFoot) {
   takeOff(renderer);
@@ -256,6 +263,7 @@ void tick(const GfxRenderer& r) {
         HalPowerManager::Lock powerLock;
         inputfeedback::restorePage(r);
         dragline::restorePage(r);
+        sidemark::restorePage(r);
         if (r.beginGrayFrame()) {
           r.displayMenu();  // with the overlay
           r.endGrayFrame();

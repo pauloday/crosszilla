@@ -444,6 +444,11 @@ bool WikiArticleActivity::repeat(const screenstate::Step& step, const std::strin
   return true;
 }
 
+bool WikiArticleActivity::showsSideMark(sidemark::Turns& turns) const {
+  turns = ReaderUtils::swipeTurns();
+  return placed_ && !failed_ && !menu_.isOpen() && !popup_.isActive();
+}
+
 void WikiArticleActivity::loop() {
   layOut();
   if (handleMenu()) return;

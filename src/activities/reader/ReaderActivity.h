@@ -82,5 +82,6 @@ class ReaderActivity : public Activity {
   navstrip::Place place() const override { return navstrip::Place::Books; }
   bool acceptsRemoteInput() const final { return pageRendered.load(std::memory_order_acquire); }
   bool handleForcedRefresh() final;
+  bool showsSideMark(sidemark::Turns& turns) const override;
   void saveState(JsonObject state) const override { state["path"] = bookPath; }
 };
