@@ -156,10 +156,10 @@ was changed after a device test and has to be looked at again.
   charged, and the whole screen turns grayer.
   The keyboard leaves that phase out so that typing is not slower (`setQuickSettles()`). The normal frame that it draws
   about a second after the last key ends with one, and so does the next screen's first frame.
-  Each scan darkens white paper a little. Three white pushes at the start of a quick frame take that back; two are too
-  few for the ten scans of a typed letter.
-  Normal frames and menus have the same rule, a push for about every four scans (`buildDirectTable()`, `kGrayUiLevels`).
-  Grays that stay get no push, so a page with large gray areas still darkens a little with every frame.
+  Each scan darkens white paper a little, and a white push takes that back. Push rarely: every push goes the same way, so
+  too many leave a charge that turns the paper gray, builds up from frame to frame and outlasts a full redraw. The driver
+  counts scans over all quick, menu and normal frames and adds one push after 32 (`topUpWhite()`); a whole frame has one of
+  its own (`kGrayUiLevels`). Grays that stay get no push, so a page with large gray areas still darkens a little.
 - The panel keeps its power for a second after a quick frame, as another one follows, and for 0.2 seconds after a normal
   one (`kPageHoldUs` in `EpdiyDriver.cpp`). Power without a frame slowly darkens the page, but the panel takes about 85 ms
   to power up again. A frame that comes from the time and not from a finger (the clock, the stopwatch, the seconds of
