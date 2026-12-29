@@ -11,7 +11,7 @@
 namespace clockface {
 namespace {
 constexpr int SCALE = 4;  // mask pixels to a design px, twice those of the panel: the halved mask gives the edges grays
-constexpr int BOX = 44;   // design px; the dot of a timer goes over the border
+constexpr int BOX = 48;   // design px; twice an icon, so that both have the same middle on the panel
 constexpr int SRC = BOX * SCALE;
 constexpr int ROW_BYTES = SRC / 8;
 static_assert(SRC % 8 == 0);

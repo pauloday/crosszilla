@@ -154,7 +154,7 @@ void menuCell(const GfxRenderer& r, const Rect& rc, const MaskArt* art, const ch
 }
 
 void menuIcon(const GfxRenderer& r, const int centerX, const int centerY, const MaskArt& art, const bool on) {
-  const int size = readerPx(r, RING);
+  const int size = readerPx(r, 24);
   const Rect rc(centerX - size / 2, centerY - size / 2, size, size);
   icon(r, art, rc, 0);
   if (on) themeRing(r, rc);

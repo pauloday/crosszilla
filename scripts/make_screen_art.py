@@ -14,9 +14,9 @@ with the drawing: the firmware build does not run it.
 
   assets/ui/icons/*.svg    24x24 icons: Lucide's outline icons, under Lucide's names. A number at the
                            end of a name is how many degrees it is turned. Not from Lucide:
-                           button-device, empty-crosspoint and map-pin-fill (the filled map-pin). What Lucide
-                           draws off the middle of the square is moved to it, for the ring of a
-                           selected icon: volume-1, folder-open, mountain-snow, flame
+                           button-device, empty-crosspoint and map-pin-fill (the filled map-pin). An icon
+                           that looks off the middle of the ring around it when selected is moved with
+                           a translate
   assets/ui/titles/*.png   title blocks at 2x (556 px wide); only the title rows
                            are used, the subtitle is UI text
 
@@ -151,6 +151,12 @@ UI_ICONS = [
     ("icon_k_vibrate", "vibrate"),
     ("icon_k_chevron_up", "chevron-up"),
     ("icon_k_chevron_down", "chevron-down"),
+    ("icon_k_pilcrow", "pilcrow"),
+    ("icon_k_list_ordered", "list-ordered"),
+    ("icon_k_quote", "quote"),
+    ("icon_k_percent", "percent"),
+    ("icon_k_corner_down_left", "corner-down-left"),
+    ("icon_k_glasses", "glasses"),
 ]
 # Screen offset: the 96 px move icon, rendered at 2 panel px per design px.
 MOVE_ICON = 192
