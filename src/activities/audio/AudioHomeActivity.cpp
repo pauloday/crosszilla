@@ -477,6 +477,7 @@ void AudioHomeActivity::drawChrome() {
     const Rect& cell = at.tile[i];
     drawMaskArt(renderer, *icons[i], UI_ICON_SRC, cell.x + (cell.width - icon) / 2, cell.y + (cell.height - icon) / 2,
                 icon);
+    inputfeedback::circle(renderer, Rect(cell.x + (cell.width - icon) / 2, cell.y + (cell.height - icon) / 2, icon, icon));
     inputfeedback::target(renderer, cell);
   }
   drawProgress(at);

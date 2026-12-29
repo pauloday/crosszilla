@@ -479,6 +479,7 @@ Rect stripIconRect(const GfxRenderer& r, const int middle) {
 void stripIcon(const GfxRenderer& r, const navstrip::Place place, const int middle) {
   const Rect rc = stripIconRect(r, middle);
   drawMaskArt(r, navstrip::icon(place), UI_ICON_SRC, rc.x, rc.y, rc.width, true);
+  inputfeedback::circle(r, rc);
 }
 
 void placeMark(const GfxRenderer& r, const int middle, const timers::Snapshot& timers) {
@@ -536,6 +537,8 @@ int stripClock(const GfxRenderer& r, const Rect& cell, const bool clockScreen, c
     const int centerX = stripIconX(r, stripPlaces() - 1);
     chargingBolt(r, centerX - designToLogical(r, clockface::SIZE) / 2, centerY, face.percent);
     clockface::draw(r, centerX, centerY, face);
+    const int size = designToLogical(r, 24);
+    inputfeedback::circle(r, Rect(centerX - size / 2, centerY - size / 2, size, size));
   } else {
     batteryLabel(r, themeBatteryLeft(r) + batteryWidth(r), centerY, clockScreen);
   }
@@ -617,6 +620,7 @@ void stripAction(const GfxRenderer& r, const MaskArt& art, const int beforeClock
   const int icon = designToLogical(r, 24);
   drawMaskArt(r, art, UI_ICON_SRC, stripIconX(r, stripPlaces() - 1 - beforeClock) - icon / 2, cell.y + (cell.height - icon) / 2, icon,
               true);
+  inputfeedback::circle(r, Rect(stripIconX(r, stripPlaces() - 1 - beforeClock) - icon / 2, cell.y + (cell.height - icon) / 2, icon, icon));
   inputfeedback::target(r, cell);
 }
 
