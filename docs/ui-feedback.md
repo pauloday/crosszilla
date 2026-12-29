@@ -62,7 +62,8 @@ was changed after a device test and has to be looked at again.
   that is a folder with only folders or only files in it. A tap on the solid part or the small dots opens a grid over the
   lower rows with every letter that a name starts with, or the page numbers. It has nothing in it that leads nowhere, and
   a tap beside it puts it away. A swipe to the left or up is the next page, wherever it is on the screen. The page keys
-  move the selection, and the page goes with it.
+  move the selection, and the page goes with it. The books screen always has three books on a page, and its
+  page line is higher, to start where the third one ends.
 - The icon strip, the quick settings and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the audio and player
   screens, and the bar of tabs in the book details. A cell that is on or selected has a black

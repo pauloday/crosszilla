@@ -66,6 +66,8 @@ class ListPager {
   void hide() { shown_ = false; }
   void setPages(ListPages pages) { pages_ = std::move(pages); }
   const ListPages& pages() const { return pages_; }
+  // Of the line, where it is to be higher than height(). Its parts stay in the middle.
+  void setLineHeight(int height) { lineHeight_ = height; }
   // Where the rows on screen start, for the next draw(): the grid covers whole ones.
   void setRowTops(std::vector<int> tops) { rowTops_ = std::move(tops); }
   // `page` of the pages set, in the last height() of `list`. The grid, when it is open, covers rows that are drawn.
@@ -106,6 +108,7 @@ class ListPager {
 
   // Written by the render task, read by the loop task under the render lock.
   ListPages pages_;
+  int lineHeight_ = 0;
   bool shown_ = false;
   bool hasGrid_ = false;
   std::atomic<bool> gridOpen_{false};

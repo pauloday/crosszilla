@@ -30,7 +30,7 @@ constexpr int PAGE_DOT = 5;      // where a page of a section ends
 constexpr int SECTION_ICON = 22;
 constexpr int LABEL_GAP = 4;     // the least room between two labels
 constexpr int GRID_CELL_W = 46;
-constexpr int GRID_CELL_H = 42;
+constexpr int GRID_CELL_H = 40;  // four rows, for all letters, fit over the three books of the books screen
 constexpr int GRID_COLUMNS = 7;  // and more on a wide screen
 constexpr int NUMBER_ROWS = 6;   // of page numbers; with more pages it goes in steps
 constexpr int FONT = UI_10_FONT_ID;
@@ -71,6 +71,9 @@ int dotSize(const GfxRenderer& r, const int px) {
   const int size = D(r, px);
   return size + ((size - D(r, DOT_SMALL)) & 1);
 }
+
+// Where what is on the line starts, in a line that is higher than it.
+int contentTop(const GfxRenderer& r, const Rect& line) { return line.y + (line.height - D(r, HEIGHT)) / 2; }
 
 // The letter of the row, or a sign for the names that start with none.
 const char* letterOf(const ListPager::Letters& letters, const int row) {
@@ -124,7 +127,7 @@ void ListPager::draw(const GfxRenderer& r, const Rect& list, const int page, con
                      const Sections* sections) {
   shown_ = true;
   page_ = std::clamp(page, 0, pages_.count() - 1);
-  const int height = std::min(ListPager::height(r), list.height);
+  const int height = std::min(std::max(ListPager::height(r), lineHeight_), list.height);
   band_ = Rect(list.x, list.y + list.height - height, list.width, height);
   r.fillRect(band_.x, band_.y, band_.width, band_.height, false);
   themeDottedHLine(r, band_.x, band_.y, band_.width, D(r, 1));
@@ -169,7 +172,7 @@ void ListPager::drawParts(const GfxRenderer& r, const Rect& line, const Letters*
   const int small = D(r, DOT_SMALL);
   const int big = dotSize(r, DOT_MEDIUM);
   const int step = D(r, DOT_STEP);
-  const int y = line.y + D(r, LINE_Y);
+  const int y = contentTop(r, line) + D(r, LINE_Y);
   int from = line.x + big / 2;
   int to = line.x + line.width - big / 2;
   if (first > 0) {
@@ -216,7 +219,7 @@ void ListPager::drawParts(const GfxRenderer& r, const Rect& line, const Letters*
         continue;
       }
       last = current ? last : left + width;
-      r.drawText(FONT, left, line.y + D(r, LABEL_Y) - r.getLineHeight(FONT) / 2, text.c_str(), true, style);
+      r.drawText(FONT, left, contentTop(r, line) + D(r, LABEL_Y) - r.getLineHeight(FONT) / 2, text.c_str(), true, style);
     }
   }
 }
@@ -224,7 +227,7 @@ void ListPager::drawParts(const GfxRenderer& r, const Rect& line, const Letters*
 void ListPager::drawSections(const GfxRenderer& r, const Rect& line, const Sections& sections) {
   const int count = static_cast<int>(sections.size());
   const int big = dotSize(r, DOT_MEDIUM);
-  const int y = line.y + D(r, LINE_Y);
+  const int y = contentTop(r, line) + D(r, LINE_Y);
   const int from = line.x + big / 2;
   const int to = line.x + line.width - big / 2;
   for (int s = 0; s < count; ++s) {
@@ -240,7 +243,7 @@ void ListPager::drawSections(const GfxRenderer& r, const Rect& line, const Secti
     dot(r, x, y, big);
     dot(r, next, y, big);
     const int size = D(r, SECTION_ICON);
-    GUI.drawInkIcon(r, sections[s].icon, (x + next - size) / 2, line.y + D(r, LABEL_Y) - size / 2, size);
+    GUI.drawInkIcon(r, sections[s].icon, (x + next - size) / 2, contentTop(r, line) + D(r, LABEL_Y) - size / 2, size);
     // A tap goes to the section, and in the section that is open to its next page.
     if (partCount_ == MAX_PARTS) continue;
     const bool open = page_ >= firstPage && page_ < firstPage + pages;

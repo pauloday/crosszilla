@@ -33,6 +33,7 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr unsigned long LONG_PRESS_MS = 1000;
+constexpr int PAGE_BOOKS = 3;
 
 using Cover = Theme::ListRowSpec::Cover;
 
@@ -406,7 +407,11 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   prepareThemedRows(props);  // theme rows: full width, no gap
   props.rowHeight = static_cast<int16_t>(GUI.compactRowHeight(renderer));
-  syncListViewport(screen, props);
+  // Three books on a page, and the page line starts where the third one ends.
+  const int area = screen.body().height;
+  const int rows = std::clamp(pagedRowsHeight(renderer, area) / props.rowHeight, 1, PAGE_BOOKS);
+  pager.setLineHeight(area - rows * props.rowHeight + designToLogical(renderer, 1));
+  syncToPages(screen, props, ListPages::even(count, rows));
 
   const size_t cap = static_cast<size_t>(nav.visibleRows);
   if (winRows.size() < cap) winRows.resize(cap);
