@@ -482,9 +482,14 @@ void AudioHomeActivity::drawChrome() {
     inputfeedback::target(renderer, cell);
   }
   drawProgress(at);
-  hits_.controls.draw(renderer, np_, at.controls, at.volume, rowCount_ > 0);
-
   const int line = d(1);
+  // With nothing above them, the buttons are in the middle between the picture and the list.
+  const bool alone = !live_ && recording_ == voice::recorder::State::Idle;
+  const int coverEnd = at.cover.y + at.cover.height;
+  const int controls =
+      alone ? coverEnd + (at.list.y - line - coverEnd - AudioControls::transportHeight(renderer)) / 2 : at.controls;
+  hits_.controls.draw(renderer, np_, controls, at.volume, rowCount_ > 0);
+
   themeDottedHLine(renderer, 0, at.list.y - line, width, line);
   if (rowCount_ == 0) {
     const int height = renderer.getLineHeight(UI_10_FONT_ID);
