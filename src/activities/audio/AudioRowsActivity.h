@@ -66,6 +66,8 @@ class AudioRowsActivity : public UiListActivity {
   Theme::ListRowSpec::Cover rowCover(int index, const char*& path) const override;
   bool squareCovers() const override { return true; }
   uint8_t rowSubtitleLines() const override { return 1; }
+  RowHeights rowHeights(const freeink::ui::ListProps&) const override { return RowHeights::Each; }
+  int rowHeight(const freeink::ui::ListProps& props, const ThemedRowOptions& options, int index, int width) override;
   void drawFooter() override;
 
   // The player's own screen, over this one or, where this one was opened from it, under it.
@@ -77,6 +79,7 @@ class AudioRowsActivity : public UiListActivity {
   // Reads `count` rows from `first` on, for drawing.
   void readRows(int first, int count, int coverSize);
   const Row* row(int index) const;
+  static freeink::ui::ListItem itemOf(const Row& row, int index);
 
   OptionPopup popup;
   audioart::Maker covers;
@@ -88,6 +91,9 @@ class AudioRowsActivity : public UiListActivity {
 
   std::vector<Row> rows_;
   int first_ = 0;
+  // The row that rowHeight() asks about, which row() then gives.
+  const Row* measured_ = nullptr;
+  int measuredIndex_ = 0;
   uint32_t playerVersion_ = 0;
   uint32_t playerFace_ = 0;
   uint32_t drawnAt_ = 0;

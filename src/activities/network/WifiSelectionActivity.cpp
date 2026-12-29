@@ -12,7 +12,6 @@
 #include "MappedInputManager.h"
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
-#include "components/DragLine.h"
 #include "components/MaskIcon.h"  // designToLogical
 #include "components/RadioNote.h"
 #include "components/StatusLine.h"
@@ -873,13 +872,8 @@ void WifiSelectionActivity::loop() {
       }
     }
 
-    int rows = 0;
-    if (scrollbar.handle(renderer, mappedInput, rows)) {
-      if (scrollbar.dragging()) return;
-      const bool moved = rows != 0 && listNav.scrollBy(rows, static_cast<int>(networks.size()));
-      if (moved || dragline::shown()) requestUpdate();
-      return;
-    }
+    int row = 0;
+    if (const auto touch = pager.handle(renderer, mappedInput, row); followPager(touch, row)) return;
 
     // Touch goes through the FreeInkApp: render() registered the row hit
     // rects; route the snapshot and let onRowEvent dispatch. Long-press on a
@@ -888,35 +882,12 @@ void WifiSelectionActivity::loop() {
     if (route.routed && app.invalidated()) requestUpdate();
     if (route) return;  // dispatched to onRowEvent
 
-    if (!networks.empty()) {
-      // So does a drag of the list, which the scrollbar shows, at any speed.
-      if (scrollbar.dragList(renderer, mappedInput,
-                             [this](const int moved) {
-                               return rowsForSwipeTravel(moved, rowPitch.load(), listNav.visibleRows);
-                             },
-                             rows)) {
-        const bool scrolled = rows != 0 && listNav.scrollBy(rows, static_cast<int>(networks.size()));
-        if (scrolled || (dragline::shown() && !scrollbar.draggingList())) requestUpdate();
-        return;
-      }
-
-      // Swipes scroll the viewport; the selection stays put and button
-      // navigation pulls the view back to it.
-      int travel = 0;
-      const auto swipe = mappedInput.wasSwipe(nullptr, nullptr, &travel);
-      if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-        // As far as the finger moved; without a measured row (the SDK list), a page.
-        const int rows = rowsForSwipeTravel(travel, rowPitch.load(), listNav.visibleRows);
-        const int delta = swipe == MappedInputManager::SwipeDir::Up ? rows : -rows;
-        if (listNav.scrollBy(delta, static_cast<int>(networks.size()))) requestUpdate();
-        return;
-      }
-    }
+    if (const auto touch = pager.swipe(mappedInput, row); followPager(touch, row)) return;
 
     const auto moveSelection = [this](const int index) {
       selectedNetworkIndex = static_cast<size_t>(index);
-      listNav.selected = index;
-      listNav.follow(static_cast<int>(networks.size()));
+      pager.closeGrid();
+      listNav.requestSelection(index);
       requestUpdate();
     };
     buttonNavigator.onNext(
@@ -925,6 +896,18 @@ void WifiSelectionActivity::loop() {
       moveSelection(ButtonNavigator::previousIndex(selectedNetworkIndex, networks.size()));
     });
   }
+}
+
+bool WifiSelectionActivity::followPager(const ListPager::Touch touch, const int row) {
+  if (touch == ListPager::Touch::None) return false;
+  if (touch == ListPager::Touch::Taken) return true;
+  if (touch == ListPager::Touch::Turn) {
+    RenderLock lock(*this);
+    listNav.top = row;
+    listNav.followOnBuild = false;
+  }
+  requestUpdate();
+  return true;
 }
 
 void WifiSelectionActivity::render(RenderLock&&) {
@@ -1044,7 +1027,6 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
   props.labelText.maxLines = 2;
   props.balanceWrappedLabelWithValue = false;
   listNav.selected = static_cast<int>(selectedNetworkIndex);
-  props.partialTrailingRow = true;
   prepareThemedRowList(renderer, props);
   // A leading signal icon (or none for the hidden-network entry)
   // and a trailing lock for encrypted networks, or the triangle for the entry.
@@ -1058,11 +1040,15 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
     if (network.isHiddenPlaceholder) return UIIcon::Next;
     return network.isEncrypted ? UIIcon::Lock : UIIcon::None;
   };
-  options.partialRow = true;
-  options.scrollbar = &scrollbar;
+  options.pager = &pager;
   options.lastDivider = !hiddenOnly;
-  screen.syncListViewport(listNav, props, static_cast<int>(networks.size()));
-  rowPitch = drawThemedRowList(screen, renderer, props, options);
+  const fui::Rect area = screen.body();
+  const int count = static_cast<int>(networks.size());
+  pager.setPages(pageRows(renderer, count, area.height, [&](const int index) {
+    return themedRowHeight(renderer, props, options, index, area.width);
+  }));
+  syncToPage(screen, listNav, props, count, 0, pager);
+  drawThemedRowList(screen, renderer, props, options);
 }
 
 // The radio note in the band that buildListScreen keeps free under the list.

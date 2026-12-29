@@ -33,6 +33,7 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr unsigned long LONG_PRESS_MS = 1000;
+constexpr int PAGE_BOOKS = 3;
 
 using Cover = Theme::ListRowSpec::Cover;
 
@@ -349,9 +350,9 @@ void LibraryListActivity::applyFilter() {
     if (!index.readPath(record, path) || !passesFilter(path)) continue;
     // What the order goes by.
     if (APP_STATE.libraryOrder == Order::Title) {
-      ListScrollbar::addLetter(letters, matchCount, std::string_view(record.fold, record.foldLen));
+      ListPager::addLetter(letters, matchCount, std::string_view(record.fold, record.foldLen));
     } else if (APP_STATE.libraryOrder == Order::Author) {
-      ListScrollbar::addLetter(letters, matchCount, std::string_view(record.authorKey, record.authorKeyLen));
+      ListPager::addLetter(letters, matchCount, std::string_view(record.authorKey, record.authorKeyLen));
     }
     matches[matchCount++] = ordinal;
   }
@@ -406,14 +407,17 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   prepareThemedRows(props);  // theme rows: full width, no gap
   props.rowHeight = static_cast<int16_t>(GUI.compactRowHeight(renderer));
-  syncListViewport(screen, props);
+  // Three books on a page, and the page line starts where the third one ends.
+  const int area = screen.body().height;
+  const int rows = std::clamp(pagedRowsHeight(renderer, area) / props.rowHeight, 1, PAGE_BOOKS);
+  pager.setLineHeight(area - rows * props.rowHeight + designToLogical(renderer, 1));
+  syncToPages(screen, props, ListPages::even(count, rows));
 
-  // Keep room in the reusable window for a clipped trailing row.
-  const size_t cap = static_cast<size_t>(std::max(1, nav.visibleRows)) + 1;
+  const size_t cap = static_cast<size_t>(nav.visibleRows);
   if (winRows.size() < cap) winRows.resize(cap);
   winItems.clear();
   if (winItems.capacity() < cap) winItems.reserve(cap);
-  // Capture this after syncListViewport(), which may clamp nav.top.
+  // After syncListViewport(), which finds the page.
   const int windowStart = static_cast<int>(props.topIndex);
   for (int entry = windowStart; entry < count && winItems.size() < cap; entry++) {
     WinRow& row = winRows[winItems.size()];
@@ -440,7 +444,6 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   options.compact = true;
   options.currentDot = true;
   options.inkValue = true;
-  options.partialRow = true;
   drawThemedRows(screen, props, options);
 }
 

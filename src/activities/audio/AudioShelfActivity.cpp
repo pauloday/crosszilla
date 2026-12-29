@@ -309,11 +309,6 @@ bool AudioShelfActivity::handleTap(const int x, const int y) {
   return false;
 }
 
-int AudioShelfActivity::swipeRows(const int travel) {
-  const int pageRows = std::max(1, (activeNav().inputPageRows() + COLUMNS - 1) / COLUMNS);
-  return rowsForSwipeTravel(travel, cellHeight_.load(), pageRows) * COLUMNS;
-}
-
 void AudioShelfActivity::drawCell(const Rect& cell, const Row& row, const bool highlight) const {
   const auto d = [this](const int px) { return designToLogical(renderer, px); };
   if (highlight) themePlate(renderer, cell, d(8), true, true, false);
@@ -338,8 +333,7 @@ void AudioShelfActivity::drawCell(const Rect& cell, const Row& row, const bool h
   }
 }
 
-// The covers are the items of the list: a page is some whole rows of them, and the row after that is cut off at the
-// bottom to show that there is more.
+// The covers are the items of the list: a page is some whole rows of them.
 void AudioShelfActivity::buildScreen(UiScreen& screen) {
   const Rect area = listArea();
   screen.setContentMarginFromScreen(
@@ -350,61 +344,33 @@ void AudioShelfActivity::buildScreen(UiScreen& screen) {
     return;
   }
   const int cellHeight = designToLogical(renderer, CELL);
-  cellHeight_ = cellHeight;
-  const int pageRows = std::max(1, area.height / cellHeight);
-  const int page = pageRows * COLUMNS;
+  int page = std::max(1, area.height / cellHeight) * COLUMNS;
+  const bool line = count > page;
+  if (line) page = std::max(1, (area.height - ListPager::height(renderer)) / cellHeight) * COLUMNS;
 
   fui::ListProps props;
   props.count = static_cast<uint16_t>(std::min(count, 32000));
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   prepareThemedRows(props);
-  props.rowHeight = static_cast<int16_t>(std::max(1, area.height / page));
-  const int previousTop = nav.top;
-  syncListViewport(screen, props);
+  syncToPages(screen, props, ListPages::even(count, page));
+  const int top = nav.top;
 
-  // Buttons pull the view just far enough to show the selected cover. A swipe moves it by covers, which the list stops
-  // short at the end, so it goes to a whole row in its direction.
-  const int lastTopRow = std::max(0, (count + COLUMNS - 1) / COLUMNS - pageRows);
-  int topRow = props.topIndex / COLUMNS;
-  if (nav.followPending && props.selectedIndex >= 0) {
-    const int selectedRow = props.selectedIndex / COLUMNS;
-    topRow = std::clamp(previousTop / COLUMNS, std::max(0, selectedRow - pageRows + 1), selectedRow);
-  } else if (props.topIndex > previousTop) {
-    topRow = (props.topIndex + COLUMNS - 1) / COLUMNS;
-  }
-  const int top = std::clamp(topRow, 0, lastTopRow) * COLUMNS;
-  nav.top = top;
-
-  readRows(top, std::min(page + COLUMNS, count - top), audioart::SHELF);
+  readRows(top, std::min(page, count - top), audioart::SHELF);
 
   auto& frame = screen.frame();
-  const int bottom = area.y + area.height;
   const int width = renderer.getScreenWidth() / COLUMNS;
   int drawn = 0;
   bool selectedDrawn = false;
   for (int i = 0; i < static_cast<int>(items_.size()); ++i) {
     const int index = top + i;
     const Rect cell{i % COLUMNS * width, area.y + i / COLUMNS * cellHeight, width, cellHeight};
-    if (cell.y >= bottom) break;
-    const bool partial = cell.y + cell.height > bottom;
-    const bool selected = !partial && nav.selected == index;
+    const bool selected = nav.selected == index;
     selectedDrawn = selectedDrawn || selected;
     fui::State state = selected ? fui::StateSelected : fui::StateNormal;
-    const fui::Rect hit{fui::clampI16(cell.x), fui::clampI16(cell.y), fui::clampI16(cell.width),
-                        fui::clampI16(std::min(cell.height, bottom - cell.y))};
-    if (partial) {
-      // The cut-off row takes taps only when enough of it shows.
-      if (hit.height >= UITheme::touchHeight(0)) {
-        frame.hit(hit, props.action, items_[i].actionValue, fui::InputTouch, state);
-      }
-      const fui::Rect clip = frame.target().clipRect();
-      frame.target().setClipRect(screen.body());
-      drawCell(cell, *row(index), false);
-      frame.target().setClipRect(clip);
-      continue;
-    }
-    frame.hit(hit, props.action, items_[i].actionValue, props.inputMask, state);
+    frame.hit(fui::Rect{fui::clampI16(cell.x), fui::clampI16(cell.y), fui::clampI16(cell.width),
+                        fui::clampI16(cell.height)},
+              props.action, items_[i].actionValue, props.inputMask, state);
     state = frame.stateFor(props.action, items_[i].actionValue, state);
     drawCell(cell, *row(index),
              fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
@@ -413,6 +379,12 @@ void AudioShelfActivity::buildScreen(UiScreen& screen) {
   }
   nav.onListRendered(static_cast<uint16_t>(top), static_cast<uint16_t>(drawn), selectedDrawn);
   if (drawn > 0) nav.drawnCount = props.count;
+  if (line) {
+    std::vector<int> tops;
+    for (int y = area.y; y < area.y + page / COLUMNS * cellHeight; y += cellHeight) tops.push_back(y);
+    pager.setRowTops(std::move(tops));
+    pager.draw(renderer, area, pager.pages().of(top), &letters);
+  }
 }
 
 void AudioShelfActivity::drawEmpty(const Rect& area) {

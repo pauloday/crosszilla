@@ -815,6 +815,11 @@ void Player::skip(const int direction) {
   startSong(target, 0, state_ == PlayState::Paused);
 }
 
+void Player::playInQueue(const int position) {
+  if (source_ != Source::Music || position < 0 || position >= queueSize()) return;
+  startSong(position, 0, false);
+}
+
 void Player::jump(const int seconds) {
   if (source_ == Source::Book && book_) {
     const int64_t here = book_->bookPosition(item_, positionMs_);

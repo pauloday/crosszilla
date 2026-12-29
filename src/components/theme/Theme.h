@@ -426,7 +426,6 @@ class Theme {
     const char* value = nullptr;        // right aligned, e.g. a file extension
     UIIcon icon = UIIcon::None;
     const char* heading = nullptr;      // section label above the row
-    UIIcon headingIcon = UIIcon::None;  // with it the label is a large title behind this icon
     uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
     UIIcon trailingIcon = UIIcon::None;  // right edge, before the value (e.g. a lock)
     bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)
@@ -454,8 +453,8 @@ class Theme {
   int rowListHeadingHeight(const GfxRenderer& renderer, const ListRowSpec& spec) const;
   // `highlight` paints the focus plate. `row` includes the heading band, if any.
   void drawRowListRow(const GfxRenderer& renderer, const Rect& row, const ListRowSpec& spec, bool highlight) const;
-  // A button of the settings list: the icon before the label.
-  void drawSectionButton(const GfxRenderer& renderer, const Rect& cell, UIIcon icon, const char* label) const;
+  // The icon of a list row, all in ink.
+  void drawInkIcon(const GfxRenderer& renderer, UIIcon icon, int x, int y, int size) const;
   // Settings > Controls: the device drawing with its numbered badges, centred in `area`.
   // Bottom pager of a paged full-screen list: chevrons and "Page x of y".
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
@@ -496,7 +495,7 @@ Rect themeRingPixels(const GfxRenderer& r, const Rect& icon);
 // and the timer alert (ControlCenter.cpp).
 void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, int font);
 // The sizes of the dots, in design px. There is no other size on the screens, apart from the 1 px dots of the lines
-// between rows (themeDottedHLine) and the places on the map.
+// between rows (themeDottedHLine), the places on the map, and the 5 px dot between the pages of a section (ListPager).
 constexpr int DOT_SMALL = 3;   // of a dotted line; a solid line is as thick
 constexpr int DOT_MEDIUM = 8;  // marks a spot: the corners of a pressed control, the ends of the chapters
 constexpr int DOT_LARGE = 12;  // a handle: of a slider, of a switch
@@ -579,7 +578,10 @@ void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness);
 void themeCornerAngles(const GfxRenderer& r, const Rect& rc, bool black);
 // Tone curve for cover art on the panel (Library.cpp): GfxRenderer::remapGray table.
 const uint8_t* coverToneLut();
-// A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (List.cpp).
+// The place of a cover that is missing, on any screen: a dotted outline with `icon` in its middle, `size` px wide
+// (List.cpp).
+void themeBlankCover(const GfxRenderer& r, const Rect& box, const MaskArt& icon, int size);
+// A book cover in `box`: the thumb at `coverPath` for Art, else a blank one (List.cpp).
 void bookCover(const GfxRenderer& r, const Rect& box, Theme::ListRowSpec::Cover cover, const char* coverPath);
 // Sync result block: icon, title, description lines and a secondary button. Returns its height.
 int syncBlock(const GfxRenderer& r, const Rect& area, UIIcon icon, const char* title, const char* const* lines,

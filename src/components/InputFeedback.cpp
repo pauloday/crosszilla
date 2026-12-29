@@ -47,7 +47,7 @@ struct Saved {
   bool inverted = false;
 } saved;
 
-constexpr int MAX_TARGETS = 32;
+constexpr int MAX_TARGETS = 64;  // the grid of ListPager has the most
 struct Targets {
   Rect rect[MAX_TARGETS];
   Rect marked[MAX_TARGETS];  // where the mark goes

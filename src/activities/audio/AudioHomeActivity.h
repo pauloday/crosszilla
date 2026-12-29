@@ -1,17 +1,19 @@
 #pragma once
 
-#include <FreeInkUIIcon.h>
+#include <string>
 
 #include "AudioArt.h"
 #include "AudioControls.h"
+#include "AudioModel.h"
 #include "activities/UiListActivity.h"
 #include "audio/RecentAudio.h"
 #include "components/OptionPopup.h"
 #include "voice/NoteRecorder.h"
 
-// The audio screen: the picture of what plays, beside it record and the ways to what is on the card, then where it is,
-// the controls, what was heard lately and the volume. What plays, or what play goes on with, is first in that list. A
-// tap on it or on the picture opens the player with the rest; a tap on another row plays that.
+// The audio screen: the picture of what plays, or of what play goes on with, its name and where it is. Beside the
+// picture are the volume and record. Below is one of two views: what comes next and what was before, or what else was
+// heard lately, which a tap plays. The icons at the foot choose the view and lead to what is on the card. A tap on the
+// picture opens the player with the rest.
 class AudioHomeActivity final : public UiListActivity {
  public:
   AudioHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -21,36 +23,38 @@ class AudioHomeActivity final : public UiListActivity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&& lock) override;
+  void saveState(JsonObject state) const override;
+  bool restoreState(JsonObjectConst state) override;
   bool repeat(const screenstate::Step& step, const std::string& child) override;
   bool handleHomeGesture() override;
   navstrip::Place place() const override { return navstrip::Place::Audio; }
 
  protected:
-  int listCount() const override { return rowCount_; }
-  void buildScreen(UiScreen& screen) override;
+  // The first of rows_ is under the picture.
+  int listCount() const override { return recent_ && rowCount_ > 1 ? rowCount_ - 1 : 0; }
+  void buildScreen(UiScreen&) override {}  // drawChrome() draws it all
   void activateIndex(int index) override;
-  void onRowAction(const freeink::ui::ActionEvent& event) override;
   bool handleCustomInput() override { return handleTap(); }
   bool handleButtons() override;
   void navigateButtons() override {}  // the page keys are the volume
   void drawChrome() override;
-  void drawFooter() override;
 
  private:
   enum Tile : int { MUSIC, BOOKS, PODCASTS, RECORDINGS, TILES };
   static constexpr int PLAYER = TILES;  // what plays, as a step
   static constexpr int MAX_ROWS = audio::recent::kMaxItems + 1;
 
-  struct Layout {
-    Rect cover;
-    Rect tile[TILES];
-    Rect progress;  // its tap area
-    int progressY;  // the middle of its line
-    int controls;
-    Rect list;
-    int volume;
+  static constexpr int ROWS_SHOWN = 3;
+  static constexpr int VIEWS = 2;  // the first icons of the foot
+  static constexpr int BACK = 0;
+  static constexpr int ON = 1;
+
+  // The name of something that is heard: "title - by", and `under` below it.
+  struct Names {
+    std::string title;
+    std::string by;
+    std::string under;
   };
-  Layout layout() const;
 
   void open(int what);
   void seekTo(int x);
@@ -59,9 +63,18 @@ class AudioHomeActivity final : public UiListActivity {
   bool handleTap();
   void readRows();  // under the render lock
   void say(const char* text);
+  void playBeside(int which);
+  void play();
+  Names names() const;
+  void drawNames(const Names& names, const Rect& area, int titleFont, int titleY, int underY, bool right = false) const;
+  void drawIcon(const MaskArt& art, const Rect& cell, int middleX, int size, bool active = true) const;
   void drawCover(const Rect& box);
-  void drawProgress(const Layout& at);
-  void rowValue(int index, char* out, size_t cap) const;
+  void drawVolume();
+  void drawProgress();
+  void drawTransport();
+  void drawBeside();
+  void drawRecent();
+  void drawFoot();
 
   OptionPopup popup_;
   VolumeKeys keys_;
@@ -73,9 +86,9 @@ class AudioHomeActivity final : public UiListActivity {
   audio::recent::Item rows_[MAX_ROWS];
   int rowCount_ = 0;
   bool live_ = false;
-  audio::NowPlaying np_;  // as last drawn
-  freeink::ui::ListItem items_[MAX_ROWS];
-  char values_[MAX_ROWS][48] = {};
+  bool recent_ = false;     // the view
+  audio::NowPlaying np_;    // as last drawn
+  audiomodel::Beside beside_[2];
 
   voice::recorder::State recording_ = voice::recorder::State::Idle;
   uint32_t shownSeconds_ = 0;
@@ -86,8 +99,17 @@ class AudioHomeActivity final : public UiListActivity {
   // Render writes, loop reads, under RenderLock.
   struct Hits {
     Theme::LibraryHeaderLayout header;
-    AudioControls controls;
-    Rect track;  // of the progress; empty while there is none
+    Rect cover;
+    Rect record;
+    Rect minus, volume, plus;
+    Rect progress;
+    Rect track;  // of the progress, across; empty while there is none
+    Rect play;
+    Rect skip[2];    // in the view of the recent ones
+    Rect beside[2];  // the rows of the other view
+    Rect row[ROWS_SHOWN];
+    int firstRow = 0;
+    Rect foot[VIEWS + TILES];
   };
   Hits hits_;
 };

@@ -12,7 +12,7 @@
 // Small drawing and wording helpers the audio screens share.
 namespace audioui {
 
-// A square picture in `box`: the thumbnail at `path` for Art, else a gray plate with `placeholder` on it.
+// A square picture in `box`: the thumbnail at `path` for Art, else an outline with `placeholder` in it.
 void drawCover(const GfxRenderer& r, const Rect& box, Theme::ListRowSpec::Cover cover, const char* path,
                const MaskArt& placeholder);
 

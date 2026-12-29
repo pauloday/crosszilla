@@ -173,8 +173,9 @@ constexpr UiMediumFace kUiMediumFaces[] = {
     {UI_LENGTH_FONT_ID, 28, 700, 2},
     {UI_TIME_FONT_ID, 58, 700, 2},
     {UI_SECTION_FONT_ID, 23, 700, 2},
+    {UI_TRACK_FONT_ID, 21, 600, 2},
 };
-static_assert(std::size(kUiMediumFaces) == 12, "SdCardFontSystem::uiMediumTtf_ holds one font per face");
+static_assert(std::size(kUiMediumFaces) == 13, "SdCardFontSystem::uiMediumTtf_ holds one font per face");
 
 // A UI slot's point size at the user's UI font size.
 uint8_t scaledUiPointSize(const uint8_t pointSize) {

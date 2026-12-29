@@ -24,7 +24,7 @@ The files screen lists what is on the SD card. The icons after Add put more on i
 
 While the Bluetooth screen is open, an Android phone or a computer can send files to Crossguide: share a file, choose Bluetooth, and pair when asked. They are saved in the top folder of the card. iPhones and iPads cannot send files over Bluetooth. Wi-Fi, Bluetooth headphones and the page turner are off meanwhile.
 
-A list that does not fit has a scrollbar. The arrows turn a page, a tap goes to that part of the list, and a drag shows where the bar will be when you let go. Where the list goes by the alphabet, tap a letter to go to the names that start with it.
+A list that does not fit has pages, with a line under it. The solid part of the line is the page on screen. Swipe or tap an arrow to turn a page, or tap another part of the line to go there. Under each part are its number or, where the list goes by the alphabet, the letters its names start with. A longer list has small dots at an end of the line: tap them, or the solid part, for all the letters or numbers, and tap one to go to it. In the settings, the line has the icons of the sections.
 
 ## Audio and recordings
 
@@ -64,7 +64,7 @@ While a timer runs, the reader does not turn off fully: the power button puts on
 
 ## Tools and power
 
-Tools has every setting in one list, with buttons above it that go to the system, display, controls, library, network, and audio settings. Quick settings show the [clock](#clock-and-timers), and provide a sun that turns both lights on at the same brightness or all off, a button and a brightness slider for the warm and the cool light on their own, and inversion. Wi-Fi, Bluetooth headphones, and the Bluetooth page turner turn on and off by themselves with what needs them. While one of them is on, quick settings have a line that says what uses it and when it goes off, with an X that turns it off now. The page turner is switched on for good under Network. Each time the reader joins a Wi-Fi network, it gets the time from an NTP server and the time zone from ip-api.com, which sees the public address of the network. Auto warmth starts to work after the first time.
+Tools has every setting in one list, in pages for the system, display, controls, library, network, and audio settings. The line at the bottom has an icon for each of these. Quick settings show the [clock](#clock-and-timers), and provide a sun that turns both lights on at the same brightness or all off, a button and a brightness slider for the warm and the cool light on their own, and inversion. Wi-Fi, Bluetooth headphones, and the Bluetooth page turner turn on and off by themselves with what needs them. While one of them is on, quick settings have a line that says what uses it and when it goes off, with an X that turns it off now. The page turner is switched on for good under Network. Each time the reader joins a Wi-Fi network, it gets the time from an NTP server and the time zone from ip-api.com, which sees the public address of the network. Auto warmth starts to work after the first time.
 
 The power button sleeps the device while preserving the displayed page and interface state. Hold it to wake the Metalio. Network jobs, active recordings, and incomplete internet results are not resumed after sleep.
 

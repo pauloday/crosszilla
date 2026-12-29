@@ -47,6 +47,7 @@ void AudioRowsActivity::onExit() {
 }
 
 const AudioRowsActivity::Row* AudioRowsActivity::row(const int index) const {
+  if (measured_ && index == measuredIndex_) return measured_;
   const int i = index - first_;
   return i >= 0 && i < static_cast<int>(rows_.size()) ? &rows_[i] : nullptr;
 }
@@ -100,13 +101,35 @@ void AudioRowsActivity::readRows(const int first, const int count, const int cov
     if (r.picture) {
       r.coverState = audioart::find(renderer, r.cover, coverSize, covers, r.coverPath, sizeof(r.coverPath));
     }
-    fui::ListItem& item = items_[i];
-    item.label = r.title.c_str();
-    if (!r.subtitle.empty()) item.subtitle = r.subtitle.c_str();
-    if (!r.value.empty()) item.value = r.value.c_str();
-    if (!r.heading.empty()) item.sectionHeading = r.heading.c_str();
-    item.actionValue = static_cast<int16_t>(first_ + i);
+    items_[i] = itemOf(r, first_ + i);
   }
+}
+
+fui::ListItem AudioRowsActivity::itemOf(const Row& r, const int index) {
+  fui::ListItem item;
+  item.label = r.title.c_str();
+  if (!r.subtitle.empty()) item.subtitle = r.subtitle.c_str();
+  if (!r.value.empty()) item.value = r.value.c_str();
+  if (!r.heading.empty()) item.sectionHeading = r.heading.c_str();
+  item.actionValue = static_cast<int16_t>(index);
+  return item;
+}
+
+int AudioRowsActivity::rowHeight(const fui::ListProps& props, const ThemedRowOptions& options, const int index,
+                                 const int width) {
+  Row r;
+  fillRow(index, r);
+  if (r.picture) r.coverState = Theme::ListRowSpec::Cover::Pending;  // as high as any other
+  const fui::ListItem item = itemOf(r, index);
+  fui::ListProps one = props;
+  one.items = &item;
+  one.itemsWindowFirst = static_cast<uint16_t>(index);
+  one.itemsWindowCount = 1;
+  measured_ = &r;
+  measuredIndex_ = index;
+  const int height = UiListActivity::rowHeight(one, options, index, width);
+  measured_ = nullptr;
+  return height;
 }
 
 void AudioRowsActivity::buildScreen(UiScreen& screen) {
@@ -126,9 +149,9 @@ void AudioRowsActivity::buildScreen(UiScreen& screen) {
   prepareThemedRows(props);
   syncListViewport(screen, props);
 
-  // Only the rows on screen are read (songs come from the card), and one more for the clipped row at the bottom.
+  // Only the rows on screen are read (songs come from the card).
   const int first = props.topIndex;
-  readRows(first, std::min(std::max<int>(1, nav.visibleRows) + 2, count - first), audioart::LIST);
+  readRows(first, std::min<int>(nav.visibleRows, count - first), audioart::LIST);
   props.items = items_.data();
   props.itemsWindowFirst = static_cast<uint16_t>(first);
   props.itemsWindowCount = static_cast<uint16_t>(items_.size());

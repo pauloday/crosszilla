@@ -7,12 +7,8 @@
 #include <algorithm>
 
 #include "MappedInputManager.h"
-#include "components/DragLine.h"
-#include "components/FocusVisibility.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
-#include "components/UiAppHelpers.h"
-#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -49,6 +45,7 @@ void UiListActivity::onRowAction(const fui::ActionEvent& event) {
 }
 
 void UiListActivity::activateRow(const int index) {
+  pager.closeGrid();
   noteStep({screenstate::Step::Kind::Row, index, rowKey(index)});
   activateIndex(index);
 }
@@ -113,58 +110,43 @@ bool UiListActivity::routeListTouch() {
 }
 
 void UiListActivity::moveSelectionTo(const int index) {
+  pager.closeGrid();
   activeNav().requestSelection(index);
   requestUpdate();
 }
 
-bool UiListActivity::dragScrollbar() {
-  int rows = 0;
-  if (!scrollbar_.handle(renderer, mappedInput, rows)) return false;
-  if (!scrollbar_.dragging()) {
-    if (rows != 0) activeNav().requestScroll(rows);
-    if (rows != 0 || dragline::shown()) requestUpdate();
+bool UiListActivity::follow(const ListPager::Touch touch, const int row) {
+  if (touch == ListPager::Touch::None) return false;
+  if (touch == ListPager::Touch::Taken) return true;
+  if (touch == ListPager::Touch::Turn) {
+    RenderLock lock(*this);
+    // The selection stays where it is, and the page buttons turn back to it.
+    auto& n = activeNav();
+    n.top = row;
+    n.followOnBuild = false;
+    LOG_DBG("LIST", "%s page from row %d of %d", name.c_str(), row, listCount());
   }
+  requestUpdate();
   return true;
 }
 
 void UiListActivity::loop() {
-  if (scrollbar_.dragging() && dragScrollbar()) return;
+  int row = 0;
+  // While the grid of the page line is open, the rows under it take no touch.
+  if (pager.gridOpen()) {
+    if (const auto touch = pager.handle(renderer, mappedInput, row); follow(touch, row)) return;
+    if (const auto touch = pager.swipe(mappedInput, row); follow(touch, row)) return;
+    navigateButtons();
+    return;
+  }
   if (handleCustomInput()) return;
-  if (dragScrollbar()) return;
+  if (const auto touch = pager.handle(renderer, mappedInput, row); follow(touch, row)) return;
   if (handleButtons()) return;
   if (routeListTouch()) return;
-
-  // So does a drag of the list, which the scrollbar shows, at any speed.
-  int rows = 0;
-  if (scrollbar_.dragList(renderer, mappedInput, [this](const int moved) { return swipeRows(moved); }, rows)) {
-    if (rows != 0) activeNav().requestScroll(rows);
-    if (rows != 0 || (dragline::shown() && !scrollbar_.draggingList())) requestUpdate();
-    return;
-  }
-
-  // Swipes scroll the viewport; the selection stays put (it may scroll
-  // off-screen) and button navigation pulls the view back to it.
-  int travel = 0;
-  const auto swipe = mappedInput.wasSwipe(nullptr, nullptr, &travel);
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    auto& n = activeNav();
-    const int rows = swipeRows(travel);
-    const int delta = swipe == MappedInputManager::SwipeDir::Up ? rows : -rows;
-    LOG_DBG("LIST", "%s swipe delta=%d count=%d", name.c_str(), delta, listCount());
-    n.requestScroll(delta);
-    requestUpdate();
-    return;
-  }
+  // To the left or up is the next page.
+  if (const auto touch = pager.swipe(mappedInput, row); follow(touch, row)) return;
 
   navigateButtons();
-}
-
-int UiListActivity::swipeRows(const int travel) {
-  const int pageRows = std::max(1, activeNav().inputPageRows());
-  // Rows can differ in height; the page's average is close enough.
-  int pitch = rowPitch_.load();
-  if (pitch <= 0) pitch = listHeight_.load() / pageRows;
-  return rowsForSwipeTravel(travel, pitch, pageRows);
 }
 
 void UiListActivity::navigateButtons() {
@@ -172,46 +154,62 @@ void UiListActivity::navigateButtons() {
       [this] { moveSelectionTo(ButtonNavigator::nextIndex(activeNav().selected, listCount())); });
   buttonNavigator.onPreviousPress(
       [this] { moveSelectionTo(ButtonNavigator::previousIndex(activeNav().selected, listCount())); });
-  // Page by the rows the last build actually drew (pageRows), not the
-  // fixed-height visibleRows estimate: with wrapped labels the estimate
-  // overshoots and rows between pages would never be shown. The measurement
-  // can be one build old while a refresh is in flight; the next layout's
-  // feedback corrects the viewport.
-  buttonNavigator.onNextContinuous([this] {
-    const auto& n = activeNav();
-    moveSelectionTo(ButtonNavigator::nextPageIndex(n.selected, listCount(), n.inputPageRows()));
-  });
-  buttonNavigator.onPreviousContinuous([this] {
-    const auto& n = activeNav();
-    moveSelectionTo(ButtonNavigator::previousPageIndex(n.selected, listCount(), n.inputPageRows()));
-  });
+  // Held, a page at a time: to the first row of the next one.
+  const auto turn = [this](const int by) {
+    int row = 0;
+    {
+      RenderLock lock(*this);
+      const ListPages& pages = pager.pages();
+      const int count = listCount();
+      if (pages.rows() != count) return;  // not drawn yet
+      const int page = pages.of(activeNav().selected) + by;
+      row = page < 0 ? 0 : page < pages.count() ? pages.start(page) : std::max(0, count - 1);
+    }
+    moveSelectionTo(row);
+  };
+  buttonNavigator.onNextContinuous([&turn] { turn(1); });
+  buttonNavigator.onPreviousContinuous([&turn] { turn(-1); });
+}
+
+int UiListActivity::rowHeight(const fui::ListProps& props, const ThemedRowOptions& options, const int index,
+                              const int width) {
+  return themedRowHeight(renderer, props, options, index, width);
 }
 
 void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, const int selectionOffset) {
+  const fui::Rect area = screen.body();
+  const int count = props.count;
+  const RowHeights heights = rowHeights(props);
+  if (count == 0) {
+    syncToPages(screen, props, ListPages::even(0, 1), selectionOffset);
+    return;
+  }
+  const ThemedRowOptions options = rowOptions();
+  if (heights == RowHeights::Same) {
+    const int height = std::max(1, rowHeight(props, options, 0, area.width));
+    const bool fits = height * count <= area.height;
+    syncToPages(screen, props,
+                ListPages::even(count, fits ? count : pagedRowsHeight(renderer, area.height) / height),
+                selectionOffset);
+    return;
+  }
+  KeptPages& kept = keptPages_;
+  if (heights == RowHeights::Kept && kept.count == count && kept.width == area.width && kept.height == area.height) {
+    syncToPages(screen, props, kept.pages, selectionOffset);
+    return;
+  }
+  ListPages pages = pageRows(renderer, count, area.height,
+                             [&](const int index) { return rowHeight(props, options, index, area.width); }, &sections);
+  if (heights == RowHeights::Kept) kept = KeptPages{pages, count, area.width, area.height};
+  syncToPages(screen, props, std::move(pages), selectionOffset);
+}
+
+void UiListActivity::syncToPages(UiScreen& screen, fui::ListProps& props, ListPages pages, const int selectionOffset) {
   props.toggleCheckbox = true;
   props.toggleWidth = 28;
   props.toggleHeight = 28;
-  props.partialTrailingRow = true;
-  auto& n = activeNav();
-  const int prevTop = n.top;
-  const bool trusted = n.trusts(listCount());
-  const int drawn = n.drawnRows;
-  listHeight_ = screen.body().height;
-  rowPitch_ = 0;
-
-  screen.syncListViewport(n, props, listCount(), selectionOffset);
-
-  // When the selection is already visible in the current viewport (based on
-  // the measured drawnRows rather than the unweighted visibleRows estimate),
-  // keep selection-follow anchored instead of jumping to top. Explicit swipe
-  // scrolling clears followPending and must retain its new viewport.
-  if (n.followPending && trusted && drawn > 0) {
-    const int sel = props.selectedIndex;
-    if (sel >= prevTop && sel < prevTop + drawn) {
-      n.top = prevTop;
-      props.topIndex = static_cast<uint16_t>(prevTop);
-    }
-  }
+  pager.setPages(std::move(pages));
+  syncToPage(screen, activeNav(), props, listCount(), selectionOffset, pager);
 }
 
 void UiListActivity::drawChrome() {
@@ -224,12 +222,11 @@ void UiListActivity::drawChrome() {
 
 void UiListActivity::prepareThemedRows(fui::ListProps& props) { prepareThemedRowList(renderer, props); }
 
-// Themed rows: the shared drawThemedRowList keeps the hit rects, viewport and
-// partial trailing row; this supplies the subclass's icons and subtitle wrap.
-void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
+// The shared drawThemedRowList keeps the hit rects, the viewport and the page
+// line; this supplies the subclass's icons and subtitle wrap.
+ThemedRowOptions UiListActivity::rowOptions() {
   ThemedRowOptions options;
   options.icon = [this](const int index) { return rowIcon(index); };
-  options.headingIcon = [this](const int index) { return rowHeadingIcon(index); };
   options.trailingIcon = [this](const int index) { return rowTrailingIcon(index); };
   options.muted = [this](const int index) { return rowMuted(index); };
   options.valueMedium = [this](const int index) { return rowValueMedium(index); };
@@ -238,36 +235,30 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
   if (hasRowMarks()) options.mark = [this](const int index) { return rowMark(index); };
   options.cover = [this](const int index, const char*& path) { return rowCover(index, path); };
   options.ownRow = [this](const int index) { return ownRow(index); };
-  options.drawOwnRow = [this](const int index, const Rect& row, const bool whole) { drawOwnRow(index, row, whole); };
+  options.drawOwnRow = [this](const int index, const Rect& row) { drawOwnRow(index, row); };
   options.squareCovers = squareCovers();
   options.lastDivider = lastRowDivider();
   options.subtitleLines = rowSubtitleLines();
-  options.partialRow = themedPartialRow();
-  drawThemedRows(screen, props, options);
+  return options;
+}
+
+void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
+  drawThemedRows(screen, props, rowOptions());
 }
 
 void UiListActivity::drawThemedRows(UiScreen& screen, const fui::ListProps& props, const ThemedRowOptions& options) {
   ThemedRowOptions own = options;
-  own.scrollbar = &scrollbar_;
+  own.pager = &pager;
   own.letters = &letters;
-  rowPitch_ = drawThemedRowList(screen, renderer, props, own);
+  own.sections = &sections;
+  drawThemedRowList(screen, renderer, props, own);
 }
 
 void UiListActivity::render(RenderLock&&) {
-  scrollbar_.hide();  // for a screen that draws no list now
+  pager.hide();  // for a screen that draws no list now
   renderer.clearScreen();
   drawChrome();
   renderUi();
-  // Wrapped labels grow rows, so fewer rows can fit than the fixed-height
-  // estimate ListNav plans with. list() reports the real layout back
-  // (ListNav::onListRendered); when the selection landed past the drawn rows
-  // the nav advanced the viewport and asked for another build. Bounded: top
-  // strictly advances toward the selection each pass.
-  for (int pass = 0; activeNav().consumeRebuildNeeded() && pass < 8; ++pass) {
-    renderer.clearScreen();
-    drawChrome();
-    renderUi();
-  }
   drawFooter();
   const bool contact = app.touchActive();
   const bool clean = cleanNextRefresh;

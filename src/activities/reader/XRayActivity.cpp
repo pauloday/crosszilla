@@ -64,6 +64,34 @@ std::unique_ptr<Activity> XRayActivity::entryPage(GfxRenderer& renderer, MappedI
   return page;
 }
 
+void XRayActivity::readRow(const int index, Row& row, fui::ListItem& item) const {
+  const auto& book = file_->book;
+  const uint16_t entry = entries_[index];
+  const auto kind = book.kind(entry);
+  row.title = book.name(entry, at_);
+  auto subtitle = kind == xray::Kind::Chapter ? book.description(entry, at_) : book.role(entry, at_);
+  if (subtitle.size() > MAX_SUBTITLE_BYTES) {
+    subtitle = subtitle.substr(0, utf8SafeTruncateBuffer(subtitle.data(), MAX_SUBTITLE_BYTES));
+  }
+  row.subtitle = subtitle;
+  item.label = row.title.c_str();
+  if (!row.subtitle.empty()) item.subtitle = row.subtitle.c_str();
+  if (index == 0 || book.kind(entries_[index - 1]) != kind) item.sectionHeading = headingOf(kind);
+  item.actionValue = static_cast<int16_t>(index);
+}
+
+int XRayActivity::rowHeight(const fui::ListProps& props, const ThemedRowOptions& options, const int index,
+                            const int width) {
+  Row row;
+  fui::ListItem item;
+  readRow(index, row, item);
+  fui::ListProps one = props;
+  one.items = &item;
+  one.itemsWindowFirst = static_cast<uint16_t>(index);
+  one.itemsWindowCount = 1;
+  return UiListActivity::rowHeight(one, options, index, width);
+}
+
 void XRayActivity::buildScreen(UiScreen& screen) {
   setThemedListMargins(renderer, screen);
   const int count = listCount();
@@ -78,25 +106,12 @@ void XRayActivity::buildScreen(UiScreen& screen) {
   prepareThemedRows(props);
   syncListViewport(screen, props);
 
-  const auto& book = file_->book;
   const int first = props.topIndex;
-  // One more for the clipped row at the bottom.
-  const int shown = std::clamp(std::max<int>(1, nav.visibleRows) + 2, 0, count - first);
+  const int shown = std::clamp<int>(nav.visibleRows, 0, count - first);
   rows_.assign(static_cast<size_t>(shown), Row{});
   items_.assign(rows_.size(), fui::ListItem{});
   for (int i = 0; i < shown; ++i) {
-    const uint16_t entry = entries_[first + i];
-    const auto kind = book.kind(entry);
-    rows_[i].title = book.name(entry, at_);
-    auto subtitle = kind == xray::Kind::Chapter ? book.description(entry, at_) : book.role(entry, at_);
-    if (subtitle.size() > MAX_SUBTITLE_BYTES) {
-      subtitle = subtitle.substr(0, utf8SafeTruncateBuffer(subtitle.data(), MAX_SUBTITLE_BYTES));
-    }
-    rows_[i].subtitle = subtitle;
-    items_[i].label = rows_[i].title.c_str();
-    if (!rows_[i].subtitle.empty()) items_[i].subtitle = rows_[i].subtitle.c_str();
-    if (first + i == 0 || book.kind(entries_[first + i - 1]) != kind) items_[i].sectionHeading = headingOf(kind);
-    items_[i].actionValue = static_cast<int16_t>(first + i);
+    readRow(first + i, rows_[i], items_[i]);
   }
   props.items = items_.data();
   props.itemsWindowFirst = static_cast<uint16_t>(first);

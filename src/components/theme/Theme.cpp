@@ -9,7 +9,7 @@
 #include <string>
 
 #include "components/UITheme.h"
-#include "components/icons/cover.h"
+#include "components/icons/uiIcons.h"
 #include "fontIds.h"
 
 void Theme::setCheckboxRow(freeink::ui::ListItem& item, const bool checked) {
@@ -20,16 +20,7 @@ void Theme::setCheckboxRow(freeink::ui::ListItem& item, const bool checked) {
 
 void Theme::drawCoverPlaceholder(const GfxRenderer& renderer, Rect rect) {
   if (rect.width <= 0 || rect.height <= 0) return;
-  const int topHeight = rect.height / 3;
-  renderer.fillRect(rect.x, rect.y, rect.width, rect.height, false);
-  renderer.fillRect(rect.x, rect.y + topHeight, rect.width, rect.height - topHeight, true);
-  renderer.drawRect(rect.x, rect.y, rect.width, rect.height, true);
-  constexpr int ICON_SIZE = 32;
-  if (rect.width >= ICON_SIZE + 4 && topHeight >= ICON_SIZE + 4) {
-    const int insetX = std::min(24, (rect.width - ICON_SIZE) / 2);
-    const int insetY = std::min(24, (topHeight - ICON_SIZE) / 2);
-    renderer.drawIcon(CoverIcon, rect.x + insetX, rect.y + insetY, ICON_SIZE);
-  }
+  themeBlankCover(renderer, rect, icon_k_book_open, std::min(rect.width / 2, designToLogical(renderer, 64)));
 }
 
 void Theme::drawProgressBar(const GfxRenderer& renderer, Rect rect, const size_t current, const size_t total) {

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <functional>
 
-#include "components/ListScrollbar.h"
+#include "components/ListPager.h"
 #include "components/UiAppHost.h"
 #include "components/theme/Theme.h"
 
@@ -12,7 +12,6 @@ class GfxRenderer;
 // Per-row inputs of drawThemedRowList. Unset callbacks mean no icon.
 struct ThemedRowOptions {
   std::function<UIIcon(int index)> icon;          // leading icon of row `index`
-  std::function<UIIcon(int index)> headingIcon;   // makes the heading above row `index` a large title behind this icon
   std::function<UIIcon(int index)> trailingIcon;  // trailing icon of row `index`
   std::function<bool(int index)> valueMedium;     // row `index` draws its value in Medium
   std::function<bool(int index)> muted;           // row `index` in the secondary gray
@@ -28,27 +27,39 @@ struct ThemedRowOptions {
   bool currentDot = false;                        // the selected row has a dot at its left, by touch and by button
   bool inkValue = false;                          // values in black
   // Draws row `index` itself, without its heading, in `row`: the list draws only the plate and the line, and the row
-  // takes no taps. `whole`: false for the preview of a row that does not fit.
+  // takes no taps.
   std::function<bool(int index)> ownRow;
-  std::function<void(int index, const Rect& row, bool whole)> drawOwnRow;
-  bool partialRow = false;                        // draw a clipped preview of a row that does not fit
-  ListScrollbar* scrollbar = nullptr;             // drawn when the rows do not all fit
-  const ListScrollbar::Letters* letters = nullptr;  // beside it
+  std::function<void(int index, const Rect& row)> drawOwnRow;
+  ListPager* pager = nullptr;                      // the pages, from pageThemedRowList(), and the line that shows them
+  const ListPager::Letters* letters = nullptr;     // under the line
+  const ListPager::Sections* sections = nullptr;   // the parts of the line; each starts a page
 };
 
 // List screens: the content area under the header, flush with it and
 // running to the bottom bezel inset (the designs have no hint bar).
 void setThemedListMargins(const GfxRenderer& renderer, UiAppHost::UiScreen& screen);
 
-// Whole rows of height `pitch` covered by a swipe of `travel` pixels, at least
-// one and at most the `pageRows` on screen.
-int rowsForSwipeTravel(int travel, int pitch, int pageRows);
-
 // Sizes the rows of `props` for the theme's designed rows.
 void prepareThemedRowList(const GfxRenderer& renderer, freeink::ui::ListProps& props);
 
-// Draws the visible themed rows of `props` (call prepareThemedRowList() first), with one hit rect per fully drawn row,
-// the selection highlight, the viewport feedback to props.nav and the scroll indicator. Returns the average height of
-// the fully drawn rows (0 when none).
-int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const freeink::ui::ListProps& props,
+// The height of row `index`, when `props` has it; otherwise the least height of a row.
+int themedRowHeight(const GfxRenderer& renderer, const freeink::ui::ListProps& props, const ThemedRowOptions& options,
+                    int index, int width);
+
+// What the page line leaves for the rows in an area of `height`. The line on top of it is that under the last row.
+int pagedRowsHeight(const GfxRenderer& renderer, int height);
+
+// Divides `count` rows, of the heights that `heightOf` gives, into pages for an area of `height`. All rows on one page
+// need no page line; with `sections` there always is one.
+ListPages pageRows(const GfxRenderer& renderer, int count, int height, const std::function<int(int index)>& heightOf,
+                   const ListPager::Sections* sections = nullptr);
+
+// Instead of screen.syncListViewport(): the same for a list in `pages`, of which it shows the one with the row that the
+// view was at or, when the selection has just moved, the one with the selection.
+void syncToPage(UiAppHost::UiScreen& screen, freeink::ui::ListNav& nav, freeink::ui::ListProps& props, int count,
+                int selectionOffset, const ListPager& pager);
+
+// Draws the themed rows of `props` (call prepareThemedRowList() first) that are on its page, with a hit rect for each,
+// the selection highlight, the viewport feedback to props.nav and the page line.
+void drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const freeink::ui::ListProps& props,
                        const ThemedRowOptions& options);

@@ -6,7 +6,7 @@
 
 #include "WikiSources.h"
 #include "activities/util/KeyboardEntryActivity.h"
-#include "components/ListScrollbar.h"
+#include "components/ListPager.h"
 #include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
 
@@ -46,8 +46,8 @@ class WikiActivity final : public KeyboardEntryActivity {
     Rect list;
     Rect strip;  // empty on a landscape screen
     bool twoLines = false;
-    int rows = 1;  // that fit
-    int pitch() const { return list.height / rows; }
+    int rows = 1;        // on a page
+    bool paged = false;  // there are more, and the page line is under them
   };
 
   Layout layout() const;
@@ -57,10 +57,12 @@ class WikiActivity final : public KeyboardEntryActivity {
   // Those the strip has now, in `out`.
   int buttons(Button (&out)[BUTTONS]) const;
 
-  // The caller holds the render lock for these four.
+  // The caller holds the render lock for these five.
   void fillPlaceholder();
   uint32_t listSize();
   void readRows();
+  // To the page with this row; false when it is the one on screen.
+  bool turnTo(int64_t row);
   // Lists what the typed text and the chosen source ask for, from the top.
   void list();
 
@@ -68,7 +70,7 @@ class WikiActivity final : public KeyboardEntryActivity {
   void select(int source);
   void showSources(bool shown);
   void press(Button button);
-  void scroll(int delta);
+  void turn(int pages);
   void moveCursor(int delta);
   void activate(int row, bool onCheck);
   void openItem(WikiItem item);
@@ -78,7 +80,7 @@ class WikiActivity final : public KeyboardEntryActivity {
   bool openLastRead();
   void start(std::unique_ptr<Activity> screen);
   bool handleTap(int x, int y);
-  bool handleScrollbar();
+  bool handlePager();
   void drawRows(const Layout& at);
   void drawStrip(const Rect& strip);
   void drawEmpty(const Rect& area);
@@ -102,5 +104,5 @@ class WikiActivity final : public KeyboardEntryActivity {
   std::vector<int> listedSources_;
 
   Theme::LibraryHeaderLayout header_;
-  ListScrollbar scrollbar_;
+  ListPager pager_;
 };

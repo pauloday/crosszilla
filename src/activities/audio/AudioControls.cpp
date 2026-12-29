@@ -23,7 +23,6 @@ constexpr int TRANSPORT_HEIGHT = 72;
 constexpr int PLAY_ICON = 48;
 constexpr int ICON = 32;
 
-constexpr int VOLUME_STEP = 5;
 constexpr uint32_t VOLUME_SETTLE_MS = 350;
 
 // How far the round arrows jump.
@@ -152,13 +151,17 @@ bool VolumeKeys::update(const MappedInputManager& input) {
   const B keys[2] = {B::Up, B::Down};
   for (int i = 0; i < 2; ++i) {
     if (repeats_[i].update(input.wasPressed(keys[i]), input.isPressed(keys[i]), now) != KeyRepeat::Step::None) {
-      audio::Player::get().volumeStep(i == 0 ? VOLUME_STEP : -VOLUME_STEP);
+      audio::Player::get().volumeStep(i == 0 ? AudioControls::VOLUME_STEP : -AudioControls::VOLUME_STEP);
       changedAt_ = now ? now : 1;
     }
   }
   if (!changedAt_ || now - changedAt_ < VOLUME_SETTLE_MS) return false;
   changedAt_ = 0;
   return true;
+}
+
+int VolumeDrag::permille(const Rect& track, const int volume) {
+  return track.height > track.width ? 1000 - volume * 10 : volume * 10;
 }
 
 bool VolumeDrag::update(const GfxRenderer& r, const MappedInputManager& input, const Rect& track) {
@@ -175,10 +178,12 @@ bool VolumeDrag::update(const GfxRenderer& r, const MappedInputManager& input, c
     haptic_feedback::touchAction();
     audio::NowPlaying np;
     player.snapshot(np);
-    dragline::begin(r, track, np.volume * 10);
+    dragline::begin(r, track, permille(track, np.volume));
   }
-  const int volume = std::clamp((x - track.x) * 100 / std::max(1, track.width), 0, 100);
+  const bool down = track.height > track.width;
+  const int along = down ? track.y + track.height - y : x - track.x;
+  const int volume = std::clamp(along * 100 / std::max(1, down ? track.height : track.width), 0, 100);
   if (volume != player.volume()) player.setVolume(volume);
-  dragline::moveTo(volume * 10);
+  dragline::moveTo(permille(track, volume));
   return true;
 }

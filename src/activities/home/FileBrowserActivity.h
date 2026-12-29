@@ -54,6 +54,7 @@ class FileBrowserActivity final : public UiListActivity {
   void prewarmRowGlyphs(int start);
 
   int listCount() const override { return static_cast<int>(files.size()); }
+  RowHeights rowHeights(const freeink::ui::ListProps&) const override { return RowHeights::Same; }
   UIIcon rowIcon(int index) const override;
   // Figma "Examples": the extension is label/medium.
   bool rowValueMedium(int) const override { return true; }
