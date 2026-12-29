@@ -7,7 +7,7 @@ was changed after a device test and has to be looked at again.
 
 ### Standalone project
 
-- `platformio.ini` configures only `metalio_eink4_plus`; desktop, simulator, Android, and other board targets are not part of this project.
+- `platformio.ini` configures only `metalio_eink4_plus`; desktop, Android, and other board targets are not part of this project. `test/ui/` runs the screens on a computer for [screenshots](screenshots.md) only.
 - Project identity and update settings are local. An empty `release_url` disables update checks before Wi-Fi setup or parser allocation.
 - Build products stay in this directory's `.pio/` and `.cache/` directories.
 - Required application, SDK, EPDiy, and Lucide sources are included with attribution and revision pins. See [Vendored module pins](submodules.md) and [Attribution](../ATTRIBUTION.md).
