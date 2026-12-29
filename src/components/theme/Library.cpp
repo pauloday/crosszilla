@@ -308,14 +308,10 @@ void Theme::drawBookPanel(GfxRenderer& r, const BookPanelSpec& spec, const BookP
       file.close();
     }
     if (!drawn) {
-      // As the art that audio does not have.
-      themeGrayFill(r, box.x, box.y, box.width, box.height, Shade::PLACEHOLDER);
-      const int size = D(r, 64);
-      drawMaskIcon(r, icon_k_book_open.ink, UI_ICON_SRC, UI_ICON_SRC, true,
-                   box.x + (box.width - size) / 2, box.y + (box.height - size) / 2, size, size, true,
-                   Shade::SECONDARY);
+      themeBlankCover(r, box, icon_k_book_open, D(r, 64));
+    } else {
+      r.maskRoundedRectOutsideCorners(shown.x, shown.y, shown.width, shown.height, D(r, COVER_RADIUS));
     }
-    r.maskRoundedRectOutsideCorners(shown.x, shown.y, shown.width, shown.height, D(r, COVER_RADIUS));
     inputfeedback::target(r, box);
   }
 

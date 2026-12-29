@@ -18,7 +18,7 @@ constexpr int LIST = 48;
 constexpr int SHELF = 112;
 constexpr int PLAYER = 144;
 constexpr int SLEEP = 204;
-constexpr int HOME = 209;
+constexpr int HOME = 186;
 
 // Panel pixels of a square of `design` px, the size audio::cover wants.
 int panelPixels(const GfxRenderer& r, int design);

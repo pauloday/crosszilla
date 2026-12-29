@@ -30,11 +30,7 @@ void drawCover(const GfxRenderer& r, const Rect& box, const Theme::ListRowSpec::
     bookCover(r, box, cover, path);
     return;
   }
-  themeGrayFill(r, box.x, box.y, box.width, box.height, Shade::PLACEHOLDER);
-  r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, designToLogical(r, 4));
-  const int size = std::min(box.width / 2, designToLogical(r, 64));
-  drawMaskIcon(r, placeholder.ink, UI_ICON_SRC, UI_ICON_SRC, true, box.x + (box.width - size) / 2,
-               box.y + (box.height - size) / 2, size, size, true, Shade::SECONDARY);
+  themeBlankCover(r, box, placeholder, std::min(box.width / 2, designToLogical(r, 64)));
 }
 
 const MaskArt& placeholderFor(const audio::Source source) {

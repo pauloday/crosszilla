@@ -578,7 +578,10 @@ void themeDottedHLine(const GfxRenderer& r, int x, int y, int w, int thickness);
 void themeCornerAngles(const GfxRenderer& r, const Rect& rc, bool black);
 // Tone curve for cover art on the panel (Library.cpp): GfxRenderer::remapGray table.
 const uint8_t* coverToneLut();
-// A book cover in `box`: the thumb at `coverPath` for Art, else a placeholder (List.cpp).
+// The place of a cover that is missing, on any screen: a dotted outline with `icon` in its middle, `size` px wide
+// (List.cpp).
+void themeBlankCover(const GfxRenderer& r, const Rect& box, const MaskArt& icon, int size);
+// A book cover in `box`: the thumb at `coverPath` for Art, else a blank one (List.cpp).
 void bookCover(const GfxRenderer& r, const Rect& box, Theme::ListRowSpec::Cover cover, const char* coverPath);
 // Sync result block: icon, title, description lines and a secondary button. Returns its height.
 int syncBlock(const GfxRenderer& r, const Rect& area, UIIcon icon, const char* title, const char* const* lines,

@@ -63,7 +63,8 @@ was changed after a device test and has to be looked at again.
   lower rows with every letter that a name starts with, or the page numbers. It has nothing in it that leads nowhere, and
   a tap beside it puts it away. A swipe to the left or up is the next page, wherever it is on the screen. The page keys
   move the selection, and the page goes with it. The books screen always has three books on a page, and its
-  page line is higher, to start where the third one ends.
+  page line is higher, to start where the third one ends. The audio screen has three as well; its line is a row
+  of 40 without numbers.
 - The icon strip, the quick settings and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the audio and player
   screens, and the bar of tabs in the book details. A cell that is on or selected has a black
@@ -149,6 +150,7 @@ was changed after a device test and has to be looked at again.
   shown. `NoteText` finds the text; a link without one goes to its place.
 - The library has the cover of the selected book at the top and the list under it (`drawBookPanel()`). The selected book
   has a black bar at the left edge of its row. The options beside the cover have the black line under them while on.
+- A cover that is missing is a dotted outline with an icon in it, on every screen (`themeBlankCover()`), with no gray area.
 - Held words are white on black (`GfxRenderer::invertRect()`), with a large dot at each end to drag. The tools for them are
   a row of the menu's cells, and one that cannot be used on the selection is left out (`ClipSelectionActivity`).
 - List rows have no box. Icons alone have no border. Sheets do not dim the page behind them; a line

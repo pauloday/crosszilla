@@ -123,7 +123,7 @@ void drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer,
   const int end = options.pager ? std::min<int>(options.pager->pages().end(page), props.count) : props.count;
   const bool line =
       options.pager && (options.pager->pages().count() > 1 || (options.sections && !options.sections->empty()));
-  const int bottom = area.y + (line ? pagedRowsHeight(renderer, area.height) : area.height);
+  const int bottom = area.y + (line ? area.height - options.pager->lineHeight(renderer) + designToLogical(renderer, 1) : area.height);
   int y = area.y;
   uint16_t drawn = 0;
   bool selectedDrawn = false;

@@ -127,7 +127,7 @@ void ListPager::draw(const GfxRenderer& r, const Rect& list, const int page, con
                      const Sections* sections) {
   shown_ = true;
   page_ = std::clamp(page, 0, pages_.count() - 1);
-  const int height = std::min(std::max(ListPager::height(r), lineHeight_), list.height);
+  const int height = std::min(lineHeight(r), list.height);
   band_ = Rect(list.x, list.y + list.height - height, list.width, height);
   r.fillRect(band_.x, band_.y, band_.width, band_.height, false);
   themeDottedHLine(r, band_.x, band_.y, band_.width, D(r, 1));
@@ -172,7 +172,8 @@ void ListPager::drawParts(const GfxRenderer& r, const Rect& line, const Letters*
   const int small = D(r, DOT_SMALL);
   const int big = dotSize(r, DOT_MEDIUM);
   const int step = D(r, DOT_STEP);
-  const int y = contentTop(r, line) + D(r, LINE_Y);
+  const bool labels = letters || numbers_;
+  const int y = labels ? contentTop(r, line) + D(r, LINE_Y) : line.y + line.height / 2;
   int from = line.x + big / 2;
   int to = line.x + line.width - big / 2;
   if (first > 0) {
@@ -207,6 +208,7 @@ void ListPager::drawParts(const GfxRenderer& r, const Rect& line, const Letters*
       const Rect hit(x, line.y, next - x, line.height);
       parts_[partCount_++] = Part{hit, page};
       inputfeedback::target(r, hit);
+      if (!labels) continue;
       const std::string text = label(page);
       const auto style = current ? BOLD : REGULAR;
       const int width = r.getTextWidth(FONT, text.c_str(), style);

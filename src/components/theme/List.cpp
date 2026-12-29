@@ -38,6 +38,8 @@ constexpr int TOGGLE_W = 40;      // Figma "Toggle", as in the reader menu
 constexpr int COVER_W = 32;       // book cover in place of the icon (Figma "List Item", Cover)
 constexpr int COVER_H = 48;
 constexpr int COVER_RADIUS = 4;
+constexpr int BLANK_RADIUS = 8;                       // of the outline of a missing cover
+constexpr int BLANK_DOT_STEP = 7;                     // as in the page line of a list
 constexpr int COVER_ICON = 18;                        // placeholder icon
 constexpr int COVER_LEVEL = Shade::PLACEHOLDER;       // surface/placeholder
 constexpr int ICON_LEVEL = Shade::SECONDARY;          // icon/secondary: row and cover placeholder icons
@@ -234,16 +236,53 @@ void themeCornerAngles(const GfxRenderer& r, const Rect& rc, const bool black) {
   }
 }
 
+void themeBlankCover(const GfxRenderer& r, const Rect& box, const MaskArt& icon, const int size) {
+  // Around the box from the top left, clockwise: four sides and the round corners between them.
+  const int dot = D(r, DOT_SMALL);
+  const float radius = static_cast<float>(D(r, BLANK_RADIUS));
+  const float half = static_cast<float>(dot) / 2;
+  const float left = box.x + half;
+  const float top = box.y + half;
+  const float right = box.x + box.width - half;
+  const float bottom = box.y + box.height - half;
+  const float across = right - left - 2 * radius;
+  const float down = bottom - top - 2 * radius;
+  constexpr float QUARTER = static_cast<float>(M_PI) / 2;
+  const float corner = radius * QUARTER;
+  const float around = 2 * (across + down) + 4 * corner;
+  if (across > 0 && down > 0) {
+    const int dots = std::max(4, static_cast<int>(lroundf(around / D(r, BLANK_DOT_STEP))));
+    for (int i = 0; i < dots; ++i) {
+      float at = around * i / dots;
+      int side = 0;
+      const float lengths[] = {across, down, across, down};
+      while (side < 3 && at >= lengths[side] + corner) at -= lengths[side++] + corner;
+      // On this side, or in the corner after it: relative to the middle of that corner.
+      const float along = std::min(at, lengths[side]) - lengths[side];
+      const float angle = std::max(0.0f, at - lengths[side]) / radius;
+      const float ahead = along + radius * sinf(angle);
+      const float out = radius * cosf(angle);
+      const float cx = side == 0 || side == 1 ? right - radius : left + radius;
+      const float cy = side == 1 || side == 2 ? bottom - radius : top + radius;
+      const float x = side == 0 ? cx + ahead : side == 1 ? cx + out : side == 2 ? cx - ahead : cx - out;
+      const float y = side == 0 ? cy - out : side == 1 ? cy + ahead : side == 2 ? cy + out : cy - ahead;
+      r.fillRoundedRect(lroundf(x - half), lroundf(y - half), dot, dot, dot / 2, Color::Black);
+    }
+  }
+  drawMaskIcon(r, icon.ink, UI_ICON_SRC, UI_ICON_SRC, true, box.x + (box.width - size) / 2,
+               box.y + (box.height - size) / 2, size, size, true, ICON_LEVEL);
+}
+
 // Figma "Book Cover" (list rows and the grid): the thumb filling the box in the shelf's
-// tones, else a gray placeholder with a clock (cover still being made) or a
+// tones, else a dotted outline with a clock (cover still being made) or a
 // picture (no cover). A 1 design px edge darkens what is under it by 10%
 // (Figma overlay/tertiary), then the corners round off.
 void bookCover(const GfxRenderer& r, const Rect& box, const Theme::ListRowSpec::Cover cover, const char* coverPath) {
   using Cover = Theme::ListRowSpec::Cover;
-  // Placeholder gray first, under the art.
-  coverFill(r, box.x, box.y, box.width, box.height);
   bool art = false;
   if (cover == Cover::Art && coverPath) {
+    // Gray first, for art that does not fill the box.
+    coverFill(r, box.x, box.y, box.width, box.height);
     HalFile file;
     if (Storage.openFileForRead("LIB", coverPath, file)) {
       Bitmap bitmap(file);
@@ -283,6 +322,11 @@ void bookCover(const GfxRenderer& r, const Rect& box, const Theme::ListRowSpec::
       }
       file.close();
     }
+    if (!art) r.fillRect(box.x, box.y, box.width, box.height, false);
+  }
+  if (!art) {
+    themeBlankCover(r, box, cover == Cover::Pending ? icon_k_clock : icon_k_image, D(r, COVER_ICON));
+    return;
   }
   if (r.isGrayFrame()) {
     static const struct EdgeLut {
@@ -298,12 +342,6 @@ void bookCover(const GfxRenderer& r, const Rect& box, const Theme::ListRowSpec::
     r.remapGray(box.x + box.width - b, box.y + b, b, box.height - 2 * b, edge.lut);
   }
   r.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height, D(r, COVER_RADIUS));
-  if (!art) {
-    const int size = D(r, COVER_ICON);
-    const MaskArt& icon = cover == Cover::Pending ? icon_k_clock : icon_k_image;
-    drawMaskIcon(r, icon.ink, UI_ICON_SRC, UI_ICON_SRC, true, box.x + (box.width - size) / 2,
-                 box.y + (box.height - size) / 2, size, size, true, ICON_LEVEL);
-  }
 }
 
 void drawFit(const GfxRenderer& r, const int x, const int y, const char* text, const int maxW,

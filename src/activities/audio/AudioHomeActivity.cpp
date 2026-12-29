@@ -42,14 +42,15 @@ constexpr int SIDE = 16;
 constexpr int COVER_RADIUS = 8;     // as in the library
 constexpr int TILE_ICON = 24;
 constexpr int TILE_CELL = 48;
-constexpr int TILE_ROWS[] = {106, 188};  // the middles of their rows
-constexpr int PROGRESS_LINE = 27;   // under the picture, its middle
-constexpr int PROGRESS_TAP = 3;     // under the picture
+constexpr int TILE_ROWS[] = {94, 165};  // the middles of their rows
+constexpr int PROGRESS_LINE = 18;   // under the picture, its middle
+constexpr int PROGRESS_TAP = -3;    // from the foot of the picture, which has the first right to a tap
 constexpr int PROGRESS_HEIGHT = 40;
 constexpr int PROGRESS_PAD = 62;    // from the side: the time stands there
-constexpr int CONTROLS_TOP = 38;    // under the picture
+constexpr int CONTROLS_TOP = 24;    // under the picture
 constexpr int STOP_SQUARE = 16;
 constexpr int ROWS_SHOWN = 3;
+constexpr int PAGE_LINE = 40;       // under the rows
 constexpr int LABEL_GAP = 8;
 
 // How often the running length is drawn: each is a refresh, so a long recording counts in larger steps.
@@ -369,7 +370,8 @@ AudioHomeActivity::Layout AudioHomeActivity::layout() const {
   at.progressY = bottom + d(PROGRESS_LINE);
   at.controls = bottom + d(CONTROLS_TOP);
   at.volume = renderer.getScreenHeight() - AudioControls::volumeHeight(renderer);
-  const int rows = ROWS_SHOWN * GUI.compactRowHeight(renderer);
+  // The page line starts on the line under the last row.
+  const int rows = ROWS_SHOWN * GUI.compactRowHeight(renderer) + d(PAGE_LINE) - d(1);
   at.list = Rect(0, at.volume - rows, width, rows);
   return at;
 }
@@ -537,7 +539,9 @@ void AudioHomeActivity::buildScreen(UiScreen& screen) {
   props.inputMask = fui::InputTouch;
   prepareThemedRows(props);
   props.rowHeight = static_cast<int16_t>(GUI.compactRowHeight(renderer));
-  syncListViewport(screen, props);
+  pager.setLineHeight(designToLogical(renderer, PAGE_LINE));
+  pager.setNumbers(false);
+  syncToPages(screen, props, ListPages::even(rowCount_, ROWS_SHOWN));
   for (int i = 0; i < rowCount_; ++i) {
     fui::ListItem& item = items_[i];
     item = fui::ListItem{};
