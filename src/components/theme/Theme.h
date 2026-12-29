@@ -487,10 +487,12 @@ void themeCell(const GfxRenderer& r, const Rect& rc);
 // Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
 // icon or text in it (`contentWidth`).
 void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
-// The ring around an icon that is chosen or on, `rc` being the square it fills. Its line is as thick as the lines of an
-// icon (ControlCenter.cpp).
+// The ring around an icon that is chosen or on, `icon` being the square of the icon. Its line is as thick as the lines of
+// an icon (ControlCenter.cpp).
 constexpr int RING = 38;  // design px
-void themeRing(const GfxRenderer& r, const Rect& rc);
+void themeRing(const GfxRenderer& r, const Rect& icon);
+// The square of that ring, in panel pixels.
+Rect themeRingPixels(const GfxRenderer& r, const Rect& icon);
 // A text button: its label centred in `rc`, bold, with no plate and no underline. Shared by the keyboard's Done key
 // and the timer alert (ControlCenter.cpp).
 void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, int font);
