@@ -3,9 +3,17 @@
 Generate I18n C++ files from per-language YAML translations.
 
 Reads YAML files from a translations directory (one file per language) and generates:
-- I18nKeys.h:     Language enum, StrId enum, helper functions
+- I18nKeys.h:     Language enum, helper functions
+- I18nStringIds.h: StrId enum
 - I18nStrings.h:  String array declarations
 - I18nStrings.cpp: String array definitions with all translations
+
+A StrId's value comes from its name alone, so adding or removing a string
+leaves every other value as it was, and files compiled before stay valid.
+I18nKeys.h therefore includes I18nStringIds.h through a macro, which SCons'
+include scanner does not follow: a new string compiles only the files that
+use it, not every file that shows text. Anything else that compiled code
+depends on must stay in I18nKeys.h.
 
 Each YAML file must contain:
   _language_name: "Native Name"     (e.g. "Español")
@@ -263,7 +271,7 @@ def load_translations(
 # Unused-string detection
 # ---------------------------------------------------------------------------
 
-_GENERATED_FILENAMES: Set[str] = {"I18nKeys.h", "I18nStrings.h", "I18nStrings.cpp"}
+_GENERATED_FILENAMES: Set[str] = {"I18nKeys.h", "I18nStringIds.h", "I18nStrings.h", "I18nStrings.cpp"}
 
 
 def find_used_string_keys(
@@ -504,7 +512,6 @@ def generate_keys_header(
     languages: List[str],
     language_names: List[str],
     language_bcp47: List[str],
-    string_keys: List[str],
     output_path: str,
     verbose: bool = False,
     builtin: Optional[Set[str]] = None,
@@ -559,14 +566,16 @@ def generate_keys_header(
     lines.append("extern const char* const CHARACTER_SETS[];")
     lines.append("")
 
-    # StrId enum
-    lines.append("// String IDs")
-    lines.append("enum class StrId : uint16_t {")
-    for key in string_keys:
-        lines.append(f"  {key},")
-    lines.append("  // Sentinel - must be last")
-    lines.append("  _COUNT")
-    lines.append("};")
+    # StrId enum, in its own header
+    lines.append("// A string's ID is the FNV-1a hash of its name.")
+    lines.append("constexpr uint32_t stringId(const char* name) {")
+    lines.append("  uint32_t hash = 2166136261u;")
+    lines.append("  while (*name) hash = (hash ^ static_cast<uint8_t>(*name++)) * 16777619u;")
+    lines.append("  return hash;")
+    lines.append("}")
+    lines.append("// Through a macro so that a new string does not compile every file again (see gen_i18n.py).")
+    lines.append('#define I18N_STRING_IDS "I18nStringIds.h"')
+    lines.append("#include I18N_STRING_IDS")
     lines.append("")
 
     # LangStrings struct
@@ -658,8 +667,33 @@ def generate_keys_header(
     _write_file(output_path, lines, verbose)
 
 
+def string_id(key: str) -> int:
+    """The value of a StrId: stringId() in I18nKeys.h."""
+    value = 2166136261
+    for byte in key.encode("ascii"):
+        value = ((value ^ byte) * 16777619) & 0xFFFFFFFF
+    return value
+
+
+def generate_string_ids_header(string_keys: List[str], output_path: str, verbose: bool = False) -> None:
+    """Generate I18nStringIds.h."""
+    lines: List[str] = [
+        "#pragma once",
+        "",
+        AUTO_GENERATED_COMMENT,
+        CLANG_FORMAT_OFF_COMMENT,
+        "",
+        "// Included by I18nKeys.h only.",
+        "enum class StrId : uint32_t {",
+    ]
+    lines.extend(f'  {key} = stringId("{key}"),' for key in string_keys)
+    lines.append("};")
+    _write_file(output_path, lines, verbose)
+
+
 def generate_strings_header(
     languages: List[str],
+    string_count: int,
     output_path: str,
     verbose: bool = False,
     builtin: Optional[Set[str]] = None,
@@ -669,6 +703,8 @@ def generate_strings_header(
     compiled = [c for c in languages if builtin is None or c in builtin]
     lines: List[str] = [
         "#pragma once",
+        "#include <cstddef>",
+        "",
         '#include "I18nKeys.h"',
         "",
         AUTO_GENERATED_COMMENT,
@@ -682,6 +718,11 @@ def generate_strings_header(
         lines.append(f"extern const char STRINGS_{code}_DATA[];")
         lines.append(f"extern const uint16_t OFFSETS_{code}[];")
 
+    lines.append("")
+    lines.append("// Every string's ID in ascending order, and its place in the offset tables.")
+    lines.append(f"constexpr size_t STRING_COUNT = {string_count};")
+    lines.append("extern const StrId STRING_IDS[STRING_COUNT];")
+    lines.append("extern const uint16_t STRING_INDEXES[STRING_COUNT];")
     lines.append("")
     lines.append(f"#define I18N_COMPRESSED_LANGUAGES {1 if compress else 0}")
     if compress:
@@ -752,6 +793,18 @@ def generate_strings_cpp(
     # Non-English languages skip strings identical to English; their offset
     # tables use bit 15 (0x8000) to flag "use English blob at offset & 0x7FFF".
     lines.append(I18N_NAMESPACE_OPEN)
+    lines.append("")
+
+    # Unique IDs in the order that I18n::get() searches; the compiler checks both below.
+    order = sorted(range(len(string_keys)), key=lambda i: string_id(string_keys[i]))
+    lines.append("constexpr StrId STRING_IDS[STRING_COUNT] = {")
+    lines.extend(f"    StrId::{string_keys[i]}," for i in order)
+    lines.append("};")
+    lines.append("")
+    lines.append("const uint16_t STRING_INDEXES[STRING_COUNT] = {")
+    for start in range(0, len(order), 12):
+        lines.append("    " + ", ".join(str(i) for i in order[start : start + 12]) + ",")
+    lines.append("};")
     lines.append("")
 
     en_strings = [translations[key][0] for key in string_keys]
@@ -839,14 +892,22 @@ def generate_strings_cpp(
     lines.append(I18N_NAMESPACE_CLOSE)
     lines.append("")
 
-    # Compile-time size checks
+    # Compile-time checks
+    lines.append("// Two names with the same ID, or an order the search cannot use, stop the build")
+    lines.append("static_assert([] {")
+    lines.append("  for (size_t i = 1; i < i18n_strings::STRING_COUNT; i++) {")
+    lines.append("    if (i18n_strings::STRING_IDS[i - 1] >= i18n_strings::STRING_IDS[i]) return false;")
+    lines.append("  }")
+    lines.append("  return true;")
+    lines.append('}(), "STRING_IDS must be unique and ascending");')
+    lines.append("")
     lines.append("// Compile-time validation of array sizes")
     for code in plain:
         lines.append(
             f"static_assert(sizeof(i18n_strings::OFFSETS_{code}) "
             f"/ sizeof(i18n_strings::OFFSETS_{code}[0]) =="
         )
-        lines.append("                  static_cast<size_t>(StrId::_COUNT),")
+        lines.append("                  i18n_strings::STRING_COUNT,")
         lines.append(f'              "OFFSETS_{code} size mismatch");')
 
     _write_file(output_path, lines, verbose)
@@ -1099,7 +1160,6 @@ def main(
             languages,
             language_names,
             language_bcp47,
-            string_keys,
             str(out / "I18nKeys.h"),
             verbose,
             builtin,
@@ -1108,8 +1168,9 @@ def main(
             ),
             compress,
         )
+        generate_string_ids_header(string_keys, str(out / "I18nStringIds.h"), verbose)
         generate_strings_header(
-            languages, str(out / "I18nStrings.h"), verbose, builtin, compress
+            languages, len(string_keys), str(out / "I18nStrings.h"), verbose, builtin, compress
         )
         generate_strings_cpp(
             languages,

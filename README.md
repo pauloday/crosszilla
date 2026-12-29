@@ -44,6 +44,8 @@ pio run -e metalio_eink4_plus
 
 The application image is written to `.pio/build/metalio_eink4_plus/firmware.bin`. The build generates the translation, map-style, and mode-mask headers and applies the included patches to the SDK submodule and downloaded dependencies. Build products stay under this directory's `.pio/` and `.cache/`.
 
+Compiled files are also kept in `.cache/build/`, about 500 MB, so a build that starts over, such as after adding a source file or editing `platformio.ini`, compiles only what changed. Delete that directory to compile everything again.
+
 To flash a connected and awakened device:
 
 ```bash

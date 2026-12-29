@@ -1,5 +1,6 @@
 #include "I18n.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -15,7 +16,7 @@ using namespace i18n_strings;
 
 #if I18N_COMPRESSED_LANGUAGES
 namespace {
-constexpr size_t OFFSETS_BYTES = static_cast<size_t>(StrId::_COUNT) * sizeof(uint16_t);
+constexpr size_t OFFSETS_BYTES = STRING_COUNT * sizeof(uint16_t);
 
 // A language's offset table and strings, unpacked to PSRAM (up to 24 KB) the first time it is chosen. Never freed:
 // screens keep the pointers tr() returned, so they must stay valid after a language change. Null when there is
@@ -51,10 +52,12 @@ I18n& I18n::getInstance() {
 }
 
 const char* I18n::get(StrId id) const {
-  const auto index = static_cast<size_t>(id);
-  if (index >= static_cast<size_t>(StrId::_COUNT)) {
+  const StrId* const end = STRING_IDS + STRING_COUNT;
+  const StrId* const found = std::lower_bound(STRING_IDS, end, id);
+  if (found == end || *found != id) {
     return "???";
   }
+  const uint16_t index = STRING_INDEXES[found - STRING_IDS];
 
 #if I18N_COMPRESSED_LANGUAGES
   LangStrings lang = getLanguageStrings(Language::EN);
