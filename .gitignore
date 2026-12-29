@@ -1,0 +1,14 @@
+# Build output and the build cache
+.pio/
+.cache/
+.venv/
+__pycache__/
+
+# Headers and sources that the build generates
+*.generated.h
+/lib/I18n/I18nKeys.h
+/lib/I18n/I18nStringIds.h
+/lib/I18n/I18nStrings.cpp
+/lib/I18n/I18nStrings.h
+/src/activities/map/MapModeMaskDefaults.h
+/src/activities/map/MapStyleDefaults.h
