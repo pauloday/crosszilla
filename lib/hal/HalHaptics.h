@@ -2,6 +2,7 @@
 
 #include <BoardConfig.h>  // FREEINK_CAP_HAPTIC
 
+#include <atomic>
 #include <cstdint>
 
 #if FREEINK_CAP_HAPTIC && !CROSSPOINT_EMULATED
@@ -15,10 +16,27 @@ class HalHaptics {
   // Stock Plus tap durations. Long presses keep their double-pulse pattern.
   static uint32_t pulseMs(uint8_t level) { return level == 0 ? 35 : level == 1 ? 50 : 70; }
 
+  // The vibration test screen is open: only testPulse() moves the motor.
+  static inline std::atomic<bool> testing_{false};
+
  public:
+  static void setTesting(bool on) { testing_ = on; }
+
+  // One push of `ms` at full drive, whatever the vibration settings are.
+  static void testPulse(uint32_t ms) {
+#if FREEINK_CAP_HAPTIC && !CROSSPOINT_EMULATED
+    auto& motor = HapticManager::getInstance();
+    motor.setEnabled(true);
+    motor.setIntensity(255);
+    if (motor.begin()) motor.pulse(ms);
+#else
+    (void)ms;
+#endif
+  }
+
   static void longPress(bool enabled, uint8_t intensity) {
 #if FREEINK_CAP_HAPTIC && !CROSSPOINT_EMULATED
-    if (!enabled) return;
+    if (!enabled || testing_) return;
     auto& motor = HapticManager::getInstance();
     motor.setEnabled(true);
     motor.setIntensity(gain(intensity));
@@ -47,6 +65,7 @@ class HalHaptics {
 
   static void feedback(bool enabled, bool pressed, uint8_t intensity) {
 #if FREEINK_CAP_HAPTIC && !CROSSPOINT_EMULATED
+    if (testing_) return;
     auto& motor = HapticManager::getInstance();
     motor.setEnabled(enabled);
     // Initialize lazily: Off does not allocate a timer or attach PWM.
