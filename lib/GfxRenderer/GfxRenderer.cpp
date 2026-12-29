@@ -665,6 +665,8 @@ uint8_t GfxRenderer::grayUnder(const int px, const int py) const {
   return (frameBuffer[py * panelWidthBytes + (px >> 3)] & (0x80 >> (px & 7))) ? 0 : 15;
 }
 
+static uint8_t pictureInk(int ink, int px, int py, bool inverted);
+
 void GfxRenderer::recordGrayPlanes(const uint8_t* lsb, const uint8_t* msb) const {
   if (!grayFrameActive_ || _stripActive || !lsb || !msb) return;
   constexpr uint8_t light = GRAY_EDGE_LIGHT_INK;
@@ -679,7 +681,10 @@ void GfxRenderer::recordGrayPlanes(const uint8_t* lsb, const uint8_t* msb) const
         const uint8_t mask = 0x80 >> bit;
         if (((l | m) & mask) == 0) continue;
         // The same choice the overlay pass makes: MSB alone is the light gray.
-        ink[i * 8 + bit] = (m & mask) && !(l & mask) ? light : GRAY_EDGE_DARK_INK;
+        const bool isLight = (m & mask) && !(l & mask);
+        ink[i * 8 + bit] = display.threeShades() ? pictureInk(isLight ? 5 : 10, i * 8 + bit, py, false)
+                           : isLight             ? light
+                                                 : GRAY_EDGE_DARK_INK;
       }
     }
   }
@@ -839,6 +844,24 @@ void GfxRenderer::unpackGrayScreen() const {
   grayInkCurrent_ = true;
 }
 
+// The ink of a picture's pixel. With three shades its tones are patterns of them: the gray looks about like ink 5 of
+// 15. Text and controls have no patterns, they take the nearest shade (ThreeShades.h). `inverted`: `ink` is
+// complemented for night mode, where the gray stays the gray.
+static uint8_t pictureInk(const int ink, const int px, const int py, const bool inverted) {
+  if (!display.threeShades()) return static_cast<uint8_t>(ink);
+  static constexpr uint8_t kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  constexpr int kGray = 5;
+  const int tone = inverted ? 15 - ink : ink;
+  const int threshold = kBayer[py & 3][px & 3] * 2 + 1;  // of 32
+  int shade;
+  if (tone < kGray) {
+    shade = tone * 32 > threshold * kGray ? kGray : 0;
+  } else {
+    shade = (tone - kGray) * 32 > threshold * (15 - kGray) ? 15 : kGray;
+  }
+  return static_cast<uint8_t>(inverted && shade != kGray ? 15 - shade : shade);
+}
+
 // Same placement as the bitmap draw that just ran: display row and column,
 // less the crop, scaled, then offset.
 void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int y, const float scale,
@@ -871,7 +894,7 @@ void GfxRenderer::recordBitmapGray(const Bitmap& bitmap, const int x, const int 
       if (screenX < 0) continue;
       if (screenX >= getScreenWidth()) break;
       const int ink = 15 - lum[col] / 17;
-      grayBlend(screenX, screenY, preInvert ? 15 - ink : ink, 256);
+      grayBlend(screenX, screenY, pictureInk(preInvert ? 15 - ink : ink, screenX, screenY, preInvert), 256);
     }
   }
 }
@@ -2228,7 +2251,7 @@ void GfxRenderer::drawGrayImage(const uint8_t* gray, const int srcWidth, const i
       rotateCoordinates(orientation, lx, ly, &px, &py, panelWidth, panelHeight);
       if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) continue;
       const uint8_t lum = row[(lx - x) * srcWidth / width];
-      const uint8_t level = shown[lum];
+      const uint8_t level = pictureInk(shown[lum], px, py, preInvert);
       grayInk_[py * panelWidth + px] = level;
       uint8_t& bits = frameBuffer[py * panelWidthBytes + px / 8];
       const uint8_t mask = 0x80u >> (px & 7);

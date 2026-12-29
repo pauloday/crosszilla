@@ -173,6 +173,16 @@ was changed after a device test and has to be looked at again.
   too many leave a charge that turns the paper gray, builds up from frame to frame and outlasts a full redraw. The driver
   counts scans over all quick, menu and normal frames and adds one push after 32 (`topUpWhite()`); a whole frame has one of
   its own (`kGrayUiLevels`). Grays that stay get no push, so a page with large gray areas still darkens a little.
+- Screen shades in the settings chooses between 16 and three: black, one light gray and white (`ThreeShades.h` in the SDK
+  patch, on by default; not tried on the device yet). Inks 0 to 2 are white, 3 to 9 the gray and the rest black; only pictures get
+  dot patterns (`pictureInk()`). It is a state machine: each shade has a fixed charge, white 0, gray 1 and black 8 pushes toward black, and
+  every change pushes by the difference, so the charge of a pixel follows from its shade. The marks of a touch have a
+  fourth one, near-black with 3. The gray is always one push from white, also where it replaces black. A page takes 10
+  scans instead of 14, a typed letter 8 instead of 10, and the frame after the typing 1. A scan is about 21 ms. A shorter one
+  would not help: a pixel keeps its voltage from one scan to the next, and it is that time that moves the ink.
+  The white push after 32 scans is the only one that is not counted: it takes back what the scans darken. A whole frame
+  takes every pixel to white, black and white and keeps the charges. A sleep picture keeps its 16 shades, and the frame after it
+  starts from a cleared screen, as does the first one after a start or a change of the setting.
 - The panel keeps its power for a second after a quick frame, as another one follows, and for 0.2 seconds after a normal
   one (`kPageHoldUs` in `EpdiyDriver.cpp`). Power without a frame slowly darkens the page, but the panel takes about 85 ms
   to power up again. A frame that comes from the time and not from a finger (the clock, the stopwatch, the seconds of

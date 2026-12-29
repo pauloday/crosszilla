@@ -571,6 +571,7 @@ void setup() {
 
   SETTINGS.loadFromFile();
   SETTINGS.keepOfferedSleepScreen();
+  display.setThreeShades(SETTINGS.screenShades == CrossPointSettings::SHADES_3);  // before the first frame
   screeninsets::applyFromSettings();
   autoclock::begin();
   timers::begin();
