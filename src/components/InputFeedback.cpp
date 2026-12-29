@@ -34,7 +34,6 @@ constexpr unsigned long WIPE_AFTER_MS = 200;
 constexpr int INSET = 4;
 constexpr int RADIUS = 8;
 constexpr int LINE = 2;
-constexpr int RING_GAP = 5;  // from the outside of a ring to the outside of the mark around it
 constexpr int LEAVE_MARGIN = 20;  // a finger rolls a little during a tap
 constexpr int LEAVE_TRAVEL = 52;
 
@@ -121,6 +120,7 @@ bool isDark(const GfxRenderer& renderer, const Rect& rect) {
 struct Shape {
   Rect box;
   int radius = 0;
+  bool ring = false;  // of an icon: turns gray when it is there already
 };
 
 // The circle of the icon on `control`, else the whole control.
@@ -129,14 +129,8 @@ Shape shapeOf(const GfxRenderer& renderer, const Rect& control) {
     for (int i = targets.circles - 1; i >= 0; --i) {
       const Rect& icon = targets.icon[i];
       if (!contains(control, icon.x + icon.width / 2, icon.y + icon.height / 2)) continue;
-      Rect ring = themeRingPixels(renderer, icon);
-      // Around the ring of an icon that has one. The bottom, as the border of the clock is solid there at any charge.
-      const GfxRenderer::PhysicalScope physical(renderer);
-      if (renderer.grayAt(ring.x + ring.width / 2, ring.y + ring.height - 2) >= 12) {
-        const int out = ring.width * RING_GAP / RING;
-        ring = Rect(ring.x - out, ring.y - out, ring.width + 2 * out, ring.height + 2 * out);
-      }
-      return {ring, ring.width / 2};
+      const Rect ring = themeRingPixels(renderer, icon);
+      return {ring, ring.width / 2, true};
     }
   }
   const Rect part = markedPart(control);
@@ -145,7 +139,7 @@ Shape shapeOf(const GfxRenderer& renderer, const Rect& control) {
   int left = 0, top = 0, radius = designToLogical(renderer, RADIUS), other = radius;
   renderer.physicalRect(x, y, width, height);
   renderer.physicalRect(left, top, radius, other);
-  return {Rect(x, y, width, height), std::max(0, std::min({radius, width / 2, height / 2}))};
+  return {Rect(x, y, width, height), std::max(0, std::min({radius, width / 2, height / 2})), false};
 }
 
 // All that a mark of this shape can change, in the units of the controls.
@@ -168,6 +162,23 @@ int indentAt(const int row, const int height, const int radius) {
   return static_cast<int>(std::lround(radius - std::sqrt(radius * radius - up * up)));
 }
 
+// Turns the black ring of a chosen icon gray, with its soft edge, which goes a pixel beyond the line on both sides.
+void grayRing(const GfxRenderer& renderer, const Rect& ring, const int line) {
+  uint8_t lut[16];
+  for (int ink = 0; ink < 16; ++ink) lut[ink] = std::min(ink, Shade::INTERACTION_PRESS);
+  const Rect box(ring.x - 1, ring.y - 1, ring.width + 2, ring.height + 2);
+  const int wide = line + 2;
+  for (int row = 0; row < box.height; ++row) {
+    const int indent = indentAt(row, box.height, box.width / 2);
+    const int inner = row - wide;
+    const bool whole = inner < 0 || inner >= box.height - 2 * wide;
+    const int side = whole ? box.width - 2 * indent
+                           : wide + indentAt(inner, box.height - 2 * wide, box.width / 2 - wide) - indent;
+    renderer.remapGray(box.x + indent, box.y + row, side, 1, lut);
+    if (!whole) renderer.remapGray(box.x + box.width - indent - side, box.y + row, side, 1, lut);
+  }
+}
+
 // Under the render lock. Saves what the control looks like, then draws the gray outline, or once it is `acting` the
 // whole shape in the same gray. Only paper turns gray, or only ink on a black control: what is drawn on it stays.
 void mark(const GfxRenderer& renderer, const Rect& control, const Shape& shape, const Rect& area, const bool acting) {
@@ -185,6 +196,7 @@ void mark(const GfxRenderer& renderer, const Rect& control, const Shape& shape, 
     int left = 0, top = 0, line = designToLogical(renderer, LINE), other = line;
     renderer.physicalRect(left, top, line, other);
     const GfxRenderer::PhysicalScope physical(renderer);
+    if (shape.ring) grayRing(renderer, shape.box, line);
     const Rect& box = shape.box;
     for (int row = 0; row < box.height; ++row) {
       const int indent = indentAt(row, box.height, shape.radius);

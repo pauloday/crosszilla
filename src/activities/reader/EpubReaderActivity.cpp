@@ -3138,7 +3138,12 @@ void EpubReaderActivity::discardOverlayPage() {
 void EpubReaderActivity::pushOverlayRefresh() {
   if (overlayGrayFrame) {
     // A gray frame is shown in one blocking call; nothing is left pending.
-    renderer.displayMenu();
+    if (toolbarUi && overlay != Overlay::Note) {
+      toolbarUi->useQuickLevels();
+      renderer.displayMenuQuick();
+    } else {
+      renderer.displayMenu();
+    }
     endOverlayGrayFrame();
     return;
   }

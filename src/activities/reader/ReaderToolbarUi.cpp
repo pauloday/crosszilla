@@ -12,6 +12,7 @@
 #include "components/UITheme.h"
 #include "components/icons/uiIcons.h"
 #include "components/theme/ReaderMenu.h"
+#include "components/theme/Shade.h"
 #include "components/theme/Theme.h"
 #include "fontIds.h"
 
@@ -79,6 +80,14 @@ void ReaderToolbarUi::begin() {
 void ReaderToolbarUi::render() {
   inputfeedback::clearTargets();
   renderUi();
+}
+
+void ReaderToolbarUi::useQuickLevels() {
+  if (pageBottom_ <= 0) return;
+  uint8_t lut[16];
+  for (int ink = 0; ink < 16; ++ink) lut[ink] = ink < 3 ? 0 : ink < 8 ? 5 : ink < 12 ? 10 : Shade::STRONG;
+  gfx_.remapGray(0, 0, gfx_.getScreenWidth(), pageTop_, lut);
+  gfx_.remapGray(0, pageBottom_, gfx_.getScreenWidth(), gfx_.getScreenHeight() - pageBottom_, lut);
 }
 
 // Held frames are routed so a drag on a Slider track keeps reporting its position.
@@ -413,6 +422,9 @@ void ReaderToolbarUi::buildSheet(UiScreen& screen) {
       it.rect = box(rc.x, rc.y, rc.width, rc.height);
     }
   }
+
+  pageTop_ = dimTop;
+  pageBottom_ = std::max(dimTop, sheetTop);
 
   // Sheet.
   readerPaper(r, ::Rect(0, sheetTop, W, r.getScreenHeight() - sheetTop));
