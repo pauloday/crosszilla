@@ -66,7 +66,7 @@ To see a screen without the device, in a state and after input that you choose:
 python3 test/ui/screenshot.py "open settings" "tap 232 588" "shot network"
 ```
 
-See [Screenshots](docs/screenshots.md).
+`python3 test/ui/test_screens.py` opens every screen and checks that each still looks as in the last snapshot. See [Screenshots](docs/screenshots.md).
 
 ## Project settings
 
@@ -94,7 +94,7 @@ A push to `main` with a new `version` publishes a release, which Check for updat
 - `assets/`, `data/`: icons, screen art, and map style inputs
 - `scripts/`: generators and reproducible dependency patches
 - `setup/`: scripts that make files for the card, run on a computer
-- `test/ui/`: the screenshot script and the stand-in hardware it uses
+- `test/ui/`: the screenshot script, the test of all screens and the stand-in hardware it uses
 - `patches/`: SDK source patches applied during the build
 - `docs/`: usage, data formats, hardware, and submodules
 

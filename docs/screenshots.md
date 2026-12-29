@@ -112,11 +112,7 @@ This is also how to find the name of a setting: change it with taps, and look in
 python3 test/ui/screenshot.py --scene test/ui/scenes/everything.json --each --hashes screens.tsv
 ```
 
-That takes about 6 seconds. The same firmware always gives the same list, so to see what a change touches, make a list before and after it and compare them:
-
-```bash
-diff before.tsv after.tsv
-```
+That takes about 6 seconds, and the same firmware always gives the same list. [The test](#test) uses this.
 
 Without `--hashes` it saves the pictures, about 220 and 3 MB. `0042 tap 28 535.png` is the screen after step 42. A step that gives a picture that is already there saves none, but it is in the list.
 
@@ -129,6 +125,40 @@ It cannot show these:
 - the Bluetooth earphones, which the firmware leaves out of a build for a computer
 - the choice between footnotes and the sync of the open book, which no button or menu opens now
 
+## Test
+
+`test/ui/test_screens.py` runs that sequence and compares every screen with a snapshot, `test/ui/scenes/everything.tsv`. The snapshot is a list of hashes.
+
+```bash
+python3 test/ui/test_screens.py
+```
+
+It names each screen that is not as in the snapshot, and saves the picture of how it looks now in `.cache/ui/changed/`:
+
+```text
+changed	0247 tap 171 570	.cache/ui/changed/0247 tap 171 570.png
+304 pictures compared, 1 differences, in 5 s
+```
+
+A screen that looks the same as an earlier one in the list names that one's picture. If the pictures are what your change should do, make them the snapshot, and commit it with the change:
+
+```bash
+python3 test/ui/test_screens.py --update
+```
+
+The names have the number of the step, so after you add or remove a step, all steps behind it are reported. Update the snapshot before you change the sequence and again after it.
+
+It exits with 0 when all screens are the same, 2 when some differ, and 1 when the firmware does not build or a step fails. `--no-build` uses the program as it was built last.
+
+To compare any other steps, use `--hashes` once and `--compare` later:
+
+```bash
+python3 test/ui/screenshot.py --hashes before.tsv "open map" "shot map" "tap 171 300" "shot tapped"
+python3 test/ui/screenshot.py --compare before.tsv "open map" "shot map" "tap 171 300" "shot tapped"
+```
+
+The list has only hashes, so there is no picture of how a screen was. To see it, take the pictures with the older firmware.
+
 ## Options
 
 | Option | What it does |
@@ -139,6 +169,7 @@ It cannot show these:
 | `--out FOLDER` | Where the pictures go, `.cache/ui/shots/` by default. Pictures of the same name are replaced. |
 | `--each` | Saves the screen after every step too, if it is a new picture |
 | `--hashes FILE` | Writes a list instead of pictures: the hash of each, and its name |
+| `--compare FILE` | Compares with an older list of hashes, and saves only the pictures that differ from it. Exits with 2 if there are any. With `--hashes` it writes the new list too. |
 | `--keep FOLDER` | Saves the card and the flash memory as the steps left them |
 | `--no-build` | Uses the program as it was built last |
 | `--verbose` | Shows the reader's log |

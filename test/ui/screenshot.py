@@ -37,6 +37,7 @@ QUIET_MS = 250  # the screen is at rest when nothing was drawn for this long
 REST_LIMIT_MS = 30_000
 ANSWER_LIMIT_S = 60
 LOG_LIMIT_S = 30
+DIFFERENT = 2  # exit code when a picture is not as in the older list; 1 is an error
 FILE_TIME = "2026-01-10 12:00"  # of the files on the card
 KEYS = ("prev", "next", "home", "boot", "power")
 SCENE_KEYS = {"card", "files", "flash", "settings", "state", "battery", "charging", "time", "web", "steps"}
@@ -334,14 +335,31 @@ def do(step, reader, shoot):
         raise Problem("no such step")
 
 
-class Export:
-    """Where the pictures go: files, or the lines of a list of hashes."""
+def read_hashes(path):
+    """A list of hashes as {name: its hashes, in order}. A name can be there more than once."""
+    known = {}
+    with open(path, encoding="utf-8") as file:
+        for number, line in enumerate(file, 1):
+            found, tab, name = line.rstrip("\n").partition("\t")
+            if not tab or not re.fullmatch(r"[0-9a-f]{16}", found):
+                raise Problem(f"{path}, line {number}: not a hash, a tab and a name")
+            known.setdefault(name, []).append(found)
+    if not known:
+        raise Problem(f"{path} is empty")
+    return known
 
-    def __init__(self, out, hashes):
+
+class Export:
+    """Where the pictures go: files, or the lines of a list of hashes. With an older list, only those that differ from
+    it are files."""
+
+    def __init__(self, out, hashes, older):
         self.out = out
+        self.older = read_hashes(older) if older else None  # before the new list, which can be the same file
         self.list = open(hashes, "w", encoding="utf-8") if hashes else None
         self.seen = set()
-        self.count = self.size = 0
+        self.files = {}  # by hash, those that differ from the older list
+        self.count = self.size = self.differences = 0
 
     def save(self, name, picture, once=False):
         """`once`: not when the same picture was saved before. In a list it still has its line."""
@@ -352,17 +370,39 @@ class Export:
         self.seen.add(found)
         if self.list:
             print(found, name, sep="\t", file=self.list, flush=True)
+        if self.older is not None:
+            self.compare(name, found, picture)
+            return
         if known and (once or self.list):
             return
         png = sample_card.png(width, height, gray)
         self.size += len(png)
-        if self.list:
+        if not self.list:
+            print(self.write(name, png))
+
+    def compare(self, name, found, picture):
+        left = self.older.get(name)
+        before = left.pop(0) if left else None
+        if before == found:
             return
+        self.differences += 1
+        if found not in self.files:
+            self.files[found] = self.write(name, sample_card.png(*picture))
+        print("changed" if before else "new", name, self.files[found], sep="\t")
+
+    def finish(self):
+        """Says which pictures of the older list did not come."""
+        for name, left in (self.older or {}).items():
+            for _ in left:
+                self.differences += 1
+                print("missing", name, sep="\t")
+
+    def write(self, name, png):
         path = os.path.join(self.out, name + ".png")
         os.makedirs(self.out, exist_ok=True)
         with open(path, "wb") as file:
             file.write(png)
-        print(path)
+        return path
 
 
 def file_name(number, step):
@@ -428,6 +468,8 @@ def main():
                         help="where the pictures go (default: .cache/ui/shots)")  # fmt: skip
     parser.add_argument("--each", action="store_true", help="a picture after every step, if it is a new one")
     parser.add_argument("--hashes", metavar="FILE", help="write a list with the hash of each picture, and no pictures")
+    parser.add_argument("--compare", metavar="FILE",
+                        help="compare with an older list of hashes, and save only the pictures that differ from it")  # fmt: skip
     parser.add_argument("--keep", metavar="FOLDER", help="save the card and flash as the steps left them; a new folder")
     parser.add_argument("--no-build", action="store_true", help="use the program as it was built last")
     parser.add_argument("--verbose", action="store_true", help="show the log of the reader")
@@ -449,14 +491,20 @@ def main():
         began = time.monotonic()
         name = os.path.splitext(os.path.basename(options.scene))[0] if options.scene else "screen"
         with tempfile.TemporaryDirectory(prefix="ui-") as work:
-            export = Export(options.out, options.hashes)
+            export = Export(options.out, options.hashes, options.compare)
             left = run(scene, name, export, work, program, options.verbose, options.each)
             if options.keep:
                 for part in ("card", "flash"):
                     shutil.copytree(os.path.join(left, part), os.path.join(options.keep, part))
-            if options.each or options.hashes:
+            export.finish()
+            took = f"in {time.monotonic() - began:.0f} s"
+            if options.compare:
+                print(f"{export.count} pictures compared, {export.differences} differences, {took}")
+            elif options.each or options.hashes:
                 print(f"{export.count} pictures, {len(export.seen)} of them different, {export.size / 1e6:.1f} MB "
-                      f"as PNG, in {time.monotonic() - began:.0f} s")  # fmt: skip
+                      f"as PNG, {took}")  # fmt: skip
+            if export.differences:
+                sys.exit(DIFFERENT)
     except (Problem, OSError, ValueError) as problem:
         sys.exit(f"Error: {problem}")
 

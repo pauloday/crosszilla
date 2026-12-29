@@ -17,7 +17,8 @@ covers the design philosophy, hardware limits, the code map and how to verify. I
 - Work targets the `main` branch. Pushing and opening pull requests is fine; merging to `main` needs the owner's
   approval.
 - A build is not a finished change: a human tests it on the device.
-- Look at each screen you change with `test/ui/screenshot.py`; see [docs/screenshots.md](docs/screenshots.md).
+- Look at each screen you change with `test/ui/screenshot.py`, and run `test/ui/test_screens.py` to see which others changed;
+  see [docs/screenshots.md](docs/screenshots.md).
 
 Build with `pio run -e metalio_eink4_plus`; see [README.md](README.md). The app image must stay under 6,553,600 bytes.
 If the build fails with SSL certificate errors in the sandbox, see
