@@ -105,6 +105,9 @@ class UiListActivity : public Activity, protected UiAppHost {
     return Theme::ListRowSpec::Cover::None;
   }
   virtual bool squareCovers() const { return false; }
+  // Row `index` is drawn by drawOwnRow() (ThemedRowOptions::ownRow).
+  virtual bool ownRow(int index) const { return false; }
+  virtual void drawOwnRow(int index, const Rect& row, bool whole) {}
   virtual bool lastRowDivider() const { return true; }
   // Wrap limit of a themed row's subtitle (1 = truncate on one line).
   virtual uint8_t rowSubtitleLines() const { return 2; }

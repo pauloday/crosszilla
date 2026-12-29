@@ -192,8 +192,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   enum TILT_PAGE_TURN { TILT_OFF = 0, TILT_NORMAL = 1, TILT_NVERTED = 2, TILT_PAGE_TURN_COUNT };
   enum VIBRATION { VIBRATION_TOUCH = 0, VIBRATION_TOUCH_PAGE = 1, VIBRATION_OFF = 2 };
   uint8_t vibration = VIBRATION_OFF;
-  enum HAPTIC_INTENSITY { HAPTIC_LOW = 0, HAPTIC_MEDIUM = 1, HAPTIC_HIGH = 2 };
-  uint8_t hapticIntensity = HAPTIC_HIGH;
+  // How long the motor runs for a touch, which is all that sets how strong it feels: it is only on or off.
+  static constexpr uint8_t MIN_VIBRATION_MS = 20;
+  static constexpr uint8_t MAX_VIBRATION_MS = 70;
+  uint8_t vibrationMs = MAX_VIBRATION_MS;
   uint8_t vibrateOnType = 0;  // on-screen keyboard keys, apart from `vibration`
 
   enum TOUCH_READER_CONTROLS { TOUCH_READER_OFF = 0, TOUCH_READER_ON = 1, TOUCH_READER_CONTROLS_COUNT };

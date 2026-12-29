@@ -10,9 +10,9 @@ namespace haptic_feedback {
 inline void touchAction(bool longPress = false) {
   const bool enabled = SETTINGS.vibration != CrossPointSettings::VIBRATION_OFF;
   if (longPress) {
-    HalHaptics::longPress(enabled, SETTINGS.hapticIntensity);
+    HalHaptics::longPress(enabled, SETTINGS.vibrationMs);
   } else {
-    HalHaptics::feedback(enabled, true, SETTINGS.hapticIntensity);
+    HalHaptics::feedback(enabled, true, SETTINGS.vibrationMs);
   }
 }
 
@@ -20,9 +20,9 @@ inline void touchAction(bool longPress = false) {
 inline void keyPress(bool longPress = false) {
   if (!SETTINGS.vibrateOnType) return;
   if (longPress) {
-    HalHaptics::longPress(true, SETTINGS.hapticIntensity);
+    HalHaptics::longPress(true, SETTINGS.vibrationMs);
   } else {
-    HalHaptics::feedback(true, true, SETTINGS.hapticIntensity);
+    HalHaptics::feedback(true, true, SETTINGS.vibrationMs);
   }
 }
 }  // namespace haptic_feedback

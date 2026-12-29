@@ -28,6 +28,10 @@ struct ThemedRowOptions {
   std::function<bool(int index)> chosen;          // row `index` has the dot, whatever the selection is
   bool currentDot = false;                        // the selected row has a dot at its left, by touch and by button
   bool inkValue = false;                          // values in black
+  // Draws row `index` itself, without its heading, in `row`: the list draws only the plate and the line, and the row
+  // takes no taps. `whole`: false for the preview of a row that does not fit.
+  std::function<bool(int index)> ownRow;
+  std::function<void(int index, const Rect& row, bool whole)> drawOwnRow;
   bool partialRow = false;                        // draw a clipped preview of a row that does not fit
   ListScrollbar* scrollbar = nullptr;             // drawn when the rows do not all fit
   const ListScrollbar::Letters* letters = nullptr;  // beside it

@@ -13,6 +13,7 @@
 #include "activities/UiListActivity.h"
 #include "activities/audio/AudioSettingRows.h"
 #include "components/OptionPopup.h"
+#include "components/theme/Theme.h"
 
 enum class SettingType { TOGGLE, ENUM, ACTION, VALUE, STRING };
 
@@ -36,7 +37,6 @@ enum class SettingAction {
   ButtonLeft,
   ButtonRight,
   OpenPageTurning,
-  ControlsHaptic,
   OpenUiFont,
   OpenSleepScreen,
   OpenAutoWarmth,
@@ -194,7 +194,7 @@ struct SettingInfo {
 
 // The page a SettingsActivity shows: every section in one list (Root, which is the
 // SettingsListActivity), or one of the small screens a row of it opens.
-enum class SettingsGroup : uint8_t { Root, Haptic, PageTurning, UiFont, SleepScreen, AutoWarmth };
+enum class SettingsGroup : uint8_t { Root, PageTurning, UiFont, SleepScreen, AutoWarmth };
 
 // The rows of the settings: list rows with the value or a toggle at the right.
 // A toggle flips on tap; a row with choices opens a full-screen radio list
@@ -227,6 +227,16 @@ class SettingsActivity : public UiListActivity {
 
   AudioSettingRows audioRows_{optionPopup, [this] { rebuildAndDraw(); }, [this] { findAudioDevices(); }};
 
+  // The slider of the vibration intensity, in its row. The rects are empty while the row is not on screen; render lock.
+  enum class SliderTouch : uint8_t { None, Landed, Dragging, Scrolling };
+  Rect sliderMinus_, sliderTrack_, sliderPlus_;
+  Rect sliderHeld_;  // the track under the finger
+  SliderTouch sliderTouch_ = SliderTouch::None;
+  int sliderX_ = 0;
+  int sliderY_ = 0;
+  bool handleSlider();
+  void setVibration(int ms);  // saves it, and plays it to be felt
+
   void rebuildSettings();
   void rebuildRowItems();
   void rebuildAndDraw();
@@ -247,6 +257,8 @@ class SettingsActivity : public UiListActivity {
 
   int listCount() const override { return static_cast<int>(rowItems_.size()); }
   bool rowValueMedium(int) const override { return true; }
+  bool ownRow(int index) const override;
+  void drawOwnRow(int index, const Rect& row, bool whole) override;
   uint8_t rowSubtitleLines() const override { return 3; }
   UIIcon rowIcon(int index) const override;
   UIIcon rowHeadingIcon(int index) const override;

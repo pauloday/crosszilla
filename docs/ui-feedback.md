@@ -51,6 +51,9 @@ was changed after a device test and has to be looked at again.
   that moves up or down pulls an end of both lines along with it. They are near-black, the darkest shade a quick frame
   has, and both are drawn in one frame that changes only them (`GfxRenderer::displayPressPair()`). They are only drawn on
   blank paper of a page with its gray levels: there are none where a picture reaches the side, or without text smoothing.
+- The vibration intensity is a slider in its row of the settings list, 20 to 70 ms (`SettingsActivity::handleSlider()`).
+  That is how long the motor runs for a touch: it is only on or off, so length is all there is. The new value is played
+  when the finger lifts. A finger that goes up or down on the slider scrolls the list instead.
 - The scrollbar of a list (`ListScrollbar`) follows the finger in the same way: the line fills in to where the bar will be,
   and the list is drawn once, after the lift. A finger that drags the list itself shows there too
   (`ListScrollbar::dragList()`), and the lift scrolls by what the bar shows, however slow the drag was. The bar has a column of its own, as wide as one of the icon strip and under

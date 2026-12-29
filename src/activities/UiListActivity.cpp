@@ -238,6 +238,8 @@ void UiListActivity::drawRows(UiScreen& screen, const fui::ListProps& props) {
   options.chosen = [this](const int index) { return rowChosen(index); };
   if (hasRowMarks()) options.mark = [this](const int index) { return rowMark(index); };
   options.cover = [this](const int index, const char*& path) { return rowCover(index, path); };
+  options.ownRow = [this](const int index) { return ownRow(index); };
+  options.drawOwnRow = [this](const int index, const Rect& row, const bool whole) { drawOwnRow(index, row, whole); };
   options.squareCovers = squareCovers();
   options.lastDivider = lastRowDivider();
   options.subtitleLines = rowSubtitleLines();

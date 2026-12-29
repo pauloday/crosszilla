@@ -109,7 +109,12 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     fui::ListItem scratch;
     if (props.rowProvider) props.rowProvider(props.rowProviderCtx, i, scratch);
     const fui::ListItem& item = props.rowProvider ? scratch : props.items[i - props.itemsWindowFirst];
-    const Theme::ListRowSpec spec = rowSpec(props, options, i, item);
+    Theme::ListRowSpec spec = rowSpec(props, options, i, item);
+    const bool own = options.ownRow && options.ownRow(i);
+    if (own) {
+      spec.title = "";
+      spec.value = nullptr;
+    }
     const bool hasHeading = spec.heading != nullptr;
     const int height = GUI.rowListHeight(renderer, spec, width);
     const bool partial = y + height > area.bottom();
@@ -134,7 +139,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
     const fui::Rect row{area.x, static_cast<int16_t>(y + rowOffset), static_cast<int16_t>(touchWidth),
                         static_cast<int16_t>(height - rowOffset)};
     fui::State state = selected ? fui::StateSelected : fui::StateNormal;
-    if (props.action != fui::NO_ACTION && item.enabled) {
+    if (props.action != fui::NO_ACTION && item.enabled && !own) {
       // A clipped preview takes taps on its visible part only.
       const fui::Rect hit =
           partial ? fui::Rect{row.x, row.y, row.width, static_cast<int16_t>(area.bottom() - row.y)} : row;
@@ -148,6 +153,7 @@ int drawThemedRowList(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, 
                     (fui::hasState(state, fui::StateFocused) || fui::hasState(state, fui::StateActive) ||
                      (fui::hasState(state, fui::StateSelected) && !focusvis::hidden()));
     GUI.drawRowListRow(renderer, Rect(full.x, full.y, full.width, full.height), spec, highlight);
+    if (own) options.drawOwnRow(i, Rect(row.x, row.y, row.width, row.height), !partial);
     if (partial) {
       frame.target().setClipRect(previousClip);
       break;
