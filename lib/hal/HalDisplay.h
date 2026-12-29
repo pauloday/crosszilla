@@ -122,9 +122,10 @@ class HalDisplay {
   // For typing: changed pixels go straight to black or white in a few frames.
   // False when the panel cannot now; nothing was drawn.
   bool displayGray16Quick(const uint8_t* levels) { return einkDisplay.displayGray16Quick(levels); }
-  // For a pressed control: the pixels in one rectangle, without waiting for the panel.
-  bool displayGray16Press(const uint8_t* levels, uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
-    return einkDisplay.displayGray16Press(levels, x, y, w, h);
+  // For a pressed control: the pixels in one rectangle, or two, without waiting for the panel.
+  bool displayGray16Press(const uint8_t* levels, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t x2 = 0,
+                          uint16_t y2 = 0, uint16_t w2 = 0, uint16_t h2 = 0) {
+    return einkDisplay.displayGray16Press(levels, x, y, w, h, x2, y2, w2, h2);
   }
   // False while someone types: both of the above are then a phase shorter, and a normal image settles the pixels.
   void setQuickSettles(bool settles) { einkDisplay.setQuickSettles(settles); }

@@ -134,6 +134,14 @@ void UiListActivity::loop() {
   if (handleButtons()) return;
   if (routeListTouch()) return;
 
+  // So does a drag of the list, which the scrollbar shows, at any speed.
+  int rows = 0;
+  if (scrollbar_.dragList(renderer, mappedInput, [this](const int moved) { return swipeRows(moved); }, rows)) {
+    if (rows != 0) activeNav().requestScroll(rows);
+    if (rows != 0 || (dragline::shown() && !scrollbar_.draggingList())) requestUpdate();
+    return;
+  }
+
   // Swipes scroll the viewport; the selection stays put (it may scroll
   // off-screen) and button navigation pulls the view back to it.
   int travel = 0;

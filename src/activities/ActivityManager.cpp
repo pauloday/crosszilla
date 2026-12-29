@@ -27,6 +27,7 @@
 #include "components/HeaderBackTapTarget.h"
 #include "components/InputFeedback.h"
 #include "components/OptionPopup.h"
+#include "components/SideMark.h"
 #include "components/StripTapTarget.h"
 #include "components/TimerAlert.h"
 #include "components/UITheme.h"
@@ -109,6 +110,7 @@ void ActivityManager::renderTaskLoop() {
       // Frames this render shows go out as 16-level images.
       const bool grayFrame = currentActivity->wantsGrayFrame() && renderer.beginGrayFrame();
       dragline::restorePage(renderer);
+      sidemark::restorePage(renderer);
       inputfeedback::restorePage(renderer);
       const std::string& name = currentActivity->name;
       timeralert::beforeRender(renderer, name != "Boot" && name != "Sleep" && name != "AudioSleep",
@@ -162,6 +164,8 @@ void ActivityManager::loop() {
   if (currentActivity && mappedInput.hasTouch()) {
     inputfeedback::pressTarget(renderer, mappedInput);
     dragline::follow(renderer, mappedInput);
+    sidemark::Turns turns;
+    sidemark::follow(renderer, mappedInput, currentActivity->showsSideMark(turns) ? &turns : nullptr);
   }
   if (currentActivity && !restoring) {
     stripTick(renderer);

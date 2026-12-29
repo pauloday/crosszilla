@@ -38,6 +38,7 @@ class WikiArticleActivity final : public Activity {
   bool repeat(const screenstate::Step& step, const std::string& child) override;
   bool handleHomeGesture() override;
   bool handleLightPanelGesture() override;
+  bool showsSideMark(sidemark::Turns& turns) const override;
   std::string contentTitle() const override { return title_; }
   bool skipLoopDelay() override { return !failed_ && !pages_.done(); }
 

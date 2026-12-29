@@ -889,6 +889,17 @@ void WifiSelectionActivity::loop() {
     if (route) return;  // dispatched to onRowEvent
 
     if (!networks.empty()) {
+      // So does a drag of the list, which the scrollbar shows, at any speed.
+      if (scrollbar.dragList(renderer, mappedInput,
+                             [this](const int moved) {
+                               return rowsForSwipeTravel(moved, rowPitch.load(), listNav.visibleRows);
+                             },
+                             rows)) {
+        const bool scrolled = rows != 0 && listNav.scrollBy(rows, static_cast<int>(networks.size()));
+        if (scrolled || (dragline::shown() && !scrollbar.draggingList())) requestUpdate();
+        return;
+      }
+
       // Swipes scroll the viewport; the selection stays put and button
       // navigation pulls the view back to it.
       int travel = 0;

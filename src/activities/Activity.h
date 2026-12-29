@@ -11,6 +11,7 @@
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "components/NavStrip.h"
+#include "components/SideSpans.h"
 #include "RenderLock.h"
 #include "ScreenState.h"
 #include "util/ScreenshotInfo.h"
@@ -62,6 +63,9 @@ class Activity {
   // that take one (see GfxRenderer::beginGrayFrame). Book pages and screens
   // that run their own grayscale passes over a full-screen image opt out.
   virtual bool wantsGrayFrame() const { return !isReaderActivity(); }
+  // Loop task. True while a page to read is on show with nothing over it: the finger then has its lines at the sides
+  // (SideMark.h). `turns` says which swipes turn the page.
+  virtual bool showsSideMark(sidemark::Turns& turns) const { return false; }
   virtual bool handleHomeGesture() { return false; }
   // A swipe down from the top edge. True where the screen's own menu has the quick settings.
   virtual bool handleLightPanelGesture() { return false; }

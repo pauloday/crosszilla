@@ -45,8 +45,15 @@ was changed after a device test and has to be looked at again.
   The line is near-black, so it can grow every 110 ms; where it gets shorter the dots under it are drawn again, which
   takes 230.
   A frame can still be drawn during a drag, and it moves the knob: `themeSlider()` reports where, and the line starts there.
+- A page that is read (a book or a wiki article) has no control under the finger, so a line at each side of the screen
+  shows it instead, at the height where the finger landed (`src/components/SideMark.cpp`). A tap has two short ones. A
+  finger that moves sideways makes the line at that side longer, and longer again while its lift would turn the page. One
+  that moves up or down pulls an end of both lines along with it. They are near-black, the darkest shade a quick frame
+  has, and both are drawn in one frame that changes only them (`GfxRenderer::displayPressPair()`). They are only drawn on
+  blank paper of a page with its gray levels: there are none where a picture reaches the side, or without text smoothing.
 - The scrollbar of a list (`ListScrollbar`) follows the finger in the same way: the line fills in to where the bar will be,
-  and the list is drawn once, after the lift. The bar has a column of its own, as wide as one of the icon strip and under
+  and the list is drawn once, after the lift. A finger that drags the list itself shows there too
+  (`ListScrollbar::dragList()`), and the lift scrolls by what the bar shows, however slow the drag was. The bar has a column of its own, as wide as one of the icon strip and under
   the clock, and all of it takes the finger. Letters stand beside it only in a list that goes by the alphabet; on
   the files screen, that is a folder with only folders or only files in it. A list that fits has no bar.
 - The icon strip, the quick settings and the menu tiles are grids from edge to edge: cells
