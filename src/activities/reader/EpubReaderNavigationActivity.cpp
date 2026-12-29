@@ -777,7 +777,10 @@ void EpubReaderNavigationActivity::drawPercent() {
   taken.push_back(knobY);
   if (value != here_.percent) label(here_.percent, BOLD);
   const auto percentOf = [&](const int order) {
-    return std::clamp(static_cast<int>(bookmarks_[bookmarkOrder_[order]].percentage * 100.0f + 0.5f), 0, 100);
+    const float at = bookmarks_[bookmarkOrder_[order]].percentage;
+    const int percent = std::clamp(static_cast<int>(at * 100.0f + 0.5f), 0, 100);
+    // A bookmark has the start of its page, the place here the end of it: on the open page they are the same.
+    return at >= here_.fraction - 0.0001f && percent < here_.percent ? here_.percent : percent;
   };
   const int bookmarks = static_cast<int>(bookmarks_.size());
   firstBookmark_ = std::clamp(firstBookmark_, 0, std::max(0, bookmarks - ROWS));

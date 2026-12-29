@@ -24,7 +24,6 @@
 #include "activities/audio/AudioUi.h"
 #include "activities/network/BluetoothFilesActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
-#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"

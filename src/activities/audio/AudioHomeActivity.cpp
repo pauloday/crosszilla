@@ -118,6 +118,8 @@ void AudioHomeActivity::readRows() {
     rows_[0] = audio::recent::Item{};
     ++rowCount_;
   }
+  // A recording stops the player, and it still has what it played.
+  live_ = live_ || (rowCount_ > 0 && rows_[0].current);
   audiomodel::readBeside(-1, beside_[BACK]);
   audiomodel::readBeside(1, beside_[ON]);
   // Back to the top for another album, book or episode, not for the next song.
@@ -320,6 +322,10 @@ bool AudioHomeActivity::handleTap() {
     if (player.source() == audio::Source::Podcast) {
       playBeside(BACK);
     } else {
+      if (!player.active()) {
+        voice::recorder::stop();
+        player.resume();
+      }
       player.skip(-1);
     }
   } else if (on(hits.skip[ON])) {
@@ -421,7 +427,7 @@ void AudioHomeActivity::drawCover(const Rect& box) {
   audioui::drawCover(renderer, box, cover, path, audioui::placeholderFor(source));
   renderer.maskRoundedRectOutsideCorners(box.x, box.y, box.width, box.height,
                                          designToLogical(renderer, COVER_RADIUS));
-  if (!live_) return;
+  if (np_.state == audio::PlayState::Stopped) return;  // no player to open
   hits_.cover = box;
   inputfeedback::target(renderer, box);
 }
@@ -494,7 +500,8 @@ AudioHomeActivity::Names AudioHomeActivity::names() const {
   }
   names.title = np_.title;
   names.by = np_.artist;
-  if (const char* const trouble = audioui::troubleOf(np_)) {
+  const char* const trouble = np_.state == audio::PlayState::Stopped ? nullptr : audioui::troubleOf(np_);
+  if (trouble) {
     names.under = trouble;
   } else if (np_.source != audio::Source::Book) {
     names.under = np_.album;
@@ -595,7 +602,7 @@ void AudioHomeActivity::drawProgress() {
   text(clock, d(TIMES_Y), false);
   audioui::clockLabel(length, clock, sizeof(clock));
   text(clock, d(TIMES_Y), true);
-  if (!live_) return;
+  if (np_.state == audio::PlayState::Stopped) return;
   hits_.track = track;
   hits_.progress = Rect(0, d(PROGRESS_TOP), width, d(TIMES_TOP - PROGRESS_TOP));
   inputfeedback::target(renderer, hits_.progress);
@@ -719,7 +726,7 @@ void AudioHomeActivity::drawChrome() {
   const auto& metrics = UITheme::getMetrics();
   const int width = renderer.getScreenWidth();
   audio::Player::get().snapshot(np_);
-  if (!live_ || np_.state == audio::PlayState::Stopped) {
+  if (!live_) {
     const auto volume = np_.volume;
     np_ = audio::NowPlaying{};
     np_.volume = volume;
