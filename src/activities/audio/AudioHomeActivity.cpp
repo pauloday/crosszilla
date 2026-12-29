@@ -560,7 +560,6 @@ void AudioHomeActivity::buildScreen(UiScreen& screen) {
   options.compact = true;
   options.currentDot = true;
   options.inkValue = true;
-  options.partialRow = true;
   drawThemedRows(screen, props, options);
 }
 

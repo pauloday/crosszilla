@@ -16,7 +16,6 @@
 #include "WikiFold.h"
 #include "activities/ActivityManager.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
-#include "components/DragLine.h"
 #include "components/FocusVisibility.h"
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
@@ -111,7 +110,15 @@ WikiActivity::Layout WikiActivity::layout() const {
   const int top = wide ? content.y + D(LIST_TOP_LANDSCAPE) : D(LIST_TOP);
   at.list = Rect(content.x, top, content.width, std::max(1, bottom - top));
   at.twoLines = twoLines();
-  at.rows = std::max(1, (at.list.height + D(ROW_SQUEEZE)) / D(at.twoLines ? TWO_LINES : ONE_LINE));
+  const int row = D(at.twoLines ? TWO_LINES : ONE_LINE);
+  const auto fit = [&] { return std::max(1, (at.list.height + D(ROW_SQUEEZE)) / row); };
+  at.rows = fit();
+  const int line = ListPager::height(renderer);
+  if (size_ > static_cast<uint32_t>(at.rows) && at.list.height - line >= row - D(ROW_SQUEEZE)) {
+    at.paged = true;
+    at.list.height -= line;
+    at.rows = fit();
+  }
   return at;
 }
 
@@ -147,10 +154,9 @@ uint32_t WikiActivity::listSize() {
 }
 
 void WikiActivity::readRows() {
-  const Layout at = layout();
-  const auto fit = static_cast<uint32_t>(at.rows);
   size_ = listSize();
-  top_ = std::min(top_, size_ > fit ? size_ - fit : 0);
+  const auto fit = static_cast<uint32_t>(layout().rows);
+  top_ = size_ == 0 ? 0 : std::min(top_, size_ - 1) / fit * fit;
   rows_.clear();
   items_.clear();
   if (inSources_) {
@@ -160,12 +166,17 @@ void WikiActivity::readRows() {
     }
   } else {
     items_ = sources_.rows(top_, fit);
+    // Entries of the dictionary with the same word are one row, so that these can go on into the next page.
+    if (source_ == WikiSources::DICTIONARY && listed_.empty()) {
+      while (items_.size() > 1 && items_.back().id >= top_ + fit) items_.pop_back();
+    }
     for (const WikiItem& item : items_) rows_.push_back(Row{item.title, item.sub, item.right});
   }
   cursor_ = std::clamp(cursor_, 0, std::max(0, static_cast<int>(rows_.size()) - 1));
 }
 
 void WikiActivity::list() {
+  pager_.closeGrid();
   listed_ = seen_ = typed();
   top_ = 0;
   cursor_ = 0;
@@ -203,38 +214,32 @@ void WikiActivity::onKeysMoved() {
   requestWholeFrame();
 }
 
-void WikiActivity::scroll(const int delta) {
+bool WikiActivity::turnTo(const int64_t row) {
+  if (row < 0 || row >= static_cast<int64_t>(size_)) return false;
+  const uint32_t before = top_;
+  top_ = static_cast<uint32_t>(row);
+  readRows();
+  return top_ != before;
+}
+
+void WikiActivity::turn(const int pages) {
   {
     RenderLock lock(*this);
-    const uint32_t before = top_;
-    // Entries of the dictionary with the same word are one row.
-    const bool words = !inSources_ && source_ == WikiSources::DICTIONARY && listed_.empty();
-    if (words && delta > 0 && delta < static_cast<int>(items_.size())) {
-      top_ = items_[delta].id;
-    } else if (words && delta > 0 && delta <= layout().rows && !items_.empty()) {
-      top_ = items_.back().id + 1;
-    } else {
-      top_ = static_cast<uint32_t>(std::max<int64_t>(0, static_cast<int64_t>(top_) + delta));
-    }
-    readRows();
-    if (top_ == before) return;
+    if (!turnTo(static_cast<int64_t>(top_) + static_cast<int64_t>(pages) * layout().rows)) return;
   }
   requestWholeFrame();
 }
 
 void WikiActivity::moveCursor(const int delta) {
-  const int to = cursor_ + delta;
-  if (to < 0 || to >= static_cast<int>(rows_.size())) {
-    scroll(delta < 0 ? -layout().rows : layout().rows);
+  {
     RenderLock lock(*this);
-    if (delta < 0) {
-      cursor_ = top_ == 0 && to < 0 ? 0 : static_cast<int>(rows_.size()) - 1;
-    } else if (!rows_.empty()) {
-      cursor_ = top_ + rows_.size() >= size_ ? static_cast<int>(rows_.size()) - 1 : 0;
+    pager_.closeGrid();
+    const int to = cursor_ + delta;
+    if (to >= 0 && to < static_cast<int>(rows_.size())) {
+      cursor_ = to;
+    } else if (turnTo(static_cast<int64_t>(top_) + static_cast<int64_t>(delta) * layout().rows)) {
+      cursor_ = delta < 0 ? std::max(0, static_cast<int>(rows_.size()) - 1) : 0;
     }
-  } else {
-    RenderLock lock(*this);
-    cursor_ = to;
   }
   requestWholeFrame();
 }
@@ -342,44 +347,32 @@ bool WikiActivity::handleTap(const int x, const int y) {
   return false;
 }
 
-bool WikiActivity::handleScrollbar() {
-  int rows = 0;
-  if (!scrollbar_.handle(renderer, mappedInput, rows)) return false;
-  if (scrollbar_.dragging()) return true;
-  if (rows != 0) {
-    scroll(rows);
-  } else if (dragline::shown()) {
-    requestWholeFrame();
+bool WikiActivity::handlePager() {
+  int row = 0;
+  const auto touch = pager_.handle(renderer, mappedInput, row);
+  if (touch == ListPager::Touch::None) return false;
+  if (touch == ListPager::Touch::Turn) {
+    RenderLock lock(*this);
+    turnTo(row);
   }
+  if (touch != ListPager::Touch::Taken) requestWholeFrame();
   return true;
 }
 
 bool WikiActivity::handleAround() {
-  if (handleScrollbar()) return true;
+  if (handlePager()) return true;
   int x = 0;
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y) && handleTap(x, y)) return true;
-  const Layout shown = layout();
-  int rows = 0;
-  if (scrollbar_.dragList(renderer, mappedInput,
-                          [&](const int moved) { return rowsForSwipeTravel(moved, shown.pitch(), shown.rows); }, rows)) {
-    if (rows != 0) {
-      scroll(rows);
-    } else if (dragline::shown() && !scrollbar_.draggingList()) {
-      requestWholeFrame();
-    }
-    return true;
-  }
   int startY = 0;
-  int travel = 0;
-  const auto swipe = mappedInput.wasSwipe(nullptr, &startY, &travel);
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const Layout at = layout();
-    if (startY < at.list.y + at.list.height) {
-      const int rows = rowsForSwipeTravel(travel, at.pitch(), at.rows);
-      scroll(swipe == MappedInputManager::SwipeDir::Up ? rows : -rows);
-      return true;
-    }
+  using Dir = MappedInputManager::SwipeDir;
+  const Dir swipe = mappedInput.wasSwipe(nullptr, &startY);
+  const Layout at = layout();
+  // The keyboard has swipes of its own.
+  if (swipe != Dir::None && startY < at.list.y + at.list.height + (at.paged ? ListPager::height(renderer) : 0)) {
+    pager_.closeGrid();
+    turn(swipe == Dir::Left || swipe == Dir::Up ? 1 : -1);
+    return true;
   }
   using B = MappedInputManager::Button;
   if (mappedInput.wasPressed(B::NavNext) || mappedInput.wasPressed(B::NavPrevious)) {
@@ -412,7 +405,10 @@ bool WikiActivity::handleAround() {
 }
 
 void WikiActivity::onBackButton() {
-  if (!typed().empty()) {
+  if (pager_.gridOpen()) {
+    pager_.closeGrid();
+    requestWholeFrame();
+  } else if (!typed().empty()) {
     setTyped({});
     refresh();
   } else if (inSources_) {
@@ -588,7 +584,7 @@ void WikiActivity::drawAround() {
   const Layout at = layout();
   const int line = designToLogical(renderer, 1);
   header_ = Theme::LibraryHeaderLayout();
-  scrollbar_.hide();
+  pager_.hide();
   if (!inLandscape()) {
     const auto& metrics = UITheme::getMetrics();
     GUI.drawLibraryHeader(
@@ -607,16 +603,12 @@ void WikiActivity::drawAround() {
 void WikiActivity::drawRows(const Layout& at) {
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
   const int count = std::min(at.rows, static_cast<int>(rows_.size()));
-  const bool bar = size_ > static_cast<uint32_t>(count);
-  // The end of the rows goes a little under the scrollbar, which covers it.
-  const int touchWidth = at.list.width - (bar ? ListScrollbar::width(renderer) : 0);
-  const int width = touchWidth + (bar ? D(ListScrollbar::ROW_OVERLAP) : 0);
   Rect cells[16];
   for (int i = 0; i < count; ++i) {
     const Row& row = rows_[i];
     const int y = at.list.y + at.list.height * i / at.rows;
-    const Rect cell(at.list.x, y, width, at.list.y + at.list.height * (i + 1) / at.rows - y);
-    if (i < static_cast<int>(std::size(cells))) cells[i] = Rect(cell.x, cell.y, touchWidth, cell.height);
+    const Rect cell(at.list.x, y, at.list.width, at.list.y + at.list.height * (i + 1) / at.rows - y);
+    if (i < static_cast<int>(std::size(cells))) cells[i] = cell;
     Theme::ListRowSpec spec;
     spec.title = row.title.c_str();
     spec.description = at.twoLines ? row.sub.c_str() : nullptr;
@@ -638,8 +630,6 @@ void WikiActivity::drawRows(const Layout& at) {
       drawCheck(renderer, column, middle - D(CHECK_COLUMN) / 2, sources_.isChecked(row.source));
     }
   }
-  scrollbar_.draw(renderer, at.list, static_cast<int>(std::min<uint32_t>(size_, INT32_MAX)), count,
-                  static_cast<int>(std::min<uint32_t>(top_, INT32_MAX)));
   for (int i = 0; i < std::min<int>(count, std::size(cells)); ++i) {
     const Rect& cell = cells[i];
     if (!inSources_ || rows_[i].source == WikiSources::SAVED) {
@@ -650,6 +640,14 @@ void WikiActivity::drawRows(const Layout& at) {
     inputfeedback::target(renderer, Rect(cell.x, cell.y, check, cell.height));
     inputfeedback::target(renderer, Rect(cell.x + check, cell.y, cell.width - check, cell.height));
   }
+  if (!at.paged) return;
+  std::vector<int> tops;
+  for (int i = 0; i < at.rows; ++i) tops.push_back(at.list.y + at.list.height * i / at.rows + D(1));
+  pager_.setRowTops(std::move(tops));
+  pager_.setPages(ListPages::even(static_cast<int>(std::min<uint32_t>(size_, INT32_MAX)), at.rows));
+  pager_.draw(renderer,
+              Rect(at.list.x, at.list.y, at.list.width, at.list.height + ListPager::height(renderer)),
+              static_cast<int>(top_ / at.rows));
 }
 
 void WikiActivity::drawStrip(const Rect& strip) {

@@ -53,12 +53,16 @@ was changed after a device test and has to be looked at again.
   blank paper of a page with its gray levels: there are none where a picture reaches the side, or without text smoothing.
 - The vibration intensity is a slider in its row of the settings list, 20 to 70 ms (`SettingsActivity::handleSlider()`).
   That is how long the motor runs for a touch: it is only on or off, so length is all there is. The new value is played
-  when the finger lifts. A finger that goes up or down on the slider scrolls the list instead.
-- The scrollbar of a list (`ListScrollbar`) follows the finger in the same way: the line fills in to where the bar will be,
-  and the list is drawn once, after the lift. A finger that drags the list itself shows there too
-  (`ListScrollbar::dragList()`), and the lift scrolls by what the bar shows, however slow the drag was. The bar has a column of its own, as wide as one of the icon strip and under
-  the clock, and all of it takes the finger. Letters stand beside it only in a list that goes by the alphabet; on
-  the files screen, that is a folder with only folders or only files in it. A list that fits has no bar.
+  when the finger lifts. A finger that goes up or down on the slider turns the page instead.
+- A list turns pages and does not scroll, as nothing can move on e-paper without losing the place (`ListPager`). A list that
+  fits has one page and no page line. `pageRows()` divides the rows, which can differ in height, so that no row is cut off.
+  The page line is a row of 47 design px under them: a part for each page, solid for the one on screen, with the letters
+  or the number of the page under it, and an arrow at each side unless it leads nowhere. It shows five pages; three small
+  dots at an end stand for the others. Letters are only there in a list that goes by the alphabet; on the files screen,
+  that is a folder with only folders or only files in it. A tap on the solid part or the small dots opens a grid over the
+  lower rows with every letter that a name starts with, or the page numbers. It has nothing in it that leads nowhere, and
+  a tap beside it puts it away. A swipe to the left or up is the next page, wherever it is on the screen. The page keys
+  move the selection, and the page goes with it.
 - The icon strip, the quick settings and the menu tiles are grids from edge to edge: cells
   (`themeCell()`) without lines between them. So are the tiles of the audio and player
   screens, and the bar of tabs in the book details. A cell that is on or selected has a black
@@ -67,9 +71,10 @@ was changed after a device test and has to be looked at again.
   of a ring is as thick as the lines of the icons (`themeRing()`). The sliders
   (light, font size, margins, volume) are like a radio dial: a line of dots, 3 design px each, with a 12 design px knob on it at
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
-- The settings screen is one list with every setting (`SettingsListActivity`). A button for each section, above it,
-  scrolls the list to that section. Nothing marks the current one. In the list a section starts with its icon and a large
-  title (`rowHeadingIcon()`). The buttons have a page of their own, Button mapping in Controls: the drawing of the device
+- The settings screen is one list with every setting (`SettingsListActivity`), in which each section starts a page. Its page
+  line is always there and has a part for each section with its icon under it; a smaller dot divides a section that has more
+  pages. A tap on a section goes to its first page, and on the open one to its next. The arrows and swipes go on into the
+  next section. The buttons have a page of their own, Button mapping in Controls: the drawing of the device
   with its numbered buttons takes all that their rows leave of the screen.
 - The keyboard is one height for every layout, a grid from edge to edge in black and white with nothing between the
   keys (`Theme::drawKeyboard()`). English and web addresses have ten equal columns, with keys that move the cursor. The

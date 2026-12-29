@@ -1,7 +1,5 @@
 #pragma once
 
-#include <atomic>
-
 #include "AudioRowsActivity.h"
 
 // Music and podcasts: a row of tiles with the ways into the whole library, and below it the albums or shows as covers,
@@ -29,7 +27,6 @@ class AudioShelfActivity final : public AudioRowsActivity {
   int headerHeight() const override;
   void drawChrome() override;
   void buildScreen(UiScreen& screen) override;
-  int swipeRows(int travel) override;
   void drawEmpty(const Rect& area) override;
   bool handleTap(int x, int y) override;
   void work() override;
@@ -56,5 +53,4 @@ class AudioShelfActivity final : public AudioRowsActivity {
   Rect tiles_[MAX_TILES];
   Rect find_;     // more podcasts
   Rect refresh_;  // reads all the podcasts again
-  std::atomic<int> cellHeight_{0};
 };

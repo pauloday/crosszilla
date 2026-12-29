@@ -259,10 +259,9 @@ class SettingsActivity : public UiListActivity {
   int listCount() const override { return static_cast<int>(rowItems_.size()); }
   bool rowValueMedium(int) const override { return true; }
   bool ownRow(int index) const override;
-  void drawOwnRow(int index, const Rect& row, bool whole) override;
+  void drawOwnRow(int index, const Rect& row) override;
   uint8_t rowSubtitleLines() const override { return 3; }
   UIIcon rowIcon(int index) const override;
-  UIIcon rowHeadingIcon(int index) const override;
   std::string rowKey(int index) const override;
   const char* headerTitle() const override;
 
@@ -270,11 +269,9 @@ class SettingsActivity : public UiListActivity {
   SettingsActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsGroup group);
 
   int firstRow(SettingsSection section) const { return firstRow_[static_cast<size_t>(section)]; }
-  SettingsSection sectionOfRow(int index) const;
   static UIIcon sectionIcon(SettingsSection section);
-  // The list in the room that is left on `screen`. `top` is the row to scroll to, or as near to it as the list goes;
-  // -1 leaves it where it is.
-  void drawList(UiScreen& screen, int top = -1);
+  // The list in the room that is left on `screen`.
+  void drawList(UiScreen& screen);
 
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;

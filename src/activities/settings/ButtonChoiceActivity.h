@@ -1,5 +1,7 @@
 #pragma once
 
+#include <I18n.h>
+
 #include <functional>
 #include <string>
 #include <vector>
@@ -7,7 +9,7 @@
 #include "activities/UiListActivity.h"
 
 // A full-screen list of the choices for one setting: the current one has the dot, a tap applies
-// the choice and returns. The list scrolls, and opens with the current choice in view.
+// the choice and returns. The list opens on the page with the current choice.
 class ButtonChoiceActivity final : public UiListActivity {
  public:
   ButtonChoiceActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, StrId title, std::vector<StrId> labels,

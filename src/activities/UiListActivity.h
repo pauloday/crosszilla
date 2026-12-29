@@ -2,20 +2,18 @@
 
 #include <BoardConfig.h>
 
-#include <atomic>
-
 #include "activities/Activity.h"
-#include "components/ListScrollbar.h"
+#include "components/ListPager.h"
 #include "components/UiAppHost.h"
 #include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
 
 // Base for activities hosting a single FreeInkUI list screen. UiAppHost owns
 // the app-hosting protocol (render target, FreeInkApp, uiReady handshake);
-// this base layers the list protocol on top: the touch-routing / swipe-scroll
-// / button-navigation loop (swipes scroll the viewport without moving the
-// selection; buttons move the selection and pull the viewport along via
-// fui::ListNav), and the render skeleton (chrome, app, footer). Subclasses
+// this base layers the list protocol on top: the touch-routing / page-turning
+// / button-navigation loop (swipes and the page line turn the pages without
+// moving the selection; buttons move the selection, and the page with it
+// shows), and the render skeleton (chrome, app, footer). Subclasses
 // supply the data: item count, screen content, and what activating a row does.
 //
 // Screens that are not a single list (sliders, tab layouts, state machines)
@@ -70,9 +68,6 @@ class UiListActivity : public Activity, protected UiAppHost {
   // The button-navigation tail of loop(): press steps the selection, hold
   // jumps by page. Subclasses may override it.
   virtual void navigateButtons();
-  // Rows a vertical swipe of `travel` pixels scrolls: the whole rows the
-  // finger moved over, at least one and at most a page.
-  virtual int swipeRows(int travel);
   // First hook in loop(); return true when the pass is consumed (popups, extra
   // buttons, gestures). Runs before the base button handling.
   virtual bool handleCustomInput() { return false; }
@@ -85,8 +80,6 @@ class UiListActivity : public Activity, protected UiAppHost {
   // drawRows instead of screen.list.
   // rowIcon names the icon of row `index`.
   virtual UIIcon rowIcon(int index) const { return UIIcon::None; }
-  // The heading above row `index` as a large title: its icon.
-  virtual UIIcon rowHeadingIcon(int index) const { return UIIcon::None; }
   // Trailing icon and secondary-gray text of row `index`.
   virtual UIIcon rowTrailingIcon(int index) const { return UIIcon::None; }
   virtual bool rowMuted(int index) const { return false; }
@@ -106,16 +99,22 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual bool squareCovers() const { return false; }
   // Row `index` is drawn by drawOwnRow() (ThemedRowOptions::ownRow).
   virtual bool ownRow(int index) const { return false; }
-  virtual void drawOwnRow(int index, const Rect& row, bool whole) {}
+  virtual void drawOwnRow(int index, const Rect& row) {}
   virtual bool lastRowDivider() const { return true; }
   // Wrap limit of a themed row's subtitle (1 = truncate on one line).
   virtual uint8_t rowSubtitleLines() const { return 2; }
-  // Draw a clipped preview of the row that does not fit at the bottom. Rows
-  // under a ListItem::sectionHeading show it as a heading band.
-  virtual bool themedPartialRow() const { return true; }
+  // What it takes to divide the rows into pages: the heights of all of them, once or for every frame, or of one.
+  enum class RowHeights : uint8_t { Each, Kept, Same };
+  virtual RowHeights rowHeights(const freeink::ui::ListProps& props) const {
+    return props.items || props.rowProvider ? RowHeights::Each : RowHeights::Same;
+  }
+  // For RowHeights::Kept, holding the render lock: the rows are other ones now.
+  void forgetRowHeights() { keptPages_ = {}; }
+  // The height of row `index`. A list that reads its rows only when it knows its page overrides it.
+  virtual int rowHeight(const freeink::ui::ListProps& props, const ThemedRowOptions& options, int index, int width);
   void prepareThemedRows(freeink::ui::ListProps& props);
   void drawRows(UiScreen& screen, const freeink::ui::ListProps& props);
-  // drawThemedRowList with the screen's own options; remembers the row height for swipes.
+  // drawThemedRowList with the screen's own options.
   void drawThemedRows(UiScreen& screen, const freeink::ui::ListProps& props, const ThemedRowOptions& options);
   // Header band, drawn before the app renders. Default paints GUI.drawHeader
   // with headerTitle(); override either for custom chrome.
@@ -126,13 +125,16 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual void drawFooter() {}
 
   // --- helpers ---------------------------------------------------------------
-  // Measure visibleRows for the screen band, apply follow-on-build, clamp the
-  // viewport, and write selection/viewport into props. Call from buildScreen
-  // right before screen.list(props).
+  // Divide the rows into pages for the screen band, apply follow-on-build, and
+  // write selection/viewport into props: props.topIndex is the first row of the
+  // page on screen, and activeNav().visibleRows how many it has. Call from
+  // buildScreen right before drawRows(props).
   // SDK resolves fonts, content padding and touch minimum before measuring.
   // selectionOffset reserves leading ring entries.
   void syncListViewport(UiScreen& screen, freeink::ui::ListProps& props, int selectionOffset = 0);
-  // Move the selection to index and pull the viewport to it.
+  // The same for a screen that has divided its rows itself.
+  void syncToPages(UiScreen& screen, freeink::ui::ListProps& props, ListPages pages, int selectionOffset = 0);
+  // Move the selection to index and turn to its page.
   void moveSelectionTo(int index);
 
   // --- shared state ----------------------------------------------------------
@@ -140,9 +142,12 @@ class UiListActivity : public Activity, protected UiAppHost {
   // activeNav() in shared code; `nav` is the single-list default storage.
   freeink::ui::ListNav nav;
   ButtonNavigator buttonNavigator;
-  // The first letters of the rows, beside the scrollbar. For a list in alphabetical order: set it with the rows, holding
+  // The first letters of the rows, under the page line. For a list in alphabetical order: set it with the rows, holding
   // the render lock.
-  ListScrollbar::Letters letters;
+  ListPager::Letters letters;
+  // The sections of the rows, each with pages of its own: the page line shows them and is always there. Set as letters.
+  ListPager::Sections sections;
+  ListPager pager;
 
  private:
   static void screenTrampoline(UiScreen& screen, void* user);
@@ -150,11 +155,16 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Named apart from UiAppHost::routeTouch so the host overload stays visible
   // (not name-hidden) to subclasses with extra touch surfaces.
   bool routeListTouch();
-  bool dragScrollbar();
+  // What a tap or swipe on the page line has done; true when it took it.
+  bool follow(ListPager::Touch touch, int row);
+  ThemedRowOptions rowOptions();
 
   const bool wantsTouchLongPress;
-  // Height of the list band and of one drawn row at the last build (render task writes).
-  std::atomic<int> listHeight_{0};
-  std::atomic<int> rowPitch_{0};  // 0: not measured
-  ListScrollbar scrollbar_;
+  // RowHeights::Kept: the pages, and the count and area they are for.
+  struct KeptPages {
+    ListPages pages;
+    int count = 0;
+    int width = 0;
+    int height = 0;
+  } keptPages_;
 };

@@ -407,10 +407,14 @@ void SettingsActivity::rebuildSettings() {
   };
 
   if (group == SettingsGroup::Root) {
+    sections.clear();
     for (size_t s = 0; s < SETTINGS_SECTION_COUNT; ++s) {
       section = static_cast<SettingsSection>(s);
       firstRow_[s] = static_cast<int>(settings.size());
       addSection();
+      if (firstRow_[s] < static_cast<int>(settings.size())) {
+        sections.push_back(ListPager::Section{firstRow_[s], sectionIcon(section)});
+      }
     }
     firstRow_[SETTINGS_SECTION_COUNT] = static_cast<int>(settings.size());
   } else {
@@ -436,12 +440,6 @@ void SettingsActivity::findAudioDevices() {
   }
   startActivityForResult(std::move(devices), [this](const ActivityResult&) { rebuildAndDraw(); });
 #endif
-}
-
-SettingsSection SettingsActivity::sectionOfRow(const int index) const {
-  size_t s = SETTINGS_SECTION_COUNT - 1;
-  while (s > 0 && index < firstRow_[s]) --s;
-  return static_cast<SettingsSection>(s);
 }
 
 UIIcon SettingsActivity::sectionIcon(const SettingsSection section) {
@@ -486,12 +484,6 @@ void SettingsActivity::rebuildRowItems() {
     if (settings[i].valuePtr == &CrossPointSettings::longPressButtonBehavior) {
       item.subtitle = tr(STR_PAGE_TURN_LONG_PRESS_DESC);
     }
-    if (group == SettingsGroup::Root) {
-      const SettingsSection section = sectionOfRow(static_cast<int>(i));
-      if (static_cast<int>(i) == firstRow(section)) {
-        item.sectionHeading = I18N.get(SETTINGS_SECTION_TITLES[static_cast<size_t>(section)]);
-      }
-    }
     rowItems_.push_back(item);
   }
 }
@@ -512,10 +504,6 @@ const char* SettingsActivity::headerTitle() const {
       break;
   }
   return tr(STR_SETTINGS_TITLE);
-}
-
-UIIcon SettingsActivity::rowHeadingIcon(const int index) const {
-  return group == SettingsGroup::Root ? sectionIcon(sectionOfRow(index)) : UIIcon::None;
 }
 
 std::string SettingsActivity::rowKey(const int index) const {
@@ -572,7 +560,7 @@ bool SettingsActivity::ownRow(const int index) const {
   return settings[index].valuePtr == &CrossPointSettings::vibrationMs;
 }
 
-void SettingsActivity::drawOwnRow(int, const Rect& row, const bool whole) {
+void SettingsActivity::drawOwnRow(int, const Rect& row) {
   const int height = readerSliderHeight(renderer);
   const Rect slider(row.x, row.y + (row.height - height) / 2, row.width, height);
   Rect minus, track, plus;
@@ -584,7 +572,6 @@ void SettingsActivity::drawOwnRow(int, const Rect& row, const bool whole) {
                    renderer.getTextWidth(UI_SMALL_FONT_ID, value, EpdFontFamily::BOLD);
   const std::string label = renderer.truncatedText(UI_SMALL_FONT_ID, tr(STR_VIBRATION), room, EpdFontFamily::BOLD);
   readerSlider(renderer, slider, label.c_str(), value, vibrationPermille(SETTINGS.vibrationMs), false);
-  if (!whole) return;
   sliderMinus_ = minus;
   sliderTrack_ = track;
   sliderPlus_ = plus;
@@ -599,7 +586,7 @@ void SettingsActivity::setVibration(const int ms) {
   requestUpdate();
 }
 
-// The value changes when the finger lifts. A finger that goes up or down leaves it, and its swipe scrolls the list.
+// The value changes when the finger lifts. A finger that goes up or down leaves it, and its swipe turns the page.
 bool SettingsActivity::handleSlider() {
   int x = 0;
   int y = 0;
@@ -1293,7 +1280,7 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
   drawList(screen);
 }
 
-void SettingsActivity::drawList(UiScreen& screen, const int top) {
+void SettingsActivity::drawList(UiScreen& screen) {
   sliderMinus_ = sliderTrack_ = sliderPlus_ = Rect{0, 0, 0, 0};
   fui::ListProps props;
   prepareThemedRows(props);
@@ -1325,24 +1312,6 @@ void SettingsActivity::drawList(UiScreen& screen, const int top) {
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   // The last row keeps its line, as in the design.
   syncListViewport(screen, props);
-  if (top >= 0) {
-    // Not past the last page, on which the list ends at the bottom.
-    int first = props.count;
-    int room = screen.body().height;
-    while (first > 0) {
-      Theme::ListRowSpec row;
-      row.description = rowItems_[first - 1].subtitle;
-      row.descriptionLines = rowSubtitleLines();
-      row.heading = rowItems_[first - 1].sectionHeading;
-      if (row.heading) row.headingIcon = rowHeadingIcon(first - 1);
-      room -= GUI.rowListHeight(renderer, row, screen.body().width);
-      if (room < 0) break;
-      --first;
-    }
-    nav.top = std::min({top, first, std::max(0, props.count - 1)});
-    nav.followPending = false;
-    props.topIndex = static_cast<uint16_t>(nav.top);
-  }
   drawRows(screen, props);
 }
 

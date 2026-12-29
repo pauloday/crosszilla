@@ -114,19 +114,26 @@ void AudioListActivity::readIds() {
     default:
       break;
   }
-  ListScrollbar::Letters artists;
+  ListPager::Letters artists;
   if (kind_ == Kind::Artists) {
     for (uint32_t i = 0; i < idx.artistCount(); ++i) {
       audio::IndexArtist artist{};
       if (!idx.getArtist(i, artist)) continue;
       char key[sizeof(artist.name)];
       audio::sortKey(artist.name, key, sizeof(key));  // without "The"
-      ListScrollbar::addLetter(artists, static_cast<int>(i), key);
+      ListPager::addLetter(artists, static_cast<int>(i), key);
     }
   }
   RenderLock lock(*this);
   ids_.swap(ids);
   letters.swap(artists);
+  forgetRowHeights();
+}
+
+// Reading all rows of a long list takes too long: they are on the card. An album or artist has few, some with a heading
+// or a line more than the others.
+UiListActivity::RowHeights AudioListActivity::rowHeights(const freeink::ui::ListProps&) const {
+  return kind_ == Kind::Album || kind_ == Kind::Artist ? RowHeights::Kept : RowHeights::Same;
 }
 
 int AudioListActivity::listCount() const {

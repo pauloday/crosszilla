@@ -38,6 +38,7 @@ class AudioListActivity final : public AudioRowsActivity {
 
  protected:
   int listCount() const override;
+  RowHeights rowHeights(const freeink::ui::ListProps&) const override;
   void fillRow(int index, Row& row) override;
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;

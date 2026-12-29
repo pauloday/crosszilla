@@ -30,12 +30,18 @@ class XRayActivity final : public UiListActivity {
   void onBackButton() override;
   std::string rowKey(int index) const override;
   const char* headerTitle() const override { return title_.c_str(); }
+  // The rows never change, and there can be some hundreds.
+  RowHeights rowHeights(const freeink::ui::ListProps&) const override { return RowHeights::Kept; }
+  int rowHeight(const freeink::ui::ListProps& props, const ThemedRowOptions& options, int index, int width) override;
 
  private:
   struct Row {
     std::string title;
     std::string subtitle;
   };
+
+  // The strings of `item` are those of `row`.
+  void readRow(int index, Row& row, freeink::ui::ListItem& item) const;
 
   const std::string title_;
   const std::shared_ptr<const xray::XRayFile> file_;

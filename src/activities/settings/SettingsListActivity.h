@@ -5,19 +5,13 @@
 #include "components/QuickSettings.h"
 #include "components/UITheme.h"
 
-// Tools: the icon strip and the quick settings, a button for each SettingsSection, and under them every setting in one
-// list. A button scrolls the list to its section.
+// Tools: the icon strip and the quick settings, and under them the settings, each SettingsSection on pages of its own.
+// The page line has the icons of the sections.
 class SettingsListActivity final : public SettingsActivity {
-  static constexpr freeink::ui::ActionId ACTION_SECTION = ACTION_USER;
-
-  // Section to scroll to in the next frame (End = none), e.g. returning to Network after the Wi-Fi rows' silent
-  // restart. Render lock.
-  SettingsSection jumpTo_;
+  // The section to open first (End = none), e.g. returning to Network after the Wi-Fi rows' silent restart.
+  const SettingsSection openSection_;
   Theme::LibraryHeaderLayout headerHits_;
   QuickSettings quick_{renderer};
-
-  void drawSections(UiScreen& screen, const freeink::ui::Rect& area);
-  void openSection(int index);
 
   void buildScreen(UiScreen& screen) override;
   bool handleCustomInput() override;

@@ -147,7 +147,7 @@ void FileBrowserActivity::loadFiles() {
   // Folders come before files, so with both the letters would go from A to Z twice.
   letters.clear();
   if (files.empty() || (files.front().back() == '/') != (files.back().back() == '/')) return;
-  for (size_t i = 0; i < files.size(); ++i) ListScrollbar::addLetter(letters, static_cast<int>(i), files[i]);
+  for (size_t i = 0; i < files.size(); ++i) ListPager::addLetter(letters, static_cast<int>(i), files[i]);
 }
 
 // fui::ListProps::rowProvider — formats row `index` from files[index] into the
