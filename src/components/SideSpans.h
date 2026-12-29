@@ -19,7 +19,7 @@ struct Span {
 
 struct Side {
   Span line;          // empty without one
-  bool dark = false;  // lifting now turns the page this way
+  bool dark = false;  // lifting now turns the page by this edge
   bool operator==(const Side& other) const { return line == other.line && dark == other.dark; }
 };
 
@@ -56,7 +56,7 @@ inline Sides sidesOf(const Finger& finger, const Sizes& sizes, const Turns& turn
   if (std::max(across, along) < sizes.least) return sides;
   if (across >= along) {
     const bool left = finger.dx < 0;
-    Side& side = left ? sides.left : sides.right;
+    Side& side = left ? sides.right : sides.left;  // the edge that turns, as of a sheet that is pulled over
     const int half = sizes.turn * std::min(across, sizes.swipe) / sizes.swipe / 2;
     side.line = Span{std::max(sizes.top, start - half), std::min(sizes.bottom, start + half)};
     side.dark = across >= sizes.swipe && finger.heldMs <= SWIPE_MS && (left ? turns.left : turns.right);

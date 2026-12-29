@@ -48,9 +48,10 @@ was changed after a device test and has to be looked at again.
 - A page that is read (a book or a wiki article) has no control under the finger, so a light gray dot at each side of the
   screen shows it instead, at the height where the finger landed (`src/components/SideMark.cpp`). It is a large dot of
   which the half on the screen shows, behind the text. A tap has only the dots. A finger that moves sideways draws a line
-  out of the dot at that side, both ways along the edge, and the line and its dot turn near-black when the lift would turn
-  the page. One that moves up or down draws a line from both dots to where it is. These are the two shades that a quick
-  frame draws in few scans, also with three shades, and both sides are drawn in one frame that changes only them
+  out of the dot at the opposite side, the edge of the page that turns, both ways along it. The line and its dot turn
+  near-black when the lift would turn the page. One that moves up or down draws a line from both dots to
+  where it is. These are the two shades that a quick frame draws in few scans, also with three shades, and both sides
+  are drawn in one frame that changes only them
   (`GfxRenderer::displayPressPair()`). They are only drawn on blank paper of a page with its gray levels: there are none
   where a picture reaches the side, or without text smoothing.
 - The vibration intensity is a slider in its row of the settings list, 20 to 70 ms (`SettingsActivity::handleSlider()`).
