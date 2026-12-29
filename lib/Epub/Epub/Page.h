@@ -26,6 +26,9 @@ class PageElement {
  public:
   int16_t xPos;
   int16_t yPos;
+  // Of a page that MovedPages put together: not on the screen, and from how many pages after its first one.
+  bool hidden = false;
+  uint8_t pageStep = 0;
   explicit PageElement(const int16_t xPos, const int16_t yPos) : xPos(xPos), yPos(yPos) {}
   virtual ~PageElement() = default;
   virtual void render(GfxRenderer& renderer, int fontId, int xOffset, int yOffset) = 0;
@@ -69,6 +72,7 @@ class PageHorizontalRule final : public PageElement {
  public:
   PageHorizontalRule(uint16_t width, uint8_t thickness, const int16_t xPos, const int16_t yPos)
       : PageElement(xPos, yPos), width(width), thickness(thickness) {}
+  int getThickness() const { return thickness; }
 
   void render(GfxRenderer& renderer, int fontId, int xOffset, int yOffset) override;
   bool serialize(HalFile& file) override;
@@ -92,6 +96,8 @@ class PageDropCap final : public PageElement {
   PageDropCap(int32_t fontId, uint16_t scale256, EpdFontFamily::Style style, const char* utf8, int16_t xPos,
               int16_t yPos);
   const char* getText() const { return text; }
+  // About how far the letter goes up from yPos.
+  int height(const GfxRenderer& renderer, int sectionFontId) const;
   void render(GfxRenderer& renderer, int fontId, int xOffset, int yOffset) override;
   bool serialize(HalFile& file) override;
   PageElementTag getTag() const override { return TAG_PageDropCap; }
@@ -119,6 +125,9 @@ class PageBorderBox final : public PageElement {
   PageElementTag getTag() const override { return TAG_PageBorderBox; }
   static std::unique_ptr<PageBorderBox> deserialize(HalFile& file);
   void renderBackground(GfxRenderer& renderer, int xOffset, int yOffset) const;
+  int getHeight() const { return height; }
+  // Leaves the part between two rows, open where it was cut.
+  void clip(int from, int to);
 };
 
 class Page {
@@ -173,12 +182,12 @@ class Page {
   // Check if page contains any images (used to force full refresh)
   bool hasImages() const {
     return std::any_of(elements.begin(), elements.end(),
-                       [](const std::unique_ptr<PageElement>& el) { return el->getTag() == TAG_PageImage; });
+                       [](const std::unique_ptr<PageElement>& el) { return !el->hidden && el->getTag() == TAG_PageImage; });
   }
 
   bool hasImagesNeedingDecode() const {
     return std::any_of(elements.begin(), elements.end(), [](const std::unique_ptr<PageElement>& element) {
-      return element->getTag() == TAG_PageImage &&
+      return !element->hidden && element->getTag() == TAG_PageImage &&
              static_cast<const PageImage&>(*element).getImageBlock().needsDecode();
     });
   }

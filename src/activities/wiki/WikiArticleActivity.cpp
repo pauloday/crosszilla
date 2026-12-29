@@ -69,7 +69,7 @@ void WikiArticleActivity::open(const Place& place) {
   RenderLock lock(*this);
   here_ = place;
   target_ = place.position;
-  page_ = 0;
+  page_ = top_ = 0;
   placed_ = turnWhenReady_ = false;
   changed_ = true;
   links_.clear();
@@ -142,6 +142,7 @@ void WikiArticleActivity::layOut() {
     }
   } else if (turnWhenReady_ && page_ + 1 < pages_.count()) {
     ++page_;
+    top_ = 0;
     changed_ = true;
     turnWhenReady_ = false;
     requestUpdate();
@@ -157,13 +158,42 @@ void WikiArticleActivity::layOut() {
 void WikiArticleActivity::turn(const int delta) {
   if (!placed_) return;
   RenderLock lock(*this);
-  if (delta > 0 && page_ + 1 >= pages_.count()) {
+  MovedPages::Place to{page_ + delta, 0};
+  if (top_ > 0) {
+    // From moved text a turn goes on where the screen ends.
+    if (delta > 0) {
+      movedPages().view({page_, top_}, &to);
+    } else {
+      to = movedPages().before({page_, top_});
+    }
+  }
+  if (to.page >= pages_.count()) {
     turnWhenReady_ = !pages_.done();
     return;
   }
-  const int page = std::clamp(page_ + delta, 0, pages_.count() - 1);
-  if (page == page_) return;
-  page_ = page;
+  if (to.page < 0) return;
+  page_ = to.page;
+  top_ = to.top;
+  changed_ = true;
+  requestUpdate();
+}
+
+// The caller holds the render lock.
+MovedPages WikiArticleActivity::movedPages() {
+  const Rect area = textArea();
+  return MovedPages(renderer,
+                    SETTINGS.readerRenderSpec(static_cast<uint16_t>(area.width), static_cast<uint16_t>(area.height)),
+                    pages_.count(), [this](const int page) { return pages_.load(page); });
+}
+
+void WikiArticleActivity::moveText(const int down) {
+  if (!placed_ || failed_) return;
+  RenderLock lock(*this);
+  const MovedPages::Place to = movedPages().moved({page_, top_}, -down);
+  if (to.page == page_ && to.top == top_) return;
+  page_ = to.page;
+  top_ = to.top;
+  turnWhenReady_ = false;
   changed_ = true;
   requestUpdate();
 }
@@ -344,6 +374,7 @@ void WikiArticleActivity::goToHeading(const int index) {
   changed_ = true;
   // Further on than the layout has come: layOut() shows it when it gets there.
   placed_ = pages_.isLaidOut(target_);
+  top_ = 0;
   if (placed_) page_ = pages_.pageAt(target_);
 }
 
@@ -391,6 +422,7 @@ void WikiArticleActivity::saveState(const JsonObject state) const {
   state["article"] = here_.article;
   state["title"] = title_;
   state["at"] = placed_ ? pages_.position(page_) : target_;
+  if (top_ > 0) state["top"] = top_;
   const JsonArray trail = state["trail"].to<JsonArray>();
   for (const Place& place : trail_) {
     trail.add(place.article);
@@ -412,6 +444,7 @@ bool WikiArticleActivity::restoreState(const JsonObjectConst state) {
     trail_.push_back(Place{trail[i] | 0u, trail[i + 1] | 0u});
   }
   open(place);
+  top_ = state["top"] | 0;
   return true;
 }
 
@@ -474,6 +507,10 @@ void WikiArticleActivity::loop() {
     turn(touch.next ? 1 : -1);
     return;
   }
+  if (sidemark::liftedAlong() != 0 && SETTINGS.touchReaderControls) {
+    moveText(sidemark::liftedAlong());
+    return;
+  }
   const auto front = ReaderUtils::getFrontPageTurnButtons(mappedInput);
   buttonNavigator_.onPressAndContinuous({MappedInputManager::Button::PageForward, front.next}, [this] { turn(1); });
   buttonNavigator_.onPressAndContinuous({MappedInputManager::Button::PageBack, front.previous}, [this] { turn(-1); });
@@ -505,7 +542,7 @@ void WikiArticleActivity::drawPage() {
   }
 
   const Rect area = textArea();
-  if (const auto page = pages_.load(page_)) {
+  if (const auto page = movedPages().view({page_, top_})) {
     const int font = SETTINGS.getReaderFontId();
     // Drawn twice: the first pass only collects the glyphs, so that they are loaded together.
     auto scope = renderer.getFontCacheManager()->createPrewarmScope();

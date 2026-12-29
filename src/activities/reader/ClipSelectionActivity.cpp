@@ -106,10 +106,10 @@ void ClipSelectionActivity::onEnter() {
       const auto& word = words[i];
       // The definition viewer shows the whole range; otherwise (restoring after a lookup) only place the cursor and
       // leave rangeStart unset so the user can freely pick a new word.
-      if (mode == Mode::DefinitionLookup && word.pageOffset == initialSelection.firstPage &&
+      if (mode == Mode::DefinitionLookup && word.sourcePage == initialSelection.firstPage &&
           word.pageWordIndex == initialSelection.firstWord)
         rangeStart = static_cast<int>(i);
-      if (word.pageOffset == initialSelection.lastPage && word.pageWordIndex == initialSelection.lastWord)
+      if (word.sourcePage == initialSelection.lastPage && word.pageWordIndex == initialSelection.lastWord)
         selected = static_cast<int>(i);
     }
   }
@@ -131,7 +131,7 @@ void ClipSelectionActivity::saveState(const JsonObject state) const {
   const auto add = [this, state](const char* name, const int index) {
     if (index < 0 || index >= static_cast<int>(wordCount)) return;
     const JsonArray word = state[name].to<JsonArray>();
-    word.add(words[index].pageOffset);
+    word.add(words[index].sourcePage);
     word.add(words[index].pageWordIndex);
   };
   add("word", selected);
@@ -144,7 +144,7 @@ bool ClipSelectionActivity::restoreState(const JsonObjectConst state) {
   RenderLock lock;
   const auto find = [this](const JsonArrayConst word) {
     for (size_t i = 0; !word.isNull() && i < wordCount; ++i) {
-      if (words[i].pageOffset == (word[0] | -1) && words[i].pageWordIndex == (word[1] | -1)) return static_cast<int>(i);
+      if (words[i].sourcePage == (word[0] | -1) && words[i].pageWordIndex == (word[1] | -1)) return static_cast<int>(i);
     }
     return -1;
   };
@@ -195,8 +195,13 @@ bool ClipSelectionActivity::extractWords() {
 
   for (size_t pageOffset = 0; pageOffset < pageCount(); ++pageOffset) {
     uint16_t pageWordIndex = 0;
+    uint8_t pageStep = 0;
     for (const auto& element : pageAt(pageOffset).elements) {
       if (element->getTag() != TAG_PageLine) continue;
+      if (pageStep != element->pageStep) {
+        pageStep = element->pageStep;
+        pageWordIndex = 0;
+      }
       const auto& line = static_cast<const PageLine&>(*element);
       const auto& block = line.getBlock();
       if (!block || !block->valid()) continue;
@@ -233,6 +238,10 @@ bool ClipSelectionActivity::extractWords() {
           width = std::min(width, static_cast<int>(block->wordXpos(i + 1) - block->wordXpos(i)));
         }
 
+        if (line.hidden) {
+          ++pageWordIndex;
+          continue;
+        }
         if (!isRtl && wordCount == capacity) break;
 
         WordBox& word = isRtl ? words[lineStart + (rtlWordCount < remaining ? rtlWordCount : rtlWordCount % remaining)]
@@ -243,6 +252,7 @@ bool ClipSelectionActivity::extractWords() {
         word.height = static_cast<int16_t>(renderer.getLineHeight(wordFont));
         word.row = rowCount;
         word.pageOffset = static_cast<uint8_t>(pageOffset);
+        word.sourcePage = mode == Mode::DefinitionLookup ? static_cast<uint8_t>(pageOffset) : pageStep;
         word.pageWordIndex = pageWordIndex++;
         word.startOffset = block->wordSourceRange(i).start;
         word.endOffset = block->wordSourceRange(i).end;
@@ -457,8 +467,8 @@ void ClipSelectionActivity::confirmSelection(const ClippingResult::Action action
     requestUpdate();
     return;
   }
-  result.startPageOffset = words[first].pageOffset;
-  result.endPageOffset = words[last].pageOffset;
+  result.startPageOffset = words[first].sourcePage;
+  result.endPageOffset = words[last].sourcePage;
   result.startWordIndex = words[first].pageWordIndex;
   result.endWordIndex = words[last].pageWordIndex;
   result.wordCount = static_cast<uint16_t>(last - first + 1);

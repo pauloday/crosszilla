@@ -11,7 +11,7 @@ covers the design philosophy, hardware limits, the code map and how to verify. I
   be there.
 - Build exactly what is asked. No extra features or settings.
   Ask the designer when the design is unclear.
-- Sheets and lists turn pages, nothing scrolls. Touch targets at least 40
+- Sheets and lists turn pages, nothing scrolls; only the text of a page moves, when a vertical drag ends. Touch targets at least 40
   design px. Sentence case everywhere. TrueType fonts only. Flat grays, no
   dither.
 - Work targets the `main` branch. Pushing and opening pull requests is fine; merging to `main` needs the owner's

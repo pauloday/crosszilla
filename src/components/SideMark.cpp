@@ -23,6 +23,7 @@ constexpr int SWIPE = 45;  // InputManager::TOUCH_SWIPE_MIN_PX
 constexpr int STEP = 20;   // the end of a line follows a moving finger in steps: each is a frame, which wears on the page
 constexpr int SETTLED = 3;
 
+constexpr uint32_t DRAG_MS = 300;   // a shorter one below SWIPE is a tap that drifted
 constexpr uint32_t RESTS_MS = 150;  // a finger that stays this long gets the end of the line right next to it
 // A little more than the panel needs. A frame that comes sooner waits for the last, and the loop with it.
 constexpr uint32_t GROW_MS = 95;
@@ -35,6 +36,8 @@ Phase phase = Phase::None;
 Finger finger;
 int seenY = 0;
 uint32_t landedAt = 0;
+int along_ = 0;  // of a finger lifted in this pass
+int across_ = 0;
 uint32_t restsSince = 0;
 uint32_t liftedAt = 0;
 uint32_t frameAt = 0;
@@ -212,7 +215,11 @@ bool draw(const GfxRenderer& r, const Sides* next) {
 }
 }  // namespace
 
+int liftedAlong() { return along_; }
+int liftedAcross() { return across_; }
+
 void follow(const GfxRenderer& renderer, const MappedInputManager& input, const Turns* const turns) {
+  along_ = across_ = 0;
   if (!turns) {
     phase = Phase::None;
     return;
@@ -222,13 +229,20 @@ void follow(const GfxRenderer& renderer, const MappedInputManager& input, const 
   int y = 0;
   if (input.wasScreenTouchPressed(x, y)) {
     phase = Phase::Down;
-    finger = Finger{x, y, 0, 0, 0};
+    finger = Finger{x, y, 0, 0};
     seenY = y;
     landedAt = restsSince = now;
     refused = false;
   }
   if (phase == Phase::None) return;
+  int others[4];
+  if (phase == Phase::Down && input.isTouchPairHeld(others[0], others[1], others[2], others[3])) {
+    phase = Phase::Lifted;  // two fingers do something else
+    liftedAt = now;
+    return;
+  }
 
+  const auto D = [&](const int px) { return designToLogical(renderer, px); };
   const bool held = input.isScreenTouchHeld(x, y);
   if (phase == Phase::Lifted) {
     if (now - liftedAt < WIPE_AFTER_MS || now - frameAt < frameMs) return;
@@ -238,15 +252,27 @@ void follow(const GfxRenderer& renderer, const MappedInputManager& input, const 
   if (!held) {
     phase = Phase::Lifted;
     liftedAt = now;
+    if (input.wasScreenTouchReleased() && input.lastScreenTouch(x, y)) {
+      const int dx = x - finger.x;
+      const int dy = y - finger.y;
+      if (std::abs(dy) > std::abs(dx)) {
+        int tapX = 0;
+        int tapY = 0;
+        if (std::abs(dy) >= D(LEAST) && (now - landedAt >= DRAG_MS || !input.wasScreenTapped(tapX, tapY))) {
+          along_ = dy;
+          input.cancelTap();
+        }
+      } else if (std::abs(dx) >= D(SWIPE)) {
+        across_ = dx;
+      }
+    }
     if (now != landedAt) return;  // else a tap that was over before this pass: it still gets its mark
   } else {
     finger.dx = x - finger.x;
     finger.dy = y - finger.y;
   }
-  finger.heldMs = now - landedAt;
   if (refused || now - frameAt < frameMs) return;
 
-  const auto D = [&](const int px) { return designToLogical(renderer, px); };
   if (std::abs(finger.y + finger.dy - seenY) >= D(SETTLED)) {
     seenY = finger.y + finger.dy;
     restsSince = now;

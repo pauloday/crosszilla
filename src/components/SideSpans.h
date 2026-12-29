@@ -37,14 +37,11 @@ struct Sizes {
   int bottom = 0;
 };
 
-constexpr uint32_t SWIPE_MS = 700;  // InputManager::TOUCH_SWIPE_MAX_MS: a longer one does nothing when it ends
-
 struct Finger {
   int x = 0;  // where it landed
   int y = 0;
   int dx = 0;  // how far it is from there
   int dy = 0;
-  uint32_t heldMs = 0;
 };
 
 inline Sides sidesOf(const Finger& finger, const Sizes& sizes, const Turns& turns) {
@@ -59,7 +56,7 @@ inline Sides sidesOf(const Finger& finger, const Sizes& sizes, const Turns& turn
     Side& side = left ? sides.right : sides.left;  // the edge that turns, as of a sheet that is pulled over
     const int half = sizes.turn * std::min(across, sizes.swipe) / sizes.swipe / 2;
     side.line = Span{std::max(sizes.top, start - half), std::min(sizes.bottom, start + half)};
-    side.dark = across >= sizes.swipe && finger.heldMs <= SWIPE_MS && (left ? turns.left : turns.right);
+    side.dark = across >= sizes.swipe && (left ? turns.left : turns.right);
     return sides;
   }
   const int end = std::clamp(finger.y + finger.dy, sizes.top, sizes.bottom);
