@@ -32,7 +32,6 @@
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
-#include "VibrationTestActivity.h"
 #include "activities/audio/AudioSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/reader/TapTargetsActivity.h"
@@ -352,7 +351,6 @@ void SettingsActivity::rebuildSettings() {
         take(&CrossPointSettings::vibration, StrId::STR_HAPTIC_WHEN);
         take(&CrossPointSettings::vibrateOnType);
         take(&CrossPointSettings::hapticIntensity);
-        addAction(StrId::STR_VIBRATION_TEST, SettingAction::VibrationTest);
         skip([](const SettingInfo& s) { return isButtonMappingSetting(s) || isHapticSetting(s); });
         takeRest();
         break;
@@ -891,13 +889,6 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           startActivityForResult(std::move(activity), nullptr);
         } else {
           LOG_ERR("SETTINGS", "OOM: AboutActivity");
-        }
-        break;
-      case SettingAction::VibrationTest:
-        if (auto activity = makeUniqueNoThrow<VibrationTestActivity>(renderer, mappedInput)) {
-          startActivityForResult(std::move(activity), nullptr);
-        } else {
-          LOG_ERR("SETTINGS", "OOM: VibrationTestActivity");
         }
         break;
       case SettingAction::None:

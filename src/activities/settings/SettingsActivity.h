@@ -37,7 +37,6 @@ enum class SettingAction {
   ButtonRight,
   OpenPageTurning,
   ControlsHaptic,
-  VibrationTest,
   OpenUiFont,
   OpenSleepScreen,
   OpenAutoWarmth,
