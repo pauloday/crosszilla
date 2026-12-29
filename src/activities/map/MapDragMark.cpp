@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <GfxRenderer.h>
+#include <HalDisplay.h>
 #include <Logging.h>
 
 #include <algorithm>
@@ -27,8 +28,9 @@ constexpr int NEEDLE_TIP = CIRCLE_RADIUS + 3 + HEAD_LENGTH;  // of the head outs
 constexpr int NEEDLE_FROM = 11;  // logical px: a finger this close to the middle has no direction yet
 constexpr float NEEDLE_STEP = 0.14f;  // about 8 degrees: every turn costs a frame
 
-// The darker of the two grays that a quick frame can draw (see Shade.h).
-constexpr int GRAY = Shade::INK - Shade::INTERACTION_PRESS;
+// The darkest that a quick frame draws in as few pushes as its grays (see Shade.h). On an inverted screen that is the
+// darker gray: the driver has no near-white.
+int fastInk() { return display.isInverted() ? Shade::INK - Shade::INTERACTION_PRESS : Shade::STRONG; }
 
 // The ring that the arrow head turns in: the map in black and white. The quick frames that turn it could not put back
 // its grays.
@@ -142,7 +144,7 @@ class Pen {
 
   void row(const int x, const int y, const int width, const bool ink) const {
     renderer_.fillRect(x, y, width, 1, ink);
-    if (ink) renderer_.tintGray(x, y, width, 1, GRAY);
+    if (ink) renderer_.tintGray(x, y, width, 1, ink_);
   }
 
   void dot(const float x, const float y, const bool ink, const float growth = 1.0f) const {
@@ -178,6 +180,7 @@ class Pen {
   const float scale_;
   const float design_;  // panel pixels in a design px
   const float radius_;
+  const int ink_ = fastInk();
   const GfxRenderer::PhysicalScope physical_;
 };
 }  // namespace

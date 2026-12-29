@@ -13,6 +13,7 @@ struct Face {
   int hour = 0;
   int minute = 0;
   int percent = 100;   // of the battery
+  bool charging = false;  // a bolt instead of the drop at 12
   int timerEnd = -1;   // the minute of the hour, -1 = no dot
 };
 void draw(const GfxRenderer& r, int centerX, int centerY, const Face& face);

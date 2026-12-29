@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "UiFontIds.h"
+#include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/uiIcons.h"
@@ -158,6 +159,7 @@ void menuIcon(const GfxRenderer& r, const int centerX, const int centerY, const 
   const Rect rc(centerX - size / 2, centerY - size / 2, size, size);
   icon(r, art, rc, 0);
   if (on) themeRing(r, rc);
+  inputfeedback::circle(r, rc);
 }
 
 // Header block: a 40 px first line, 8 px padding, then the 1 px border. The

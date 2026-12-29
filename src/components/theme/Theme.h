@@ -491,6 +491,8 @@ void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);
 // an icon (ControlCenter.cpp).
 constexpr int RING = 38;  // design px
 void themeRing(const GfxRenderer& r, const Rect& icon);
+// The square of that ring, in panel pixels.
+Rect themeRingPixels(const GfxRenderer& r, const Rect& icon);
 // A text button: its label centred in `rc`, bold, with no plate and no underline. Shared by the keyboard's Done key
 // and the timer alert (ControlCenter.cpp).
 void themeTextButton(const GfxRenderer& r, const Rect& rc, const char* text, int font);
