@@ -202,7 +202,8 @@ const char* englishLanguageName(const Language language) {
 
 // The section that a page's rows come from.
 SettingsSection sectionOf(const SettingsGroup group) {
-  return group == SettingsGroup::PageTurning ? SettingsSection::Controls : SettingsSection::Display;
+  return group == SettingsGroup::Buttons || group == SettingsGroup::PageTurning ? SettingsSection::Controls
+                                                                                : SettingsSection::Display;
 }
 
 constexpr int VIBRATION_STEP = 5;  // of the minus and plus
@@ -351,6 +352,12 @@ void SettingsActivity::rebuildSettings() {
         break;
 
       case SettingsSection::Controls:
+        if (group == SettingsGroup::Buttons) {
+          for (size_t i = 0; i < std::size(BUTTON_ACTIONS); ++i) {
+            addAction(button_mapping::label(button_mapping::BUTTONS[i]), BUTTON_ACTIONS[i]);
+          }
+          break;
+        }
         if (group == SettingsGroup::PageTurning) {
           takeAny(&CrossPointSettings::tapTargets);
           takeAny(&CrossPointSettings::pageTurnGesture);
@@ -358,9 +365,7 @@ void SettingsActivity::rebuildSettings() {
           takeAny(&CrossPointSettings::longPressButtonBehavior, StrId::STR_PAGE_TURN_LONG_PRESS);
           break;
         }
-        for (size_t i = 0; i < std::size(BUTTON_ACTIONS); ++i) {
-          addAction(button_mapping::label(button_mapping::BUTTONS[i]), BUTTON_ACTIONS[i]);
-        }
+        addAction(StrId::STR_BUTTON_MAPPING, SettingAction::OpenButtons);
         addAction(StrId::STR_PAGE_TURNING, SettingAction::OpenPageTurning);
         // Haptic rows directly on this screen, named to stand alone without the
         // submenu title; intensity only shows while something vibrates.
@@ -493,6 +498,8 @@ void SettingsActivity::rebuildRowItems() {
 
 const char* SettingsActivity::headerTitle() const {
   switch (group) {
+    case SettingsGroup::Buttons:
+      return tr(STR_BUTTON_MAPPING);
     case SettingsGroup::PageTurning:
       return tr(STR_PAGE_TURNING);
     case SettingsGroup::UiFont:
@@ -509,10 +516,6 @@ const char* SettingsActivity::headerTitle() const {
 
 UIIcon SettingsActivity::rowHeadingIcon(const int index) const {
   return group == SettingsGroup::Root ? sectionIcon(sectionOfRow(index)) : UIIcon::None;
-}
-
-bool SettingsActivity::rowHeadingDevice(const int index) const {
-  return group == SettingsGroup::Root && index == firstRow(SettingsSection::Controls);
 }
 
 std::string SettingsActivity::rowKey(const int index) const {
@@ -786,6 +789,9 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
         return;
       }
+      case SettingAction::OpenButtons:
+        openGroup(SettingsGroup::Buttons);
+        return;
       case SettingAction::OpenPageTurning:
         openGroup(SettingsGroup::PageTurning);
         return;
@@ -1214,6 +1220,9 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
     case SettingAction::ButtonLeft:
     case SettingAction::ButtonRight:
       return button_mapping::value(*buttonOf(setting.action));
+    case SettingAction::OpenButtons:
+      snprintf(buf, sizeof(buf), tr(STR_N_OPTIONS), static_cast<int>(std::size(button_mapping::BUTTONS)));
+      return buf;
     case SettingAction::OpenPageTurning:
       snprintf(buf, sizeof(buf), tr(STR_N_OPTIONS), 4);
       return buf;
@@ -1275,6 +1284,12 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
 
 void SettingsActivity::buildScreen(UiScreen& screen) {
   setThemedListMargins(renderer, screen);
+  if (group == SettingsGroup::Buttons) {
+    // The device drawing takes all that the rows leave of the screen.
+    const int rows = GUI.rowListMinHeight(renderer) * static_cast<int>(settings.size());
+    const fui::Rect area = screen.takeTop(static_cast<int16_t>(std::max(0, screen.body().height - rows)));
+    GUI.drawButtonDevice(renderer, Rect(area.x, area.y, area.width, area.height));
+  }
   drawList(screen);
 }
 
@@ -1320,7 +1335,6 @@ void SettingsActivity::drawList(UiScreen& screen, const int top) {
       row.descriptionLines = rowSubtitleLines();
       row.heading = rowItems_[first - 1].sectionHeading;
       if (row.heading) row.headingIcon = rowHeadingIcon(first - 1);
-      row.headingDevice = row.heading && rowHeadingDevice(first - 1);
       room -= GUI.rowListHeight(renderer, row, screen.body().width);
       if (room < 0) break;
       --first;

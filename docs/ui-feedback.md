@@ -69,7 +69,8 @@ was changed after a device test and has to be looked at again.
   their value and a 4 design px needle up from the knob; the text under the needle is white (`themeSlider()`).
 - The settings screen is one list with every setting (`SettingsListActivity`). A button for each section, above it,
   scrolls the list to that section. Nothing marks the current one. In the list a section starts with its icon and a large
-  title (`rowHeadingIcon()`), and Controls has the drawing of the numbered buttons under that.
+  title (`rowHeadingIcon()`). The buttons have a page of their own, Button mapping in Controls: the drawing of the device
+  with its numbered buttons takes all that their rows leave of the screen.
 - The keyboard is one height for every layout, a grid from edge to edge in black and white with nothing between the
   keys (`Theme::drawKeyboard()`). English and web addresses have ten equal columns, with keys that move the cursor. The
   microphone and the key that turns the screen take their columns from the space key. Shift and 123 are underlined while

@@ -23,7 +23,6 @@ Theme::ListRowSpec rowSpec(const fui::ListProps& props, const ThemedRowOptions& 
                           hasHeading ? item.sectionHeading : nullptr};
   spec.descriptionLines = options.subtitleLines;
   if (hasHeading && options.headingIcon) spec.headingIcon = options.headingIcon(i);
-  if (hasHeading && options.headingDevice) spec.headingDevice = options.headingDevice(i);
   spec.trailingIcon = options.trailingIcon ? options.trailingIcon(i) : UIIcon::None;
   spec.valueMedium = options.valueMedium && options.valueMedium(i);
   spec.muted = options.muted && options.muted(i);

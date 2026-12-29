@@ -427,7 +427,6 @@ class Theme {
     UIIcon icon = UIIcon::None;
     const char* heading = nullptr;      // section label above the row
     UIIcon headingIcon = UIIcon::None;  // with it the label is a large title behind this icon
-    bool headingDevice = false;         // and under that the device drawing with its numbered buttons
     uint8_t descriptionLines = 2;       // wrap limit; 1 truncates instead
     UIIcon trailingIcon = UIIcon::None;  // right edge, before the value (e.g. a lock)
     bool valueMedium = false;            // value in Figma label/medium (UI_VALUE_FONT_ID)

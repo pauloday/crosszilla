@@ -36,6 +36,7 @@ enum class SettingAction {
   ButtonHome,
   ButtonLeft,
   ButtonRight,
+  OpenButtons,
   OpenPageTurning,
   OpenUiFont,
   OpenSleepScreen,
@@ -194,7 +195,7 @@ struct SettingInfo {
 
 // The page a SettingsActivity shows: every section in one list (Root, which is the
 // SettingsListActivity), or one of the small screens a row of it opens.
-enum class SettingsGroup : uint8_t { Root, PageTurning, UiFont, SleepScreen, AutoWarmth };
+enum class SettingsGroup : uint8_t { Root, Buttons, PageTurning, UiFont, SleepScreen, AutoWarmth };
 
 // The rows of the settings: list rows with the value or a toggle at the right.
 // A toggle flips on tap; a row with choices opens a full-screen radio list
@@ -262,7 +263,6 @@ class SettingsActivity : public UiListActivity {
   uint8_t rowSubtitleLines() const override { return 3; }
   UIIcon rowIcon(int index) const override;
   UIIcon rowHeadingIcon(int index) const override;
-  bool rowHeadingDevice(int index) const override;
   std::string rowKey(int index) const override;
   const char* headerTitle() const override;
 
