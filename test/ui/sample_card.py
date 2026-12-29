@@ -1,7 +1,9 @@
-"""Makes the sample card of screenshot.py: a book with a cover and chapters, a text file and a short recording."""
+"""Makes the sample card of screenshot.py: a book, and a little of whatever else the reader opens."""
 
+import json
 import math
 import os
+import shutil
 import struct
 import wave
 import zipfile
@@ -16,8 +18,11 @@ CHAPTERS = (
         "twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and "
         "what is the use of a book,” thought Alice “without pictures or conversations?”",
         "So she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and "
-        "stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the "
-        "daisies, when suddenly a White Rabbit with pink eyes ran close by her.",
+        "stupid), whether the pleasure of making a daisy-chain"
+        '<a epub:type="noteref" href="#note1">1</a>'
+        " would be worth the trouble of getting up and picking the daisies, when "
+        "suddenly a White Rabbit with pink eyes ran close by her."
+        '<a epub:type="noteref" href="#note2">2</a>',
         "There was nothing so <i>very</i> remarkable in that; nor did Alice think it so <i>very</i> much out of the way to "
         "hear the Rabbit say to itself, “Oh dear! Oh dear! I shall be late!” (when she thought it over afterwards, it "
         "occurred to her that she ought to have wondered at this, but at the time it all seemed quite natural); but when "
@@ -47,6 +52,25 @@ CHAPTERS = (
 )  # fmt: skip
 
 
+NOTES = (
+    '<aside epub:type="footnote" id="note1"><p>1. Daisies tied into a string.</p></aside>'
+    '<aside epub:type="footnote" id="note2"><p>2. A white rabbit has pink eyes.</p></aside>'
+)
+
+# The X-Ray of the book, as docs/data.md describes it.
+XRAY = {
+    "schema_version": "1.0",
+    "characters": [
+        {"name": "Alice", "role": "Main character", "description": "A curious girl.", "chapter_index": 1},
+        {"name": "White Rabbit", "role": "Guide", "description": "Is late, and has a watch.", "chapter_index": 1},
+    ],
+    "locations": [{"name": "Rabbit-hole", "category": "Way in", "description": "Under the hedge.", "chapter_index": 1}],
+    "terms": [{"name": "Caucus-race", "category": "Game", "description": "Dries the wet.", "chapter_index": 3}],
+    "timeline": [{"chapter": "Down the rabbit-hole", "event": "Alice follows the rabbit.", "chapter_index": 1}],
+}
+WORDS = {"alice": "A girl’s name.", "bank": "The land beside a river.", "rabbit": "A small animal with long ears."}
+
+
 def png(width, height, gray):
     """A grayscale PNG file."""
 
@@ -65,6 +89,20 @@ def cover():
         min(240, int(math.hypot(x - width / 2, (y - height / 2) * 0.8) / 18) * 24)
         for y in range(height) for x in range(width)
     ))  # fmt: skip
+
+
+def bmp(width, height, gray):
+    """A grayscale BMP file."""
+    line = (width + 3) // 4 * 4
+    lines = b"".join(gray[y * width : (y + 1) * width].ljust(line, b"\0") for y in reversed(range(height)))
+    colors = b"".join(bytes((i, i, i, 0)) for i in range(256))
+    start = 54 + len(colors)
+    return (
+        struct.pack("<2sIII", b"BM", start + len(lines), 0, start)
+        + struct.pack("<IiiHHIIiiII", 40, width, height, 1, 8, 0, len(lines), 2835, 2835, 256, 0)
+        + colors
+        + lines
+    )
 
 
 def page(title, body):
@@ -94,21 +132,61 @@ def write_book(path):
         "cover.png": cover(),
     }
     for name, (title, paragraphs) in zip(names, CHAPTERS):
-        files[name] = page(title, f"<h1>{title}</h1>" + "".join(f"<p>{text}</p>" for text in paragraphs))
+        files[name] = page(title, f"<h1>{title}</h1>" + "".join(f"<p>{text}</p>" for text in paragraphs) + NOTES)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as book:
         book.writestr("mimetype", "application/epub+zip", zipfile.ZIP_STORED)
         for name, content in files.items():
             book.writestr(name, content)
 
 
+def write_sound(path, seconds):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with wave.open(path, "wb") as sound:
+        sound.setparams((1, 2, 16000, 0, "NONE", ""))
+        half = seconds * 8000
+        sound.writeframes(b"".join(
+            struct.pack("<h", int(6000 * math.sin(i * (440 if i < half else 660) * math.tau / 16000)))
+            for i in range(2 * half)
+        ))  # fmt: skip
+
+
+def write_dictionary(folder):
+    """A dictionary in the StarDict format."""
+    os.makedirs(folder)
+    index, text = b"", b""
+    for word, meaning in sorted(WORDS.items()):
+        entry = meaning.encode()
+        index += word.encode() + b"\0" + struct.pack(">II", len(text), len(entry))
+        text += entry
+    about = (
+        "StarDict's dict ifo file\nversion=2.4.2\nbookname=Small dictionary\n"
+        f"wordcount={len(WORDS)}\nidxfilesize={len(index)}\nsametypesequence=m\n"
+    )
+    for ending, content in (("ifo", about.encode()), ("idx", index), ("dict", text)):
+        with open(os.path.join(folder, f"small.{ending}"), "wb") as file:
+            file.write(content)
+
+
 def write(card):
+    # A map of an invented town and a wiki of three articles.
+    shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample", "card"), card, dirs_exist_ok=True)
     write_book(card + BOOK)
+    os.makedirs(os.path.join(card, "Alice.sdr"))
+    with open(os.path.join(card, "Alice.sdr", "xray_cache.json"), "w", encoding="utf-8") as file:
+        json.dump(XRAY, file, ensure_ascii=False)
+    write_dictionary(os.path.join(card, "dictionaries", "small"))
+    with open(os.path.join(card, "Picture.bmp"), "wb") as file:
+        file.write(bmp(320, 480, bytes((x + y) * 255 // 798 for y in range(480) for x in range(320))))
+    # Enough files for a list of several pages.
+    os.makedirs(os.path.join(card, "Letters"))
+    for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        with open(os.path.join(card, "Letters", f"{letter} letter.txt"), "w", encoding="utf-8") as file:
+            file.write(f"The letter {letter}.\n")
     with open(os.path.join(card, "Packing list.txt"), "w", encoding="utf-8") as file:
         file.write("Tent\nStove\nMap\nWarm socks\nA good book\n")
-    os.makedirs(os.path.join(card, "music"))
-    with wave.open(os.path.join(card, "music", "Two notes.wav"), "wb") as sound:
-        sound.setparams((1, 2, 16000, 0, "NONE", ""))
-        sound.writeframes(b"".join(
-            struct.pack("<h", int(6000 * math.sin(i * (440 if i < 80000 else 660) * math.tau / 16000)))
-            for i in range(160000)
-        ))  # fmt: skip
+    write_sound(os.path.join(card, "music", "Two notes.wav"), 10)
+    write_sound(os.path.join(card, "audiobooks", "Short story", "1.wav"), 10)
+    write_sound(os.path.join(card, "audiobooks", "Short story", "2.wav"), 10)
+    write_sound(os.path.join(card, "voice-notes", "2026-01-14 09-30.wav"), 4)
+    with open(os.path.join(card, "voice-notes", "2026-01-14 09-30.txt"), "w", encoding="utf-8") as file:
+        file.write("Buy tea.\n")

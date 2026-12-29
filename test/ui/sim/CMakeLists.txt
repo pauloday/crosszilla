@@ -52,6 +52,8 @@ foreach(lib ${libs})
     endif()
   endforeach()
 endforeach()
+# hal/Radio.cpp takes its place.
+list(FILTER SOURCES EXCLUDE REGEX "/BlePageTurner/src/NoRadio\\.cpp$")
 # Tests, files that others include, and the device's decryption.
 list(FILTER SOURCES EXCLUDE REGEX "/test/|/expat/xmltok_(impl|ns)\\.c$|/Epub/ContentProtection\\.cpp$")
 
@@ -85,6 +87,7 @@ target_compile_definitions(ui_sim PRIVATE
   DISABLE_FS_H_WARNING=1
   DESTRUCTOR_CLOSES_FILE=1
   BOARD_HAS_PSRAM
+  FREEINK_CAP_USB_MSC=1
   CROSSFADE_AUDIO=1
   CROSSFADE_AAC=0
   CROSSFADE_AUDIO_SPEAKER=1)

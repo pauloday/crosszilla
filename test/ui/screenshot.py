@@ -10,6 +10,7 @@ docs/screenshots.md has every step and everything a scene can set.
 
 import argparse
 import calendar
+import hashlib
 import json
 import os
 import queue
@@ -36,6 +37,7 @@ QUIET_MS = 250  # the screen is at rest when nothing was drawn for this long
 REST_LIMIT_MS = 30_000
 ANSWER_LIMIT_S = 60
 LOG_LIMIT_S = 30
+FILE_TIME = "2026-01-10 12:00"  # of the files on the card
 KEYS = ("prev", "next", "home", "boot", "power")
 SCENE_KEYS = {"card", "files", "flash", "settings", "state", "battery", "charging", "time", "web", "steps"}
 SWIPES = {  # from and to, as parts of the screen
@@ -148,6 +150,11 @@ def prepare(scene, work):
     merge(scene.get("settings"), os.path.join(card, ".crosspoint", "settings.json"))
     merge(scene.get("state"), os.path.join(card, ".crosspoint", "state.json"))
 
+    # Lists can be sorted by date.
+    for at, _, names in os.walk(card):
+        for name in names:
+            os.utime(os.path.join(at, name), (seconds(FILE_TIME),) * 2)
+
     # A clock that someone set by hand, in UTC: without it the reader does not know the time.
     os.makedirs(os.path.join(flash, "autoclock"), exist_ok=True)
     for key, value in (("tz", b"UTC0\0"), ("hand", b"\1")):
@@ -189,7 +196,6 @@ class Reader:
         self.work = work
         self.verbose = verbose
         self.answers = queue.Queue()
-        self.log_changed = threading.Condition()
         self.process = subprocess.Popen(
             [program], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=environment, cwd=work
         )
@@ -207,9 +213,7 @@ class Reader:
             text = line.decode(errors="replace").rstrip()
             if self.verbose:
                 print(text, file=sys.stderr)
-            with self.log_changed:
-                self.log.append(text)
-                self.log_changed.notify_all()
+            self.log.append(text)
 
     def tell(self, command):
         try:
@@ -231,25 +235,21 @@ class Reader:
         self.tell(f"idle {quiet} {REST_LIMIT_MS}")
 
     def wait_for_log(self, pattern):
-        end = time.monotonic() + LOG_LIMIT_S
-        with self.log_changed:
-            while True:
-                while self.log_read < len(self.log):
-                    self.log_read += 1
-                    if pattern.search(self.log[self.log_read - 1]):
-                        return
-                if not self.log_changed.wait(max(0, end - time.monotonic())):
-                    raise Problem(f"the log has no line with “{pattern.pattern}”")
+        for _ in range(LOG_LIMIT_S * 10):
+            while self.log_read < len(self.log):
+                self.log_read += 1
+                if pattern.search(self.log[self.log_read - 1]):
+                    return
+            self.tell("wait 100")  # the reader's time goes on only during a command
+        raise Problem(f"the log has no line with “{pattern.pattern}”")
 
-    def picture(self, path):
-        """Saves the screen as a PNG file."""
+    def picture(self):
+        """The screen: its width, height and gray pixels."""
         raw = os.path.join(self.work, "picture.pgm")
         self.tell(f"shot {raw}")
         with open(raw, "rb") as file:
             _, size, _, gray = file.read().split(b"\n", 3)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "wb") as file:
-            file.write(sample_card.png(*map(int, size.split()), gray))
+        return (*map(int, size.split()), gray)
 
     def stop(self):
         if self.process.poll() is None:
@@ -312,7 +312,7 @@ def do(step, reader, shoot):
             reader.tell(f"key {words[0]} {KEY_HOLD_MS if words[1:] == ['hold'] else TAP_MS}")
         reader.rest(KEY_QUIET_MS)
     elif name == "wait":
-        time.sleep(numbers(words, 1)[0] / 1000)
+        reader.tell(f"wait {numbers(words, 1)[0]:g}")
         reader.rest()
     elif name == "log":
         reader.wait_for_log(re.compile(rest))
@@ -334,32 +334,86 @@ def do(step, reader, shoot):
         raise Problem("no such step")
 
 
-def run(scene, name, out, work, program, verbose):
+class Export:
+    """Where the pictures go: files, or the lines of a list of hashes."""
+
+    def __init__(self, out, hashes):
+        self.out = out
+        self.list = open(hashes, "w", encoding="utf-8") if hashes else None
+        self.seen = set()
+        self.count = self.size = 0
+
+    def save(self, name, picture, once=False):
+        """`once`: not when the same picture was saved before. In a list it still has its line."""
+        width, height, gray = picture
+        found = hashlib.sha256(b"%d " % width + gray).hexdigest()[:16]
+        self.count += 1
+        known = found in self.seen
+        self.seen.add(found)
+        if self.list:
+            print(found, name, sep="\t", file=self.list, flush=True)
+        if known and (once or self.list):
+            return
+        png = sample_card.png(width, height, gray)
+        self.size += len(png)
+        if self.list:
+            return
+        path = os.path.join(self.out, name + ".png")
+        os.makedirs(self.out, exist_ok=True)
+        with open(path, "wb") as file:
+            file.write(png)
+        print(path)
+
+
+def file_name(number, step):
+    return f"{number:04} " + re.sub(r"[^\w .-]+", " ", step).strip()[:60]
+
+
+def run(scene, name, export, work, program, verbose, each):
+    """Takes the steps. Returns the folder with the card and the flash that the reader leaves."""
     steps = scene.get("steps", [])
-    if not any(step.split()[:1] == ["shot"] for step in steps):
+    if not each and not any(step.split()[:1] == ["shot"] for step in steps):
         steps = [*steps, "shot"]
-    reader = Reader(program, prepare(scene, work), work, verbose)
+
+    def begin(number):
+        folder = os.path.join(work, str(number))
+        os.makedirs(folder)
+        reader = Reader(program, prepare(scene, folder), folder, verbose)
+        reader.rest()
+        return reader
 
     def shoot(given):
         given = given or name
         if not re.fullmatch(r"[\w][\w .-]*", given):
             raise Problem("the name of a picture has letters, digits, spaces, dots and dashes")
-        path = os.path.join(out, given + ".png")
-        reader.picture(path)
-        print(path)
+        export.save(given, reader.picture())
 
     step = "start"
+    reader = None
     try:
-        reader.rest()
-        for step in steps:
-            do(step, reader, shoot)
+        reader = begin(0)
+        if each:
+            export.save(file_name(0, step), reader.picture(), once=True)
+        for number, step in enumerate(steps, 1):
+            if step == "reset":
+                reader.stop()
+                shutil.rmtree(reader.work)
+                reader = begin(number)
+            else:
+                do(step, reader, shoot)
+            if each and step.split()[0] != "shot":
+                export.save(file_name(number, step), reader.picture(), once=True)
         reader.tell("quit")
+        return reader.work
     except (Problem, re.error) as problem:
-        reader.stop()  # and read the rest of its log
-        log = "" if verbose else "\n".join(["", "The end of the log:", *reader.log[-15:]])
+        log = ""
+        if reader:
+            reader.stop()  # and read the rest of its log
+            log = "" if verbose else "\n".join(["", "The end of the log:", *reader.log[-15:]])
         raise Problem(f"{step}: {problem}{log}") from None
     finally:
-        reader.stop()
+        if reader:
+            reader.stop()
 
 
 def main():
@@ -372,6 +426,8 @@ def main():
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="such as settings.fontSize=3")
     parser.add_argument("--out", metavar="FOLDER", default=os.path.join(build_sim.CACHE, "shots"),
                         help="where the pictures go (default: .cache/ui/shots)")  # fmt: skip
+    parser.add_argument("--each", action="store_true", help="a picture after every step, if it is a new one")
+    parser.add_argument("--hashes", metavar="FILE", help="write a list with the hash of each picture, and no pictures")
     parser.add_argument("--keep", metavar="FOLDER", help="save the card and flash as the steps left them; a new folder")
     parser.add_argument("--no-build", action="store_true", help="use the program as it was built last")
     parser.add_argument("--verbose", action="store_true", help="show the log of the reader")
@@ -390,12 +446,17 @@ def main():
             program = build_sim.build()
         elif not os.path.exists(program):
             raise Problem("nothing is built yet")
+        began = time.monotonic()
         name = os.path.splitext(os.path.basename(options.scene))[0] if options.scene else "screen"
         with tempfile.TemporaryDirectory(prefix="ui-") as work:
-            run(scene, name, options.out, work, program, options.verbose)
+            export = Export(options.out, options.hashes)
+            left = run(scene, name, export, work, program, options.verbose, options.each)
             if options.keep:
                 for part in ("card", "flash"):
-                    shutil.copytree(os.path.join(work, part), os.path.join(options.keep, part))
+                    shutil.copytree(os.path.join(left, part), os.path.join(options.keep, part))
+            if options.each or options.hashes:
+                print(f"{export.count} pictures, {len(export.seen)} of them different, {export.size / 1e6:.1f} MB "
+                      f"as PNG, in {time.monotonic() - began:.0f} s")  # fmt: skip
     except (Problem, OSError, ValueError) as problem:
         sys.exit(f"Error: {problem}")
 

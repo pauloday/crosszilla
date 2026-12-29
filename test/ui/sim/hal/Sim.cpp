@@ -2,7 +2,6 @@
 
 #include <GfxRenderer.h>
 #include <Logging.h>
-#include <poll.h>
 #include <sys/time.h>
 #include <unistd.h>
 
@@ -11,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <sstream>
 
 #include "Arduino.h"
@@ -26,6 +26,15 @@ void loop();
 
 extern GfxRenderer renderer;  // main.cpp
 
+// The memory that a restart keeps: see RTC_NOINIT_ATTR.
+#ifdef __APPLE__
+extern char RTC_START[] __asm("section$start$__DATA$rtc_noinit");
+extern char RTC_END[] __asm("section$end$__DATA$rtc_noinit");
+#else
+extern char RTC_START[] __asm("__start_rtc_noinit");
+extern char RTC_END[] __asm("__stop_rtc_noinit");
+#endif
+
 namespace {
 
 std::atomic<unsigned long> lastFrameMs{0};
@@ -38,14 +47,16 @@ std::string variable(const char* name, const char* otherwise = "") {
   return value ? value : otherwise;
 }
 
-// A command line, or false when there is none yet. The script waits for each answer, so at most one line is here.
-bool nextCommand(std::string& line, const int waitMs) {
-  pollfd in{STDIN_FILENO, POLLIN, 0};
-  if (poll(&in, 1, waitMs) <= 0) return false;
+// The time stands still meanwhile, and the other tasks with it.
+void nextCommand(std::string& line) {
+  SimClock::get().stopped = true;
   line.clear();
   char c;
   while (read(STDIN_FILENO, &c, 1) == 1) {
-    if (c == '\n') return true;
+    if (c == '\n') {
+      SimClock::get().stopped = false;
+      return;
+    }
     line.push_back(c);
   }
   _exit(0);  // the script is gone
@@ -111,7 +122,7 @@ bool outsideCommand(const std::string& name, std::istringstream& in) {
 
 // A gesture or a wait takes more than one pass. The answer comes at its end.
 struct Running {
-  enum class What { Nothing, Hold, Drag, Key, Idle } what = What::Nothing;
+  enum class What { Nothing, Hold, Drag, Key, Idle, Wait } what = What::Nothing;
   unsigned long startedAt = 0;
   unsigned long duration = 0;
   unsigned long limit = 0;
@@ -146,6 +157,9 @@ void goOn() {
       if (passed < running.duration) return;
       sim::touchUp();
       return finish();
+    case Running::What::Wait:
+      if (passed >= running.duration) finish();
+      return;
     case Running::What::Key:
       if (passed < running.duration) return;
       sim::keyUp(running.key);
@@ -192,6 +206,10 @@ void obey(const std::string& line) {
     unsigned long quiet = 0;
     in >> quiet >> running.limit;
     start(Running::What::Idle, quiet);
+  } else if (name == "wait") {
+    unsigned long duration = 0;
+    in >> duration;
+    start(Running::What::Wait, duration);
   } else if (name == "open") {
     std::string where;
     std::getline(in >> std::ws, where);
@@ -237,7 +255,7 @@ void sleepUntilKey() {
   if (running.what != Running::What::Nothing) finish();
   std::string line;
   for (;;) {
-    if (!nextCommand(line, -1)) continue;
+    nextCommand(line);
     std::istringstream in(line);
     std::string name;
     in >> name;
@@ -248,11 +266,12 @@ void sleepUntilKey() {
       answer("ok");
       startAgain();
     }
-    answer(name == "idle" ? "ok" : name == "turned" ? "ok 0" : "error the reader is off");
+    answer(name == "idle" || name == "wait" ? "ok" : name == "turned" ? "ok 0" : "error the reader is off");
   }
 }
 
 void restart() {
+  std::ofstream(flashFolder() + "/rtc", std::ios::binary).write(RTC_START, RTC_END - RTC_START);
   unsetenv("UISIM_WOKEN");
   // The command that led here has no answer yet, unless it was one that is answered at once.
   if (running.what != Running::What::Nothing) finish();
@@ -284,12 +303,17 @@ int main(int, char** argv) {
   dup2(STDERR_FILENO, STDOUT_FILENO);
   setvbuf(stdout, nullptr, _IOLBF, 0);
 
+  const std::string rtc = sim::flashFolder() + "/rtc";
+  std::ifstream(rtc, std::ios::binary).read(RTC_START, RTC_END - RTC_START);
+  unlink(rtc.c_str());
+
   setup();
   std::string line;
   for (;;) {
     sim::beginPass();
     if (running.what == Running::What::Nothing) {
-      if (nextCommand(line, 0)) obey(line);
+      nextCommand(line);
+      obey(line);
     } else {
       goOn();
     }

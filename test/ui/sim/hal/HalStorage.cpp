@@ -83,11 +83,11 @@ bool HalStorage::begin() {
   return ::mkdir(root.c_str(), 0777) == 0 || errno == EEXIST;
 }
 bool HalStorage::ready() const { return true; }
-bool HalStorage::beginUsbDrive() { return false; }
-bool HalStorage::disconnectUsbDriveHost() { return false; }
+bool HalStorage::beginUsbDrive() { return true; }
+bool HalStorage::disconnectUsbDriveHost() { return true; }
 void HalStorage::endUsbDrive() {}
 UsbDriveState HalStorage::usbDriveState() const {
-  return UsbDriveState::Unsupported;
+  return sim::usbConnected() ? UsbDriveState::Connected : UsbDriveState::WaitingForHost;
 }
 bool HalStorage::usbDriveHostSuspended() const { return false; }
 

@@ -39,17 +39,18 @@ python3 test/ui/screenshot.py "open /Alice.epub" "swipe left" "shot page 2" "tap
 | `press X Y`, `move X Y`, `lift` | A finger that stays down, to see what the screen shows meanwhile |
 | `key NAME` | Presses `prev`, `next`, `home`, `boot` or `power` |
 | `key NAME hold`, `key NAME twice` | A long press, or two quick ones. `key power hold` turns the reader off; `key power` then wakes it. |
-| `wait MS` | Lets time pass, for something that goes on without drawing |
-| `log PATTERN` | Waits up to 30 seconds for a line in the reader's log that matches this regular expression. Lines before the last match do not count. |
+| `wait MS` | Lets time pass on the reader, for a timer or something else that goes on without drawing. It takes no real time. |
+| `log PATTERN` | Waits up to 30 seconds of the reader's time for a line in the reader's log that matches this regular expression. Lines before the last match do not count. |
 | `time 2026-01-15 21:30` | Sets the clock |
 | `battery 12` | Sets the battery's charge in percent |
 | `charging on`, `charging off` | Plugs USB in or out |
+| `reset` | Starts over from the scene's state |
 
 Positions are in design pixels: 342 × 608 upright, 608 × 342 when a book is turned on its side. Pictures have two pixels for each, so halve a position that you read from a picture.
 
 ## State
 
-The reader starts with an empty flash memory and a sample card: a book with a cover (`/Alice.epub`), a text file (`/Packing list.txt`) and a recording (`/music/Two notes.wav`). `--set KEY=VALUE` changes any part of that, and can be given more than once:
+The reader starts with an empty flash memory and a sample card. It has a book (`/Alice.epub`) with an X-Ray, text files, a picture (`/Picture.bmp`), a dictionary, a song, an audiobook, a voice note, a map of an invented town and a wiki of three articles. `--set KEY=VALUE` changes any part of that, and can be given more than once:
 
 ```bash
 python3 test/ui/screenshot.py --set settings.screenInverted=1 --set settings.fontSize=18 --set battery=5 "open /Alice.epub"
@@ -103,14 +104,41 @@ python3 test/ui/screenshot.py --card /tmp/marked/card --set flash=/tmp/marked/fl
 
 This is also how to find the name of a setting: change it with taps, and look in `card/.crosspoint/settings.json`.
 
+## Every screen
+
+`test/ui/scenes/everything.json` is one sequence that opens every screen and uses each kind of control once: rows, switches, sliders, sheets, page dots, the keyboard and number pad, the map, the player, the keys and so on. With `--each` the script exports the screen after every step, so all of them share one start:
+
+```bash
+python3 test/ui/screenshot.py --scene test/ui/scenes/everything.json --each --hashes screens.tsv
+```
+
+That takes about 6 seconds. The same firmware always gives the same list, so to see what a change touches, make a list before and after it and compare them:
+
+```bash
+diff before.tsv after.tsv
+```
+
+Without `--hashes` it saves the pictures, about 220 and 3 MB. `0042 tap 28 535.png` is the screen after step 42. A step that gives a picture that is already there saves none, but it is in the list.
+
+The sequence has positions, so when a change moves a control, its tap can miss, and the steps after it show other screens. `reset` limits that to one part of the reader. Look at the pictures after changing it.
+
+It cannot show these:
+
+- the splash screen, which is gone when the reader has started
+- the reports after a crash and for a missing card
+- the Bluetooth earphones, which the firmware leaves out of a build for a computer
+- the choice between footnotes and the sync of the open book, which no button or menu opens now
+
 ## Options
 
 | Option | What it does |
 | --- | --- |
 | `--scene FILE` | Uses a scene |
-| `--card FOLDER` | Uses a copy of this folder as the card. This can be a copy of a real card, or [the output of `setup/install.py`](library.md), for maps and wikis. |
+| `--card FOLDER` | Uses a copy of this folder as the card. This can be a copy of a real card, or [the output of `setup/install.py`](library.md), for real maps and wikis. |
 | `--set KEY=VALUE` | Changes a key of the scene |
 | `--out FOLDER` | Where the pictures go, `.cache/ui/shots/` by default. Pictures of the same name are replaced. |
+| `--each` | Saves the screen after every step too, if it is a new picture |
+| `--hashes FILE` | Writes a list instead of pictures: the hash of each, and its name |
 | `--keep FOLDER` | Saves the card and the flash memory as the steps left them |
 | `--no-build` | Uses the program as it was built last |
 | `--verbose` | Shows the reader's log |
@@ -119,8 +147,8 @@ When a step fails or the reader crashes, the script says at which step, prints t
 
 ## What is not like the device
 
-- The clock stands still unless a `time` step sets it, so that the same steps give the same pictures. Timers and playing audio go on in real time.
-- There are always two Wi-Fi networks, Home and Library guest, and nothing on them but the pages of `web`. Bluetooth finds nothing.
+- Time passes only while the reader waits, and then at once, so that the same steps give the same pictures however fast the computer is. Timers and playing audio follow it. The time of day stands still unless a `time` step sets it.
+- There are always two Wi-Fi networks, Home and Library guest, and nothing on them but the pages of `web`. Bluetooth finds one page remote.
 - There is no sound, vibration or front light.
 - The panel shows each picture at once and perfectly: no refresh, ghosting or waveform. Speed and memory are the computer's.
 
@@ -131,3 +159,5 @@ So it shows what a screen looks like and where input leads. How it feels still n
 `test/ui/build_sim.py` copies `src/`, `lib/`, `scripts/` and `data/` to `.cache/ui/tree/`, generates the headers there, and compiles that with `test/ui/sim/`. That folder has a stand-in for each part of the hardware and of ESP-IDF, and `Sim.cpp`, which runs the firmware's `setup()` and `loop()` and takes commands from the script between two passes.
 
 When the firmware uses something new of the hardware or of ESP-IDF, this build fails until `test/ui/sim/hal/` has a stand-in for it.
+
+`test/ui/sample_card.py` makes the sample card. Its map and wiki are in `test/ui/sample/card/`. The map is made from `test/ui/sample/town.osm`, with `python3 setup/build_map_tiles.py test/ui/sample/town.osm OUT --name "Wonder town"`.

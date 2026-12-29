@@ -1,4 +1,5 @@
 #pragma once
+#include "SimClock.h"
 #include <algorithm>
 #include <cassert>
 #include <cerrno>
@@ -18,27 +19,22 @@
 #define ICACHE_RODATA_ATTR
 #define IRAM_ATTR
 #define DRAM_ATTR
-#define RTC_NOINIT_ATTR
+// Memory that a restart keeps: Sim.cpp saves this section.
+#ifdef __APPLE__
+#define RTC_NOINIT_ATTR __attribute__((section("__DATA,rtc_noinit")))
+#else
+#define RTC_NOINIT_ATTR __attribute__((section("rtc_noinit")))
+#endif
 #define SET_LOOP_TASK_STACK_SIZE(bytes)
 #define PGM_P const char *
 #define PSTR(s) (s)
 #define pgm_read_byte(addr) (*(const uint8_t *)(addr))
 #define memcpy_P(dest, src, num) memcpy((dest), (src), (num))
 
-inline unsigned long millis() {
-  using namespace std::chrono;
-  static const auto start = steady_clock::now();
-  return duration_cast<milliseconds>(steady_clock::now() - start).count();
-}
-
-inline unsigned long micros() {
-  using namespace std::chrono;
-  static const auto start = steady_clock::now();
-  return duration_cast<microseconds>(steady_clock::now() - start).count();
-}
-
+inline unsigned long micros() { return SimClock::get().micros(); }
+inline unsigned long millis() { return micros() / 1000; }
 inline void delay(unsigned long ms) {
-  std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+  SimClock::get().wait([] { return false; }, static_cast<int64_t>(ms) * 1000);
 }
 inline void yield() { std::this_thread::yield(); }
 inline void configTzTime(const char *, const char *) {}
@@ -55,7 +51,7 @@ struct ESPMock {
   static constexpr uint32_t HEAP_SIZE = 1024 * 1024;
 
   uint32_t getFreeHeap() { return HEAP_SIZE; }
-  void restart() {}
+  void restart() { esp_restart(); }
   uint32_t getHeapSize() { return HEAP_SIZE; }
   uint32_t getMinFreeHeap() { return getFreeHeap(); }
   uint32_t getMaxAllocHeap() {

@@ -1,5 +1,4 @@
 #pragma once
-#include <condition_variable>
 #include <cstdint>
 #include <mutex>
 #include <thread>
@@ -42,12 +41,9 @@ inline void taskEXIT_CRITICAL(portMUX_TYPE *mux) { mux->mtx.unlock(); }
 #define portENTER_CRITICAL(mux) taskENTER_CRITICAL(mux)
 #define portEXIT_CRITICAL(mux) taskEXIT_CRITICAL(mux)
 
-// TaskHandle wraps a real thread + a notification counter protected by a
-// condvar.
+// TaskHandle wraps a real thread + a notification counter. SimClock guards it.
 struct SimTaskHandle {
   std::thread thread;
-  std::mutex mtx;
-  std::condition_variable cv;
   uint32_t notifyCount = 0;
   std::thread::id id;
   const char *name = "sim-task";
