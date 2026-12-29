@@ -149,10 +149,12 @@ was changed after a device test and has to be looked at again.
 - The panel keeps its power for a second after a quick frame, as another one follows, and for 0.2 seconds after a normal
   one (`kPageHoldUs` in `EpdiyDriver.cpp`). Power without a frame slowly darkens the page, but the panel takes about 85 ms
   to power up again. A frame that comes from the time and not from a finger (the clock, the stopwatch, the seconds of
-  a timer that is up) drops it at once (`GfxRenderer::powerDownSoon()`).
+  a timer that is up) drops it at once (`GfxRenderer::powerDownSoon()`). The driver reads back that the power is off,
+  and tries again if it is not.
 - How much a scan darkens what it does not drive depends on the panel's VCOM voltage, which differs per panel. It is
-  measured when the device starts without a value from before (`measureVcomMv()`): the pin has to float for some empty
-  frames first, or the reading is just the default. The log says `VCOM -… mV`; without "(measured" it is the default.
+  measured once, at the first start (`measureVcomMv()`), and kept in flash (`epd/vcom_mv` in NVS). The pin has to float
+  for some empty frames first, or the reading is just the default, and a wrong one grays every screen. The log says
+  `VCOM -… mV`; without "(measured)" or "(stored)" it is the default.
 - The map ends above a bar with the zoom slider, in the style of the light sliders (`themeSlider()`). The map is drawn
   once, when the finger lifts; after a tap on the slider the knob moves first, in a quick
   frame of its own. After a drag the filled line of the slider stays until the new map is there.
