@@ -390,8 +390,8 @@ void AudioHomeActivity::drawCover(const Rect& box) {
   if (live_) inputfeedback::target(renderer, box);
 }
 
-// Where it is and how long it takes, at the ends of a line that is solid up to here. While the microphone is on, how
-// long the recording is.
+// Where it is and how long it takes, at the ends of a line that is solid up to here; nothing while the player is empty.
+// While the microphone is on, how long the recording is.
 void AudioHomeActivity::drawProgress(const Layout& at) {
   using voice::recorder::State;
   constexpr int font = UI_SMALL_FONT_ID;
@@ -420,8 +420,9 @@ void AudioHomeActivity::drawProgress(const Layout& at) {
     }
     return;
   }
-  const uint32_t length = live_ ? np_.durationMs : rowCount_ > 0 ? rows_[0].durationMs : 0;
-  const uint32_t position = std::min(live_ ? np_.positionMs : rowCount_ > 0 ? rows_[0].positionMs : 0, length);
+  if (!live_) return;
+  const uint32_t length = np_.durationMs;
+  const uint32_t position = std::min(np_.positionMs, length);
   int left = d(PROGRESS_PAD);
   int right = width - left;
   const int dot = d(DOT_SMALL);
@@ -440,10 +441,8 @@ void AudioHomeActivity::drawProgress(const Layout& at) {
   themeDots(renderer, Rect(here, at.progressY - dot / 2, std::max(dot, right - here), dot));
   renderer.fillRect(left, at.progressY - dot / 2, here - left, dot, true);
   renderer.fillRoundedRect(here - knob / 2, at.progressY - knob / 2, knob, knob, knob / 2, Color::Black);
-  if (live_) {
-    hits_.track = Rect(left, at.progressY - dot / 2, right - left, dot);
-    inputfeedback::target(renderer, at.progress);
-  }
+  hits_.track = Rect(left, at.progressY - dot / 2, right - left, dot);
+  inputfeedback::target(renderer, at.progress);
 }
 
 // Everything but the rows.
