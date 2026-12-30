@@ -25,7 +25,7 @@ class NewConnectionActivity final : public Activity {
   bool repeat(const screenstate::Step& step, const std::string& child) override;
 
  private:
-  enum class Field : uint8_t { Type, Name, Address, Password, Key, Texts, Sites, Wikis, File };
+  enum class Field : uint8_t { Type, Name, Address, Password, Key, Texts, Sites, Wikis, Mail, File };
   std::vector<Field> fields() const;
   bool isMail() const { return new_.type == connections::Connection::Type::Mail; }
   bool complete() const;

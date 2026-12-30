@@ -16,12 +16,10 @@ std::string counted(const int count, const StrId one, const StrId format) {
   return text;
 }
 
-int unread(const Connection& connection, Mailbox& mailbox) {
-  if (connection.type != Connection::Type::Mail) return 0;
+int unread(const std::string& owner, Mailbox& mailbox) {
   const auto& letters = mailbox.letters();
-  return static_cast<int>(std::count_if(letters.begin(), letters.end(), [&connection](const auto& one) {
-    return !one.read && one.owner == connection.address;
-  }));
+  return static_cast<int>(std::count_if(letters.begin(), letters.end(),
+                                        [&owner](const auto& one) { return !one.read && one.owner == owner; }));
 }
 
 std::string fresh(const int count) {
@@ -73,6 +71,7 @@ std::string gets(const Connection& connection) {
   add(connection.texts, tr(STR_TEXTS));
   add(connection.sites, tr(STR_SITES));
   add(connection.wikis, tr(STR_CONNECTIONS_WIKIS));
+  add(connection.mail, tr(STR_MAIL));
   // Only the first word has a capital.
   for (size_t i = 1; i < out.size(); ++i) {
     if (out[i] >= 'A' && out[i] <= 'Z') out[i] = static_cast<char>(out[i] - 'A' + 'a');
@@ -91,32 +90,55 @@ std::string lastConnected(const State& state) {
   return time.find(':') == std::string::npos ? time : shortdate::withTime(state.connected);
 }
 
-std::string note(const Connection& connection, const State& state, Mailbox& mailbox) {
-  switch (state.problem) {
+std::string note(const Connections& all, const int index, Mailbox& mailbox) {
+  switch (all.state(index).problem) {
     case Problem::NoAnswer:
       return tr(STR_MAIL_NO_SERVER);
     case Problem::Refused:
-      return tr(STR_CONNECTIONS_REFUSED);
+      return all.at(index).type == Connection::Type::Server ? tr(STR_CONNECTIONS_WRONG_KEY)
+                                                            : tr(STR_CONNECTIONS_REFUSED);
     case Problem::NotPossible:
       return tr(STR_CONNECTIONS_NOT_POSSIBLE);
     case Problem::Card:
       return tr(STR_SD_CARD_ERROR);
+    case Problem::NoZip:
+      return tr(STR_CONNECTIONS_NO_ZIP);
     case Problem::None:
       break;
   }
-  const int count = unread(connection, mailbox);
+  const int count = unread(all.owner(index), mailbox);
   return count > 0 ? fresh(count) : std::string();
 }
 
-std::string mails(const Connection& connection, Mailbox& mailbox) {
+std::string mails(const Connections& all, const int index, Mailbox& mailbox) {
+  const std::string owner = all.owner(index);
   const auto& letters = mailbox.letters();
-  const auto all = std::count_if(letters.begin(), letters.end(),
-                                 [&connection](const auto& one) { return one.owner == connection.address; });
-  if (all == 0) return {};
-  std::string out = counted(static_cast<int>(all), StrId::STR_MAIL_ONE, StrId::STR_MAIL_COUNT_FORMAT);
-  const int count = unread(connection, mailbox);
+  const auto its = std::count_if(letters.begin(), letters.end(), [&owner](const auto& one) { return one.owner == owner; });
+  if (its == 0) return {};
+  std::string out = counted(static_cast<int>(its), StrId::STR_MAIL_ONE, StrId::STR_MAIL_COUNT_FORMAT);
+  const int count = unread(owner, mailbox);
   if (count > 0) out += ", " + fresh(count);
   return out;
+}
+
+Words words(const Problem problem, const Connection::Type type) {
+  const bool server = type == Connection::Type::Server;
+  switch (problem) {
+    case Problem::NoAnswer:
+      return {StrId::STR_MAIL_NO_SERVER, server ? StrId::STR_CONNECTIONS_NO_ANSWER_BODY : StrId::STR_MAIL_NO_SERVER_BODY};
+    case Problem::Refused:
+      if (server) return {StrId::STR_CONNECTIONS_WRONG_KEY, StrId::STR_CONNECTIONS_WRONG_KEY_BODY};
+      return {StrId::STR_MAIL_REFUSED, StrId::STR_MAIL_REFUSED_BODY};
+    case Problem::NotPossible:
+      return {StrId::STR_MAIL_NOT_POSSIBLE, StrId::STR_MAIL_NOT_POSSIBLE_BODY};
+    case Problem::Card:
+      return {StrId::STR_SD_CARD_ERROR, server ? StrId::STR_CONNECTIONS_CARD_BODY : StrId::STR_MAIL_CARD_BODY};
+    case Problem::NoZip:
+      return {StrId::STR_CONNECTIONS_NO_ZIP, StrId::STR_CONNECTIONS_NO_ZIP_BODY};
+    case Problem::None:
+      break;
+  }
+  return {};
 }
 
 }  // namespace connections

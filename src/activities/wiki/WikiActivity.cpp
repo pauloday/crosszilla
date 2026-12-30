@@ -23,10 +23,10 @@
 #include "components/StatusLine.h"
 #include "components/UITheme.h"
 #include "components/icons/uiIcons.h"
+#include "connections/ConnectScreen.h"
 #include "connections/ConnectionsActivity.h"
 #include "fontIds.h"
 #include "mail/MailFromActivity.h"
-#include "mail/MailSync.h"
 #include "mail/MailWriteActivity.h"
 #include "texts/ConversationActivity.h"
 
@@ -653,30 +653,33 @@ bool WikiActivity::openConversation(const std::string& name) {
 
 void WikiActivity::openConnections() {
   auto screen = makeUniqueNoThrow<ConnectionsActivity>(
-      renderer, mappedInput, sources_.connections(), *sources_.mailbox(), [this] { sources_.useConnections(); },
-      [this](const Button button) { next_ = button; });
+      renderer, mappedInput, sources_, [this](const Button button) { next_ = button; });
   if (!screen) {
     LOG_ERR("WIKI", "OOM: connections");
     return;
   }
   noteStep({screenstate::Step::Kind::Action, STEP_CONNECTIONS, {}});
   leaveKeys();
-  startActivityForResult(std::move(screen), [this](const ActivityResult&) {
-    // Mails may have come, or a button of the bar was tapped there.
+  startActivityForResult(std::move(screen), [this, source = sources_.key(source_)](const ActivityResult&) {
+    // Mails, texts, sites and wikis may have come, or a button of the bar was tapped there.
+    {
+      RenderLock lock(*this);
+      source_ = sources_.find(source);
+    }
     const Button button = std::exchange(next_, localstrip::NONE);
-    if (button == localstrip::NONE || button == Button::Calculator) refresh();
+    refresh();
     if (button == Button::Sources ? !inSources_ : button != localstrip::NONE && button != part()) press(button);
   });
 }
 
 void WikiActivity::getMail() {
-  if (sources_.mailbox()->accounts().empty()) {
+  if (!sources_.canConnect()) {
     openConnections();
     return;
   }
-  auto screen = mailsync::screen(renderer, mappedInput, *sources_.mailbox(), mailsync::What::All);
+  auto screen = connections::connectScreen(renderer, mappedInput, sources_);
   if (!screen) {
-    LOG_ERR("WIKI", "OOM: mail");
+    LOG_ERR("WIKI", "OOM: connect");
     return;
   }
   start(std::move(screen));

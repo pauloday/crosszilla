@@ -24,6 +24,11 @@ const MaskArt& icon(Place place);
 enum class News : uint8_t { Mail = 1, Texts = 2 };
 void setUnread(News kind, bool unread);
 void setDownloading(bool downloading);
+// True while one of these is there.
+struct Downloading {
+  Downloading() { setDownloading(true); }
+  ~Downloading() { setDownloading(false); }
+};
 
 // The part of the reader on screen, whose icon is marked. ActivityManager sets it before every render.
 void setHere(Place place);

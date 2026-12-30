@@ -24,6 +24,7 @@ constexpr char OUTBOX[] = "/mail/outbox";
 constexpr size_t INDEX_MAX = 512 * 1024;
 constexpr size_t BODY_MAX = 1024 * 1024;
 constexpr size_t WAITING_MAX = 50;
+constexpr int FILES_MAX = 500;  // mails that came as files, of one server
 
 // Lines of fields with tabs between, so no field may have either.
 std::string field(std::string text) {
@@ -72,7 +73,7 @@ void Mailbox::load() {
     one.address = fields[4];
     one.messageId = fields[5];
     one.subject = fields[6];
-    one.uid = strtoul(fields[7].c_str(), nullptr, 10);
+    one.uid = strtoull(fields[7].c_str(), nullptr, 10);
     one.owner = fields[8];
     letters_.push_back(std::move(one));
   }
@@ -110,7 +111,7 @@ const Mailbox::Letter* Mailbox::find(const uint32_t id) const { return const_cas
 
 std::string Mailbox::bodyPath(const uint32_t id) { return std::string(FOLDER) + "/" + std::to_string(id) + ".body"; }
 
-bool Mailbox::add(const std::string& owner, const uint32_t uid, const bool read, const mail::Message& message) {
+bool Mailbox::add(const std::string& owner, const uint64_t uid, const bool read, const mail::Message& message) {
   Storage.ensureDirectoryExists(FOLDER);
   const std::string path = bodyPath(++lastId_);
   std::string body = message.body;
@@ -154,6 +155,45 @@ void Mailbox::drop(const uint32_t id) {
   const std::string path = bodyPath(id);
   if (Storage.exists(path.c_str())) Storage.remove(path.c_str());
   std::erase_if(letters_, [id](const Letter& one) { return one.id == id; });
+}
+
+uint64_t Mailbox::fileUid(const std::string& fileName, const uint32_t checksum) {
+  uint32_t name = 2166136261u;  // FNV-1a
+  for (const char c : fileName) name = (name ^ static_cast<uint8_t>(c)) * 16777619u;
+  return static_cast<uint64_t>(name) << 32 | checksum;
+}
+
+bool Mailbox::holds(const std::string& owner, const uint64_t uid) const {
+  return std::any_of(letters_.begin(), letters_.end(),
+                     [&](const Letter& one) { return one.uid == uid && one.owner == owner; });
+}
+
+bool Mailbox::put(const std::string& owner, const uint64_t uid, const mail::Message& message) {
+  int count = 0;
+  uint32_t before = 0;
+  uint32_t oldest = 0;
+  int64_t oldestDate = 0;
+  bool read = false;
+  bool saved = false;
+  for (const Letter& one : letters_) {
+    if (one.owner != owner) continue;
+    ++count;
+    if (!one.saved) {
+      oldest = one.id;  // the newest come first
+      oldestDate = one.date;
+    }
+    if (one.uid >> 32 != uid >> 32) continue;
+    before = one.id;
+    read = one.read;
+    saved = one.saved;
+  }
+  const bool full = before == 0 && oldest != 0 && count >= FILES_MAX;
+  if (full && message.head.date <= oldestDate) return true;
+  if (!add(owner, uid, read, message)) return false;
+  letter(lastId_)->saved = saved;
+  if (before != 0) drop(before);
+  if (full) drop(oldest);
+  return true;
 }
 
 void Mailbox::fetchingFor(const Account& account, const uint32_t validity) {
@@ -210,6 +250,10 @@ bool Mailbox::has(const std::string& address) const {
                      [&address](const Account& one) { return one.address == address; });
 }
 
+bool Mailbox::shown(const Letter& letter) const {
+  return has(letter.owner) || std::find(servers_.begin(), servers_.end(), letter.owner) != servers_.end();
+}
+
 std::vector<std::string> Mailbox::senders() const {
   std::vector<std::string> out;
   for (const Account& one : accounts_) {
@@ -218,8 +262,10 @@ std::vector<std::string> Mailbox::senders() const {
   return out;
 }
 
-void Mailbox::setAccounts(const std::vector<std::pair<std::string, std::string>>& addressesAndPasswords, Tried tried) {
+void Mailbox::setAccounts(const std::vector<std::pair<std::string, std::string>>& addressesAndPasswords,
+                          std::vector<std::string> serverKeys, Tried tried) {
   accounts_.clear();
+  servers_ = std::move(serverKeys);
   tried_ = std::move(tried);
   for (const auto& [address, password] : addressesAndPasswords) {
     if (has(address)) continue;
@@ -310,7 +356,7 @@ bool Mailbox::readArticle(const uint32_t id, wiki::RenderSink& sink) {
   top.style(true, false);
   top.text(one->name);
   top.style(false, false);
-  if (accounts_.size() > 1) {
+  if (accounts_.size() > 1 && has(one->owner)) {
     char to[160];
     snprintf(to, sizeof(to), tr(STR_MAIL_TO_FORMAT), one->owner.c_str());
     top.paragraph();
@@ -329,7 +375,8 @@ bool Mailbox::readArticle(const uint32_t id, wiki::RenderSink& sink) {
 void Mailbox::opened(const uint32_t id, const std::string&, uint32_t) {
   Letter* one = letter(id);
   if (!one || one->read) return;
-  one->read = one->tellServer = true;
+  one->read = true;
+  one->tellServer = has(one->owner);
   save();
 }
 
@@ -349,7 +396,9 @@ std::unique_ptr<Activity> Mailbox::answer(GfxRenderer& renderer, MappedInputMana
   const Letter* one = letter(id);
   if (!one) return nullptr;
   MailWriteActivity::Draft draft;
-  draft.from = one->owner;
+  // One that came from a server goes out from the first address.
+  const auto from = senders();
+  draft.from = has(one->owner) || from.empty() ? one->owner : from.front();
   draft.to = one->address;
   draft.name = one->name;
   draft.subject = mail::answerSubject(one->subject);

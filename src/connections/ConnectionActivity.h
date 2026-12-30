@@ -1,6 +1,5 @@
 #pragma once
 
-#include <functional>
 #include <string>
 
 #include "Connections.h"
@@ -8,18 +7,13 @@
 #include "components/theme/Theme.h"
 
 class Mailbox;
+class WikiSources;
 
 // One connection: whether it is on, its address, when it last worked, what came from it, and what is wrong with it. The
 // arrows in the header connect it.
 class ConnectionActivity final : public Activity {
  public:
-  ConnectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, connections::Connections& connections,
-                     Mailbox& mailbox, std::string key, std::function<void()> changed)
-      : Activity("Connection", renderer, mappedInput),
-        connections_(connections),
-        mailbox_(mailbox),
-        key_(std::move(key)),
-        changed_(std::move(changed)) {}
+  ConnectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, WikiSources& sources, std::string key);
 
   void onEnter() override;
   void loop() override;
@@ -34,8 +28,8 @@ class ConnectionActivity final : public Activity {
   void toggle();
   void connect();
 
+  WikiSources& sources_;
   connections::Connections& connections_;
   Mailbox& mailbox_;
   const std::string key_;
-  const std::function<void()> changed_;
 };

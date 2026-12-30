@@ -18,6 +18,7 @@ struct Connection {
   bool texts = false;    // what a server is asked for
   bool sites = false;
   bool wikis = false;
+  bool mail = false;
 };
 
 enum class Mistake : uint8_t { None, NotUnderstood, NoType, NoAddress, NotAddress, NoPassword, NothingToGet, SameName };

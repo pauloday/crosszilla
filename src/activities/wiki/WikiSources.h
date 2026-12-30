@@ -54,6 +54,9 @@ class WikiSources {
   explicit WikiSources(std::function<void(const char*)> busy) : busy_(std::move(busy)) {}
 
   void open();
+  // Around a change of the files of wikis, sites and texts. The numbers of the sources may be others then.
+  void closeFiles() { archives_.clear(); }
+  void openFiles();
   // Lets go of the books, which the reader is about to change.
   void closeBooks() { books_.close(); }
 
@@ -93,6 +96,8 @@ class WikiSources {
   connections::Connections& connections() { return connections_; }
   // Gives the mailbox the addresses that are on.
   void useConnections();
+  // Something that can be connected is on.
+  bool canConnect() const;
 
  private:
   void load();

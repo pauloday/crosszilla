@@ -12,7 +12,6 @@
 #include "MailClient.h"
 #include "MailRoots.h"
 #include "Mailbox.h"
-#include "activities/audio/AudioTransferActivity.h"
 #include "components/NavStrip.h"
 
 namespace {
@@ -60,12 +59,6 @@ class Line final : public mail::Connection {
   Run& run_;
   freeink::SecureClient client_;
   uint32_t heardAt_ = 0;
-};
-
-// For the icon of the local internet.
-struct Downloading {
-  Downloading() { navstrip::setDownloading(true); }
-  ~Downloading() { navstrip::setDownloading(false); }
 };
 
 // Said on the last screen; nothing when all went well.
@@ -123,7 +116,7 @@ Outcome send(Run& run, const Mailbox::Account& account) {
 }
 
 Outcome fetch(Run& run, Mailbox& box, const Mailbox::Account& account) {
-  const Downloading downloading;
+  const navstrip::Downloading downloading;
   run.say(tr(STR_MAIL_FETCHING), account.address.c_str());
   Line line(run);
   mail::Imap imap(line);
@@ -206,39 +199,42 @@ Outcome fetch(Run& run, Mailbox& box, const Mailbox::Account& account) {
 
 namespace mailsync {
 
-std::unique_ptr<Activity> screen(GfxRenderer& renderer, MappedInputManager& mappedInput, Mailbox& mailbox,
-                                 const What what, const std::string& address) {
+void Report::failed(const std::string& who, const StrId title, const StrId text) {
+  if (told) return;
+  told = true;
+  run.end(I18N.get(title), several ? who + ": " + I18N.get(text) : std::string(I18N.get(text)));
+}
+
+void sync(Run& run, Mailbox& mailbox, const What what, const std::string& address, Report& report) {
+  std::vector<Mailbox::Account> accounts;
+  {
+    RenderLock lock;
+    accounts = mailbox.accounts();
+    if (!address.empty()) std::erase_if(accounts, [&](const auto& one) { return one.address != address; });
+  }
+  for (const Mailbox::Account& account : accounts) {
+    Outcome outcome = account.imap.empty() ? NOT_POSSIBLE : send(run, account);
+    // What the server did not take does not keep the new ones away.
+    if (what == What::All && !run.cancelled() && outcome.problem == Problem::None) {
+      const Outcome fetched = fetch(run, mailbox, account);
+      if (!fetched.ok()) outcome = fetched;
+    }
+    if (run.cancelled()) return;
+    {
+      RenderLock lock;
+      mailbox.tried(account, outcome.problem);
+    }
+    if (!outcome.ok()) report.failed(account.address, outcome.title, outcome.text);
+  }
+}
+
+std::unique_ptr<Activity> sendScreen(GfxRenderer& renderer, MappedInputManager& mappedInput, Mailbox& mailbox,
+                                     const std::string& from) {
   return makeUniqueNoThrow<AudioTransferActivity>(
       renderer, mappedInput, tr(STR_MAIL),
-      [&mailbox, what, address](Run& run) {
-        std::vector<Mailbox::Account> accounts;
-        bool several;
-        {
-          RenderLock lock;
-          accounts = mailbox.accounts();
-          several = accounts.size() > 1;
-          if (!address.empty()) std::erase_if(accounts, [&](const auto& one) { return one.address != address; });
-        }
-        // One that fails does not keep the others from their turn. The last screen tells of the first of them.
-        bool told = false;
-        for (const Mailbox::Account& account : accounts) {
-          Outcome outcome = account.imap.empty() ? NOT_POSSIBLE : send(run, account);
-          // What the server did not take does not keep the new ones away.
-          if (what == What::All && !run.cancelled() && outcome.problem == Problem::None) {
-            const Outcome fetched = fetch(run, mailbox, account);
-            if (!fetched.ok()) outcome = fetched;
-          }
-          if (run.cancelled()) return;
-          {
-            RenderLock lock;
-            mailbox.tried(account, outcome.problem);
-          }
-          if (outcome.ok() || told) continue;
-          std::string text = I18N.get(outcome.text);
-          if (several) text = account.address + ": " + text;
-          run.end(I18N.get(outcome.title), std::move(text));
-          told = true;
-        }
+      [&mailbox, from](Run& run) {
+        Report report{run, mailbox.accounts().size() > 1};
+        sync(run, mailbox, What::Send, from, report);
       },
       MessageIcon::Mail);
 }

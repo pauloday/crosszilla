@@ -51,13 +51,14 @@ void NewConnectionActivity::onEnter() {
 
 std::vector<NewConnectionActivity::Field> NewConnectionActivity::fields() const {
   if (isMail()) return {Field::Type, Field::Name, Field::Address, Field::Password, Field::File};
-  return {Field::Type,  Field::Name,  Field::Address, Field::Key,
-          Field::Texts, Field::Sites, Field::Wikis,   Field::File};
+  return {Field::Type,  Field::Name,  Field::Address, Field::Key, Field::Texts,
+          Field::Sites, Field::Wikis, Field::Mail,    Field::File};
 }
 
 bool NewConnectionActivity::complete() const {
   if (new_.name.empty() || new_.address.empty()) return false;
-  return isMail() ? !new_.password.empty() && mail::isAddress(new_.address) : new_.texts || new_.sites || new_.wikis;
+  if (isMail()) return !new_.password.empty() && mail::isAddress(new_.address);
+  return new_.texts || new_.sites || new_.wikis || new_.mail;
 }
 
 bool* NewConnectionActivity::choice(const Field field) {
@@ -68,6 +69,8 @@ bool* NewConnectionActivity::choice(const Field field) {
       return &new_.sites;
     case Field::Wikis:
       return &new_.wikis;
+    case Field::Mail:
+      return &new_.mail;
     default:
       return nullptr;
   }
@@ -181,6 +184,7 @@ void NewConnectionActivity::saveState(const JsonObject state) const {
   state["texts"] = new_.texts;
   state["sites"] = new_.sites;
   state["wikis"] = new_.wikis;
+  state["mail"] = new_.mail;
   state["file"] = file_;
 }
 
@@ -196,6 +200,7 @@ bool NewConnectionActivity::restoreState(const JsonObjectConst state) {
   new_.texts = state["texts"] | false;
   new_.sites = state["sites"] | false;
   new_.wikis = state["wikis"] | false;
+  new_.mail = state["mail"] | false;
   file_ = state["file"] | connections::Connections::OWN_FILE;
   return true;
 }
@@ -280,6 +285,9 @@ void NewConnectionActivity::render(RenderLock&&) {
         break;
       case Field::Wikis:
         title = StrId::STR_CONNECTIONS_WIKIS;
+        break;
+      case Field::Mail:
+        title = StrId::STR_MAIL;
         break;
       case Field::File:
         title = StrId::STR_CONNECTIONS_FILE;

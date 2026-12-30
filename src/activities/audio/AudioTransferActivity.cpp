@@ -144,12 +144,13 @@ bool AudioTransferActivity::Run::cancelled() {
 }
 
 HttpDownloader::DownloadError AudioTransferActivity::Run::save(const std::string& url, const std::string& path,
-                                                               const bool resume, const int from, const int to) {
+                                                               const bool resume, const int from, const int to,
+                                                               const std::vector<HttpDownloader::Header>& headers) {
   const auto onProgress = [this, from, to](const size_t done, const size_t total) {
     progress(total > 0 ? from + static_cast<int>(static_cast<uint64_t>(done) * (to - from) / total) : -1);
   };
   return resume ? HttpDownloader::downloadToFileResumable(url, path, onProgress, &host_.cancel_)
-                : HttpDownloader::downloadToFile(url, path, onProgress, &host_.cancel_);
+                : HttpDownloader::downloadToFile(url, path, onProgress, &host_.cancel_, {}, {}, headers);
 }
 
 void AudioTransferActivity::render(RenderLock&&) {

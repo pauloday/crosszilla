@@ -97,7 +97,7 @@ void cut(std::string& text, size_t length) {
 }
 }  // namespace
 
-void WikiSources::open() {
+void WikiSources::openFiles() {
   archives_.clear();
   for (const std::string& path : WikiArchive::list(WikiArchive::WIKIS)) {
     if (auto archive = WikiArchive::open(path)) archives_.push_back(std::move(archive));
@@ -111,10 +111,14 @@ void WikiSources::open() {
   for (const std::string& path : WikiArchive::list(WikiArchive::SITES)) {
     if (auto archive = WikiArchive::open(path)) archives_.push_back(std::move(archive));
   }
+  texts_.load();
+  load();
+}
+
+void WikiSources::open() {
   mailbox_->load();
   connections_.load();
   useConnections();
-  texts_.load();
   dictionaryName_ = SETTINGS.dictionaryName;
   if (!dictionary_.open(SETTINGS.dictionaryName)) {
     // None is chosen for the books: the first one on the card.
@@ -125,20 +129,32 @@ void WikiSources::open() {
       if (dictionary_.open(entry.name.c_str())) break;
     }
   }
-  load();
+  openFiles();
 }
 
 void WikiSources::useConnections() {
   std::vector<std::pair<std::string, std::string>> mail;
+  std::vector<std::string> servers;
   for (int i = 0; i < connections_.count(); ++i) {
     const auto& one = connections_.at(i);
-    if (one.type == connections::Connection::Type::Mail && connections_.active(i)) {
+    if (!connections_.active(i)) continue;
+    if (one.type == connections::Connection::Type::Mail) {
       mail.emplace_back(one.address, one.password);
+    } else {
+      servers.push_back(connections_.owner(i));
     }
   }
-  mailbox_->setAccounts(mail, [this](const Mailbox::Account& account, const connections::Problem problem) {
-    connections_.tried(account.address, account.password, problem);
-  });
+  mailbox_->setAccounts(mail, std::move(servers),
+                        [this](const Mailbox::Account& account, const connections::Problem problem) {
+                          connections_.tried(account.address, account.password, problem);
+                        });
+}
+
+bool WikiSources::canConnect() const {
+  for (int i = 0; i < connections_.count(); ++i) {
+    if (connections_.active(i)) return true;
+  }
+  return false;
 }
 
 std::vector<int> WikiSources::listed() const {

@@ -64,7 +64,7 @@ void MailWriteActivity::onDone() {
     requestWholeFrame();
     return;
   }
-  auto screen = mailsync::screen(renderer, mappedInput, mailbox_, mailsync::What::Send, draft_.from);
+  auto screen = mailsync::sendScreen(renderer, mappedInput, mailbox_, draft_.from);
   if (!screen) {
     finish();
     return;

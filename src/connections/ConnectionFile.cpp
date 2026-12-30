@@ -47,7 +47,7 @@ Mistake whatIsMissing(const Part& part, int& line) {
   if (!part.typed) return Mistake::NoType;
   if (one.address.empty()) return Mistake::NoAddress;
   if (one.type == Connection::Type::Server) {
-    return one.texts || one.sites || one.wikis ? Mistake::None : Mistake::NothingToGet;
+    return one.texts || one.sites || one.wikis || one.mail ? Mistake::None : Mistake::NothingToGet;
   }
   if (!mail::isAddress(one.address)) {
     line = part.addressLine;
@@ -74,7 +74,11 @@ bool take(Part& part, const std::string& key, const std::string& value, const in
     one.key = value;
   } else if (key == "get") {
     for (const std::string& word : words(value)) {
-      bool* const what = word == "texts" ? &one.texts : word == "sites" ? &one.sites : word == "wikis" ? &one.wikis : nullptr;
+      bool* const what = word == "texts"   ? &one.texts
+                         : word == "sites" ? &one.sites
+                         : word == "wikis" ? &one.wikis
+                         : word == "mail"  ? &one.mail
+                                           : nullptr;
       if (!what) return false;
       *what = true;
     }

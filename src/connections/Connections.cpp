@@ -67,6 +67,7 @@ std::string written(const Connection& one) {
   if (one.texts) get += ", texts";
   if (one.sites) get += ", sites";
   if (one.wikis) get += ", wikis";
+  if (one.mail) get += ", mail";
   return get.empty() ? out : out + "get = " + get.substr(2) + "\n";
 }
 }  // namespace
@@ -89,7 +90,7 @@ void Connections::load() {
       one.state.connected = strtoll(fields[3].c_str(), nullptr, 10);
       one.state.tried = strtoll(fields[4].c_str(), nullptr, 10);
       const long problem = strtol(fields[5].c_str(), nullptr, 10);
-      if (problem > 0 && problem <= static_cast<long>(Problem::Card)) one.state.problem = static_cast<Problem>(problem);
+      if (problem > 0 && problem <= static_cast<long>(Problem::NoZip)) one.state.problem = static_cast<Problem>(problem);
       kept_.push_back(std::move(one));
     }
   }
@@ -167,15 +168,19 @@ void Connections::toggleFile(const int file) {
 }
 
 void Connections::tried(const std::string& address, const std::string& password, const Problem problem) {
-  time_t now = 0;
-  halClock.utcNow(now);
   for (int i = 0; i < count(); ++i) {
     const Connection& one = all_[i];
     if (one.type != Connection::Type::Mail || one.address != address || one.password != password || !active(i)) continue;
-    states_[i].tried = now;
-    states_[i].problem = problem;
-    if (problem == Problem::None) states_[i].connected = now;
+    tried(i, problem);
   }
+}
+
+void Connections::tried(const int index, const Problem problem) {
+  time_t now = 0;
+  halClock.utcNow(now);
+  states_[index].tried = now;
+  states_[index].problem = problem;
+  if (problem == Problem::None) states_[index].connected = now;
   save();
 }
 

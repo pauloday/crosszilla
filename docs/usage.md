@@ -46,11 +46,11 @@ The cloud in the icon strip opens what the card has of the internet: mail, texts
 
 The strip of buttons has five groups. The chosen one has a circle; tap it again for everything.
 
-- **Communication**, the paper plane: mails and texts in one list. The square with a pen writes a message: an address sends mail, a name writes a text. The round arrows get new mail.
+- **Communication**, the paper plane: mails and texts in one list. The square with a pen writes a message: an address sends mail, a name writes a text. The round arrows connect everything that is on.
 - **Reference**, the books: the dictionary, the wikis and the saved websites. A search shows the start of each definition; tap a word to read all of it.
 - **Calculator**
 - **Sources**: everything there is. The box says if a source is part of the search over all, and its name chooses it. Saved has your bookmarked articles, pages and mails.
-- **Connections**, the plug: where mail comes from.
+- **Connections**, the plug: where mail and the rest come from.
 
 The cloud says how things are: a dot for unread messages, an arrow up while the reader is connected, and an arrow down while something comes in. The reader turns Wi-Fi off after each job, so most of the time it is the plain cloud.
 
@@ -60,7 +60,7 @@ The connections are in text files in the folder `/connections` on the card. All 
 
 The box of a connection turns it on and off, and the box of a file all that is in it. The mails of an address that is off stay on the card, and are listed again once it is on. Tap a connection for its details: when it was last connected, what it got, and what went wrong. The round arrows connect everything that is on, and in the details only that one.
 
-A server for texts, websites and wikis can be in the file, but the reader can't get anything from one yet.
+A server can bring texts, websites, wikis and mails. It answers with [a zip file](data.md#what-a-server-answers), which the reader unpacks onto the card, over the files that are there. It downloads the whole zip each time. A reply to a mail from a server goes out from your first mail address that is on.
 
 ### Mail
 
@@ -70,7 +70,7 @@ The reader does not look for new mail by itself. It keeps the newest 100 mails o
 
 ### Texts
 
-Texts are the conversations on the card. The reader has no phone network: something else has to put them there, in the [format of the files](data.md#texts), and send the ones you write. Until it does, those are marked "Not sent yet".
+Texts are the conversations on the card. The reader has no phone network: a [server](#connections) or something else has to put them there, in the [format of the files](data.md#texts). The reader can't hand the ones you write to a server. They are marked "Not sent yet" until something reads them from the card and sends them.
 
 ### Sites
 

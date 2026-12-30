@@ -5,16 +5,16 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include "ConnectScreen.h"
 #include "ConnectionText.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/wiki/LocalStrip.h"
+#include "activities/wiki/WikiSources.h"
 #include "components/InputFeedback.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
 #include "components/icons/uiIcons.h"
-#include "mail/MailSync.h"
-#include "mail/Mailbox.h"
 #include "util/ShortDate.h"
 
 namespace {
@@ -27,6 +27,14 @@ bool contains(const Rect& r, const int x, const int y) {
 }
 }  // namespace
 
+ConnectionActivity::ConnectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, WikiSources& sources,
+                                       std::string key)
+    : Activity("Connection", renderer, mappedInput),
+      sources_(sources),
+      connections_(sources.connections()),
+      mailbox_(*sources.mailbox()),
+      key_(std::move(key)) {}
+
 void ConnectionActivity::onEnter() {
   Activity::onEnter();
   requestUpdate();
@@ -34,7 +42,8 @@ void ConnectionActivity::onEnter() {
 
 bool ConnectionActivity::canConnect() const {
   const auto& one = connections_.at(index());
-  return one.type == connections::Connection::Type::Mail && connections_.active(index()) && mailbox_.has(one.address);
+  return connections_.active(index()) &&
+         (one.type == connections::Connection::Type::Server || mailbox_.has(one.address));
 }
 
 Rect ConnectionActivity::onRow() const {
@@ -47,15 +56,15 @@ void ConnectionActivity::toggle() {
   {
     RenderLock lock(*this);
     connections_.toggle(index());
-    changed_();
+    sources_.useConnections();
   }
   requestUpdate();
 }
 
 void ConnectionActivity::connect() {
-  auto screen = mailsync::screen(renderer, mappedInput, mailbox_, mailsync::What::All, connections_.at(index()).address);
+  auto screen = connections::connectScreen(renderer, mappedInput, sources_, key_);
   if (!screen) {
-    LOG_ERR("CONN", "OOM: mail");
+    LOG_ERR("CONN", "OOM: connect");
     return;
   }
   startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
@@ -112,42 +121,16 @@ void ConnectionActivity::render(RenderLock&&) {
   if (state.problem != connections::Problem::None) {
     line(StrId::STR_CONNECTIONS_LAST_TRY, shortdate::withTime(state.tried));
   }
-  if (server) {
-    line(StrId::STR_CONNECTIONS_GETS, connections::gets(connection));
-  } else if (const std::string mails = connections::mails(connection, mailbox_); !mails.empty()) {
+  if (server) line(StrId::STR_CONNECTIONS_GETS, connections::gets(connection));
+  if (const std::string mails = connections::mails(connections_, index(), mailbox_); !mails.empty()) {
     line(StrId::STR_MAIL, mails);
   }
 
-  StrId title = StrId::STR_NONE_OPT;
-  StrId body = StrId::STR_NONE_OPT;
-  switch (state.problem) {
-    case connections::Problem::NoAnswer:
-      title = StrId::STR_MAIL_NO_SERVER;
-      body = StrId::STR_MAIL_NO_SERVER_BODY;
-      break;
-    case connections::Problem::Refused:
-      title = StrId::STR_MAIL_REFUSED;
-      body = StrId::STR_MAIL_REFUSED_BODY;
-      break;
-    case connections::Problem::NotPossible:
-      title = StrId::STR_MAIL_NOT_POSSIBLE;
-      body = StrId::STR_MAIL_NOT_POSSIBLE_BODY;
-      break;
-    case connections::Problem::Card:
-      title = StrId::STR_SD_CARD_ERROR;
-      body = StrId::STR_MAIL_CARD_BODY;
-      break;
-    case connections::Problem::None:
-      if (server) {
-        title = StrId::STR_CONNECTIONS_NO_SERVERS;
-        body = StrId::STR_CONNECTIONS_NO_SERVERS_BODY;
-      }
-      break;
-  }
-  if (title != StrId::STR_NONE_OPT) {
+  const connections::Words wrong = connections::words(state.problem, connection.type);
+  if (wrong.title != StrId::STR_NONE_OPT) {
     const Rect content = UITheme::getContentArea(renderer);
-    drawStatusMessage(renderer, Rect(row.x, row.y, row.width, content.y + content.height - row.y), I18N.get(title),
-                      I18N.get(body));
+    drawStatusMessage(renderer, Rect(row.x, row.y, row.width, content.y + content.height - row.y),
+                      I18N.get(wrong.title), I18N.get(wrong.body));
   }
   renderer.displayBuffer();
 }

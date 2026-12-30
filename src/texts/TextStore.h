@@ -28,6 +28,9 @@ class TextStore {
   void markRead(const std::string& name);
   // Adds a message that waits to be sent, to a new conversation if there is none with that name.
   bool write(const std::string& name, const std::string& text);
+  // Puts a conversation that came as a file in the place of the one with that name. What waits to be sent stays. load()
+  // reads it.
+  static bool replace(const std::string& name, const std::string& temporary);
   // `text` as the name of a conversation: without what a file's name cannot have.
   static std::string asName(const std::string& text);
 

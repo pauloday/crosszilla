@@ -7,18 +7,18 @@
 
 #include <algorithm>
 
+#include "ConnectScreen.h"
 #include "ConnectionActivity.h"
 #include "ConnectionText.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "NewConnectionActivity.h"
+#include "activities/wiki/WikiSources.h"
 #include "components/FocusVisibility.h"
 #include "components/InputFeedback.h"
 #include "components/UITheme.h"
 #include "components/icons/controlCenterIcons.h"
 #include "components/icons/uiIcons.h"
-#include "mail/MailSync.h"
-#include "mail/Mailbox.h"
 
 namespace {
 // Design px.
@@ -35,6 +35,14 @@ bool contains(const Rect& r, const int x, const int y) {
   return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 }
 }  // namespace
+
+ConnectionsActivity::ConnectionsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, WikiSources& sources,
+                                         std::function<void(localstrip::Button)> leave)
+    : Activity("Connections", renderer, mappedInput),
+      sources_(sources),
+      connections_(sources.connections()),
+      mailbox_(*sources.mailbox()),
+      leave_(std::move(leave)) {}
 
 void ConnectionsActivity::onEnter() {
   Activity::onEnter();
@@ -105,10 +113,9 @@ ConnectionsActivity::Layout ConnectionsActivity::layout() const {
   return at;
 }
 
-bool ConnectionsActivity::canConnect() const { return !mailbox_.accounts().empty(); }
-
 void ConnectionsActivity::openNew() {
-  auto screen = makeUniqueNoThrow<NewConnectionActivity>(renderer, mappedInput, connections_, changed_);
+  auto screen = makeUniqueNoThrow<NewConnectionActivity>(renderer, mappedInput, connections_,
+                                                         [this] { sources_.useConnections(); });
   if (!screen) {
     LOG_ERR("CONN", "OOM: new connection");
     return;
@@ -133,7 +140,7 @@ void ConnectionsActivity::openNew() {
 
 bool ConnectionsActivity::openDetails(const std::string& key) {
   if (connections_.find(key) < 0) return false;
-  auto screen = makeUniqueNoThrow<ConnectionActivity>(renderer, mappedInput, connections_, mailbox_, key, changed_);
+  auto screen = makeUniqueNoThrow<ConnectionActivity>(renderer, mappedInput, sources_, key);
   if (!screen) {
     LOG_ERR("CONN", "OOM: details");
     return false;
@@ -152,9 +159,9 @@ bool ConnectionsActivity::repeat(const screenstate::Step& step, const std::strin
 }
 
 void ConnectionsActivity::connect() {
-  auto screen = mailsync::screen(renderer, mappedInput, mailbox_, mailsync::What::All);
+  auto screen = connections::connectScreen(renderer, mappedInput, sources_);
   if (!screen) {
-    LOG_ERR("CONN", "OOM: mail");
+    LOG_ERR("CONN", "OOM: connect");
     return;
   }
   startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
@@ -168,7 +175,7 @@ void ConnectionsActivity::toggle(const Row& row) {
     } else {
       connections_.toggleFile(row.file);
     }
-    changed_();
+    sources_.useConnections();
     listRows();
     page_ = std::min(page_, layout().pages.count() - 1);
   }
@@ -193,7 +200,7 @@ void ConnectionsActivity::handleTap(const int x, const int y) {
   {
     RenderLock lock(*this);
     at = layout();
-    canConnect = this->canConnect();
+    canConnect = sources_.canConnect();
   }
   if (contains(stripActionCell(renderer, canConnect ? 2 : 1), x, y)) {
     haptic_feedback::touchAction();
@@ -313,7 +320,7 @@ void ConnectionsActivity::drawConnection(const Row& row, const Rect& cell, const
   const auto& state = connections_.state(row.connection);
   const std::string address = connections::about(connection);
   const std::string last = connections::lastConnected(state);
-  const std::string note = connections::note(connection, state, mailbox_);
+  const std::string note = connections::note(connections_, row.connection, mailbox_);
   Theme::ListRowSpec spec;
   spec.title = connection.name.c_str();
   spec.description = address.c_str();
@@ -336,8 +343,8 @@ void ConnectionsActivity::render(RenderLock&&) {
   renderer.clearScreen();
   GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer), tr(STR_CONNECTIONS), nullptr, /*backButton=*/false,
                  /*battery=*/true);
-  stripAction(renderer, icon_cc_plus, canConnect() ? 2 : 1);
-  if (canConnect()) stripAction(renderer, icon_k_refresh_cw);
+  stripAction(renderer, icon_cc_plus, sources_.canConnect() ? 2 : 1);
+  if (sources_.canConnect()) stripAction(renderer, icon_k_refresh_cw);
   if (at.strip.width > 0) localstrip::draw(renderer, at.strip, localstrip::Button::Connections);
   pager_.hide();
   if (rows_.empty()) {

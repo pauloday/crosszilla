@@ -78,6 +78,35 @@ std::string TextStore::asName(const std::string& text) {
   return out;
 }
 
+bool TextStore::replace(const std::string& name, const std::string& temporary) {
+  const std::string path = pathOf(name);
+  std::string before;
+  std::vector<std::string> waiting;
+  if (Storage.exists(path.c_str()) && Storage.readFileToString("TEXT", path, FILE_MAX, before)) {
+    const std::string mark = std::string("\t") + ME_WAITING + "\t";
+    lines(before, [&](const std::string& line) {
+      const size_t tab = line.find('\t');
+      if (tab != std::string::npos && line.compare(tab, mark.size(), mark) == 0) waiting.push_back(line);
+    });
+  }
+  if (!waiting.empty()) {
+    std::string text;
+    if (!Storage.readFileToString("TEXT", temporary, FILE_MAX, text)) return false;
+    // Those that were sent are in the new file.
+    lines(text, [&waiting](const std::string& line) {
+      std::erase_if(waiting, [&line](const std::string& one) {
+        std::string sent = one;
+        sent.erase(sent.find('?'), 1);
+        return line == one || line == sent;
+      });
+    });
+    if (!text.empty() && text.back() != '\n') text += '\n';
+    for (const std::string& one : waiting) text += one + "\n";
+    if (!Storage.writeFile(temporary.c_str(), text.c_str())) return false;
+  }
+  return Storage.replaceFile(temporary.c_str(), path.c_str());
+}
+
 void TextStore::load() {
   all_.clear();
   read_.clear();

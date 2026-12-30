@@ -82,14 +82,36 @@ password = abcd efgh ijkl mnop
 type = server
 address = home.example:8080
 key = 7f3k-22qa
-get = texts, sites, wikis
+get = texts, sites, wikis, mail
 ```
 
-The name in brackets is the one on the screen, and each can be used once. `get` has one or more of `texts`, `sites` and `wikis`. `key` can be left out. Lines that start with `#` or `;` are comments. If something is wrong, the reader shows the number of the line and uses nothing from the file. It reads all `.ini` files in the folder, and adds the connections made on the reader to the end of `device.ini`, or of another file you name there. If an address is on more than once, the first one is used.
+The name in brackets is the one on the screen, and each can be used once. `get` has one or more of `texts`, `sites`, `wikis` and `mail`. `key` can be left out. Lines that start with `#` or `;` are comments. If something is wrong, the reader shows the number of the line and uses nothing from the file. It reads all `.ini` files in the folder, and adds the connections made on the reader to the end of `device.ini`, or of another file you name there. If an address is on more than once, the first one is used.
 
 Passwords in these files are plain text: whoever has the card can read them. Use an app password, never the one of your account; an app password can be withdrawn at the mail service if the card is lost.
 
-The firmware can't get anything from a server yet. Which files and connections are on, and when each last connected, is in `/.crosspoint/connections.txt`.
+Which files and connections are on, and when each last connected, is in `/.crosspoint/connections.txt`.
+
+### What a server answers
+
+The reader sends a GET request to the address, and the server answers with a zip file. Without `https://` in front of the address it uses plain `http`; for `https` the server needs a certificate from a public authority. With a `key`, the request has the header `Authorization: Bearer <key>`, and an answer of 401 or 403 means that the key is wrong.
+
+The zip has these folders, each only if there is something in it:
+
+| Folder | Files | Goes to |
+| --- | --- | --- |
+| `texts` | `<name>.txt`, in the [format of the texts](#texts) | `/texts` |
+| `sites` | `<name>.pwa`, from `setup/save_site.py` | `/sites` |
+| `pocketwiki` or `wiki` | `<name>.pwa`, from `setup/convert_zim.py` | `/pocketwiki` |
+| `mail` or `emails` | `<name>.eml`, a whole mail in each | the reader's list of mails |
+
+The folders can be inside another folder. Everything else in the zip is ignored, and so is what `get` does not ask for.
+
+A file takes the place of the one with the same name on the card. What is not in the zip stays on the card, so a server can send only what is new. Two things are different from plain unzipping:
+
+- Texts written on the reader that are still `me?` stay in the conversation until the new file has them, as `me` with the same time and message.
+- A mail with the name of an earlier one replaces it, and stays read or bookmarked. The newest 500 mails of each server are kept, and the bookmarked ones.
+
+The zip is on the card while it is unpacked, so there has to be room for both. It can have up to 2 GB.
 
 ## Texts
 

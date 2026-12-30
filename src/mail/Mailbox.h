@@ -16,8 +16,8 @@ class Mailbox final : public Articles {
  public:
   struct Letter {
     uint32_t id = 0;   // its number on the card
-    uint32_t uid = 0;  // the server's number of it
-    std::string owner;  // the address it came to
+    uint64_t uid = 0;  // the server's number of it, or put()'s
+    std::string owner;  // the address it came to, or the server connection it came with
     int64_t date = 0;
     bool read = false;
     bool saved = false;
@@ -39,20 +39,27 @@ class Mailbox final : public Articles {
   std::vector<Letter>& letters() { return letters_; }
   const Letter* find(uint32_t id) const;
   // With its text, in its place by date.
-  bool add(const std::string& owner, uint32_t uid, bool read, const mail::Message& message);
+  bool add(const std::string& owner, uint64_t uid, bool read, const mail::Message& message);
   void drop(uint32_t id);
+  // A mail that came as a file: it takes the place of the one that came with the same file name before. holds() is true
+  // when it is there already. Only the newest are kept, and those that were saved.
+  static uint64_t fileUid(const std::string& fileName, uint32_t checksum);
+  bool holds(const std::string& owner, uint64_t uid) const;
+  bool put(const std::string& owner, uint64_t uid, const mail::Message& message);
   // Before a fetch from `account`: drops its mails from before the server has numbered them anew.
   void fetchingFor(const Account& account, uint32_t validity);
 
   // Those of the mail connections that are on, one for each address. The mails of the others stay on the card, and are
   // not shown. `tried` is told how each fetch or send went.
   using Tried = std::function<void(const Account&, connections::Problem)>;
-  void setAccounts(const std::vector<std::pair<std::string, std::string>>& addressesAndPasswords, Tried tried);
+  // `serverKeys`: those of the server connections that are on.
+  void setAccounts(const std::vector<std::pair<std::string, std::string>>& addressesAndPasswords,
+                   std::vector<std::string> serverKeys, Tried tried);
   const std::vector<Account>& accounts() const { return accounts_; }
   bool has(const std::string& address) const;
   // The addresses whose provider lets a program send.
   std::vector<std::string> senders() const;
-  bool shown(const Letter& letter) const { return has(letter.owner); }
+  bool shown(const Letter& letter) const;
   void tried(const Account& account, const connections::Problem problem) const {
     if (tried_) tried_(account, problem);
   }
@@ -90,5 +97,6 @@ class Mailbox final : public Articles {
   // Of each address: what its server's numbers are good for.
   std::vector<std::pair<std::string, uint32_t>> validity_;
   std::vector<Account> accounts_;
+  std::vector<std::string> servers_;
   Tried tried_;
 };

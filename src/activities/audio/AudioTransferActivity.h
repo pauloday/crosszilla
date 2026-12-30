@@ -3,6 +3,7 @@
 #include <I18n.h>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "AudioNet.h"
 #include "activities/Activity.h"
@@ -23,7 +24,7 @@ class AudioTransferActivity final : public Activity {
     bool cancelled();
     // `resume`: a part from an earlier try is gone on from. The bar goes from `from` to `to` percent.
     HttpDownloader::DownloadError save(const std::string& url, const std::string& path, bool resume, int from = 0,
-                                       int to = 100);
+                                       int to = 100, const std::vector<HttpDownloader::Header>& headers = {});
     // The words of the end screen; none: the screen closes.
     void end(std::string title, std::string text) {
       endTitle = std::move(title);

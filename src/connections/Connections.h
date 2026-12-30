@@ -11,7 +11,7 @@
 namespace connections {
 
 // Why a connection did not work. Kept as a number.
-enum class Problem : uint8_t { None, NoAnswer, Refused, NotPossible, Card };
+enum class Problem : uint8_t { None, NoAnswer, Refused, NotPossible, Card, NoZip };
 
 struct State {
   bool on = true;
@@ -48,6 +48,11 @@ class Connections {
   void toggle(int index);
   // How it went with those that sign in with this.
   void tried(const std::string& address, const std::string& password, Problem problem);
+  void tried(int index, Problem problem);
+  // What the mails that come from it are kept under: the address, or the key of a server.
+  std::string owner(const int index) const {
+    return all_[index].type == Connection::Type::Mail ? all_[index].address : key(index);
+  }
 
   enum class Added : uint8_t { Yes, NameTaken, FileMistake, Card };
   // Writes it to the end of a file, a new one if there is none of that name. It is on then.

@@ -10,21 +10,16 @@
 #include "components/ListPager.h"
 
 class Mailbox;
+class WikiSources;
 
 // The connections of the local internet: each file with its connections under it. A tap on a box turns a file or a
 // connection on or off, a tap on the name of a connection opens its details. In the header, the plus makes a new one and
 // the arrows connect what is on.
 class ConnectionsActivity final : public Activity {
  public:
-  // `changed` is called when something was turned on or off or is new, `leave` when a button of the bar is tapped,
-  // before this screen closes.
-  ConnectionsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, connections::Connections& connections,
-                      Mailbox& mailbox, std::function<void()> changed, std::function<void(localstrip::Button)> leave)
-      : Activity("Connections", renderer, mappedInput),
-        connections_(connections),
-        mailbox_(mailbox),
-        changed_(std::move(changed)),
-        leave_(std::move(leave)) {}
+  // `leave` is called when a button of the bar is tapped, before this screen closes.
+  ConnectionsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, WikiSources& sources,
+                      std::function<void(localstrip::Button)> leave);
 
   void onEnter() override;
   void loop() override;
@@ -44,10 +39,9 @@ class ConnectionsActivity final : public Activity {
     Rect strip;  // empty on a landscape screen
     ListPages pages;
   };
-  // The caller holds the render lock for these three.
+  // The caller holds the render lock for these two.
   void listRows();
   Layout layout() const;
-  bool canConnect() const;
 
   void handleTap(int x, int y);
   void turn(int pages);
@@ -58,9 +52,9 @@ class ConnectionsActivity final : public Activity {
   void drawFile(const Row& row, const Rect& cell, bool cursor);
   void drawConnection(const Row& row, const Rect& cell, bool cursor);
 
+  WikiSources& sources_;
   connections::Connections& connections_;
   Mailbox& mailbox_;
-  const std::function<void()> changed_;
   const std::function<void(localstrip::Button)> leave_;
   std::vector<Row> rows_;
   int page_ = 0;
