@@ -211,6 +211,15 @@ int Theme::drawEmptyState(GfxRenderer& renderer, const Rect area, const EmptyIco
     case EmptyIcon::Podcast:
       art = &icon_empty_mic;
       break;
+    case EmptyIcon::Mail:
+      art = &icon_empty_mail;
+      break;
+    case EmptyIcon::Texts:
+      art = &icon_empty_messages_square;
+      break;
+    case EmptyIcon::Sites:
+      art = &icon_empty_app_window;
+      break;
     case EmptyIcon::Book:
     case EmptyIcon::None:
       break;

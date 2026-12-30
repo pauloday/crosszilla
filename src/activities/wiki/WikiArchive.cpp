@@ -9,6 +9,7 @@
 namespace {
 constexpr char EXTENSION[] = ".pwa";
 constexpr char MARKS_FOLDER[] = "/.crosspoint/wiki";
+constexpr char SITE_MARKS_FOLDER[] = "/.crosspoint/sites";
 constexpr size_t ARCHIVES_MAX = 100;
 constexpr size_t MARKS_FILE_MAX = 128 * 1024;
 
@@ -23,19 +24,19 @@ bool WikiArchive::File::read(const uint32_t offset, void* out, const size_t leng
   return handle.seekSet(offset) && handle.read(out, length) == static_cast<int>(length);
 }
 
-std::vector<std::string> WikiArchive::list() {
+std::vector<std::string> WikiArchive::list(const char* const folder) {
   std::vector<std::string> paths;
-  auto dir = Storage.open(FOLDER);
+  auto dir = Storage.open(folder);
   if (!dir || !dir.isDirectory()) return paths;
   char name[256];
   for (auto file = dir.openNextFile(); file && paths.size() < ARCHIVES_MAX; file = dir.openNextFile()) {
-    const bool folder = file.isDirectory();
+    const bool isFolder = file.isDirectory();
     file.getName(name, sizeof(name));
     file.close();
     const std::string fileName = name;
     // macOS leaves ._name.pwa beside every file it copies.
-    if (folder || fileName[0] == '.' || !fileName.ends_with(EXTENSION)) continue;
-    paths.push_back(std::string(FOLDER) + "/" + fileName);
+    if (isFolder || fileName[0] == '.' || !fileName.ends_with(EXTENSION)) continue;
+    paths.push_back(std::string(folder) + "/" + fileName);
   }
   std::sort(paths.begin(), paths.end());
   return paths;
@@ -58,6 +59,7 @@ std::shared_ptr<WikiArchive> WikiArchive::open(const std::string& path) {
     LOG_ERR("WIKI", "Not a PocketWiki archive: %s", path.c_str());
     return nullptr;
   }
+  archive->savedAt_ = archive->file_.handle.modificationTime();
   std::string text;
   const std::string marks = archive->marksPath();
   if (Storage.exists(marks.c_str()) && Storage.readFileToString("WIKI", marks, MARKS_FILE_MAX, text)) {
@@ -69,11 +71,24 @@ std::shared_ptr<WikiArchive> WikiArchive::open(const std::string& path) {
 
 std::string WikiArchive::name() const { return reader_.name().empty() ? fileTitle(path_) : reader_.name(); }
 
-void WikiArchive::read(const uint32_t articleId, const std::string& title, const uint32_t position) {
-  marks_.read(articleId, title, position, ++lastTurn);
+void WikiArchive::opened(const uint32_t id, const std::string& title, const uint32_t position) {
+  marks_.read(id, title, position, ++lastTurn);
 }
 
-std::string WikiArchive::marksPath() const { return std::string(MARKS_FOLDER) + "/" + fileTitle(path_) + ".txt"; }
+void WikiArchive::left(uint32_t, const std::string& title, const uint32_t position) {
+  marks_.left(title, position);
+  saveMarks();
+}
+
+void WikiArchive::toggleSaved(const uint32_t id, const std::string& title, const uint32_t position) {
+  marks_.toggleSaved(id, title, position);
+  saveMarks();
+}
+
+std::string WikiArchive::marksPath() const {
+  const char* folder = path_.starts_with(SITES) ? SITE_MARKS_FOLDER : MARKS_FOLDER;
+  return std::string(folder) + "/" + fileTitle(path_) + ".txt";
+}
 
 bool WikiArchive::locate(const wiki::Mark& mark, uint32_t& articleId) {
   std::string title;
@@ -85,8 +100,8 @@ bool WikiArchive::locate(const wiki::Mark& mark, uint32_t& articleId) {
 }
 
 void WikiArchive::saveMarks() const {
-  Storage.ensureDirectoryExists(MARKS_FOLDER);
   const std::string path = marksPath();
+  Storage.ensureDirectoryExists(path.substr(0, path.find_last_of('/')).c_str());
   const std::string temporary = path + ".tmp";
   if (!Storage.writeFile(temporary.c_str(), marks_.serialize().c_str()) ||
       !Storage.replaceFile(temporary.c_str(), path.c_str())) {

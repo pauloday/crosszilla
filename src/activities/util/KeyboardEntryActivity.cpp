@@ -705,7 +705,7 @@ bool KeyboardEntryActivity::activateValue(const int16_t value) {
         return true;
       }
       if (embedded_) {
-        openKeys(false);
+        onDone();
       } else {
         onComplete(text);
       }
@@ -791,6 +791,7 @@ constexpr int LINE_TOP = 57;
 constexpr int LINE_TOP_LANDSCAPE = 4;  // without the strip
 constexpr int LINE_HEIGHT = 48;
 constexpr int LINE_CARET_GAP = 6;  // caret to placeholder
+constexpr int TEXT_LINE = 28;      // of a text that wraps
 
 // Typed text is Allo Medium 20 (its Bold style).
 int fieldFont() { return UI_KEY_FONT_ID; }
@@ -848,6 +849,15 @@ bool KeyboardEntryActivity::showsClearButton() const {
   return !embedded_ && inputType != InputType::Password && !text.empty();
 }
 
+KeyboardEntryActivity::Entry KeyboardEntryActivity::entry() const {
+  const auto D = [this](const int px) { return designToLogical(renderer, px); };
+  const Rect content = UITheme::getContentArea(renderer);
+  const bool landscape = hasTools() && inLandscape();
+  const int left = content.x + D(LINE_LEFT);
+  const int right = content.x + content.width - D(landscape ? LINE_LEFT : LINE_RIGHT);
+  return Entry{Rect(left, landscape ? content.y + D(LINE_TOP_LANDSCAPE) : D(LINE_TOP), right - left, D(LINE_HEIGHT))};
+}
+
 // Figma "Rename file" field: a 48 design px row 32 below the header and 32 in
 // from the sides with a dotted line under it; the clear button a 40 design px
 // square at its right end.
@@ -856,15 +866,14 @@ KeyboardEntryActivity::FieldLayout KeyboardEntryActivity::fieldLayout() const {
   const Rect content = UITheme::getContentArea(renderer);
   const bool landscape = hasTools() && inLandscape();
   if (embedded_) {
-    const auto D = [this](const int px) { return designToLogical(renderer, px); };
-    const int left = content.x + D(LINE_LEFT);
-    const int right = content.x + content.width - D(landscape ? LINE_LEFT : LINE_RIGHT);
+    const Entry at = entry();
+    const int pad = designToLogical(renderer, LINE_PAD);
     FieldLayout g;
-    g.box = fui::Rect{static_cast<int16_t>(left - D(LINE_PAD)),
-                      static_cast<int16_t>(landscape ? content.y + D(LINE_TOP_LANDSCAPE) : D(LINE_TOP)),
-                      static_cast<int16_t>(right - left + 2 * D(LINE_PAD)), static_cast<int16_t>(D(LINE_HEIGHT))};
-    g.textLeft = left;
-    g.textRight = right;
+    g.box = fui::Rect{static_cast<int16_t>(at.area.x - pad), static_cast<int16_t>(at.area.y),
+                      static_cast<int16_t>(at.area.width + 2 * pad), static_cast<int16_t>(at.area.height)};
+    g.textLeft = at.area.x;
+    g.textRight = at.area.x + at.area.width;
+    g.lines = at.lines;
     return g;
   }
   const int left = designToLogical(renderer, landscape ? LANDSCAPE_FIELD_LEFT : FIELD_SIDE);
@@ -922,34 +931,91 @@ KeyboardEntryActivity::FieldView KeyboardEntryActivity::fieldView(std::string& s
   return v;
 }
 
-bool KeyboardEntryActivity::fieldCursorFromPoint(const int x, const int y, size_t& position) const {
-  const FieldLayout g = fieldLayout();
-  if (y < g.box.y || y >= g.box.y + g.box.height || x < g.box.x || x >= g.box.x + g.box.width) return false;
-  std::string displayText = displayTextForCurrentState();
-  const FieldView v = fieldView(displayText, g);
-  if (x <= g.textLeft) {
-    position = static_cast<size_t>(v.rtl ? v.end : v.start);
-    return true;
+int KeyboardEntryActivity::textLineHeight() const { return designToLogical(renderer, TEXT_LINE); }
+
+std::vector<KeyboardEntryActivity::FieldView> KeyboardEntryActivity::textLines(std::string& s, const FieldLayout& g,
+                                                                               int& first) const {
+  const int maxWidth = g.textRight - g.textLeft;
+  const int length = static_cast<int>(s.length());
+  std::vector<FieldView> lines;
+  for (int start = 0; start < length || lines.empty();) {
+    FieldView v;
+    v.start = start;
+    v.end = start < length ? lineBreakEnd(s, start, maxWidth) : start;
+    if (v.end < length && s[v.end] != ' ') {
+      // Between two words, unless one is longer than a line.
+      const size_t space = s.rfind(' ', static_cast<size_t>(v.end));
+      if (space != std::string::npos && static_cast<int>(space) >= start) v.end = static_cast<int>(space) + 1;
+    } else if (v.end < length) {
+      ++v.end;  // the blank stays on the line it ends
+    }
+    v.width = measureRange(s, v.start, v.end);
+    v.rtl = rangeIsRtl(s, v.start, v.end);
+    lines.push_back(v);
+    start = v.end;
   }
-  if (x >= g.textLeft + v.width) {
-    position = static_cast<size_t>(v.rtl ? v.start : v.end);
-    return true;
+  const int cursor = static_cast<int>(std::min(cursorPos, s.length()));
+  int at = 0;
+  while (at + 1 < static_cast<int>(lines.size()) && cursor >= lines[at + 1].start) ++at;
+  const int fit = std::max(1, g.box.height / textLineHeight());
+  first = std::max(0, at - fit + 1);
+  return lines;
+}
+
+void KeyboardEntryActivity::drawTextLines(std::string& displayText, const FieldLayout& g) {
+  int first = 0;
+  const auto lines = textLines(displayText, g, first);
+  const int height = textLineHeight();
+  const int fit = std::max(1, g.box.height / height);
+  const int cursor = static_cast<int>(std::min(cursorPos, displayText.length()));
+  const int lead = (height - renderer.getLineHeight(fieldFont())) / 2;
+  for (int i = first; i < std::min<int>(first + fit, lines.size()); ++i) {
+    const FieldView& v = lines[i];
+    const int y = g.box.y + (i - first) * height;
+    renderer.drawText(fieldFont(), g.textLeft, y + lead, displayText.substr(v.start, v.end - v.start).c_str(), true,
+                      fieldStyle());
+    const bool here = cursor >= v.start && (cursor < v.end || i + 1 == static_cast<int>(lines.size()));
+    if (!keysOpen_ || !here) continue;
+    const int before = measureRange(displayText, v.start, cursor);
+    const int caret = designToLogical(renderer, 2);
+    const int x = std::min(g.textLeft + (v.rtl ? v.width - before : before), g.textRight + caret);
+    renderer.fillRect(x, y, caret, height, true);
   }
+}
+
+// The place in one line of the text that is nearest to `x`.
+size_t KeyboardEntryActivity::cursorAt(std::string& displayText, const FieldView& v, const int left, const int x) const {
+  if (x <= left) return static_cast<size_t>(v.rtl ? v.end : v.start);
+  if (x >= left + v.width) return static_cast<size_t>(v.rtl ? v.start : v.end);
   int previousWidth = 0;
   for (int i = v.start; i < v.end;) {
     const int next = static_cast<int>(utf8Next(displayText, static_cast<size_t>(i)));
     const int nextWidth = measureRange(displayText, v.start, next);
     const int halfAdvance = (nextWidth - previousWidth) / 2;
-    const int midpoint =
-        v.rtl ? g.textLeft + v.width - previousWidth - halfAdvance : g.textLeft + previousWidth + halfAdvance;
-    if ((v.rtl && x >= midpoint) || (!v.rtl && x < midpoint)) {
-      position = static_cast<size_t>(i);
-      return true;
-    }
+    const int midpoint = v.rtl ? left + v.width - previousWidth - halfAdvance : left + previousWidth + halfAdvance;
+    if ((v.rtl && x >= midpoint) || (!v.rtl && x < midpoint)) return static_cast<size_t>(i);
     previousWidth = nextWidth;
     i = next;
   }
-  position = static_cast<size_t>(v.end);
+  return static_cast<size_t>(v.end);
+}
+
+bool KeyboardEntryActivity::fieldCursorFromPoint(const int x, const int y, size_t& position) const {
+  const FieldLayout g = fieldLayout();
+  if (y < g.box.y || y >= g.box.y + g.box.height || x < g.box.x || x >= g.box.x + g.box.width) return false;
+  std::string displayText = displayTextForCurrentState();
+  if (g.lines) {
+    int first = 0;
+    const auto lines = textLines(displayText, g, first);
+    const int row = std::min<int>(first + (y - g.box.y) / textLineHeight(), static_cast<int>(lines.size()) - 1);
+    position = cursorAt(displayText, lines[row], g.textLeft, x);
+    // Behind the blank at the end of a line is the start of the next one.
+    if (row + 1 < static_cast<int>(lines.size()) && position == static_cast<size_t>(lines[row].end)) {
+      position = utf8Prev(displayText, position);
+    }
+    return true;
+  }
+  position = cursorAt(displayText, fieldView(displayText, g), g.textLeft, x);
   return true;
 }
 
@@ -958,13 +1024,14 @@ void KeyboardEntryActivity::drawField(std::string& displayText) {
   const FieldLayout g = fieldLayout();
   const bool isPassword = inputType == InputType::Password;
   if (embedded_) {
-    themeEntryLine(renderer, Rect{g.textLeft, g.box.y, g.textRight - g.textLeft, g.box.height});
+    if (!g.lines) themeEntryLine(renderer, Rect{g.textLeft, g.box.y, g.textRight - g.textLeft, g.box.height});
     char buffer[48];
     const char* const voice = voiceLine(buffer, sizeof(buffer));
     if (voice || displayText.empty()) {
       const int font = fieldFont();
       const int lineHeight = renderer.getLineHeight(font);
-      const int textY = g.box.y + (g.box.height - lineHeight) / 2;
+      const int boxHeight = g.lines ? textLineHeight() : g.box.height;
+      const int textY = g.box.y + (boxHeight - lineHeight) / 2;
       const bool caret = keysOpen_ && !voice;
       const int x = g.textLeft + (caret ? designToLogical(renderer, LINE_CARET_GAP) : 0);
       const std::string hint = renderer.truncatedText(font, voice ? voice : placeholder_.c_str(), g.textRight - x);
@@ -972,8 +1039,12 @@ void KeyboardEntryActivity::drawField(std::string& displayText) {
       renderer.tintGray(x, textY, renderer.getTextWidth(font, hint.c_str()), lineHeight, Shade::SECONDARY);
       if (caret) {
         const int caretH = designToLogical(renderer, CARET_HEIGHT);
-        renderer.fillRect(g.textLeft, g.box.y + (g.box.height - caretH) / 2, designToLogical(renderer, 2), caretH, true);
+        renderer.fillRect(g.textLeft, g.box.y + (boxHeight - caretH) / 2, designToLogical(renderer, 2), caretH, true);
       }
+      return;
+    }
+    if (g.lines) {
+      drawTextLines(displayText, g);
       return;
     }
   } else {
@@ -1471,7 +1542,7 @@ void KeyboardEntryActivity::releaseWhenQuiet() {
 }
 
 void KeyboardEntryActivity::labelKeys(Theme::KeyboardDrawSpec& spec) const {
-  spec.okLabel = tr(STR_DONE);
+  spec.okLabel = doneLabel();
   // The English layout labels its mode key in the layout tables ("123").
   const bool abcLabel = symbols || (inputType == InputType::Url && urlPanel);
   spec.modeLabel = usesDesignedEnglish() ? nullptr : (abcLabel ? tr(STR_KEY_MODE_ABC) : tr(STR_KEY_MODE_SYMBOLS));

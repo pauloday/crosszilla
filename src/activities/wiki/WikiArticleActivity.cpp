@@ -34,6 +34,7 @@ constexpr uint32_t WAIT_FOR_REST_MS = 3000;
 // For repeat().
 constexpr int STEP_INDEX = 1;
 constexpr int STEP_LINKS = 2;
+constexpr int STEP_ANSWER = 3;
 }  // namespace
 
 void WikiArticleActivity::onEnter() {
@@ -75,17 +76,17 @@ void WikiArticleActivity::open(const Place& place) {
   links_.clear();
   title_.clear();
   openedAt_ = millis();
-  const bool titled = archive_->reader().title(place.article, title_);
+  const bool titled = articles_->title(place.article, title_);
   const Rect area = textArea();  // depends on the title
   failed_ = !titled ||
-            !pages_.begin(renderer, archive_->reader(), place.article, area.width, area.height);
+            !pages_.begin(renderer, *articles_, place.article, area.width, area.height);
   if (failed_) {
     pages_.clear();
     if (title_.empty()) title_ = tr(STR_WIKI);
     requestUpdate();
     return;
   }
-  archive_->read(place.article, title_, place.position);
+  articles_->opened(place.article, title_, place.position);
   APP_STATE.viewing(CrossPointState::Content::Wiki);
 }
 
@@ -93,8 +94,7 @@ void WikiArticleActivity::open(const Place& place) {
 void WikiArticleActivity::rememberPlace() {
   if (failed_ || !placed_) return;
   here_.position = pages_.position(page_);
-  archive_->marks().left(title_, here_.position);
-  archive_->saveMarks();
+  articles_->left(here_.article, title_, here_.position);
 }
 
 void WikiArticleActivity::follow(const uint32_t article) {
@@ -202,11 +202,10 @@ void WikiArticleActivity::toggleSaved() {
   if (failed_) return;
   {
     RenderLock lock(*this);
-    archive_->marks().toggleSaved(here_.article, title_, placed_ ? pages_.position(page_) : here_.position);
-    archive_->saveMarks();
+    articles_->toggleSaved(here_.article, title_, placed_ ? pages_.position(page_) : here_.position);
   }
   // Takes the render lock itself, which cannot be taken twice.
-  menu_.setTileOn(bookmarkTile_, archive_->marks().isSaved(title_));
+  menu_.setTileOn(bookmarkTile_, articles_->isSaved(here_.article, title_));
   requestUpdate();
 }
 
@@ -221,7 +220,7 @@ void WikiArticleActivity::showLinks() {
       std::string name;
       if (!wiki::HtmlWriter::parseHref(link.href, article) ||
           std::find(articles.begin(), articles.end(), article) != articles.end() ||
-          !archive_->reader().title(article, name)) {
+          !articles_->title(article, name)) {
         continue;
       }
       articles.push_back(article);
@@ -276,7 +275,7 @@ uint8_t WikiArticleActivity::topLevel() const {
 Theme::BookChapters WikiArticleActivity::bookChapters() const {
   Theme::BookChapters chapters;
   const auto& headings = pages_.headings();
-  if (headings.empty()) return chapters;
+  if (!hasIndex()) return chapters;
   const uint8_t top = topLevel();
   std::vector<uint32_t> positions;
   for (const auto& heading : headings) {
@@ -326,12 +325,16 @@ void WikiArticleActivity::openMenu() {
   sheet.tiles.push_back({&icon_k_house, tr(STR_BTN_HOME)});
   {
     RenderLock lock(*this);
-    if (!pages_.headings().empty()) sheet.tiles.push_back({&icon_k_list, tr(STR_WIKI_INDEX)});
+    const auto add = [&sheet](const MaskArt& icon, const char* label, const bool on = false) {
+      sheet.tiles.push_back({&icon, label, on});
+      return static_cast<int>(sheet.tiles.size()) - 1;
+    };
+    indexTile_ = hasIndex() ? add(icon_k_list, tr(STR_WIKI_INDEX)) : -1;
+    answerTile_ = articles_->canAnswer() ? add(icon_k_reply, tr(STR_MAIL_REPLY)) : -1;
+    bookmarkTile_ = add(icon_k_bookmark, tr(STR_BOOKMARK_OPTION), articles_->isSaved(here_.article, title_));
     // The status bar is drawn over the sheet's foot in render(), as the book's menu does.
     sheet.bottomReserve = statusBarHeight();
   }
-  bookmarkTile_ = sheet.tiles.size();
-  sheet.tiles.push_back({&icon_k_bookmark, tr(STR_BOOKMARK_OPTION), archive_->marks().isSaved(title_)});
   menu_.open(std::move(sheet));
   requestUpdate();
 }
@@ -366,6 +369,29 @@ void WikiArticleActivity::openIndex() {
   });
 }
 
+bool WikiArticleActivity::hasIndex() const {
+  const auto& headings = pages_.headings();
+  return headings.size() > 1 || (headings.size() == 1 && headings[0].position > 0);
+}
+
+bool WikiArticleActivity::openAnswer() {
+  menu_.close();
+  std::unique_ptr<Activity> screen;
+  {
+    RenderLock lock(*this);
+    menu_.release();
+    changed_ = true;  // it draws over the page
+    screen = articles_->answer(renderer, mappedInput, here_.article);
+  }
+  if (!screen) {
+    LOG_ERR("WIKI", "OOM: answer screen");
+    return false;
+  }
+  noteStep({screenstate::Step::Kind::Action, STEP_ANSWER, {}});
+  startActivityForResult(std::move(screen), [](const ActivityResult&) {});
+  return true;
+}
+
 void WikiArticleActivity::goToHeading(const int index) {
   RenderLock lock(*this);
   if (index >= static_cast<int>(pages_.headings().size())) return;
@@ -384,12 +410,14 @@ bool WikiArticleActivity::handleMenu() {
   requestUpdate();
   if (choice.tile >= 0) {
     haptic_feedback::touchAction();
-    if (choice.tile == static_cast<int>(bookmarkTile_)) {
+    if (choice.tile == bookmarkTile_) {
       toggleSaved();
-    } else if (choice.tile == 0) {
-      finish();  // to the list of articles
-    } else {
+    } else if (choice.tile == indexTile_) {
       openIndex();
+    } else if (choice.tile == answerTile_) {
+      openAnswer();
+    } else {
+      finish();  // to the list of articles
     }
   } else if (choice.toPlace) {
     haptic_feedback::touchAction();
@@ -436,7 +464,7 @@ bool WikiArticleActivity::restoreState(const JsonObjectConst state) {
   std::string title;
   {
     RenderLock lock(*this);
-    archive_->reader().title(place.article, title);
+    articles_->title(place.article, title);
   }
   if (title.empty() || title != (state["title"] | "")) return false;  // the archive was replaced
   const JsonArrayConst trail = state["trail"];
@@ -467,11 +495,12 @@ void WikiArticleActivity::restoreMenu(const JsonObjectConst state) {
 
 bool WikiArticleActivity::repeat(const screenstate::Step& step, const std::string& child) {
   if (step.kind != screenstate::Step::Kind::Action || !placed_) return Activity::repeat(step, child);
+  if (step.index == STEP_ANSWER) return openAnswer();
   if (step.index == STEP_LINKS) {
     showLinks();
   } else {
     layOutRest();
-    if (pages_.headings().empty()) return false;
+    if (!hasIndex()) return false;
     openIndex();
   }
   return true;

@@ -16,6 +16,9 @@ Paths below are absolute from the microSD root. Hidden files and folders are gen
 | `/maps/base/` | Offline map tiles |
 | `/maps/points/` | Searchable places and place details |
 | `/pocketwiki/` | PocketWiki `.pwa` article archives |
+| `/sites/` | Saved websites, also `.pwa` archives |
+| `/mail/` | The fetched mails, and those waiting to be sent |
+| `/texts/` | Text messages, one file per conversation |
 | `/crossguide.ini` | The address of the [library](library.md) |
 | `/.crosspoint/` | Application indexes, reading state, bookmarks, and other persistent state |
 
@@ -52,6 +55,35 @@ Map data is © OpenStreetMap contributors and is available under ODbL. Preserve 
 Place `.pwa` files directly in `/pocketwiki`. Multiple archives are supported. Reading positions and saved articles are stored separately under `/.crosspoint/wiki`, so replacing an archive does not intentionally erase that state.
 
 PocketWiki archives can be produced from Wikipedia titles or Markdown by the PocketWiki companion tools, and from ZIM files by `setup/convert_zim.py`. Image support and available formatting depend on the archive producer.
+
+## Saved websites
+
+`setup/save_site.py` turns web pages into an archive for `/sites`, one file per website. It keeps the text of each page, like the reader mode of a browser, and links between the saved pages work.
+
+```sh
+python3 -m pip install -r setup/requirements.txt
+python3 setup/save_site.py https://example.org/notes/ /path/to/card/sites/notes.pwa --pages 50
+```
+
+It takes addresses, and what other tools have archived: `.html` files, folders of them, `.warc` and `.warc.gz` files, and `.zim` files. `--pages` follows links from an address to more pages in the same folder of the website, where its `robots.txt` allows it. A page that is made by scripts in the browser has no text to save: save it as `.html` from the browser first.
+
+## Texts
+
+Each conversation is a UTF-8 file `/texts/<name>.txt` with a message per line. The parts of a line are separated by a tab:
+
+```text
+seconds since 1970 (UTC)	sender	message
+```
+
+The sender is `me` for a message you sent, `me?` for one written on the reader that is waiting to be sent, and empty for the person the file is named after. In a group it is the name of the person. A line break in a message is `\n`, and a backslash is `\\`.
+
+A program that brings texts adds lines, and changes `me?` to `me` when it has sent a message. The reader shows the last 300 messages of a conversation. What has been read is in `/.crosspoint/texts.txt`.
+
+## Mail
+
+The mails are in `/mail`, as plain text: whoever has the card can read them. The address is in `/.crosspoint/mail.txt` with the password, which is disguised but not encrypted. An app password can be withdrawn at the mail service if the card is lost. Mails waiting to be sent are in `/mail/outbox`; one the server refused is renamed to end in `.refused`.
+
+The reader checks the certificates of mail servers. `scripts/make_mail_roots.py` lists the authorities it trusts.
 
 ## Audio and voice notes
 

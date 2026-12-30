@@ -156,7 +156,7 @@ void AudioTransferActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
                  header_.c_str(), nullptr, true);
   if (state_ == State::Ended) {
-    drawMessageScreen(renderer, MessageIcon::Podcast, title_.c_str(), item_.c_str(), tr(STR_DONE), true);
+    drawMessageScreen(renderer, endIcon_, title_.c_str(), item_.c_str(), tr(STR_DONE), true);
   } else {
     const Rect area = statusMessageArea(renderer, true);
     const bool bar = percent_ >= 0;

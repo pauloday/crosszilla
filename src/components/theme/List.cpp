@@ -488,7 +488,8 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
 
   int textX = row.x + textInset(r, art != nullptr || number[0] || spec.markColumn, cover, spec.squareCover) +
               (spec.child ? D(r, CHILD_INDENT) : 0);
-  if (spec.current) textX += themeRowDot(r, textX, row.y + padY + D(r, TITLE_BOX) / 2);
+  const int descriptionX = textX;
+  if (spec.current || spec.unread) textX += themeRowDot(r, textX, row.y + padY + D(r, TITLE_BOX) / 2);
   int textRight = row.x + row.width - pad;
   if (spec.toggle) {
     // Centred on the title line: the whole row, or the first line of a row with a description.
@@ -530,10 +531,11 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
 
   if (twoLine) {
     drawFit(r, textX, row.y + padY + (D(r, TITLE_BOX) - lineH) / 2, spec.title, textRight - textX, BOLD);
-    const auto lines = r.wrappedText(FONT, spec.description, descriptionRight - textX, spec.descriptionLines);
+    const int left = spec.unread ? descriptionX : textX;
+    const auto lines = r.wrappedText(FONT, spec.description, descriptionRight - left, spec.descriptionLines);
     int y = row.y + padY + D(r, TITLE_BOX);
     for (const auto& line : lines) {
-      r.drawText(FONT, textX, y + (D(r, DESC_LINE) - lineH) / 2, line.c_str());
+      r.drawText(FONT, left, y + (D(r, DESC_LINE) - lineH) / 2, line.c_str());
       y += D(r, DESC_LINE);
     }
   } else {

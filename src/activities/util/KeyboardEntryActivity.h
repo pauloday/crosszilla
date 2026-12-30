@@ -8,6 +8,7 @@
 #include <mutex>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/Activity.h"
 #include "components/theme/Theme.h"
@@ -46,8 +47,8 @@ class KeyboardEntryActivity : public Activity {
   int keyboardHeight() const override { return keysOpen_ ? renderer.getScreenHeight() - keyboardRect().y : 0; }
 
  protected:
-  // For a screen that has a search line and the keys around content of its own: WikiActivity. It draws and handles
-  // everything else. The keys can be closed with Done, and a tap on the line opens them.
+  // For a screen that has a line to type in and the keys around content of its own: WikiActivity, WritingActivity. It
+  // draws and handles everything else. The keys can be closed with Done, and a tap on the line opens them.
   KeyboardEntryActivity(std::string name, GfxRenderer& renderer, MappedInputManager& mappedInput,
                         const size_t maxLength)
       : Activity(std::move(name), renderer, mappedInput), maxLength(maxLength), embedded_(true) {}
@@ -62,6 +63,15 @@ class KeyboardEntryActivity : public Activity {
   void openKeys(bool open);
   // The keys and the line go upright, and the panel back to its usual quick frames: before another screen opens.
   void leaveKeys();
+  // Where the typed text goes, without the space around it. With `lines` it wraps, and has no dotted line under it.
+  struct Entry {
+    Rect area;
+    bool lines = false;
+  };
+  virtual Entry entry() const;
+  // The last key of the keyboard, and what it does.
+  virtual const char* doneLabel() const { return tr(STR_DONE); }
+  virtual void onDone() { openKeys(false); }
   // The caller holds the render lock for this one.
   void setPlaceholder(std::string value) { placeholder_ = std::move(value); }
   const std::string& typed() const { return text; }
@@ -88,7 +98,7 @@ class KeyboardEntryActivity : public Activity {
   // render lock where both are needed.
   std::mutex textMutex;
   size_t maxLength;
-  InputType inputType;
+  InputType inputType = InputType::Text;
   bool passwordVisible = false;
 
   ButtonNavigator buttonNavigator;
@@ -277,6 +287,7 @@ class KeyboardEntryActivity : public Activity {
     int textLeft = 0;
     int textRight = 0;
     int toggleWidth = 0;
+    bool lines = false;
   };
   struct FieldView {
     int start = 0;
@@ -286,6 +297,11 @@ class KeyboardEntryActivity : public Activity {
   };
   FieldLayout fieldLayout() const;
   FieldView fieldView(std::string& s, const FieldLayout& g) const;
+  // Text that wraps: its lines, of which those from `first` on fit and have the cursor among them.
+  std::vector<FieldView> textLines(std::string& s, const FieldLayout& g, int& first) const;
+  int textLineHeight() const;
+  void drawTextLines(std::string& displayText, const FieldLayout& g);
+  size_t cursorAt(std::string& displayText, const FieldView& v, int left, int x) const;
   bool fieldCursorFromPoint(int x, int y, size_t& position) const;
   void drawField(std::string& displayText);
   // True when the panel draws the English tables of this activity (see currentLayout()).

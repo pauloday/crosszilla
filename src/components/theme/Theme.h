@@ -396,6 +396,9 @@ class Theme {
     Bluetooth,
     Music,
     Podcast,
+    Mail,
+    Texts,
+    Sites,
     None
   };
   // `lead` is an optional line between the title and the body (15 px, primary ink); `reserveBelow`
@@ -436,6 +439,7 @@ class Theme {
     bool child = false;                  // belongs to a row above: indented, in regular weight
     UIIcon mark = UIIcon::None;          // left of the title, in the icon's place
     bool markColumn = false;             // a row of this list can have a mark
+    bool unread = false;                 // a dot before the title; the description stays at the side
     // Book cover in place of the icon (lists of books). Art draws the thumb at
     // coverPath; Pending (still being made) and Missing get placeholders.
     enum class Cover : uint8_t { None, Pending, Missing, Art };

@@ -2,7 +2,7 @@
 
 ## Moving around
 
-The firmware reopens the book, map, article, or audio screen that was last active. A tap opens the current screen's menu; the icon strip at its top leads to tools, files, maps, wiki, audio, and the library.
+The firmware reopens the book, map, article, or audio screen that was last active. A tap opens the current screen's menu; the icon strip at its top leads to tools, files, maps, the [local internet](#local-internet), audio, and the library.
 
 Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag draws a dotted circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
 
@@ -40,11 +40,31 @@ Drag to pan: an arrow in the circle where the drag began points to the finger, a
 
 A crosshatched tile is missing from the card. Map data must include the OpenStreetMap attribution shown in the areas menu.
 
-## Wiki
+## Local internet
 
-The wiki searches every archive on the card together with your books and the dictionary. Before you type, it lists the articles read last. A search matches titles, including later words in a title. Done puts the keyboard away for a longer list, and a tap on the search line brings it back.
+The monitor in the icon strip opens what the card has of the internet: mail, texts, saved websites, wikis and the dictionary, with one search over all of them and your books. Before you type, it lists new mails and texts, and then what was read last. A search matches titles, including later words in a title, and the senders and subjects of mails. Done puts the keyboard away for a longer list, and a tap on the search line brings it back.
 
-The strip above the keyboard has Wikipedia, the dictionary, the calculator, the source chosen last and Sources. Tap a source to see and search only that one, and tap it again for all of them. Sources lists everything there is: the box says if a source is part of the search over all, and its name chooses it. Saved has your bookmarked articles. The dictionary shows the start of each definition; tap a word to read all of it.
+The strip of buttons has mail, texts, sites, Wikipedia (or the wiki chosen last), the dictionary, the calculator and Sources. Tap one to see and search only that, and tap it again for everything. Sources lists everything there is: the box says if a source is part of the search over all, and its name chooses it. Saved has your bookmarked articles, pages and mails. The dictionary shows the start of each definition; tap a word to read all of it.
+
+The monitor's icon says how things are: a dot for unread mail or texts, an arrow while mail comes in, and a line across it while the reader is not connected. The reader turns Wi-Fi off after each job, so that is what it shows most of the time.
+
+### Mail
+
+Mail needs an address and an app password, which most services make in their security settings: [Gmail](https://myaccount.google.com/apppasswords), [Yahoo](https://login.yahoo.com/account/security), [Fastmail](https://app.fastmail.com/settings/security). Other addresses work if their servers are called `imap.` and `smtp.` with the address's domain, on ports 993 and 465. Outlook.com and Hotmail do not allow app passwords and do not work. iCloud mail can be read, but not sent.
+
+The round arrows get new mail; the reader does not look for it by itself. It keeps the newest 100 mails of the inbox and those you bookmark, as text without pictures or attachments. A mail that was read here is marked as read on the server the next time. The square with a pen writes a mail, and the menu of a mail has Reply. A mail that could not be sent goes out with the next one, or with the round arrows.
+
+To use another address, delete `/.crosspoint/mail.txt` and the folder `/mail` from the card.
+
+### Texts
+
+Texts shows the conversations on the card. The reader has no phone network: something else has to put them there, in the [format of the files](data.md#texts), and send the ones you write. Until it does, those are marked "Not sent yet".
+
+### Sites
+
+A saved website is a list of pages without menus, pictures and advertising. [Make one](data.md#saved-websites) on a computer from addresses or from pages you have archived.
+
+### Calculator and articles
 
 The calculator keeps the last two sums. Swipe back from the left edge to leave it.
 

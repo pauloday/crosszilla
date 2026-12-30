@@ -17,7 +17,13 @@ constexpr Place NOWHERE = static_cast<Place>(PLACES);  // no icon is marked
 
 // False for a part this build leaves out.
 bool available(Place place);
+// That of the local internet shows whether something is unread, and whether the reader is connected or gets something.
 const MaskArt& icon(Place place);
+
+// What is unread is kept, so that the icon is right from the start.
+enum class News : uint8_t { Mail = 1, Texts = 2 };
+void setUnread(News kind, bool unread);
+void setDownloading(bool downloading);
 
 // The part of the reader on screen, whose icon is marked. ActivityManager sets it before every render.
 void setHere(Place place);
