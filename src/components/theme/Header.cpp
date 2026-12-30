@@ -214,33 +214,33 @@ void Theme::drawSegmentedHeader(const GfxRenderer& r, Rect rect, const Segmented
   drawSegments(r, Rect(rect.x, rect.y + rect.height - height, rect.width, height), spec, layout);
 }
 
-// Catalog screens: the Header title row with back, plus a 40 px search box at the right.
-void Theme::drawSearchHeader(const GfxRenderer& r, Rect rect, const char* title, const bool search,
-                             Rect& searchHit) const {
-  searchHit = Rect();
-  const Band band = drawBand(r, rect, 0, true, 4);
-  int reserve = 0;
-  if (search) {
-    const int box = D(r, CONTENT);
-    const int icon = D(r, 24);
-    const int x = band.x1 - box;
-    searchHit = Rect(x, band.top, box, band.height);
-    drawMaskArt(r, icon_k_search, UI_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
-    inputfeedback::target(r, searchHit);
-    reserve = box + D(r, 8);  // 8 px between a long title and the icon
-  }
-  drawTitleRow(r, band, title ? title : "", nullptr, true, reserve);
+Rect headerActionRect(const GfxRenderer& r, const int beforeLast) {
+  int t, right, b, left;
+  r.getOrientedViewableTRBL(&t, &right, &b, &left);
+  const Rect rect = UITheme::getHeaderRect(r);
+  const int box = D(r, CONTENT);
+  return Rect(rect.x + rect.width - right - D(r, 8) - (beforeLast + 1) * box,
+              rect.y + rect.height - D(r, 1) - D(r, 4) - box, box, box);
 }
 
-// OPDS servers: the Header title row with back, plus a 40 px box with the 24 px plus at the right.
-void Theme::drawAddHeader(const GfxRenderer& r, Rect rect, const char* title, Rect& addHit) const {
-  const Band band = drawBand(r, rect, 0, true, 4);
-  const int box = D(r, CONTENT);
+bool headerActionTapped(const GfxRenderer& r, const int x, const int y, const int beforeLast) {
+  const Rect box = headerActionRect(r, beforeLast);
+  return x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+}
+
+void Theme::drawActionHeader(const GfxRenderer& r, const char* title,
+                             const std::initializer_list<const MaskArt*> actions) const {
+  const Band band = drawBand(r, UITheme::getHeaderRect(r), 0, true, 4);
   const int icon = D(r, 24);
-  const int x = band.x1 - box;
-  addHit = Rect(x, band.top, box, band.height);
-  drawMaskArt(r, icon_cc_plus, CC_ICON_SRC, x + (box - icon) / 2, band.top + (band.height - icon) / 2, icon, true);
-  drawTitleRow(r, band, title ? title : "", nullptr, true, box + D(r, 8));
+  int before = static_cast<int>(actions.size());
+  for (const MaskArt* art : actions) {
+    const Rect box = headerActionRect(r, --before);
+    drawMaskArt(r, *art, UI_ICON_SRC, box.x + (box.width - icon) / 2, box.y + (box.height - icon) / 2, icon, true);
+    inputfeedback::target(r, box);
+  }
+  // 8 px between a long title and the first icon
+  const int reserve = actions.size() == 0 ? 0 : static_cast<int>(actions.size()) * D(r, CONTENT) + D(r, 8);
+  drawTitleRow(r, band, title ? title : "", nullptr, true, reserve);
 }
 
 int Theme::libraryHeaderHeight(const GfxRenderer& r) const {

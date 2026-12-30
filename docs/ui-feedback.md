@@ -34,8 +34,8 @@ was changed after a device test and has to be looked at again.
   goes back to full speed before the panel's power comes up (`loop()`): a clock change in between can break the power-up.
   It stays at full speed while a finger is down, however long, because the panel cannot be fed at the low one.
 - FreeInkUI controls get this from `UiAppHost`. Everything else registers its rect with `inputfeedback::target()` while
-  it draws, after drawing the control: the icon strip, header buttons and segments, the library, wide list buttons, the keyboard's
-  header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
+  it draws, after drawing the control: the icon strip, header buttons and segments, the library, the keyboard's
+  header keys, quick settings, and the audio, note, tap target and screen offset screens. Letter keys
   keep their own faster path. Tracks that follow the finger (scrubbing, sliders, maps) are left out, and so
   is the page beside a menu, where a tap closes the menu (`UiAppHost::quietAction`).
 - A slider (light, font size, margins, volume, map zoom) is drawn once, when the finger lifts. Until then its dotted line
@@ -99,14 +99,16 @@ was changed after a device test and has to be looked at again.
   next one or until the typing pauses. Held, letters, signs, space, backspace and the cursor keys repeat
   (`KeyboardEntryActivity::holdLanded()`); a letter that no key types, such as the Ukrainian ґ, comes with a hold instead.
 - The home screen of the local internet is the keyboard with other things around it (the embedded mode of
-  `KeyboardEntryActivity`): a search line on top, a list, and above the keys a strip of seven icons without labels, which
-  moves to the bottom of the screen with the keys away. The dot above a source marks the one that is listed. The order of
-  the strip is fixed: mail, texts, sites, wiki, dictionary, calculator, sources. The keys are away at first for the
-  sources that are looked through more than searched: mail, texts, sites and sources.
-- In a list of several sources the icon at the left says which one a row is from. In mail and texts a dot before the name
-  marks what is unread (`ListRowSpec::unread`).
+  `KeyboardEntryActivity`): a search line on top, a list, and above the keys a bar of five icons without labels, which
+  moves to the bottom of the screen with the keys away. The chosen icon has a circle, like the one in the icon strip
+  (`LocalStrip`). The order is fixed: communication, reference, calculator, sources, connections.
+- In a list of several sources the icon at the left says which one a row is from. A dot at the right end of a row's
+  second line marks an unread message (`ListRowSpec::unread`).
 - The icon of the local internet is the only one in the icon strip that changes: `navstrip::icon()` picks one of six
-  monitors, for connected, not connected and downloading, each with and without a dot for unread messages.
+  clouds, for connected, not connected and downloading, each with and without a dot for unread messages.
+- What a screen does as a whole is an icon at the right of its header (`Theme::drawActionHeader()` and
+  `headerActionTapped()`), not a button on the screen. A message screen says what the icon will do. Only a choice between
+  two things that each need their own text has buttons under the texts (`KOReaderSyncActivity`).
 - A text is a bubble: with a solid border at the right for your own, and with a dotted one at the left for the others'.
   The bubbles turn in pages like a list.
 - What is typed, text or a number, stands on a dotted line without a box, whether the keys are open or not

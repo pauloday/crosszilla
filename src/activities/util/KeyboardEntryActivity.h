@@ -43,6 +43,11 @@ class KeyboardEntryActivity : public Activity {
   // A secondary value at the right of the header, e.g. the quoted name being renamed.
   // (Landscape has no header: the value follows the title in the small line above the field.)
   void setHeaderValue(std::string value) { headerValue = std::move(value); }
+  // What can be typed: in the empty line, and more about it above the keys.
+  void setPrompt(std::string line, std::string more) {
+    placeholder_ = std::move(line);
+    prompt_ = std::move(more);
+  }
 
   int keyboardHeight() const override { return keysOpen_ ? renderer.getScreenHeight() - keyboardRect().y : 0; }
 
@@ -86,6 +91,7 @@ class KeyboardEntryActivity : public Activity {
   std::atomic<bool> keysOpen_{true};
   std::atomic<bool> wholeFrameOwed_{false};
   std::string placeholder_;
+  std::string prompt_;
   // After typing has gone quiet: the frame that lets go of the pressed key.
   void releaseWhenQuiet();
   const char* voiceLine(char* buffer, size_t size) const;

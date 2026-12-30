@@ -9,13 +9,15 @@
 #include <vector>
 
 #include "WikiArchive.h"
+#include "connections/Connections.h"
 #include "mail/Mailbox.h"
 #include "texts/TextStore.h"
 #include "util/Dictionary.h"
 
-// One row of the list: an article, a headword, a book, a mail, a conversation or a saved site.
+// One row of the list: an article, a headword, a book, a mail, a conversation, or a source: a saved site, a wiki or the
+// dictionary.
 struct WikiItem {
-  enum class Kind : uint8_t { Article, Word, Book, Mail, Text, Site };
+  enum class Kind : uint8_t { Article, Word, Book, Mail, Text, Source };
   Kind kind = Kind::Article;
   int source = 0;
   uint32_t id = 0;        // of the article or the mail; the number of the book or of the dictionary entry
@@ -24,6 +26,7 @@ struct WikiItem {
   std::string sub;    // the line under it
   std::string right;  // at the right of the title
   bool unread = false;
+  int64_t date = 0;  // of a mail or a text
   DictLocation location;
 };
 
@@ -35,6 +38,10 @@ class WikiSources {
   // The numbers of the sources. ALL is a search through those that are checked, or what is new and the articles read
   // last.
   static constexpr int ALL = -1;
+  // The mails and texts together, newest first, and the dictionary, wikis and sites. A search goes through those of them
+  // that are checked.
+  static constexpr int COMMUNICATION = -2;
+  static constexpr int REFERENCE = -3;
   static constexpr int SAVED = 0;
   static constexpr int MAIL = 1;
   static constexpr int TEXTS = 2;
@@ -66,8 +73,6 @@ class WikiSources {
   bool isChecked(int source) const { return checked_[source]; }
   bool anyChecked() const;
   void toggle(int source);
-  // For the strip: the Wikipedia, or the first wiki, or ALL without one.
-  int wiki() const { return wikis_ > 0 ? WIKIS : ALL; }
 
   // Lists `source`: what it has, or what starts with `query` in it. Later words are looked for by searchOn().
   void show(int source, const std::string& query);
@@ -85,6 +90,9 @@ class WikiSources {
   // The mails, for the article screen too.
   const std::shared_ptr<Mailbox>& mailbox() const { return mailbox_; }
   TextStore& texts() { return texts_; }
+  connections::Connections& connections() { return connections_; }
+  // Gives the mailbox the address that is on.
+  void useConnections();
 
  private:
   void load();
@@ -98,7 +106,9 @@ class WikiSources {
   static WikiItem textItem(const TextStore::Conversation& conversation, const TextStore::Message& message);
   std::vector<WikiItem> lettersWith(const std::string& prefix, bool onlySaved, size_t limit) const;
   std::vector<WikiItem> textsWith(const std::string& prefix, size_t limit) const;
+  std::vector<WikiItem> messagesWith(const std::string& prefix) const;
   std::vector<WikiItem> sitesWith(const std::string& prefix) const;
+  std::vector<WikiItem> references();
   std::vector<WikiItem> booksWith(const std::string& prefix, size_t limit);
   WikiItem bookItem(uint32_t ordinal, bool inAll);
   std::vector<WikiItem> search(int source, const std::string& query, size_t limit);
@@ -110,7 +120,9 @@ class WikiSources {
   std::vector<bool> checked_;
   std::shared_ptr<Mailbox> mailbox_ = std::make_shared<Mailbox>();
   TextStore texts_;
+  connections::Connections connections_;
   Dictionary dictionary_;
+  std::string dictionaryName_;
   library::LibraryIndexFile books_;
 
   // What is listed. Without a query a whole source is not read: rows() reads the ones it needs.

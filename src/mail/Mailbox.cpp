@@ -6,7 +6,6 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
-#include <ObfuscationUtils.h>
 #include <esp_random.h>
 
 #include <algorithm>
@@ -22,7 +21,6 @@ namespace {
 constexpr char FOLDER[] = "/mail";
 constexpr char INDEX_FILE[] = "/mail/index.txt";
 constexpr char OUTBOX[] = "/mail/outbox";
-constexpr char ACCOUNT_FILE[] = "/.crosspoint/mail.txt";
 constexpr size_t INDEX_MAX = 512 * 1024;
 constexpr size_t BODY_MAX = 1024 * 1024;
 constexpr size_t WAITING_MAX = 50;
@@ -56,8 +54,7 @@ bool replace(const char* path, const std::string& text) {
 void Mailbox::load() {
   letters_.clear();
   validity_ = 0;
-  loadAccount();
-  refused_ = false;
+  owner_.clear();
   std::string text;
   if (!Storage.exists(INDEX_FILE) || !Storage.readFileToString("MAIL", INDEX_FILE, INDEX_MAX, text)) {
     noteUnread();
@@ -66,6 +63,7 @@ void Mailbox::load() {
   for (const std::string& line : split(text, '\n')) {
     const auto fields = split(line, '\t');
     if (fields.size() == 2 && fields[0] == "validity") validity_ = strtoul(fields[1].c_str(), nullptr, 10);
+    if (fields.size() == 2 && fields[0] == "address") owner_ = fields[1];
     if (fields.size() < 7) continue;
     Letter one;
     one.uid = strtoul(fields[0].c_str(), nullptr, 10);
@@ -88,7 +86,7 @@ void Mailbox::noteUnread() const {
 }
 
 bool Mailbox::save() const {
-  std::string text = "validity\t" + std::to_string(validity_) + "\n";
+  std::string text = "validity\t" + std::to_string(validity_) + "\naddress\t" + field(owner_) + "\n";
   for (const Letter& one : letters_) {
     text += std::to_string(one.uid) + "\t" + std::to_string(one.date) + "\t";
     if (one.read) text += 'r';
@@ -155,13 +153,18 @@ void Mailbox::drop(const uint32_t uid) {
   std::erase_if(letters_, [uid](const Letter& one) { return one.uid == uid; });
 }
 
-void Mailbox::dropAll() {
-  while (!letters_.empty()) drop(letters_.back().uid);
+void Mailbox::fetchingFor(const Account& account, const uint32_t validity) {
+  if (owner_ != account.address || validity_ != validity) {
+    while (!letters_.empty()) drop(letters_.back().uid);
+  }
+  owner_ = account.address;
+  validity_ = validity;
 }
 
 // --- the account ---
 
-bool Mailbox::servers(const std::string& address, std::string& imap, std::string& smtp) {
+namespace {
+void servers(const std::string& address, std::string& imap, std::string& smtp) {
   std::string domain = address.substr(address.find('@') + 1);
   std::transform(domain.begin(), domain.end(), domain.begin(), [](const unsigned char c) { return tolower(c); });
   static constexpr struct {
@@ -181,43 +184,23 @@ bool Mailbox::servers(const std::string& address, std::string& imap, std::string
   };
   for (const auto& one : KNOWN) {
     if (!strstr(one.domains, (" " + domain + " ").c_str())) continue;
-    if (!one.imap) return false;
+    if (!one.imap) return;
     imap = one.imap;
     smtp = one.smtp;
-    return true;
+    return;
   }
   imap = "imap." + domain;
   smtp = "smtp." + domain;
-  return true;
 }
+}  // namespace
 
-void Mailbox::loadAccount() {
+void Mailbox::setAccount(const std::string& address, const std::string& password,
+                         std::function<void(connections::Problem)> tried) {
   account_ = {};
-  std::string text;
-  if (!Storage.exists(ACCOUNT_FILE) || !Storage.readFileToString("MAIL", ACCOUNT_FILE, 4096, text)) return;
-  // The address, and the password as the Wi-Fi ones are kept.
-  const auto lines = split(text, '\n');
-  bool ok = true;
-  account_.address = lines[0];
-  if (lines.size() > 1 && !lines[1].empty()) account_.password = obfuscation::deobfuscateFromBase64(lines[1].c_str(), &ok);
-  if (!ok) account_.password.clear();
-  servers(account_.address, account_.imap, account_.smtp);
-}
-
-bool Mailbox::setAccount(const std::string& address, const std::string& password) {
-  if (address != account_.address) {
-    dropAll();
-    validity_ = 0;
-    save();
-  }
-  const std::string hidden = password.empty() ? "" : obfuscation::obfuscateToBase64(password).c_str();
-  Storage.ensureDirectoryExists("/.crosspoint");
-  const bool saved = replace(ACCOUNT_FILE, field(address) + "\n" + hidden + "\n");
   account_.address = address;
   account_.password = password;
-  refused_ = false;
-  servers(address, account_.imap, account_.smtp);
-  return saved;
+  if (!address.empty()) servers(address, account_.imap, account_.smtp);
+  tried_ = std::move(tried);
 }
 
 // --- mails to send ---

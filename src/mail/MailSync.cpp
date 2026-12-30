@@ -23,6 +23,7 @@ constexpr uint16_t IMAPS = 993;
 constexpr uint16_t SMTPS = 465;
 constexpr int SAVE_EVERY = 10;
 
+using connections::Problem;
 using Run = AudioTransferActivity::Run;
 
 class Line final : public mail::Connection {
@@ -71,18 +72,15 @@ struct Downloading {
 struct Outcome {
   StrId title = StrId::STR_NONE_OPT;
   StrId text = StrId::STR_NONE_OPT;
+  Problem problem = Problem::None;  // for the list of connections
   bool ok() const { return title == StrId::STR_NONE_OPT; }
 };
-constexpr Outcome NO_SERVER{StrId::STR_MAIL_NO_SERVER, StrId::STR_MAIL_NO_SERVER_BODY};
-constexpr Outcome REFUSED{StrId::STR_MAIL_REFUSED, StrId::STR_MAIL_REFUSED_BODY};
-constexpr Outcome NOT_SENT{StrId::STR_MAIL_NOT_SENT, StrId::STR_MAIL_NOT_SENT_BODY};
-constexpr Outcome NOT_TAKEN{StrId::STR_MAIL_NOT_SENT, StrId::STR_MAIL_NOT_TAKEN_BODY};
-
-Outcome refused(Mailbox& box) {
-  RenderLock lock;
-  box.refused();
-  return REFUSED;
-}
+constexpr Outcome NO_SERVER{StrId::STR_MAIL_NO_SERVER, StrId::STR_MAIL_NO_SERVER_BODY, Problem::NoAnswer};
+constexpr Outcome REFUSED{StrId::STR_MAIL_REFUSED, StrId::STR_MAIL_REFUSED_BODY, Problem::Refused};
+constexpr Outcome NOT_SENT{StrId::STR_MAIL_NOT_SENT, StrId::STR_MAIL_NOT_SENT_BODY, Problem::NoAnswer};
+constexpr Outcome NOT_TAKEN{StrId::STR_MAIL_NOT_SENT, StrId::STR_MAIL_NOT_TAKEN_BODY, Problem::None};
+constexpr Outcome NOT_POSSIBLE{StrId::STR_MAIL_NOT_POSSIBLE, StrId::STR_MAIL_NOT_POSSIBLE_BODY, Problem::NotPossible};
+constexpr Outcome CARD{StrId::STR_SD_CARD_ERROR, StrId::STR_MAIL_CARD_BODY, Problem::Card};
 
 Outcome send(Run& run, Mailbox& box) {
   std::vector<std::string> waiting;
@@ -98,7 +96,7 @@ Outcome send(Run& run, Mailbox& box) {
   mail::Smtp smtp(line);
   if (!line.open(account.smtp, SMTPS) || smtp.greet() != mail::Answer::Ok) return NOT_SENT;
   const auto login = smtp.login(account.address, account.password);
-  if (login == mail::Answer::Refused) return refused(box);
+  if (login == mail::Answer::Refused) return REFUSED;
   if (login != mail::Answer::Ok) return NOT_SENT;
   Outcome outcome;
   for (const std::string& path : waiting) {
@@ -134,7 +132,7 @@ Outcome fetch(Run& run, Mailbox& box) {
   mail::Imap imap(line);
   if (!line.open(account.imap, IMAPS) || imap.greet() != mail::Answer::Ok) return NO_SERVER;
   const auto login = imap.login(account.address, account.password);
-  if (login == mail::Answer::Refused) return refused(box);
+  if (login == mail::Answer::Refused) return REFUSED;
   mail::Imap::Box inbox;
   std::vector<mail::Imap::Entry> entries;
   if (login != mail::Answer::Ok || imap.openInbox(inbox) != mail::Answer::Ok ||
@@ -146,8 +144,7 @@ Outcome fetch(Run& run, Mailbox& box) {
   std::vector<mail::Imap::Entry> wanted;
   {
     RenderLock lock;
-    if (box.validity() != inbox.validity) box.dropAll();
-    box.setValidity(inbox.validity);
+    box.fetchingFor(account, inbox.validity);
     // What is no longer in the inbox, or is older than what is kept, goes, unless it was saved.
     std::vector<uint32_t> gone;
     for (Mailbox::Letter& letter : box.letters()) {
@@ -189,7 +186,7 @@ Outcome fetch(Run& run, Mailbox& box) {
     raw = {};
     RenderLock lock;
     if (!box.add(entry.uid, entry.seen, message)) {
-      outcome = Outcome{StrId::STR_SD_CARD_ERROR, StrId::STR_MAIL_CARD_BODY};
+      outcome = CARD;
       break;
     }
     if (++done % SAVE_EVERY == 0) box.save();
@@ -212,10 +209,15 @@ std::unique_ptr<Activity> screen(GfxRenderer& renderer, MappedInputManager& mapp
   return makeUniqueNoThrow<AudioTransferActivity>(
       renderer, mappedInput, tr(STR_MAIL),
       [&mailbox, what](Run& run) {
-        Outcome outcome = send(run, mailbox);
-        if (what == What::All && !run.cancelled() && mailbox.ready()) {
+        Outcome outcome = mailbox.account().imap.empty() ? NOT_POSSIBLE : send(run, mailbox);
+        // What the server did not take does not keep the new ones away.
+        if (what == What::All && !run.cancelled() && outcome.problem == Problem::None) {
           const Outcome fetched = fetch(run, mailbox);
-          if (outcome.ok()) outcome = fetched;
+          if (!fetched.ok()) outcome = fetched;
+        }
+        if (!run.cancelled()) {
+          RenderLock lock;
+          mailbox.tried(outcome.problem);
         }
         if (!outcome.ok()) run.end(I18N.get(outcome.title), I18N.get(outcome.text));
       },

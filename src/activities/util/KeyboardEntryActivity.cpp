@@ -1058,6 +1058,11 @@ void KeyboardEntryActivity::drawField(std::string& displayText) {
   const EpdFontFamily::Style style = fieldStyle();
   const int lineHeight = renderer.getLineHeight(font);
   const int lineY = g.box.y + (g.box.height - lineHeight) / 2;
+  if (displayText.empty() && !placeholder_.empty()) {
+    const int x = g.textLeft + designToLogical(renderer, LINE_CARET_GAP);
+    renderer.drawText(font, x, lineY, placeholder_.c_str());
+    renderer.tintGray(x, lineY, renderer.getTextWidth(font, placeholder_.c_str()), lineHeight, Shade::SECONDARY);
+  }
   const FieldView v = fieldView(displayText, g);
   const std::string lineText = displayText.substr(v.start, v.end - v.start);
 
@@ -1672,10 +1677,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int tipsTop = underlineBottom + (cursorMode ? (isPassword ? 2 : 1) * tipsLh : 0);
 
 
-  // While someone speaks, the band above the keys says what is going on.
+  // The band above the keys says what is going on while someone speaks, or what can be typed.
   if (!embedded_ && !cursorMode) {
     char writing[48];
     const char* hint = voiceLine(writing, sizeof(writing));
+    if (!hint && !prompt_.empty()) hint = prompt_.c_str();
     if (hint) {
       int band = designToLogical(renderer, HINT_BAND);
       if (landscapeTools) {

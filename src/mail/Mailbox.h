@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
 #include "MailText.h"
 #include "activities/wiki/Articles.h"
+#include "connections/Connections.h"
 
 // The mails on the card, newest first, those that wait to be sent, and the account they come from. MailSync.h fetches
 // and sends them. The article screen reads them. Hold the render lock around every call.
@@ -25,7 +27,7 @@ class Mailbox final : public Articles {
   struct Account {
     std::string address;
     std::string password;
-    std::string imap;  // the servers
+    std::string imap;  // the servers; empty where the provider does not let a program sign in with a password
     std::string smtp;
     bool complete() const { return !address.empty() && !password.empty(); }
   };
@@ -37,18 +39,19 @@ class Mailbox final : public Articles {
   // With its text, in its place by date.
   bool add(uint32_t uid, bool read, const mail::Message& message);
   void drop(uint32_t uid);
-  // The mails of another account, or after the server has numbered them anew.
-  void dropAll();
-  uint32_t validity() const { return validity_; }
-  void setValidity(const uint32_t validity) { validity_ = validity; }
+  // Before a fetch from `account`: drops the mails of another address, or those from before the server has numbered them
+  // anew.
+  void fetchingFor(const Account& account, uint32_t validity);
+  // The address the mails came to.
+  const std::string& owner() const { return owner_; }
 
   const Account& account() const { return account_; }
-  bool setAccount(const std::string& address, const std::string& password);
-  // The server did not take the password: it is asked for again before the next try.
-  void refused() { refused_ = true; }
-  bool ready() const { return account_.complete() && !refused_; }
-  // The servers of an address. False: its provider does not let a program sign in with a password.
-  static bool servers(const std::string& address, std::string& imap, std::string& smtp);
+  // That of the mail connection that is on, or empty ones. `tried` is told how each fetch or send went.
+  void setAccount(const std::string& address, const std::string& password,
+                  std::function<void(connections::Problem)> tried);
+  void tried(const connections::Problem problem) const {
+    if (tried_) tried_(problem);
+  }
 
   // Keeps a mail to be sent with the next refresh.
   bool queue(const std::string& to, const std::string& subject, const std::string& text, const std::string& answers);
@@ -68,17 +71,17 @@ class Mailbox final : public Articles {
   void left(uint32_t, const std::string&, uint32_t) override {}
   bool isSaved(uint32_t id, const std::string& title) override;
   void toggleSaved(uint32_t id, const std::string& title, uint32_t position) override;
-  bool canAnswer() const override { return true; }
+  bool canAnswer() const override { return account_.complete(); }
   std::unique_ptr<Activity> answer(GfxRenderer& renderer, MappedInputManager& mappedInput, uint32_t id) override;
 
  private:
   Letter* letter(uint32_t uid);
   static std::string bodyPath(uint32_t uid);
-  void loadAccount();
   void noteUnread() const;
 
   std::vector<Letter> letters_;
   uint32_t validity_ = 0;
   Account account_;
-  bool refused_ = false;
+  std::string owner_;
+  std::function<void(connections::Problem)> tried_;
 };

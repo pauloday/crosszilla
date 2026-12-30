@@ -103,7 +103,7 @@ void WikiSources::open() {
     if (auto archive = WikiArchive::open(path)) archives_.push_back(std::move(archive));
   }
   wikis_ = static_cast<int>(archives_.size());
-  // The Wikipedia comes first, as in the strip.
+  // The Wikipedia comes first.
   const auto wikipedia = std::find_if(archives_.begin(), archives_.end(), [](const auto& wiki) {
     return wiki::foldKey(wiki->name()).starts_with("wikipedia");
   });
@@ -112,16 +112,31 @@ void WikiSources::open() {
     if (auto archive = WikiArchive::open(path)) archives_.push_back(std::move(archive));
   }
   mailbox_->load();
+  connections_.load();
+  useConnections();
   texts_.load();
+  dictionaryName_ = SETTINGS.dictionaryName;
   if (!dictionary_.open(SETTINGS.dictionaryName)) {
     // None is chosen for the books: the first one on the card.
     std::vector<DictionaryEntry> all;
     DictionaryRegistry::discover(all);
     for (const DictionaryEntry& entry : all) {
+      dictionaryName_ = entry.name;
       if (dictionary_.open(entry.name.c_str())) break;
     }
   }
   load();
+}
+
+void WikiSources::useConnections() {
+  const int mail = connections_.mail();
+  if (mail < 0) {
+    mailbox_->setAccount({}, {}, nullptr);
+    return;
+  }
+  const auto& connection = connections_.at(mail);
+  mailbox_->setAccount(connection.address, connection.password,
+                       [this, mail](const connections::Problem problem) { connections_.tried(mail, problem); });
 }
 
 std::vector<int> WikiSources::listed() const {
@@ -176,6 +191,10 @@ std::string WikiSources::name(const int source) const {
 
 std::string WikiSources::key(const int source) const {
   switch (source) {
+    case COMMUNICATION:
+      return "communication";
+    case REFERENCE:
+      return "reference";
     case SAVED:
       return "saved";
     case MAIL:
@@ -194,6 +213,9 @@ std::string WikiSources::key(const int source) const {
 }
 
 int WikiSources::find(const std::string& key) const {
+  for (const int group : {COMMUNICATION, REFERENCE}) {
+    if (this->key(group) == key) return group;
+  }
   for (int i = 0; i < count(); ++i) {
     if (this->key(i) == key) return i;
   }
@@ -266,6 +288,7 @@ WikiItem WikiSources::mailItem(const Mailbox::Letter& letter) {
   item.id = letter.uid;
   item.title = letter.name;
   item.sub = letter.subject.empty() ? tr(STR_MAIL_NO_SUBJECT) : letter.subject;
+  item.date = letter.date;
   item.right = shortdate::of(letter.date);
   item.unread = !letter.read;
   return item;
@@ -282,6 +305,7 @@ WikiItem WikiSources::textItem(const TextStore::Conversation& conversation, cons
     // In a group, who said it.
     item.sub = message.from == conversation.name ? message.text : message.from + ": " + message.text;
   }
+  item.date = message.date;
   item.right = shortdate::of(message.date);
   item.unread = conversation.unread;
   return item;
@@ -319,13 +343,48 @@ std::vector<WikiItem> WikiSources::textsWith(const std::string& prefix, const si
   return out;
 }
 
+// Both, the newest first.
+std::vector<WikiItem> WikiSources::messagesWith(const std::string& prefix) const {
+  std::vector<WikiItem> out;
+  // Without a search it is all of them.
+  if (prefix.empty() || checked_[MAIL]) out = lettersWith(prefix, false, SIZE_MAX);
+  if (prefix.empty() || checked_[TEXTS]) {
+    for (WikiItem& text : textsWith(prefix, SIZE_MAX)) out.push_back(std::move(text));
+  }
+  std::stable_sort(out.begin(), out.end(), [](const WikiItem& a, const WikiItem& b) { return a.date > b.date; });
+  return out;
+}
+
+// The dictionary, the wikis and the sites.
+std::vector<WikiItem> WikiSources::references() {
+  std::vector<WikiItem> out;
+  WikiItem item;
+  item.kind = WikiItem::Kind::Source;
+  if (dictionary_.isOpen()) {
+    item.source = DICTIONARY;
+    item.title = tr(STR_DICTIONARY);
+    item.sub = dictionaryName_;
+    item.right = wordCount(dictionary_.entryCount());
+    out.push_back(item);
+  }
+  for (int i = WIKIS; i < WIKIS + wikis_; ++i) {
+    item.source = i;
+    item.title = archive(i)->name();
+    item.sub = tr(STR_WIKI);
+    item.right = amount(i);
+    out.push_back(item);
+  }
+  for (WikiItem& site : sitesWith({})) out.push_back(std::move(site));
+  return out;
+}
+
 std::vector<WikiItem> WikiSources::sitesWith(const std::string& prefix) const {
   std::vector<WikiItem> out;
   for (int i = WIKIS + wikis_; i < count(); ++i) {
     const auto& site = archive(i);
     if (!prefix.empty() && !wiki::startsWord(wiki::foldKey(site->name()), prefix)) continue;
     WikiItem item;
-    item.kind = WikiItem::Kind::Site;
+    item.kind = WikiItem::Kind::Source;
     item.source = i;
     item.title = site->name();
     if (site->savedAt() > 0) item.sub = formatted(tr(STR_SITES_SAVED_FORMAT), shortdate::day(site->savedAt()));
@@ -337,18 +396,10 @@ std::vector<WikiItem> WikiSources::sitesWith(const std::string& prefix) const {
 
 // The unread mails and texts, the newest first.
 void WikiSources::listNews() {
-  std::vector<std::pair<int64_t, WikiItem>> news;
-  for (const auto& letter : mailbox_->letters()) {
-    if (!letter.read) news.emplace_back(letter.date, mailItem(letter));
+  for (WikiItem& message : messagesWith({})) {
+    if (found_.size() == NEWS_MAX) break;
+    if (message.unread) found_.push_back(std::move(message));
   }
-  for (const auto& conversation : texts_.all()) {
-    if (conversation.unread) {
-      news.emplace_back(conversation.messages.back().date, textItem(conversation, conversation.messages.back()));
-    }
-  }
-  std::stable_sort(news.begin(), news.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-  if (news.size() > NEWS_MAX) news.resize(NEWS_MAX);
-  for (auto& one : news) found_.push_back(std::move(one.second));
 }
 
 WikiItem WikiSources::markItem(const int source, const wiki::Mark& mark) {
@@ -464,6 +515,14 @@ void WikiSources::show(const int source, const std::string& query) {
     listMarks(source == SAVED, prefix);
     return;
   }
+  if (source == COMMUNICATION) {
+    found_ = messagesWith(prefix);
+    return;
+  }
+  if (source == REFERENCE && prefix.empty()) {
+    found_ = references();
+    return;
+  }
   // All of them are in memory.
   if (source == MAIL || source == TEXTS || source == SITES) {
     found_ = source == MAIL    ? lettersWith(prefix, false, SIZE_MAX)
@@ -485,8 +544,14 @@ void WikiSources::show(const int source, const std::string& query) {
   if (start != std::string::npos) wanted.erase(0, start);
 
   std::vector<int> sources;
-  if (source != ALL) {
+  const bool several = source < 0;
+  if (!several) {
     sources.push_back(source);
+  } else if (source == REFERENCE) {
+    if (checked_[DICTIONARY]) sources.push_back(DICTIONARY);
+    for (int i = WIKIS; i < count(); ++i) {
+      if (checked_[isSite(i) ? SITES : i]) sources.push_back(i);
+    }
   } else {
     for (const int i : {MAIL, TEXTS}) {
       if (checked_[i]) sources.push_back(i);
@@ -500,7 +565,7 @@ void WikiSources::show(const int source, const std::string& query) {
   }
   std::vector<std::vector<WikiItem>> each;
   for (const int i : sources) {
-    each.push_back(search(i, wanted, source == ALL ? FOUND_EACH_MAX : FOUND_MAX));
+    each.push_back(search(i, wanted, several ? FOUND_EACH_MAX : FOUND_MAX));
     if (isArchive(i)) later_.push_back(Later{i, wiki::PwaReader::laterWords(query), 0});
   }
   // What is called exactly that comes first, then one from each source in turn.
@@ -525,7 +590,7 @@ bool WikiSources::searchOn() {
   if (later_.empty()) return false;
   Later& now = later_.front();
   std::vector<wiki::Hit> hits;
-  const size_t limit = source_ == ALL ? FOUND_EACH_MAX : FOUND_MAX;
+  const size_t limit = source_ < 0 ? FOUND_EACH_MAX : FOUND_MAX;
   const bool more = archive(now.source)->reader().searchLaterWords(now.words, limit - std::min(limit, now.found), hits);
   now.found += hits.size();
   for (auto& hit : hits) {
@@ -593,7 +658,7 @@ std::vector<WikiItem> WikiSources::rows(const uint32_t first, const size_t limit
   }
   for (WikiItem& item : out) {
     if (item.kind == WikiItem::Kind::Word) {
-      item.sub = source_ == DICTIONARY ? firstLine({item.title, item.location, 0}) : std::string(tr(STR_DICTIONARY));
+      item.sub = source_ == ALL ? std::string(tr(STR_DICTIONARY)) : firstLine({item.title, item.location, 0});
     } else if (item.kind == WikiItem::Kind::Article) {
       const auto& wiki = archive(item.source);
       // A mark's article may have another number in an archive that was built again, or be gone.

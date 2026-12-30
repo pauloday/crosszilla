@@ -87,7 +87,7 @@ void KOReaderAuthActivity::render(RenderLock&&) {
 
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight},
                  mode == Mode::SIGN_UP ? tr(STR_SIGN_UP) : tr(STR_KOREADER_AUTH));
-  const Rect area = statusMessageArea(renderer, false);
+  const Rect area = statusMessageArea(renderer);
 
   if (state == AUTHENTICATING) {
     drawStatusMessage(renderer, area, statusMessage.c_str(), nullptr);

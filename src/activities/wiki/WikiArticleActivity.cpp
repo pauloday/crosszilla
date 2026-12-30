@@ -566,7 +566,7 @@ void WikiArticleActivity::drawPage() {
     GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
                    title_.c_str());
     links_.clear();
-    drawMessageScreen(renderer, MessageIcon::Error, tr(STR_WIKI_ARTICLE_FAILED), nullptr, nullptr, true);
+    drawMessageScreen(renderer, MessageIcon::Error, tr(STR_WIKI_ARTICLE_FAILED), nullptr, true);
     return;
   }
 

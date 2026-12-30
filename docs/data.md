@@ -17,6 +17,7 @@ Paths below are absolute from the microSD root. Hidden files and folders are gen
 | `/maps/points/` | Searchable places and place details |
 | `/pocketwiki/` | PocketWiki `.pwa` article archives |
 | `/sites/` | Saved websites, also `.pwa` archives |
+| `/connections/` | Text files with the [connections](#connections) of the local internet |
 | `/mail/` | The fetched mails, and those waiting to be sent |
 | `/texts/` | Text messages, one file per conversation |
 | `/crossguide.ini` | The address of the [library](library.md) |
@@ -67,6 +68,29 @@ python3 setup/save_site.py https://example.org/notes/ /path/to/card/sites/notes.
 
 It takes addresses, and what other tools have archived: `.html` files, folders of them, `.warc` and `.warc.gz` files, and `.zim` files. `--pages` follows links from an address to more pages in the same folder of the website, where its `robots.txt` allows it. A page that is made by scripts in the browser has no text to save: save it as `.html` from the browser first.
 
+## Connections
+
+A file `/connections/<name>.ini` has a part for each connection. This one has a mail address and a server:
+
+```ini
+[Mail]
+type = mail
+address = paul@example.org
+password = abcd efgh ijkl mnop
+
+[Home server]
+type = server
+address = home.example:8080
+key = 7f3k-22qa
+get = texts, sites, wikis
+```
+
+The name in brackets is the one on the screen, and each can be used once. `get` has one or more of `texts`, `sites` and `wikis`. `key` can be left out. Lines that start with `#` or `;` are comments. If something is wrong, the reader shows the number of the line and uses nothing from the file.
+
+Passwords in these files are plain text: whoever has the card can read them. Use an app password, never the one of your account; an app password can be withdrawn at the mail service if the card is lost.
+
+The firmware can't get anything from a server yet. Which file is chosen, what is on, and when it last connected is in `/.crosspoint/connections.txt`.
+
 ## Texts
 
 Each conversation is a UTF-8 file `/texts/<name>.txt` with a message per line. The parts of a line are separated by a tab:
@@ -81,7 +105,7 @@ A program that brings texts adds lines, and changes `me?` to `me` when it has se
 
 ## Mail
 
-The mails are in `/mail`, as plain text: whoever has the card can read them. The address is in `/.crosspoint/mail.txt` with the password, which is disguised but not encrypted. An app password can be withdrawn at the mail service if the card is lost. Mails waiting to be sent are in `/mail/outbox`; one the server refused is renamed to end in `.refused`.
+The mails are in `/mail`, as plain text: whoever has the card can read them. The address and its password are in the [connections file](#connections). Mails waiting to be sent are in `/mail/outbox`; one the server refused is renamed to end in `.refused`.
 
 The reader checks the certificates of mail servers. `scripts/make_mail_roots.py` lists the authorities it trusts.
 

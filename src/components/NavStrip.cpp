@@ -40,9 +40,9 @@ const MaskArt& icon(const Place place) {
       return icon_k_earth;
     case Place::Wiki: {
       const bool unread = APP_STATE.unreadNews != 0;
-      if (downloading) return unread ? icon_k_monitor_down_dot : icon_k_monitor_down;
-      if (WiFi.status() != WL_CONNECTED) return unread ? icon_k_monitor_off_dot : icon_k_monitor_off;
-      return unread ? icon_k_monitor_dot : icon_k_monitor;
+      if (downloading) return unread ? icon_k_cloud_download_dot : icon_k_cloud_download;
+      if (WiFi.status() == WL_CONNECTED) return unread ? icon_k_cloud_upload_dot : icon_k_cloud_upload;
+      return unread ? icon_k_cloud_dot : icon_k_cloud;
     }
     case Place::Audio:
       return icon_k_volume_1;

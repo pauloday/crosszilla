@@ -256,7 +256,7 @@ void CalibreConnectActivity::render(RenderLock&&) {
   if (state == CalibreConnectState::SERVER_STARTING) {
     // Nothing under the header.
   } else if (state == CalibreConnectState::ERROR) {
-    drawMessageScreen(renderer, MessageIcon::Error, tr(STR_CONNECTION_FAILED), tr(STR_CALIBRE_FAILED_BODY), nullptr,
+    drawMessageScreen(renderer, MessageIcon::Error, tr(STR_CONNECTION_FAILED), tr(STR_CALIBRE_FAILED_BODY),
                       /*withHeader=*/true);
   } else if (state == CalibreConnectState::SERVER_STARTING) {
     renderer.drawCenteredText(UI_12_FONT_ID, top, tr(STR_CALIBRE_STARTING));

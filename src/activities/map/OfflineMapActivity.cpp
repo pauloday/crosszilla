@@ -1209,9 +1209,9 @@ void OfflineMapActivity::render(RenderLock&&) {
                         Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)},
                         /*divider=*/true, navstrip::Place::Map, stripHits_);
   if (regions_.empty()) {
-    drawMessageScreen(renderer, MessageIcon::SdCard, tr(STR_MAPS_EMPTY), tr(STR_MAPS_EMPTY_BODY), nullptr, true);
+    drawMessageScreen(renderer, MessageIcon::SdCard, tr(STR_MAPS_EMPTY), tr(STR_MAPS_EMPTY_BODY), true);
   } else {
-    drawMessageScreen(renderer, MessageIcon::Error, tr(STR_MEMORY_ERROR), nullptr, nullptr, true);
+    drawMessageScreen(renderer, MessageIcon::Error, tr(STR_MEMORY_ERROR), nullptr, true);
   }
   renderer.displayBuffer();
 }
