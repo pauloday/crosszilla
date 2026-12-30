@@ -57,14 +57,14 @@ void MailWriteActivity::onDone() {
   bool kept;
   {
     RenderLock lock(*this);
-    kept = mailbox_.queue(draft_.to, draft_.subject, typed(), draft_.answers);
+    kept = mailbox_.queue(draft_.from, draft_.to, draft_.subject, typed(), draft_.answers);
   }
   if (!kept) {
     statusline::set(tr(STR_SD_CARD_ERROR), statusline::Tone::Note, statusline::NOTE_MS);
     requestWholeFrame();
     return;
   }
-  auto screen = mailsync::screen(renderer, mappedInput, mailbox_, mailsync::What::Send);
+  auto screen = mailsync::screen(renderer, mappedInput, mailbox_, mailsync::What::Send, draft_.from);
   if (!screen) {
     finish();
     return;

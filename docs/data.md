@@ -85,11 +85,11 @@ key = 7f3k-22qa
 get = texts, sites, wikis
 ```
 
-The name in brackets is the one on the screen, and each can be used once. `get` has one or more of `texts`, `sites` and `wikis`. `key` can be left out. Lines that start with `#` or `;` are comments. If something is wrong, the reader shows the number of the line and uses nothing from the file.
+The name in brackets is the one on the screen, and each can be used once. `get` has one or more of `texts`, `sites` and `wikis`. `key` can be left out. Lines that start with `#` or `;` are comments. If something is wrong, the reader shows the number of the line and uses nothing from the file. It reads all `.ini` files in the folder, and adds the connections made on the reader to the end of `device.ini`, or of another file you name there. If an address is on more than once, the first one is used.
 
 Passwords in these files are plain text: whoever has the card can read them. Use an app password, never the one of your account; an app password can be withdrawn at the mail service if the card is lost.
 
-The firmware can't get anything from a server yet. Which file is chosen, what is on, and when it last connected is in `/.crosspoint/connections.txt`.
+The firmware can't get anything from a server yet. Which files and connections are on, and when each last connected, is in `/.crosspoint/connections.txt`.
 
 ## Texts
 
@@ -105,7 +105,7 @@ A program that brings texts adds lines, and changes `me?` to `me` when it has se
 
 ## Mail
 
-The mails are in `/mail`, as plain text: whoever has the card can read them. The address and its password are in the [connections file](#connections). Mails waiting to be sent are in `/mail/outbox`; one the server refused is renamed to end in `.refused`.
+The mails of all addresses are in `/mail`, as plain text: whoever has the card can read them. Those of an address that you no longer use stay there; delete the folder to get rid of them, and the reader fetches the others again. The address and its password are in the [connections file](#connections). Mails waiting to be sent are in `/mail/outbox`; one the server refused is renamed to end in `.refused`.
 
 The reader checks the certificates of mail servers. `scripts/make_mail_roots.py` lists the authorities it trusts.
 

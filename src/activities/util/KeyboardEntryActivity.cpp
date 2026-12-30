@@ -775,6 +775,7 @@ constexpr int UI_TEXT_GAP = 8;   // text to clear button or password toggle
 constexpr int CLEAR_BOX = 40;
 constexpr int CARET_HEIGHT = 28;
 constexpr int HINT_BAND = 50;
+constexpr int ROW_HEIGHT = 44;  // of setRow(), above that band
 
 // Landscape has 342 design px of height and the keys take 220, so the header
 // makes way for one small title line.
@@ -900,6 +901,13 @@ KeyboardEntryActivity::FieldLayout KeyboardEntryActivity::fieldLayout() const {
     g.textRight = g.box.x + g.box.width;
   }
   return g;
+}
+
+Rect KeyboardEntryActivity::rowRect() const {
+  if (!rowOpen_ || inLandscape()) return Rect();
+  const Rect content = UITheme::getContentArea(renderer);
+  const int height = designToLogical(renderer, ROW_HEIGHT);
+  return Rect(content.x, keyboardRect().y - designToLogical(renderer, HINT_BAND) - height, content.width, height);
 }
 
 fui::Rect KeyboardEntryActivity::clearButtonRect() const { return fieldLayout().clear; }
@@ -1334,6 +1342,15 @@ void KeyboardEntryActivity::loop() {
     landedNow = true;
   }
 
+  if (const Rect row = rowRect(); !landed.down && row.height > 0 && mappedInput.wasScreenTapped(tx, ty) &&
+                                  interactionsReady && ty >= row.y && ty < row.y + row.height) {
+    if (auto screen = rowOpen_()) {
+      haptic_feedback::touchAction();
+      leaveKeys();
+      startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestWholeFrame(); });
+    }
+    return;
+  }
   size_t touchedCursorPos = 0;
   if (!landed.down && mappedInput.wasScreenTapped(tx, ty) && interactionsReady && showsClearButton()) {
     const fui::Rect r = clearButtonRect();
@@ -1690,6 +1707,18 @@ void KeyboardEntryActivity::render(RenderLock&&) {
       }
       GUI.drawKeyboardHint(renderer, Rect{content.x, kbRect.y - band, content.width, band}, hint);
     }
+  }
+
+  if (const Rect row = rowRect(); row.height > 0) {
+    const std::string value = rowValue_();
+    Theme::ListRowSpec spec;
+    spec.title = rowName_.c_str();
+    spec.value = value.c_str();
+    spec.inkValue = true;
+    spec.trailingIcon = UIIcon::Next;
+    themeDottedHLine(renderer, row.x, row.y - designToLogical(renderer, 1), row.width, designToLogical(renderer, 1));
+    GUI.drawRowListRow(renderer, row, spec, false);
+    inputfeedback::target(renderer, row);
   }
 
   // The FreeInkUI keyboard draws the keys and registers their hit rects into

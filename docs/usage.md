@@ -56,17 +56,17 @@ The cloud says how things are: a dot for unread messages, an arrow up while the 
 
 ### Connections
 
-The connections are in a text file that you [write on a computer](data.md#connections) and copy to the folder `/connections` on the card. With several files, for example for home and work, the first row chooses one.
+The connections are in text files in the folder `/connections` on the card. All of them are read, and listed with their connections. The plus makes a new connection on the reader. It goes into `device.ini` unless you name another file. You can also [write a file on a computer](data.md#connections) and copy it to the folder.
 
-The box of a connection turns it on and off. One mail address can be on at a time, and with a change to another the reader drops the mails of the old one, bookmarked ones too. Tap a name for its details: when it was last connected, what it got, and what went wrong. The round arrows connect now.
+The box of a connection turns it on and off, and the box of a file all that is in it. The mails of an address that is off stay on the card, and are listed again once it is on. Tap a connection for its details: when it was last connected, what it got, and what went wrong. The round arrows connect everything that is on, and in the details only that one.
 
 A server for texts, websites and wikis can be in the file, but the reader can't get anything from one yet.
 
 ### Mail
 
-Mail needs an address and an app password, which most services make in their security settings: [Gmail](https://myaccount.google.com/apppasswords), [Yahoo](https://login.yahoo.com/account/security), [Fastmail](https://app.fastmail.com/settings/security). Both go into the [connections file](data.md#connections). Other addresses work if their servers are called `imap.` and `smtp.` with the address's domain, on ports 993 and 465. Outlook.com and Hotmail do not allow app passwords and do not work. iCloud mail can be read, but not sent.
+Mail needs an address and an app password, which most services make in their security settings: [Gmail](https://myaccount.google.com/apppasswords), [Yahoo](https://login.yahoo.com/account/security), [Fastmail](https://app.fastmail.com/settings/security). Add both under [Connections](#connections). Several addresses can be on at once: their mails are in one list, a mail says which address it came to, and a reply goes out from that one. For a new message, the row From chooses the address. Other addresses work if their servers are called `imap.` and `smtp.` with the address's domain, on ports 993 and 465. Outlook.com and Hotmail do not allow app passwords and do not work. iCloud mail can be read, but not sent.
 
-The reader does not look for new mail by itself. It keeps the newest 100 mails of the inbox and those you bookmark, as text without pictures or attachments. A mail that was read here is marked as read on the server the next time. The menu of a mail has Reply. A mail that could not be sent goes out with the next one, or with the round arrows.
+The reader does not look for new mail by itself. It keeps the newest 100 mails of each inbox and those you bookmark, as text without pictures or attachments. A mail that was read here is marked as read on the server the next time. The menu of a mail has Reply. A mail that could not be sent goes out with the next one, or with the round arrows.
 
 ### Texts
 

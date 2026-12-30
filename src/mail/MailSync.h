@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 
 class Activity;
 class GfxRenderer;
@@ -14,7 +15,8 @@ enum class What : uint8_t {
   All,   // sends what waits, and fetches the inbox
   Send,  // only sends
 };
-// Null when there is no memory for it.
-std::unique_ptr<Activity> screen(GfxRenderer& renderer, MappedInputManager& mappedInput, Mailbox& mailbox, What what);
+// For all addresses that are on, or only one of them. Null when there is no memory for it.
+std::unique_ptr<Activity> screen(GfxRenderer& renderer, MappedInputManager& mappedInput, Mailbox& mailbox, What what,
+                                 const std::string& address = {});
 
 }  // namespace mailsync

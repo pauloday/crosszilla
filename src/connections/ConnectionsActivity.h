@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "Connections.h"
@@ -10,12 +11,13 @@
 
 class Mailbox;
 
-// The connections of the local internet: the file they are in, which opens the list of files, and a row for each. A tap
-// on the box turns one on or off, a tap on its name opens its details. The arrows in the header connect what is on.
+// The connections of the local internet: each file with its connections under it. A tap on a box turns a file or a
+// connection on or off, a tap on the name of a connection opens its details. In the header, the plus makes a new one and
+// the arrows connect what is on.
 class ConnectionsActivity final : public Activity {
  public:
-  // `changed` is called when another connection is on or the file is another, `leave` when a button of the bar is
-  // tapped, before this screen closes.
+  // `changed` is called when something was turned on or off or is new, `leave` when a button of the bar is tapped,
+  // before this screen closes.
   ConnectionsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, connections::Connections& connections,
                       Mailbox& mailbox, std::function<void()> changed, std::function<void(localstrip::Button)> leave)
       : Activity("Connections", renderer, mappedInput),
@@ -31,28 +33,37 @@ class ConnectionsActivity final : public Activity {
   bool repeat(const screenstate::Step& step, const std::string& child) override;
 
  private:
-  struct Layout {
-    Rect file;   // the row of the file
-    Rect list;   // the connections
-    Rect strip;  // empty on a landscape screen
-    int rowHeight = 1;
-    int rows = 1;  // on a page
-    bool paged = false;
+  struct Row {
+    int file = 0;
+    int connection = -1;  // -1: the row of the file
+    int height = 0;       // with the line above, where a file comes after connections
+    bool gap = false;
   };
+  struct Layout {
+    Rect list;
+    Rect strip;  // empty on a landscape screen
+    ListPages pages;
+  };
+  // The caller holds the render lock for these three.
+  void listRows();
   Layout layout() const;
   bool canConnect() const;
+
   void handleTap(int x, int y);
   void turn(int pages);
-  void toggle(int index);
-  void openFiles();
-  bool openDetails(const std::string& name);
+  void toggle(const Row& row);
+  void openNew();
+  bool openDetails(const std::string& key);
   void connect();
+  void drawFile(const Row& row, const Rect& cell, bool cursor);
+  void drawConnection(const Row& row, const Rect& cell, bool cursor);
 
   connections::Connections& connections_;
   Mailbox& mailbox_;
   const std::function<void()> changed_;
   const std::function<void(localstrip::Button)> leave_;
-  int top_ = 0;
-  int cursor_ = 0;  // 0: the file
+  std::vector<Row> rows_;
+  int page_ = 0;
+  int cursor_ = 0;
   ListPager pager_;
 };

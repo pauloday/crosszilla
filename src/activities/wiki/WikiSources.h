@@ -91,7 +91,7 @@ class WikiSources {
   const std::shared_ptr<Mailbox>& mailbox() const { return mailbox_; }
   TextStore& texts() { return texts_; }
   connections::Connections& connections() { return connections_; }
-  // Gives the mailbox the address that is on.
+  // Gives the mailbox the addresses that are on.
   void useConnections();
 
  private:
@@ -104,6 +104,7 @@ class WikiSources {
   void listNews();
   static WikiItem mailItem(const Mailbox::Letter& letter);
   static WikiItem textItem(const TextStore::Conversation& conversation, const TextStore::Message& message);
+  int letterCount(bool onlySaved) const;
   std::vector<WikiItem> lettersWith(const std::string& prefix, bool onlySaved, size_t limit) const;
   std::vector<WikiItem> textsWith(const std::string& prefix, size_t limit) const;
   std::vector<WikiItem> messagesWith(const std::string& prefix) const;

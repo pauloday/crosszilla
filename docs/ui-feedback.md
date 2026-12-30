@@ -109,6 +109,7 @@ was changed after a device test and has to be looked at again.
 - What a screen does as a whole is an icon at the right of its header (`Theme::drawActionHeader()` and
   `headerActionTapped()`), not a button on the screen. A message screen says what the icon will do. Only a choice between
   two things that each need their own text has buttons under the texts (`KOReaderSyncActivity`).
+- The page line in the local internet has no numbers and is lower (`ListPager::setNumbers()`, `localstrip::pagerHeight()`).
 - A text is a bubble: with a solid border at the right for your own, and with a dotted one at the left for the others'.
   The bubbles turn in pages like a list.
 - What is typed, text or a number, stands on a dotted line without a box, whether the keys are open or not

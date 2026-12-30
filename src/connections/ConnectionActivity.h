@@ -14,11 +14,11 @@ class Mailbox;
 class ConnectionActivity final : public Activity {
  public:
   ConnectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, connections::Connections& connections,
-                     Mailbox& mailbox, std::string name, std::function<void()> changed)
+                     Mailbox& mailbox, std::string key, std::function<void()> changed)
       : Activity("Connection", renderer, mappedInput),
         connections_(connections),
         mailbox_(mailbox),
-        name_(std::move(name)),
+        key_(std::move(key)),
         changed_(std::move(changed)) {}
 
   void onEnter() override;
@@ -28,7 +28,7 @@ class ConnectionActivity final : public Activity {
 
  private:
   // The caller holds the render lock.
-  int index() const { return connections_.find(name_); }
+  int index() const { return connections_.find(key_); }
   bool canConnect() const;
   Rect onRow() const;
   void toggle();
@@ -36,6 +36,6 @@ class ConnectionActivity final : public Activity {
 
   connections::Connections& connections_;
   Mailbox& mailbox_;
-  const std::string name_;
+  const std::string key_;
   const std::function<void()> changed_;
 };

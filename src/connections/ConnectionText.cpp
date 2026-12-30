@@ -17,9 +17,11 @@ std::string counted(const int count, const StrId one, const StrId format) {
 }
 
 int unread(const Connection& connection, Mailbox& mailbox) {
-  if (connection.type != Connection::Type::Mail || connection.address != mailbox.owner()) return 0;
+  if (connection.type != Connection::Type::Mail) return 0;
   const auto& letters = mailbox.letters();
-  return static_cast<int>(std::count_if(letters.begin(), letters.end(), [](const auto& one) { return !one.read; }));
+  return static_cast<int>(std::count_if(letters.begin(), letters.end(), [&connection](const auto& one) {
+    return !one.read && one.owner == connection.address;
+  }));
 }
 
 std::string fresh(const int count) {
@@ -107,8 +109,11 @@ std::string note(const Connection& connection, const State& state, Mailbox& mail
 }
 
 std::string mails(const Connection& connection, Mailbox& mailbox) {
-  if (connection.address != mailbox.owner()) return {};
-  std::string out = counted(static_cast<int>(mailbox.letters().size()), StrId::STR_MAIL_ONE, StrId::STR_MAIL_COUNT_FORMAT);
+  const auto& letters = mailbox.letters();
+  const auto all = std::count_if(letters.begin(), letters.end(),
+                                 [&connection](const auto& one) { return one.owner == connection.address; });
+  if (all == 0) return {};
+  std::string out = counted(static_cast<int>(all), StrId::STR_MAIL_ONE, StrId::STR_MAIL_COUNT_FORMAT);
   const int count = unread(connection, mailbox);
   if (count > 0) out += ", " + fresh(count);
   return out;

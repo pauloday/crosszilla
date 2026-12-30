@@ -82,13 +82,15 @@ constexpr Outcome NOT_TAKEN{StrId::STR_MAIL_NOT_SENT, StrId::STR_MAIL_NOT_TAKEN_
 constexpr Outcome NOT_POSSIBLE{StrId::STR_MAIL_NOT_POSSIBLE, StrId::STR_MAIL_NOT_POSSIBLE_BODY, Problem::NotPossible};
 constexpr Outcome CARD{StrId::STR_SD_CARD_ERROR, StrId::STR_MAIL_CARD_BODY, Problem::Card};
 
-Outcome send(Run& run, Mailbox& box) {
+Outcome send(Run& run, const Mailbox::Account& account) {
   std::vector<std::string> waiting;
-  Mailbox::Account account;
   {
     RenderLock lock;
     waiting = Mailbox::waiting();
-    account = box.account();
+    std::erase_if(waiting, [&account](const std::string& path) {
+      Mailbox::Waiting one;
+      return !Mailbox::readWaiting(path, one) || one.from != account.address;
+    });
   }
   if (waiting.empty()) return {};
   run.say(tr(STR_MAIL_SENDING), account.address.c_str());
@@ -120,12 +122,7 @@ Outcome send(Run& run, Mailbox& box) {
   return outcome;
 }
 
-Outcome fetch(Run& run, Mailbox& box) {
-  Mailbox::Account account;
-  {
-    RenderLock lock;
-    account = box.account();
-  }
+Outcome fetch(Run& run, Mailbox& box, const Mailbox::Account& account) {
   const Downloading downloading;
   run.say(tr(STR_MAIL_FETCHING), account.address.c_str());
   Line line(run);
@@ -147,10 +144,13 @@ Outcome fetch(Run& run, Mailbox& box) {
     box.fetchingFor(account, inbox.validity);
     // What is no longer in the inbox, or is older than what is kept, goes, unless it was saved.
     std::vector<uint32_t> gone;
+    std::vector<uint32_t> known;
     for (Mailbox::Letter& letter : box.letters()) {
+      if (letter.owner != account.address) continue;
+      known.push_back(letter.uid);
       const auto at = std::find_if(entries.begin(), entries.end(), [&letter](const auto& e) { return e.uid == letter.uid; });
       if (at == entries.end()) {
-        if (!letter.saved) gone.push_back(letter.uid);
+        if (!letter.saved) gone.push_back(letter.id);
         continue;
       }
       if (letter.tellServer) {
@@ -159,15 +159,17 @@ Outcome fetch(Run& run, Mailbox& box) {
         letter.read = at->seen;
       }
     }
-    for (const uint32_t uid : gone) box.drop(uid);
+    for (const uint32_t id : gone) box.drop(id);
     // The newest come first, so that a fetch that is stopped has those.
     for (auto at = entries.rbegin(); at != entries.rend(); ++at) {
-      if (!box.find(at->uid)) wanted.push_back(*at);
+      if (std::find(known.begin(), known.end(), at->uid) == known.end()) wanted.push_back(*at);
     }
   }
   if (imap.markSeen(readHere) == mail::Answer::Ok) {
     RenderLock lock;
-    for (Mailbox::Letter& letter : box.letters()) letter.tellServer = false;
+    for (Mailbox::Letter& letter : box.letters()) {
+      if (letter.owner == account.address) letter.tellServer = false;
+    }
   }
 
   Outcome outcome;
@@ -185,7 +187,7 @@ Outcome fetch(Run& run, Mailbox& box) {
     const mail::Message message = mail::parse(raw);
     raw = {};
     RenderLock lock;
-    if (!box.add(entry.uid, entry.seen, message)) {
+    if (!box.add(account.address, entry.uid, entry.seen, message)) {
       outcome = CARD;
       break;
     }
@@ -205,21 +207,38 @@ Outcome fetch(Run& run, Mailbox& box) {
 namespace mailsync {
 
 std::unique_ptr<Activity> screen(GfxRenderer& renderer, MappedInputManager& mappedInput, Mailbox& mailbox,
-                                 const What what) {
+                                 const What what, const std::string& address) {
   return makeUniqueNoThrow<AudioTransferActivity>(
       renderer, mappedInput, tr(STR_MAIL),
-      [&mailbox, what](Run& run) {
-        Outcome outcome = mailbox.account().imap.empty() ? NOT_POSSIBLE : send(run, mailbox);
-        // What the server did not take does not keep the new ones away.
-        if (what == What::All && !run.cancelled() && outcome.problem == Problem::None) {
-          const Outcome fetched = fetch(run, mailbox);
-          if (!fetched.ok()) outcome = fetched;
-        }
-        if (!run.cancelled()) {
+      [&mailbox, what, address](Run& run) {
+        std::vector<Mailbox::Account> accounts;
+        bool several;
+        {
           RenderLock lock;
-          mailbox.tried(outcome.problem);
+          accounts = mailbox.accounts();
+          several = accounts.size() > 1;
+          if (!address.empty()) std::erase_if(accounts, [&](const auto& one) { return one.address != address; });
         }
-        if (!outcome.ok()) run.end(I18N.get(outcome.title), I18N.get(outcome.text));
+        // One that fails does not keep the others from their turn. The last screen tells of the first of them.
+        bool told = false;
+        for (const Mailbox::Account& account : accounts) {
+          Outcome outcome = account.imap.empty() ? NOT_POSSIBLE : send(run, account);
+          // What the server did not take does not keep the new ones away.
+          if (what == What::All && !run.cancelled() && outcome.problem == Problem::None) {
+            const Outcome fetched = fetch(run, mailbox, account);
+            if (!fetched.ok()) outcome = fetched;
+          }
+          if (run.cancelled()) return;
+          {
+            RenderLock lock;
+            mailbox.tried(account, outcome.problem);
+          }
+          if (outcome.ok() || told) continue;
+          std::string text = I18N.get(outcome.text);
+          if (several) text = account.address + ": " + text;
+          run.end(I18N.get(outcome.title), std::move(text));
+          told = true;
+        }
       },
       MessageIcon::Mail);
 }

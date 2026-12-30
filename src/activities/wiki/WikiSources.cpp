@@ -129,14 +129,16 @@ void WikiSources::open() {
 }
 
 void WikiSources::useConnections() {
-  const int mail = connections_.mail();
-  if (mail < 0) {
-    mailbox_->setAccount({}, {}, nullptr);
-    return;
+  std::vector<std::pair<std::string, std::string>> mail;
+  for (int i = 0; i < connections_.count(); ++i) {
+    const auto& one = connections_.at(i);
+    if (one.type == connections::Connection::Type::Mail && connections_.active(i)) {
+      mail.emplace_back(one.address, one.password);
+    }
   }
-  const auto& connection = connections_.at(mail);
-  mailbox_->setAccount(connection.address, connection.password,
-                       [this, mail](const connections::Problem problem) { connections_.tried(mail, problem); });
+  mailbox_->setAccounts(mail, [this](const Mailbox::Account& account, const connections::Problem problem) {
+    connections_.tried(account.address, account.password, problem);
+  });
 }
 
 std::vector<int> WikiSources::listed() const {
@@ -228,7 +230,7 @@ std::string WikiSources::amount(const int source) {
     case DICTIONARY:
       return {};
     case MAIL:
-      return ::count(mailbox_->letters().size(), tr(STR_MAIL_ONE), tr(STR_MAIL_COUNT_FORMAT));
+      return ::count(letterCount(false), tr(STR_MAIL_ONE), tr(STR_MAIL_COUNT_FORMAT));
     case TEXTS:
       return ::count(texts_.all().size(), tr(STR_TEXTS_ONE), tr(STR_TEXTS_COUNT_FORMAT));
     case SITES:
@@ -237,7 +239,7 @@ std::string WikiSources::amount(const int source) {
       return ::count(openBooks() ? books_.bookCount() : 0, tr(STR_WIKI_ONE_BOOK), tr(STR_WIKI_BOOKS_FORMAT));
     case SAVED:
       for (const auto& archive : archives_) articles += archive->marks().saved().size();
-      for (const auto& letter : mailbox_->letters()) articles += letter.saved ? 1 : 0;
+      articles += letterCount(true);
       return withSeparators(articles);
     default:
       return ::count(archive(source)->reader().articleCount(), tr(STR_WIKI_ONE_ARTICLE), tr(STR_WIKI_ARTICLES_FORMAT));
@@ -285,7 +287,7 @@ WikiItem WikiSources::mailItem(const Mailbox::Letter& letter) {
   WikiItem item;
   item.kind = WikiItem::Kind::Mail;
   item.source = MAIL;
-  item.id = letter.uid;
+  item.id = letter.id;
   item.title = letter.name;
   item.sub = letter.subject.empty() ? tr(STR_MAIL_NO_SUBJECT) : letter.subject;
   item.date = letter.date;
@@ -311,12 +313,19 @@ WikiItem WikiSources::textItem(const TextStore::Conversation& conversation, cons
   return item;
 }
 
+int WikiSources::letterCount(const bool onlySaved) const {
+  const auto& letters = mailbox_->letters();
+  return static_cast<int>(std::count_if(letters.begin(), letters.end(), [&](const Mailbox::Letter& one) {
+    return mailbox_->shown(one) && (one.saved || !onlySaved);
+  }));
+}
+
 std::vector<WikiItem> WikiSources::lettersWith(const std::string& prefix, const bool onlySaved,
                                                const size_t limit) const {
   std::vector<WikiItem> out;
   for (const auto& letter : mailbox_->letters()) {
     if (out.size() >= limit) break;
-    if (onlySaved && !letter.saved) continue;
+    if (!mailbox_->shown(letter) || (onlySaved && !letter.saved)) continue;
     if (!prefix.empty() && !wiki::startsWord(wiki::foldKey(letter.name), prefix) &&
         !wiki::startsWord(wiki::foldKey(letter.subject), prefix)) {
       continue;

@@ -14,9 +14,12 @@ namespace {
 // Design px.
 constexpr int HEIGHT = 46;
 constexpr int ICON = 24;
+constexpr int PAGER = 40;
 }  // namespace
 
 int height(const GfxRenderer& r) { return designToLogical(r, HEIGHT); }
+
+int pagerHeight(const GfxRenderer& r) { return designToLogical(r, PAGER); }
 
 void draw(const GfxRenderer& r, const Rect& strip, const Button open) {
   static constexpr const MaskArt* ICONS[BUTTONS] = {&icon_k_send, &icon_k_library, &icon_k_calculator,

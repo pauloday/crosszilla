@@ -25,6 +25,7 @@
 #include "components/icons/uiIcons.h"
 #include "connections/ConnectionsActivity.h"
 #include "fontIds.h"
+#include "mail/MailFromActivity.h"
 #include "mail/MailSync.h"
 #include "mail/MailWriteActivity.h"
 #include "texts/ConversationActivity.h"
@@ -143,7 +144,7 @@ WikiActivity::Layout WikiActivity::layout() const {
   const int row = D(at.twoLines ? TWO_LINES : ONE_LINE);
   const auto fit = [&] { return std::max(1, (at.list.height + D(ROW_SQUEEZE)) / row); };
   at.rows = fit();
-  const int line = ListPager::height(renderer);
+  const int line = localstrip::pagerHeight(renderer);
   if (size_ > static_cast<uint32_t>(at.rows) && at.list.height - line >= row - D(ROW_SQUEEZE)) {
     at.paged = true;
     at.list.height -= line;
@@ -669,7 +670,7 @@ void WikiActivity::openConnections() {
 }
 
 void WikiActivity::getMail() {
-  if (!sources_.mailbox()->account().complete()) {
+  if (sources_.mailbox()->accounts().empty()) {
     openConnections();
     return;
   }
@@ -689,7 +690,15 @@ void WikiActivity::ask(const int step, const std::string& before, const char* ti
     LOG_ERR("WIKI", "OOM: keyboard");
     return;
   }
-  if (step == STEP_WHOM) screen->setPrompt(tr(STR_MESSAGE_WHOM), tr(STR_MESSAGE_WHOM_BODY));
+  if (step == STEP_WHOM) {
+    screen->setPrompt(tr(STR_MESSAGE_WHOM), tr(STR_MESSAGE_WHOM_BODY));
+    // With one address there is nothing to choose.
+    const auto senders = sources_.mailbox()->senders();
+    if (std::find(senders.begin(), senders.end(), from_) == senders.end()) from_ = senders.empty() ? "" : senders[0];
+    if (senders.size() > 1) {
+      screen->setRow(tr(STR_MAIL_FROM), [this] { return from_; }, [this] { return chooseFrom(); });
+    }
+  }
   noteStep({screenstate::Step::Kind::Action, step, before});
   leaveKeys();
   startActivityForResult(std::move(screen), [then = std::move(then)](const ActivityResult& result) {
@@ -697,6 +706,19 @@ void WikiActivity::ask(const int step, const std::string& before, const char* ti
     if (result.isCancelled || !entered || entered->text.empty()) return;
     then(entered->text);
   });
+}
+
+std::unique_ptr<Activity> WikiActivity::chooseFrom() {
+  std::vector<MailFromActivity::Address> all;
+  const auto& connections = sources_.connections();
+  for (const std::string& address : sources_.mailbox()->senders()) {
+    for (int i = 0; i < connections.count(); ++i) {
+      if (connections.at(i).address != address || !connections.active(i)) continue;
+      all.push_back({connections.at(i).name, address});
+      break;
+    }
+  }
+  return makeUniqueNoThrow<MailFromActivity>(renderer, mappedInput, std::move(all), from_);
 }
 
 // An address gets a mail, a name a text.
@@ -710,7 +732,7 @@ void WikiActivity::askWhom() {
     std::erase(address, ' ');
     if (!mail::isAddress(address)) {
       note(tr(STR_MAIL_NOT_ADDRESS));
-    } else if (!sources_.mailbox()->account().complete()) {
+    } else if (!sources_.mailbox()->canAnswer()) {
       note(tr(STR_MAIL_NO_CONNECTION));
     } else {
       askSubject(address);
@@ -725,6 +747,7 @@ void WikiActivity::askSubject(const std::string& address) {
 
 bool WikiActivity::writeMail(const std::string& address, const std::string& subject) {
   MailWriteActivity::Draft draft;
+  draft.from = from_;
   draft.to = address;
   draft.subject = subject;
   auto screen = makeUniqueNoThrow<MailWriteActivity>(renderer, mappedInput, *sources_.mailbox(), std::move(draft));
@@ -755,6 +778,7 @@ void WikiActivity::saveState(const JsonObject state) const {
   state["sources"] = inSources_;
   state["before"] = searchBefore_;
   state["top"] = top_;
+  state["from"] = from_;
 }
 
 bool WikiActivity::restoreState(const JsonObjectConst state) {
@@ -764,6 +788,7 @@ bool WikiActivity::restoreState(const JsonObjectConst state) {
   source_ = sources_.find(state["source"] | "");
   inSources_ = state["sources"] | false;
   searchBefore_ = state["before"] | "";
+  from_ = state["from"] | "";
   list();
   top_ = state["top"] | 0u;
   readRows();
@@ -780,8 +805,8 @@ bool WikiActivity::repeat(const screenstate::Step& step, const std::string&) {
   const size_t space = step.what.find(' ');
   switch (step.index) {
     case STEP_LETTER: {
-      const uint32_t uid = strtoul(step.what.c_str(), nullptr, 10);
-      return sources_.mailbox()->find(uid) && openArticle(WikiSources::MAIL, uid, 0);
+      const uint32_t id = strtoul(step.what.c_str(), nullptr, 10);
+      return sources_.mailbox()->find(id) && openArticle(WikiSources::MAIL, id, 0);
     }
     case STEP_CONVERSATION:
       return openConversation(step.what);
@@ -884,10 +909,13 @@ void WikiActivity::drawRows(const Layout& at) {
   if (!at.paged) return;
   std::vector<int> tops;
   for (int i = 0; i < at.rows; ++i) tops.push_back(at.list.y + at.list.height * i / at.rows + D(1));
+  const int line = localstrip::pagerHeight(renderer);
+  pager_.setLineHeight(line);
+  pager_.setNumbers(false);
   pager_.setRowTops(std::move(tops));
   pager_.setPages(ListPages::even(static_cast<int>(std::min<uint32_t>(size_, INT32_MAX)), at.rows));
   pager_.draw(renderer,
-              Rect(at.list.x, at.list.y, at.list.width, at.list.height + ListPager::height(renderer)),
+              Rect(at.list.x, at.list.y, at.list.width, at.list.height + line),
               static_cast<int>(top_ / at.rows));
 }
 

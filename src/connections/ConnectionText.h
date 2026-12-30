@@ -20,7 +20,7 @@ std::string gets(const Connection& connection);
 std::string lastConnected(const State& state);
 // The problem in a few words, or "3 new".
 std::string note(const Connection& connection, const State& state, Mailbox& mailbox);
-// "212 mails, 3 new"; empty for mails of another address.
+// "212 mails, 3 new"; empty when there are none.
 std::string mails(const Connection& connection, Mailbox& mailbox);
 
 }  // namespace connections

@@ -5,6 +5,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -47,6 +49,13 @@ class KeyboardEntryActivity : public Activity {
   void setPrompt(std::string line, std::string more) {
     placeholder_ = std::move(line);
     prompt_ = std::move(more);
+  }
+
+  // A row above the keys, not sideways: a name and its value, which a tap changes on a screen of its own.
+  void setRow(std::string name, std::function<std::string()> value, std::function<std::unique_ptr<Activity>()> open) {
+    rowName_ = std::move(name);
+    rowValue_ = std::move(value);
+    rowOpen_ = std::move(open);
   }
 
   int keyboardHeight() const override { return keysOpen_ ? renderer.getScreenHeight() - keyboardRect().y : 0; }
@@ -92,6 +101,11 @@ class KeyboardEntryActivity : public Activity {
   std::atomic<bool> wholeFrameOwed_{false};
   std::string placeholder_;
   std::string prompt_;
+  std::string rowName_;
+  std::function<std::string()> rowValue_;
+  std::function<std::unique_ptr<Activity>()> rowOpen_;
+  // Empty where there is none.
+  Rect rowRect() const;
   // After typing has gone quiet: the frame that lets go of the pressed key.
   void releaseWhenQuiet();
   const char* voiceLine(char* buffer, size_t size) const;

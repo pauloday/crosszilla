@@ -94,6 +94,7 @@ class WikiActivity final : public KeyboardEntryActivity {
   void ask(int step, const std::string& before, const char* title, const std::string& text, InputType type,
            std::function<void(const std::string&)> then);
   void askWhom();
+  std::unique_ptr<Activity> chooseFrom();
   void askSubject(const std::string& address);
   bool writeMail(const std::string& address, const std::string& subject);
   void note(const char* text);
@@ -110,6 +111,7 @@ class WikiActivity final : public KeyboardEntryActivity {
   bool inSources_ = false;
   std::string searchBefore_;  // the text before the list of sources was opened
   std::string listed_;        // the text the list is for
+  std::string from_;          // the address that new mails go from
   std::string seen_;          // the text on the last pass
   uint32_t typedAt_ = 0;
   Button next_ = localstrip::NONE;  // tapped on the screen over this one

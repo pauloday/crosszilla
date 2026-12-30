@@ -10,6 +10,7 @@ class Mailbox;
 class MailWriteActivity final : public WritingActivity {
  public:
   struct Draft {
+    std::string from;  // one of the addresses that are on
     std::string to;
     std::string name;  // of who is answered; empty for a new mail
     std::string subject;

@@ -14,6 +14,8 @@ constexpr int BUTTONS = 5;
 constexpr Button NONE = static_cast<Button>(BUTTONS);
 
 int height(const GfxRenderer& r);
+// Of the page line above it, which has no numbers.
+int pagerHeight(const GfxRenderer& r);
 void draw(const GfxRenderer& r, const Rect& strip, Button open);
 Button at(const Rect& strip, int x);
 

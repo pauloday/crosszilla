@@ -32,7 +32,10 @@ void ConnectionActivity::onEnter() {
   requestUpdate();
 }
 
-bool ConnectionActivity::canConnect() const { return index() == connections_.mail(); }
+bool ConnectionActivity::canConnect() const {
+  const auto& one = connections_.at(index());
+  return one.type == connections::Connection::Type::Mail && connections_.active(index()) && mailbox_.has(one.address);
+}
 
 Rect ConnectionActivity::onRow() const {
   const Rect content = UITheme::getContentArea(renderer);
@@ -50,7 +53,7 @@ void ConnectionActivity::toggle() {
 }
 
 void ConnectionActivity::connect() {
-  auto screen = mailsync::screen(renderer, mappedInput, mailbox_, mailsync::What::All);
+  auto screen = mailsync::screen(renderer, mappedInput, mailbox_, mailsync::What::All, connections_.at(index()).address);
   if (!screen) {
     LOG_ERR("CONN", "OOM: mail");
     return;
@@ -86,7 +89,7 @@ void ConnectionActivity::render(RenderLock&&) {
   const auto& state = connections_.state(index());
   const bool server = connection.type == connections::Connection::Type::Server;
   renderer.clearScreen();
-  GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer), name_.c_str(), nullptr, /*backButton=*/true,
+  GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer), connection.name.c_str(), nullptr, /*backButton=*/true,
                  /*battery=*/true);
   if (canConnect()) stripAction(renderer, icon_k_refresh_cw);
 
