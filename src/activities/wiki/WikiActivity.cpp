@@ -984,7 +984,7 @@ void WikiActivity::drawEmpty(const Rect& area) {
   } else if (source_ == WikiSources::MAP) {
     icon = Icon::List;
     title = tr(STR_MAP_NO_MARKERS);
-    body = tr(STR_MAP_MARKER_HINT);
+    body = tr(STR_WIKI_NO_MARKERS_BODY);
   } else if (source_ == WikiSources::DICTIONARY) {
     icon = Icon::SdCard;
     title = tr(STR_STATUS_NO_DICTIONARY);
