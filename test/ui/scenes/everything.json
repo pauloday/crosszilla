@@ -1,0 +1,76 @@
+{
+  "settings": {
+    "dictionaryName": "small"
+  },
+  "files": {
+    "/.crosspoint/opds.json": {
+      "servers": [
+        {
+          "name": "Town library",
+          "url": "http://library.example/opds"
+        }
+      ]
+    },
+    "/.crosspoint/koreader.json": {
+      "cfgVersion": 2,
+      "username": "reader",
+      "password": "secret"
+    },
+    "/podcasts/feeds.txt": "http://talk.example/feed\n"
+  },
+  "web": {
+    "http://library.example/opds": "<feed xmlns='http://www.w3.org/2005/Atom'><title>Town library</title><entry><title>New books</title><link type='application/atom+xml;profile=opds-catalog' href='/opds/new'/></entry><entry><title>Middlemarch</title><author><name>George Eliot</name></author><summary>A study of provincial life.</summary><link rel='http://opds-spec.org/acquisition' type='application/epub+zip' href='/books/1.epub'/></entry></feed>",
+    "http://talk.example/feed": "<rss><channel><title>Tea talk</title><item><title>Kettles</title><guid>1</guid><pubDate>Sat, 10 Jan 2026 08:00:00 GMT</pubDate><enclosure url='http://talk.example/1.mp3' type='audio/mpeg' length='1000'/></item></channel></rss>"
+  },
+  "steps": [
+    "tap 171 533", "tap 171 440", "tap 256 200", "tap 256 121", "tap 256 345", "tap 256 305",
+    "tap 100 588", "swipe left", "tap 322 595", "tap 20 595", "tap 157 595", "tap 77 425",
+    "tap 171 533", "hold 100 230", "tap 171 460", "hold 100 230", "tap 171 510", "tap 256 135", "tap 28 81",
+    "tap 100 230",
+
+    "reset", "open /Alice.epub", "swipe left", "swipe right", "key next", "key prev", "swipe 171 400 171 250", "swipe right",
+    "hold 60 195", "tap 56 578", "tap 28 81", "hold 60 195", "swipe 86 210 200 250 600", "tap 171 578",
+    "tap 171 300", "tap 123 535", "tap 171 300", "tap 218 535", "tap 171 300", "tap 313 535", "tap 28 81",
+    "tap 28 535", "tap 171 134", "tap 171 445", "tap 28 388", "tap 314 191", "tap 200 81", "tap 171 191", "tap 100 565", "tap 313 565", "tap 28 499", "tap 256 81", "tap 171 191", "tap 100 565", "tap 28 499", "tap 28 81",
+    "open /Alice.epub", "tap 171 300", "tap 171 578", "tap 256 81", "tap 171 160", "tap 28 81", "tap 28 81",
+    "tap 171 578", "tap 313 578", "tap 28 390", "tap 245 250", "tap 28 578", "tap 171 230",
+
+    "reset", "open files", "tap 322 595", "tap 20 595", "hold 171 480", "tap 171 575", "tap 100 417", "tap 313 581",
+    "tap 322 595", "tap 171 420", "hold 171 300", "tap 171 580",
+    "open files", "tap 85 81", "charging on", "charging off", "tap 28 81", "tap 200 81", "tap 28 81",
+    "tap 143 81", "tap 171 134", "tap 171 191", "tap 60 417", "tap 28 81", "tap 171 249", "tap 28 81",
+    "tap 143 81", "tap 171 227", "tap 171 249", "tap 28 81",
+    "tap 257 81", "tap 171 249", "tap 28 81",
+    "open files", "tap 143 81", "tap 171 390", "tap 171 249", "log Feed detected", "tap 171 191", "tap 28 81",
+
+    "reset", "open map", "tap 313 578", "tap 28 578", "swipe 185 588 230 588", "swipe 200 300 120 200 1000", "tap 60 420", "tap 285 540", "tap 60 417", "tap 313 581",
+    "tap 60 420", "tap 171 540", "tap 171 595", "tap 60 420", "tap 57 540", "tap 171 525",
+    "tap 171 200", "tap 28 81",
+
+    "reset", "open wiki", "tap 60 417", "tap 28 526", "tap 60 417", "tap 28 581", "tap 100 417", "tap 28 581", "tap 313 471", "tap 285 526", "tap 171 581", "tap 257 581", "tap 420 270", "tap 454 315",
+    "tap 313 526", "hold 313 471", "tap 171 81", "tap 299 360", "tap 28 191", "tap 213 360", "tap 171 180", "tap 171 300", "tap 171 540", "tap 171 191", "tap 171 300", "tap 285 540", "tap 57 540",
+    "tap 43 360", "tap 171 150", "tap 28 81", "tap 128 360", "tap 60 450", "tap 300 510", "tap 60 450", "tap 300 575",
+
+    "reset", "open audio", "tap 143 578", "tap 41 160", "tap 171 365", "tap 171 365", "tap 256 150", "tap 256 81", "tap 200 335",
+    "tap 143 578", "tap 213 160", "tap 171 578", "tap 28 390", "tap 200 390", "tap 171 440", "tap 299 390", "tap 171 134", "tap 171 565", "tap 28 81",
+    "open audio", "tap 85 578", "tap 200 578", "tap 171 160", "tap 200 578", "tap 257 81", "tap 28 81",
+    "open audio", "tap 257 578", "tap 257 81", "tap 171 249", "tap 28 81", "tap 28 81",
+    "open audio", "tap 313 578", "tap 171 144", "open audio", "tap 313 257", "wait 2000", "tap 313 257",
+    "key power hold", "key power",
+
+    "reset", "open clock", "tap 28 380", "tap 285 526", "tap 28 380", "tap 28 346", "key power hold", "key power", "wait 70000", "tap 200 588", "tap 313 545",
+    "swipe 256 230 256 400", "tap 28 571", "tap 114 571", "tap 200 571", "tap 257 81", "tap 257 81", "tap 100 144", "tap 209 578",
+    "swipe 171 3 171 200",
+
+    "reset", "open settings", "tap 28 81", "tap 280 134", "tap 28 81", "tap 85 81", "tap 85 81", "tap 200 81", "tap 200 81", "tap 256 81", "tap 256 81", "tap 322 590", "swipe left",
+    "tap 69 588", "tap 171 134", "tap 28 81", "tap 171 191", "tap 28 81", "tap 171 248", "tap 28 81", "tap 171 305", "tap 28 81", "tap 171 362", "tap 171 570",
+    "tap 110 588", "tap 171 134", "tap 171 191", "tap 28 81", "tap 28 81", "tap 171 248", "tap 28 81", "tap 171 305", "tap 304 267", "tap 171 370", "tap 171 419",
+    "tap 150 588", "tap 171 134", "tap 171 288", "tap 171 191", "tap 28 81", "tap 28 81", "tap 28 81", "tap 171 191", "tap 171 134", "tap 28 81", "tap 28 81", "tap 171 248", "tap 171 134", "tap 171 305",
+    "tap 191 588", "tap 171 134",
+    "tap 232 588", "tap 171 191", "tap 171 144", "tap 171 205", "tap 171 191", "tap 28 81",
+    "tap 171 248", "tap 171 134", "tap 28 81", "swipe left", "tap 171 419", "tap 171 249", "tap 28 81",
+    "open settings", "tap 232 588", "tap 171 305", "tap 171 134", "tap 171 490", "tap 28 81",
+    "open settings", "tap 272 588", "tap 171 191",
+    "open /Alice.epub", "key home", "key home", "open files", "key boot", "key power hold", "key power"
+  ]
+}

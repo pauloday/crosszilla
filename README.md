@@ -8,7 +8,7 @@ Firmware for the Metalio E-Ink 4 Plus. It combines an EPUB and text reader, audi
 - 1216 × 684 e-ink panel with touch and frontlight
 - microSD card required for books, media, maps, and persistent state
 
-This project configures only this device. It has no desktop, simulator, Android, or other board target.
+This project configures only this device. It has no desktop, Android, or other board target. For development, [`test/ui/screenshot.py`](docs/screenshots.md) runs its screens on a computer and saves pictures of them.
 
 ## Current development status
 
@@ -58,6 +58,16 @@ To open the serial monitor:
 pio device monitor -b 115200
 ```
 
+## Screenshots
+
+To see a screen without the device, in a state and after input that you choose:
+
+```bash
+python3 test/ui/screenshot.py "open settings" "tap 232 588" "shot network"
+```
+
+`python3 test/ui/test_screens.py` opens every screen and checks that each still looks as in the last snapshot. See [Screenshots](docs/screenshots.md).
+
 ## Project settings
 
 The `[project]` section in `platformio.ini` is the local source of identity and update settings:
@@ -84,6 +94,7 @@ A push to `main` with a new `version` publishes a release, which Check for updat
 - `assets/`, `data/`: icons, screen art, and map style inputs
 - `scripts/`: generators and reproducible dependency patches
 - `setup/`: scripts that make files for the card, run on a computer
+- `test/ui/`: the screenshot script, the test of all screens and the stand-in hardware it uses
 - `patches/`: SDK source patches applied during the build
 - `docs/`: usage, data formats, hardware, and submodules
 

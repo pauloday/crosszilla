@@ -8,6 +8,7 @@ This firmware combines code and design work from several earlier projects. Their
 - [ExplorInk](https://github.com/rfordinal/explorink): offline map rendering and data formats.
 - [PocketWiki](https://github.com/mohitagw15856/PocketWiki): offline article archives and wiki reading components.
 - [EPDiy](https://github.com/Free-Ink/epdiy): e-ink panel driving and waveforms. EPDiy retains its separate LGPL terms; see `freeink-sdk/libs/display/epdiy/LICENSE` and `FREEINK.md`.
+- [CrossPoint Simulator](https://github.com/maxvoltar/crosspoint-simulator): much of the stand-in hardware for [screenshots](docs/screenshots.md), changed for this reader. MIT, see `test/ui/sim/hal/LICENSE`. It is not in the firmware.
 - [Lucide](https://github.com/lucide-icons/lucide): icon designs. See `freeink-sdk/libs/assets/Icons/lucide/LICENSE`.
 - The Metalio and CrossPoint communities: ESP32-S31 and Metalio E-Ink 4 Plus board support, including work informed by [CloudZao/Metalio-E-INK4-Plus](https://github.com/CloudZao/Metalio-E-INK4-Plus).
 

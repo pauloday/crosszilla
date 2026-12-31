@@ -1,0 +1,13 @@
+{
+  "time": "2026-01-15 21:30",
+  "battery": 12,
+  "settings": {"fontSize": 14, "screenInverted": 1},
+  "state": {"openEpubPath": "/Alice.epub", "lastContent": 1, "lastRead": 1},
+  "steps": [
+    "shot reading",
+    "swipe left",
+    "shot reading next page",
+    "tap 171 300",
+    "shot reading menu"
+  ]
+}
