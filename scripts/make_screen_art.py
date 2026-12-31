@@ -140,6 +140,7 @@ UI_ICONS = [
     ("icon_k_map", "map"),
     ("icon_k_pointer", "pointer"),
     ("icon_k_plug", "plug"),
+    ("icon_k_network", "network"),
     ("icon_k_file", "file"),
     ("icon_k_headphones", "headphones"),
     ("icon_k_pause", "pause"),

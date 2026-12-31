@@ -50,7 +50,7 @@ The strip of buttons has five groups. The chosen one has a circle; tap it again 
 - **Reference**, the books: the dictionary, the wikis and the saved websites. A search shows the start of each definition; tap a word to read all of it.
 - **Calculator**
 - **Sources**: everything there is. The box says if a source is part of the search over all, and its name chooses it. Saved has your bookmarked articles, pages and mails.
-- **Connections**, the plug: where mail and the rest come from.
+- **Connections**, the three joined boxes: where mail and the rest come from.
 
 The cloud says how things are: a dot for unread messages, an arrow up while the reader is connected, and an arrow down while something comes in. The reader turns Wi-Fi off after each job, so most of the time it is the plain cloud.
 
