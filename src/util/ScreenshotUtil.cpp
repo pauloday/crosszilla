@@ -94,11 +94,17 @@ void ScreenshotUtil::takeScreenshot(GfxRenderer& renderer) {
     int width = renderer.getScreenWidth() - marginLeft - marginRight - 1;
     int height = renderer.getScreenHeight() - marginTop - marginBottom - 1;
     // Add extra margin to the border to make it more visible
+    // With the grays of the screen, where it has any.
+    const auto show = [&renderer](const HalDisplay::RefreshMode mode) {
+      const bool grayFrame = !renderer.isGrayFrame() && renderer.grayLevelsCurrent() && renderer.beginGrayFrame();
+      renderer.displayBuffer(mode);
+      if (grayFrame) renderer.endGrayFrame();
+    };
     renderer.drawRect(marginLeft + 1, marginTop + 1, width - 2, height - 2, 2, true);
-    renderer.displayBuffer();
+    show(HalDisplay::RefreshMode::FAST_REFRESH);
     delay(1000);
     renderer.restoreBwBuffer();
-    renderer.displayBuffer(HalDisplay::RefreshMode::HALF_REFRESH);
+    show(HalDisplay::RefreshMode::HALF_REFRESH);
   }
 }
 
