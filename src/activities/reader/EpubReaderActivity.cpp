@@ -368,6 +368,25 @@ bool EpubReaderActivity::loadBook() {
   if (isAtEndOfBook()) onReturnFromEndOfBook();
 
   loadLinkStack();
+  if (start_) {
+    int spine = 0;
+    if (!start_->chapter.empty()) {
+      const int chapters = epub->getSpineItemsCount();
+      while (spine < chapters && epub->getSpineItem(spine).href != start_->chapter) ++spine;
+      if (spine == chapters) spine = -1;
+    }
+    if (spine >= 0) {
+      if (progressLoaded) pushSavedPosition();
+      clearDeferredReposition();
+      currentSpineIndex = spine;
+      nextPageNumber = 0;
+      pendingPageJump.reset();
+      pendingOffsetJump = start_->offset;
+    } else {
+      LOG_ERR("ERS", "No chapter %s", start_->chapter.c_str());
+    }
+    start_.reset();
+  }
   loadCachedBookmarks();
   if (!CLIPPINGS.loadForBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), "epub")) {
     LOG_ERR("CLIP", "Failed to load clippings for %s", epub->getPath().c_str());
@@ -4359,17 +4378,7 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
   }
 
   if (savePosition) {
-    // Full: drop the oldest entry so Back always returns from the newest jump.
-    if (footnoteDepth == MAX_FOOTNOTE_DEPTH) {
-      std::copy(savedPositions + 1, savedPositions + MAX_FOOTNOTE_DEPTH, savedPositions);
-      footnoteDepth--;
-    }
-    // A child screen (menu, footnote list) may have released the section;
-    // nextPageNumber then holds the page it was on.
-    const int page = section ? section->currentPage : nextPageNumber;
-    savedPositions[footnoteDepth] = {currentSpineIndex, page};
-    footnoteDepth++;
-    LOG_DBG("ERS", "Saved position [%d]: spine %d, page %d", footnoteDepth, currentSpineIndex, page);
+    pushSavedPosition();
   }
 
   {
@@ -4382,6 +4391,20 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
   }
   requestUpdate();
   LOG_DBG("ERS", "Navigated to spine %d for href: %s", targetSpineIndex, hrefStr.c_str());
+}
+
+void EpubReaderActivity::pushSavedPosition() {
+  // Full: drop the oldest entry so Back always returns from the newest jump.
+  if (footnoteDepth == MAX_FOOTNOTE_DEPTH) {
+    std::copy(savedPositions + 1, savedPositions + MAX_FOOTNOTE_DEPTH, savedPositions);
+    footnoteDepth--;
+  }
+  // A child screen (menu, footnote list) may have released the section;
+  // nextPageNumber then holds the page it was on.
+  const int page = section ? section->currentPage : nextPageNumber;
+  savedPositions[footnoteDepth] = {currentSpineIndex, page};
+  footnoteDepth++;
+  LOG_DBG("ERS", "Saved position [%d]: spine %d, page %d", footnoteDepth, currentSpineIndex, page);
 }
 
 void EpubReaderActivity::saveLinkStack() const {

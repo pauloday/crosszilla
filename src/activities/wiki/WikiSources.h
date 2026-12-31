@@ -8,31 +8,37 @@
 #include <string>
 #include <vector>
 
+#include "BookSearch.h"
 #include "WikiArchive.h"
+#include "activities/map/MapMarkers.h"
+#include "activities/map/MapSearch.h"
 #include "connections/Connections.h"
 #include "mail/Mailbox.h"
 #include "texts/TextStore.h"
 #include "util/Dictionary.h"
 
-// One row of the list: an article, a headword, a book, a mail, a conversation, or a source: a saved site, a wiki or the
-// dictionary.
+// One row of the list: an article, a headword, a book or a place in it, a mail, a conversation, a marker or a place of
+// the map, a sum, or a source: a saved site, a wiki or the dictionary.
 struct WikiItem {
-  enum class Kind : uint8_t { Article, Word, Book, Mail, Text, Source };
+  enum class Kind : uint8_t { Article, Word, Book, Mail, Text, Marker, Place, Sum, Source };
   Kind kind = Kind::Article;
   int source = 0;
-  uint32_t id = 0;        // of the article or the mail; the number of the book or of the dictionary entry
-  uint32_t position = 0;  // of the article: how far it was read
+  uint32_t id = 0;        // of the article or the mail; the number of the book, dictionary entry or marker
+  uint32_t position = 0;  // of the article: how far it was read; in the text of the chapter
+  std::string within;     // the chapter a text was found in, or the keys of the sum
+  bool inText = false;    // found in the text of the book
   std::string title;
   std::string sub;    // the line under it
   std::string right;  // at the right of the title
   bool unread = false;
   int64_t date = 0;  // of a mail or a text
   DictLocation location;
+  MapPlaceSource::Id place;
 };
 
 // What the home screen of the local internet searches and lists: the mails, the texts, the saved sites, the books, the
-// dictionary, the wikis and the saved articles. Which of them a search goes through is kept on the card. Hold the render lock around every
-// call: the archives are shared with the article screen.
+// markers and places of the map, the dictionary, the wikis and the saved articles. Which of them a search goes through
+// is kept on the card. Hold the render lock around every call: the archives are shared with the article screen.
 class WikiSources {
  public:
   // The numbers of the sources. ALL is a search through those that are checked, or what is new and the articles read
@@ -48,7 +54,8 @@ class WikiSources {
   static constexpr int SITES = 3;
   static constexpr int BOOKS = 4;
   static constexpr int DICTIONARY = 5;
-  static constexpr int WIKIS = 6;  // the first wiki; after the last one comes the first site
+  static constexpr int MAP = 6;
+  static constexpr int WIKIS = 7;  // the first wiki; after the last one comes the first site
 
   // `busy` is told before something that takes seconds, and with null after it.
   explicit WikiSources(std::function<void(const char*)> busy) : busy_(std::move(busy)) {}
@@ -77,10 +84,15 @@ class WikiSources {
   bool anyChecked() const;
   void toggle(int source);
 
-  // Lists `source`: what it has, or what starts with `query` in it. Later words are looked for by searchOn().
+  // Lists `source`: what it has, or what starts with `query` in it. Later words, the texts of the books and the places
+  // of the map are looked for by searchOn().
   void show(int source, const std::string& query);
-  // The next part of the search. True while there is more.
-  bool searchOn();
+  // The next part of the search; what it finds comes at the end of the list. True while there is more. It takes a
+  // moment at most: a long part ends early when `stop` says so, and is done again.
+  bool searchOn(const std::function<bool()>& stop);
+  bool searching() const { return !later_.empty() || mapSearch_ || bookSearch_; }
+  // The rest of the search goes through the texts of books.
+  bool inBooks() const { return bookSearch_ != nullptr; }
   uint32_t size();
   // Up to `limit` rows from `first` on, with everything that is shown of them.
   std::vector<WikiItem> rows(uint32_t first, size_t limit);
@@ -115,6 +127,12 @@ class WikiSources {
   std::vector<WikiItem> messagesWith(const std::string& prefix) const;
   std::vector<WikiItem> sitesWith(const std::string& prefix) const;
   std::vector<WikiItem> references();
+  std::vector<WikiItem> markersWith(const std::string& prefix) const;
+  WikiItem placeItem(const MapPlaceSource::Place& place) const;
+  bool searchMap();
+  void listBookOrder();
+  void addTexts(int book, std::vector<BookSearch::Hit>& hits);
+  bool searchBooks(const std::function<bool()>& stop);
   std::vector<WikiItem> booksWith(const std::string& prefix, size_t limit);
   WikiItem bookItem(uint32_t ordinal, bool inAll);
   std::vector<WikiItem> search(int source, const std::string& query, size_t limit);
@@ -141,4 +159,10 @@ class WikiSources {
     size_t found;
   };
   std::vector<Later> later_;
+  std::unique_ptr<MapSearch> mapSearch_;
+  size_t placesFound_ = 0;
+  std::unique_ptr<BookSearch> bookSearch_;
+  std::vector<uint16_t> bookOrder_;  // those still to go through, the next one last
+  int book_ = -1;                    // the one it is in
+  size_t textsFound_ = 0;
 };

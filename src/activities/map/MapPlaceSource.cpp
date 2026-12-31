@@ -250,6 +250,51 @@ bool MapPlaceSource::nextMapPoint(MapPointRef& out) {
   }
 }
 
+bool MapPlaceSource::beginNames(const char* rootDir, const uint32_t col, const uint32_t row) {
+  file_.close();
+  tileOpen_ = false;
+  cell_ = nullptr;
+  if (!openFile(rootDir, col, row)) return false;
+  if (openTile(col, row)) {
+    nextCell_ = 0;
+    return true;
+  }
+  file_.close();
+  return false;
+}
+
+bool MapPlaceSource::nextNames(const std::function<void(const Id& id, const char* name)>& use) {
+  while (nextCell_ < CELLS && cells_[nextCell_].count == 0) ++nextCell_;
+  if (nextCell_ >= CELLS) {
+    std::vector<char>().swap(cellNames_);
+    file_.close();
+    return false;
+  }
+  cell_ = &cells_[nextCell_++];
+  const uint32_t length = cell_->namesLength;
+  if (length > 0 && length <= MAX_NAMES) {
+    cellNames_.resize(length);
+    if (readAt(namesAt_ + cell_->namesOffset, cellNames_.data(), length) &&
+        MapCrc32::of(reinterpret_cast<const uint8_t*>(cellNames_.data()), length) == cell_->namesCrc) {
+      for (uint32_t i = 0; i < cell_->count; ++i) {
+        if (i % (BLOCK_LEN / RECORD_LEN) == 0 && !loadBlock(i)) break;
+        const uint8_t* record = block_ + (i - blockFirst_) * RECORD_LEN;
+        const uint8_t size = record[10];
+        const uint32_t offset = field<uint32_t>(record, 12);
+        if (size == 0 || size > kPointNameMaxBytes || offset < cell_->namesOffset ||
+            static_cast<uint64_t>(offset) + size > static_cast<uint64_t>(cell_->namesOffset) + length) {
+          continue;
+        }
+        std::memcpy(name_, cellNames_.data() + (offset - cell_->namesOffset), size);
+        name_[size] = '\0';
+        use({col_, row_, cell_->first + i}, name_);
+      }
+    }
+  }
+  cell_ = nullptr;
+  return true;
+}
+
 bool MapPlaceSource::read(const char* rootDir, const Id& id, Place& out) {
   file_.close();
   tileOpen_ = false;

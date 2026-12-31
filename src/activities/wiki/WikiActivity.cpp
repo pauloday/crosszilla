@@ -1,6 +1,7 @@
 #include "WikiActivity.h"
 
 #include <GfxRenderer.h>
+#include <HalGPIO.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -36,6 +37,8 @@ constexpr size_t TYPED_MAX = 80;
 constexpr uint32_t PAUSE_MS = 700;
 // Going on with a search runs between looks at the input, this long at a time.
 constexpr uint32_t SEARCH_STEP_MS = 40;
+// Between two frames while a search goes on.
+constexpr uint32_t SHOW_EACH_MS = 1500;
 
 // Design px.
 constexpr int LIST_TOP = 113;  // under the search line, with a dotted line on top
@@ -101,7 +104,7 @@ bool WikiActivity::twoLines() const { return !inSources_ && !WikiSources::isArch
 bool WikiActivity::hasKeys() const {
   if (inSources_) return false;
   return source_ == WikiSources::ALL || source_ == WikiSources::DICTIONARY || source_ == WikiSources::BOOKS ||
-         (WikiSources::isArchive(source_) && !sources_.isSite(source_));
+         source_ == WikiSources::MAP || (WikiSources::isArchive(source_) && !sources_.isSite(source_));
 }
 
 Rect WikiActivity::refreshButton() const {
@@ -181,6 +184,9 @@ void WikiActivity::fillPlaceholder() {
     case WikiSources::BOOKS:
       setPlaceholder(tr(STR_WIKI_SEARCH_BOOKS));
       break;
+    case WikiSources::MAP:
+      setPlaceholder(tr(STR_WIKI_SEARCH_MAP));
+      break;
     case WikiSources::DICTIONARY:
       setPlaceholder(tr(STR_WIKI_SEARCH_DICTIONARY));
       break;
@@ -228,6 +234,11 @@ void WikiActivity::readRows() {
           return &icon_k_book_a;
         case WikiItem::Kind::Book:
           return &icon_k_book_open;
+        case WikiItem::Kind::Marker:
+        case WikiItem::Kind::Place:
+          return &icon_k_map_pin;
+        case WikiItem::Kind::Sum:
+          return &icon_k_calculator;
         case WikiItem::Kind::Source:
           if (item.source == WikiSources::DICTIONARY) return &icon_k_book_a;
           break;
@@ -259,9 +270,9 @@ void WikiActivity::list() {
   } else {
     const uint32_t start = millis();
     sources_.show(source_, listed_);
-    searching_ = !wiki::foldKey(listed_).empty();
-    sizeBefore_ = sources_.size();
-    LOG_DBG("WIKI", "%u rows in %lu ms", static_cast<unsigned>(sizeBefore_), millis() - start);
+    searching_ = sources_.searching();
+    shownAt_ = millis();
+    LOG_DBG("WIKI", "%u rows in %lu ms", static_cast<unsigned>(sources_.size()), millis() - start);
   }
   readRows();
 }
@@ -324,6 +335,7 @@ WikiActivity::Button WikiActivity::part() const {
     case WikiSources::ALL:
     case WikiSources::SAVED:
     case WikiSources::BOOKS:
+    case WikiSources::MAP:
       return localstrip::NONE;
     default:
       return Button::Reference;
@@ -480,17 +492,27 @@ bool WikiActivity::handleAround() {
   } else if (seen_ != listed_) {
     if (millis() - typedAt_ >= PAUSE_MS && !mappedInput.isScreenTouchHeld(x, y)) refresh();
   } else if (searching_ && !mappedInput.isScreenTouchHeld(x, y)) {
-    RenderLock lock(RenderLock::Mode::Try);
-    if (!lock.ownsLock()) return false;
-    const uint32_t start = millis();
-    while (searching_ && millis() - start < SEARCH_STEP_MS) searching_ = sources_.searchOn();
-    if (!searching_ && sources_.size() != sizeBefore_) {
-      readRows();
-      lock.unlock();
-      requestWholeFrame();
-    }
+    searchOn();
   }
   return false;
+}
+
+void WikiActivity::searchOn() {
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  const uint32_t start = millis();
+  while (searching_ && millis() - start < SEARCH_STEP_MS) {
+    searching_ = sources_.searchOn([] { return gpio.rawInputActive(); });
+  }
+  // More rows for the page on screen are shown as they come; the number of pages once it is known.
+  const uint32_t size = sources_.size();
+  const bool wanted = searching_ ? size != size_ && size_ < top_ + static_cast<uint32_t>(layout().rows)
+                                 : size != size_ || size == 0;
+  if (!wanted || (searching_ && millis() - shownAt_ < SHOW_EACH_MS)) return;
+  shownAt_ = millis();
+  readRows();
+  lock.unlock();
+  requestWholeFrame();
 }
 
 void WikiActivity::onBackButton() {
@@ -533,9 +555,12 @@ void WikiActivity::activate(const int row, const bool onCheck) {
 
 // --- what a row opens ---
 
-void WikiActivity::start(std::unique_ptr<Activity> screen) {
+void WikiActivity::start(std::unique_ptr<Activity> screen, const bool keeps) {
   leaveKeys();
-  startActivityForResult(std::move(screen), [this](const ActivityResult&) {
+  // A search can take long, so it is not done again for nothing.
+  const bool kept = keeps && !listed_.empty() && source_ != WikiSources::SAVED;
+  startActivityForResult(std::move(screen), [this, kept](const ActivityResult&) {
+    if (kept) return;
     // The article just read is now the first of the recent ones, and it may have been saved.
     const uint32_t top = source_ == WikiSources::ALL && listed_.empty() ? 0 : top_;
     const std::string typedNow = typed();
@@ -562,6 +587,17 @@ void WikiActivity::openItem(WikiItem item) {
     case WikiItem::Kind::Source:
       select(item.source);
       return;
+    case WikiItem::Kind::Sum:
+      openCalculator(item.within);
+      return;
+    case WikiItem::Kind::Marker:
+      leaveKeys();
+      activityManager.goToMarker(static_cast<int>(item.id), std::move(item.title));
+      return;
+    case WikiItem::Kind::Place:
+      leaveKeys();
+      activityManager.goToMapPlace(item.place.col, item.place.row, item.place.record);
+      return;
     case WikiItem::Kind::Book:
       break;
   }
@@ -573,7 +609,11 @@ void WikiActivity::openItem(WikiItem item) {
   }
   if (book.empty()) return;
   leaveKeys();
-  onSelectBook(book);
+  if (item.inText) {
+    activityManager.goToReader(std::move(book), std::move(item.within), item.position);
+  } else {
+    onSelectBook(book);
+  }
 }
 
 bool WikiActivity::openArticle(const int source, const uint32_t article, const uint32_t position) {
@@ -588,7 +628,7 @@ bool WikiActivity::openArticle(const int source, const uint32_t article, const u
   }
   noteStep({screenstate::Step::Kind::Action, letter ? STEP_LETTER : STEP_ARTICLE,
             std::to_string(article) + " " + sources_.key(source)});
-  start(std::move(screen));
+  start(std::move(screen), !letter);
   return true;
 }
 
@@ -620,18 +660,18 @@ bool WikiActivity::openWord(const std::string& word, const DictLocation& locatio
     return false;
   }
   noteStep({screenstate::Step::Kind::Action, STEP_WORD, word});
-  start(std::move(screen));
+  start(std::move(screen), true);
   return true;
 }
 
-void WikiActivity::openCalculator() {
-  auto screen = makeUniqueNoThrow<CalculatorActivity>(renderer, mappedInput);
+void WikiActivity::openCalculator(const std::string& sum) {
+  auto screen = makeUniqueNoThrow<CalculatorActivity>(renderer, mappedInput, sum);
   if (!screen) {
     LOG_ERR("WIKI", "OOM: calculator");
     return;
   }
-  noteStep({screenstate::Step::Kind::Action, STEP_CALCULATOR, {}});
-  start(std::move(screen));
+  noteStep({screenstate::Step::Kind::Action, STEP_CALCULATOR, sum});
+  start(std::move(screen), true);
 }
 
 void WikiActivity::note(const char* text) {
@@ -801,7 +841,7 @@ bool WikiActivity::restoreState(const JsonObjectConst state) {
 bool WikiActivity::repeat(const screenstate::Step& step, const std::string&) {
   if (step.kind != screenstate::Step::Kind::Action) return false;
   if (step.index == STEP_CALCULATOR) {
-    openCalculator();
+    openCalculator(step.what);
     return true;
   }
   if (step.index == STEP_WORD) return openWord(step.what, {});
@@ -936,7 +976,15 @@ void WikiActivity::drawEmpty(const Rect& area) {
       icon = Icon::SdCard;
       title = tr(STR_STATUS_NO_DICTIONARY);
       body = tr(STR_WIKI_NO_DICTIONARY_BODY);
+    } else if (searching_) {
+      icon = Icon::None;
+      title = tr(STR_WIKI_SEARCHING);
+      if (sources_.inBooks()) body = tr(STR_WIKI_SEARCHING_BODY);
     }
+  } else if (source_ == WikiSources::MAP) {
+    icon = Icon::List;
+    title = tr(STR_MAP_NO_MARKERS);
+    body = tr(STR_MAP_MARKER_HINT);
   } else if (source_ == WikiSources::DICTIONARY) {
     icon = Icon::SdCard;
     title = tr(STR_STATUS_NO_DICTIONARY);

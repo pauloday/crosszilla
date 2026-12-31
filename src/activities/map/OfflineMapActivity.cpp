@@ -14,10 +14,12 @@
 #include "MapHatch.h"
 #include "MapModeMask.h"
 #include "MapPlaceLevels.h"
+#include "MapPlaceText.h"
 #include "MapPointMarks.h"
 #include "MapRenderer.h"
 #include "MapStyleScale.h"
 #include "MapStyleTable.h"
+#include "MapView.h"
 #include "MapZoom.h"
 #include "UiFontIds.h"
 #include "activities/ActivityManager.h"
@@ -32,7 +34,6 @@
 #include "fontIds.h"
 
 namespace {
-constexpr char VIEW_FILE[] = "/.crosspoint/map_view.txt";
 // OpenStreetMap's licence asks for it; it is under the list of areas. Not translated.
 constexpr char OSM_CREDIT[] = "© OpenStreetMap contributors";
 
@@ -64,53 +65,6 @@ int zoomPermille(const int step) { return (MapZoom::COUNT - 1 - step) * 1000 / (
 
 bool contains(const Rect& r, const int x, const int y) {
   return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
-}
-
-// The name of a kind of place, for one that has no name.
-StrId kindName(const MapPlaceSource::Place& place) {
-  if (place.kind != MapPointKind::Safety) return StrId::STR_MAP_PLACE;
-  switch (static_cast<MapSafetyCategory>(place.category)) {
-    case MapSafetyCategory::Water:
-      return StrId::STR_MAP_WATER;
-    case MapSafetyCategory::Shelter:
-      return StrId::STR_MAP_SHELTER;
-    case MapSafetyCategory::Hut:
-      return StrId::STR_MAP_HUT;
-    case MapSafetyCategory::Lodging:
-      return StrId::STR_MAP_LODGING;
-    case MapSafetyCategory::Fuel:
-      return StrId::STR_MAP_FUEL;
-    case MapSafetyCategory::Hospital:
-      return StrId::STR_MAP_HOSPITAL;
-    case MapSafetyCategory::Pharmacy:
-      return StrId::STR_MAP_PHARMACY;
-    case MapSafetyCategory::Rescue:
-      return StrId::STR_MAP_RESCUE;
-    case MapSafetyCategory::EmergencyPhone:
-      return StrId::STR_MAP_EMERGENCY_PHONE;
-    case MapSafetyCategory::Transport:
-      return StrId::STR_MAP_STOP;
-    case MapSafetyCategory::Shop:
-      return StrId::STR_MAP_SHOP;
-    case MapSafetyCategory::Unknown:
-      break;
-  }
-  return StrId::STR_MAP_PLACE;
-}
-
-// The next "key=value" line of a place's details.
-bool nextDetail(const std::string& details, size_t& at, std::string& key, std::string& value) {
-  while (at < details.size()) {
-    const size_t end = std::min(details.find('\n', at), details.size());
-    const size_t equals = details.find('=', at);
-    const size_t start = at;
-    at = end + 1;
-    if (equals >= end) continue;
-    key = details.substr(start, equals - start);
-    value = details.substr(equals + 1, end - equals - 1);
-    return true;
-  }
-  return false;
 }
 
 // "opening_hours" as "Opening hours". The names of the details come with the map, like its place names, so a map can
@@ -145,6 +99,7 @@ void OfflineMapActivity::onEnter() {
     engine_ = makeUniqueNoThrow<Engine>();
     if (!engine_) LOG_ERR("MAP", "OOM: map engine (%u bytes)", static_cast<unsigned>(sizeof(Engine)));
     if (!loadView()) showRegion(0);
+    if (engine_ && target_) openTarget(*target_);
     if (engine_) APP_STATE.viewing(CrossPointState::Content::Map);
   }
   requestUpdate();
@@ -158,12 +113,22 @@ void OfflineMapActivity::onExit() {
   Activity::onExit();
 }
 
+void OfflineMapActivity::openTarget(const Target& target) {
+  if (isMarker(target.marker, target.name)) {
+    selectMarker(target.marker);
+  } else if (!target.place.valid() || !selectPlace(target.place)) {
+    return;
+  }
+  View view = currentView();
+  selectionMerc(view.mercX, view.mercY);
+  view.step = std::min(view.step, MapZoom::START);
+  moveTo(view);
+  openDetails();
+}
+
 bool OfflineMapActivity::loadView() {
-  std::string text;
-  if (!Storage.exists(VIEW_FILE) || !Storage.readFileToString("MAP", VIEW_FILE, 128, text)) return false;
   View view;
-  if (std::sscanf(text.c_str(), "%lf %lf %d", &view.mercX, &view.mercY, &view.step) != 3) return false;
-  if (!std::isfinite(view.mercX) || !std::isfinite(view.mercY)) return false;
+  if (!mapview::load(view.mercX, view.mercY, view.step)) return false;
   moveTo(view);
   viewChanged_ = false;
   return true;
@@ -172,9 +137,7 @@ bool OfflineMapActivity::loadView() {
 void OfflineMapActivity::saveView() {
   if (!viewChanged_) return;
   const View view = currentView();
-  char text[80];
-  snprintf(text, sizeof(text), "%.3f %.3f %d\n", view.mercX, view.mercY, view.step);
-  if (Storage.writeFile(VIEW_FILE, text)) {
+  if (mapview::save(view.mercX, view.mercY, view.step)) {
     viewChanged_ = false;
   } else {
     LOG_ERR("MAP", "Could not save the map position");
@@ -281,9 +244,9 @@ std::vector<ContentMenu::Row> OfflineMapActivity::detailRows() const {
     }
     std::string key;
     std::string value;
-    for (size_t at = 0; nextDetail(place.details, at, key, value);) add(detailLabel(key), value);
+    for (size_t at = 0; mapplace::nextDetail(place.details, at, key, value);) add(detailLabel(key), value);
     if (place.details.empty() && !place.name.empty() && place.kind == MapPointKind::Safety) {
-      add(tr(STR_MAP_KIND), I18N.get(kindName(place)));
+      add(tr(STR_MAP_KIND), I18N.get(mapplace::kindName(place.kind, place.category)));
     }
     char text[24];
     if (place.ele != kPointEleUnknown) {
@@ -855,10 +818,10 @@ std::string OfflineMapActivity::selectionTitle() const {
   if (!place_->name.empty()) return place_->name;
   std::string key;
   std::string value;
-  for (size_t at = 0; nextDetail(place_->details, at, key, value);) {
+  for (size_t at = 0; mapplace::nextDetail(place_->details, at, key, value);) {
     if (key == "type") return value;
   }
-  return I18N.get(kindName(*place_));
+  return I18N.get(mapplace::kindName(place_->kind, place_->category));
 }
 
 OfflineMapActivity::View OfflineMapActivity::shownView() const {

@@ -154,6 +154,12 @@ class EpubReaderActivity final : public ReaderActivity {
   static constexpr int MAX_FOOTNOTE_DEPTH = 3;
   SavedPosition savedPositions[MAX_FOOTNOTE_DEPTH] = {};
   int footnoteDepth = 0;
+  void pushSavedPosition();
+  struct Start {
+    std::string chapter;
+    uint32_t offset;
+  };
+  std::optional<Start> start_;  // of startAt()
   // The back-stack outlives the reader (sleep, home) in links.bin so Back
   // still returns to where a followed link was tapped.
   void saveLinkStack() const;
@@ -384,6 +390,8 @@ class EpubReaderActivity final : public ReaderActivity {
                               bool allowFastInitialRefresh)
       : ReaderActivity("EpubReader", renderer, mappedInput, std::move(bookPath), allowFastInitialRefresh) {}
   ~EpubReaderActivity() override;
+
+  void startAt(std::string chapter, uint32_t offset) override { start_ = {std::move(chapter), offset}; }
 
   void loop() override;
   void prepareForSleep() override;

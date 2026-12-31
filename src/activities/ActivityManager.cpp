@@ -402,8 +402,19 @@ void ActivityManager::goToSettings(const SettingsSection openSection) {
   replaceActivity(std::make_unique<SettingsListActivity>(renderer, mappedInput, openSection));
 }
 
-void ActivityManager::goToMaps() {
-  auto activity = makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput);
+void ActivityManager::goToMaps() { openMap(makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput)); }
+
+void ActivityManager::goToMarker(const int marker, std::string name) {
+  openMap(makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput,
+                                                OfflineMapActivity::Target{marker, std::move(name), {}}));
+}
+
+void ActivityManager::goToMapPlace(const uint32_t col, const uint32_t row, const uint32_t record) {
+  openMap(makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput,
+                                                OfflineMapActivity::Target{-1, {}, {col, row, record}}));
+}
+
+void ActivityManager::openMap(std::unique_ptr<Activity> activity) {
   if (!activity) {
     LOG_ERR("ACT", "OOM: map activity");
     return;
@@ -463,6 +474,13 @@ void ActivityManager::goToReader(std::string path, const bool allowFastInitialRe
   if (activity) {
     replaceActivity(std::move(activity));
   }
+}
+
+void ActivityManager::goToReader(std::string path, std::string chapter, const uint32_t offset) {
+  auto activity = ReaderActivity::create(renderer, mappedInput, std::move(path), false);
+  if (!activity) return;
+  activity->startAt(std::move(chapter), offset);
+  replaceActivity(std::move(activity));
 }
 
 std::string ActivityManager::contentTitle() const {

@@ -135,7 +135,7 @@ UI_ICONS = [
     ("icon_k_calculator", "calculator"),
     ("icon_k_book_a", "book-a"),
     ("icon_k_file_text", "file-text"),
-    ("icon_k_list_checks", "list-checks"),
+    ("icon_k_layers", "layers"),
     ("icon_k_cpu", "cpu"),
     ("icon_k_map", "map"),
     ("icon_k_pointer", "pointer"),

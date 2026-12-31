@@ -14,7 +14,7 @@
 #include "util/ButtonNavigator.h"
 
 // The home screen of the local internet: a search over the mails, texts, saved sites, wikis, the dictionary and the
-// books on the card. From top to bottom it has the icon strip, the search line, a list, the bar of its parts
+// books and the map on the card. From top to bottom it has the icon strip, the search line, a list, the bar of its parts
 // (LocalStrip.h) and the keyboard. The list shows what is unread and the articles read last, what a search finds, or all
 // of a source: Communication and Reference are several together. Sources lists them: a check mark says that the search
 // goes through one, and a tap on its name chooses it. The keyboard is closed for what is read rather than searched, and
@@ -86,7 +86,7 @@ class WikiActivity final : public KeyboardEntryActivity {
   void openItem(WikiItem item);
   bool openArticle(int source, uint32_t article, uint32_t position);
   bool openWord(const std::string& word, const DictLocation& location);
-  void openCalculator();
+  void openCalculator(const std::string& sum = {});
   void openConnections();
   bool openConversation(const std::string& name);
   void getMail();
@@ -99,7 +99,10 @@ class WikiActivity final : public KeyboardEntryActivity {
   bool writeMail(const std::string& address, const std::string& subject);
   void note(const char* text);
   bool openLastRead();
-  void start(std::unique_ptr<Activity> screen);
+  // `keeps`: nothing in the list changes while the screen is open.
+  void start(std::unique_ptr<Activity> screen, bool keeps = false);
+  // The next part of the search.
+  void searchOn();
   bool handleTap(int x, int y);
   bool handlePager();
   void drawRows(const Layout& at);
@@ -115,8 +118,8 @@ class WikiActivity final : public KeyboardEntryActivity {
   std::string seen_;          // the text on the last pass
   uint32_t typedAt_ = 0;
   Button next_ = localstrip::NONE;  // tapped on the screen over this one
-  bool searching_ = false;    // later words are still looked for
-  uint32_t sizeBefore_ = 0;   // of the list, when that began
+  bool searching_ = false;    // the slow part of the search is still going on
+  uint32_t shownAt_ = 0;      // when the list was last drawn with what that found
 
   uint32_t top_ = 0;
   uint32_t size_ = 0;

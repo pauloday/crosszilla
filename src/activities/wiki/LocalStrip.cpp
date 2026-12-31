@@ -23,7 +23,7 @@ int pagerHeight(const GfxRenderer& r) { return designToLogical(r, PAGER); }
 
 void draw(const GfxRenderer& r, const Rect& strip, const Button open) {
   static constexpr const MaskArt* ICONS[BUTTONS] = {&icon_k_send, &icon_k_library, &icon_k_calculator,
-                                                    &icon_k_list_checks, &icon_k_network};
+                                                    &icon_k_layers, &icon_k_network};
   const int line = designToLogical(r, 1);
   const int size = designToLogical(r, ICON);
   r.fillRect(strip.x, strip.y, strip.width, strip.height, false);

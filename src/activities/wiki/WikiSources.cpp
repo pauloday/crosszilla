@@ -9,9 +9,13 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <utility>
 
 #include "CrossPointSettings.h"
+#include "RecentBooksStore.h"
 #include "WikiFold.h"
+#include "activities/map/MapPlaceText.h"
+#include "util/Calculator.h"
 #include "util/DictionaryRegistry.h"
 #include "util/ShortDate.h"
 
@@ -20,6 +24,7 @@ constexpr char STATE_FILE[] = "/.crosspoint/wiki-sources.txt";
 constexpr size_t STATE_MAX = 32 * 1024;
 constexpr size_t FOUND_MAX = 100;     // in one source that is searched alone, and for all later words
 constexpr size_t FOUND_EACH_MAX = 30;  // in each of several
+constexpr size_t TEXTS_EACH_MAX = 10;  // in the text of one book, when only books are searched
 constexpr size_t RECENT_MAX = 50;
 constexpr size_t NEWS_MAX = 3;  // unread mails and texts above the articles read last
 constexpr uint32_t LINE_BYTES = 600;  // of a definition, for its first line
@@ -158,7 +163,7 @@ bool WikiSources::canConnect() const {
 }
 
 std::vector<int> WikiSources::listed() const {
-  std::vector<int> out = {MAIL, TEXTS, SITES, BOOKS, DICTIONARY};
+  std::vector<int> out = {MAIL, TEXTS, SITES, BOOKS, MAP, DICTIONARY};
   for (int i = WIKIS; i < count() && !isSite(i); ++i) out.push_back(i);
   out.push_back(SAVED);
   return out;
@@ -200,6 +205,8 @@ std::string WikiSources::name(const int source) const {
       return tr(STR_SITES);
     case BOOKS:
       return tr(STR_WIKI_BOOKS);
+    case MAP:
+      return tr(STR_WIKI_MAP);
     case DICTIONARY:
       return tr(STR_DICTIONARY);
     default:
@@ -223,6 +230,8 @@ std::string WikiSources::key(const int source) const {
       return "sites";
     case BOOKS:
       return "books";
+    case MAP:
+      return "map";
     case DICTIONARY:
       return "dictionary";
     default:
@@ -244,6 +253,7 @@ std::string WikiSources::amount(const int source) {
   uint32_t articles = 0;
   switch (source) {
     case DICTIONARY:
+    case MAP:
       return {};
     case MAIL:
       return ::count(letterCount(false), tr(STR_MAIL_ONE), tr(STR_MAIL_COUNT_FORMAT));
@@ -501,8 +511,46 @@ std::vector<WikiItem> WikiSources::booksWith(const std::string& prefix, const si
   return out;
 }
 
+std::vector<WikiItem> WikiSources::markersWith(const std::string& prefix) const {
+  std::vector<WikiItem> out;
+  const auto markers = MapMarkers::load();
+  for (size_t i = 0; i < markers.size(); ++i) {
+    if (!prefix.empty() && !wiki::startsWord(wiki::foldKey(markers[i].name), prefix)) continue;
+    WikiItem item;
+    item.kind = WikiItem::Kind::Marker;
+    item.source = MAP;
+    item.id = static_cast<uint32_t>(i);
+    item.title = markers[i].name;
+    item.sub = tr(STR_MAP_MARKER);
+    if (source_ == ALL) item.right = tr(STR_WIKI_MAP);
+    out.push_back(std::move(item));
+  }
+  return out;
+}
+
+// "Pharmacy, Bahnhofstrasse 3".
+WikiItem WikiSources::placeItem(const MapPlaceSource::Place& place) const {
+  WikiItem item;
+  item.kind = WikiItem::Kind::Place;
+  item.source = MAP;
+  item.place = place.id;
+  item.title = place.name;
+  if (source_ == ALL) item.right = tr(STR_WIKI_MAP);
+  std::string key;
+  std::string value;
+  std::string address;
+  for (size_t at = 0; mapplace::nextDetail(place.details, at, key, value);) {
+    if (key == "type") item.sub = value;
+    if (key == "address") address = value;
+  }
+  if (item.sub.empty()) item.sub = I18N.get(mapplace::kindName(place.kind, place.category));
+  if (!address.empty()) item.sub += ", " + address;
+  return item;
+}
+
 std::vector<WikiItem> WikiSources::search(const int source, const std::string& query, const size_t limit) {
   if (source == BOOKS) return booksWith(wiki::foldKey(query), limit);
+  if (source == MAP) return markersWith(wiki::foldKey(query));
   if (source == MAIL) return lettersWith(wiki::foldKey(query), false, limit);
   if (source == TEXTS) return textsWith(wiki::foldKey(query), limit);
   std::vector<WikiItem> out;
@@ -532,6 +580,10 @@ void WikiSources::show(const int source, const std::string& query) {
   source_ = source;
   found_.clear();
   later_.clear();
+  mapSearch_.reset();
+  placesFound_ = 0;
+  bookSearch_.reset();
+  textsFound_ = 0;
   whole_ = false;
   const std::string prefix = wiki::foldKey(query);
   if (source == SAVED || (source == ALL && prefix.empty())) {
@@ -553,6 +605,10 @@ void WikiSources::show(const int source, const std::string& query) {
     found_ = source == MAIL    ? lettersWith(prefix, false, SIZE_MAX)
              : source == TEXTS ? textsWith(prefix, SIZE_MAX)
                                : sitesWith(prefix);
+    return;
+  }
+  if (source == MAP && prefix.empty()) {
+    found_ = markersWith({});
     return;
   }
   if (prefix.empty()) {
@@ -584,7 +640,7 @@ void WikiSources::show(const int source, const std::string& query) {
     for (int i = WIKIS; i < count(); ++i) {
       if (checked_[isSite(i) ? SITES : i]) sources.push_back(i);
     }
-    for (const int i : {DICTIONARY, BOOKS}) {
+    for (const int i : {DICTIONARY, MAP, BOOKS}) {
       if (checked_[i]) sources.push_back(i);
     }
   }
@@ -592,6 +648,24 @@ void WikiSources::show(const int source, const std::string& query) {
   for (const int i : sources) {
     each.push_back(search(i, wanted, several ? FOUND_EACH_MAX : FOUND_MAX));
     if (isArchive(i)) later_.push_back(Later{i, wiki::PwaReader::laterWords(query), 0});
+    if (i == MAP) mapSearch_ = MapSearch::begin(prefix);
+    if (i == BOOKS && prefix.size() >= TextFinder::SHORTEST && books_.isOpen()) {
+      bookSearch_ = std::make_unique<BookSearch>(query, several ? 1 : TEXTS_EACH_MAX);
+      book_ = -1;
+      listBookOrder();
+    }
+  }
+  if (source == ALL) {
+    Calculator calculator;
+    calculator.restore(Calculator::sumIn(query), true);
+    if (calculator.finished()) {
+      WikiItem item;
+      item.kind = WikiItem::Kind::Sum;
+      item.title = calculator.sum() + " = " + calculator.result();
+      item.sub = tr(STR_CALCULATOR);
+      item.within = calculator.typed();
+      found_.push_back(std::move(item));
+    }
   }
   // What is called exactly that comes first, then one from each source in turn.
   for (auto& items : each) {
@@ -611,8 +685,81 @@ void WikiSources::show(const int source, const std::string& query) {
   }
 }
 
-bool WikiSources::searchOn() {
-  if (later_.empty()) return false;
+// The books read last, then the others as they are in the library.
+void WikiSources::listBookOrder() {
+  bookOrder_.clear();
+  std::vector<std::pair<size_t, uint16_t>> recent;
+  const auto& read = RECENT_BOOKS.getBooks();
+  std::vector<uint64_t> hashes;
+  for (const auto& book : read) hashes.push_back(library::clixPathHash(book.path.data(), book.path.size()));
+  library::ClixRecord record;
+  uint64_t hash = 0;
+  for (uint32_t i = books_.bookCount(); i-- > 0;) {
+    const auto ordinal = static_cast<uint16_t>(i);
+    if (!books_.readRecord(ordinal, record)) continue;
+    const auto found = books_.readPathHash(record, hash) ? std::find(hashes.begin(), hashes.end(), hash) : hashes.end();
+    if (found == hashes.end()) {
+      bookOrder_.push_back(ordinal);
+    } else {
+      recent.emplace_back(found - hashes.begin(), ordinal);
+    }
+  }
+  std::sort(recent.rbegin(), recent.rend());
+  for (const auto& [turn, ordinal] : recent) bookOrder_.push_back(ordinal);
+}
+
+bool WikiSources::searchMap() {
+  const size_t limit = source_ < 0 ? FOUND_EACH_MAX : FOUND_MAX;
+  std::vector<MapPlaceSource::Place> places;
+  const bool more = mapSearch_->step(places);
+  for (const auto& place : places) {
+    if (placesFound_ == limit) return false;
+    found_.push_back(placeItem(place));
+    ++placesFound_;
+  }
+  return more;
+}
+
+bool WikiSources::searchBooks(const std::function<bool()>& stop) {
+  if (book_ < 0) {
+    if (bookOrder_.empty()) return false;
+    book_ = bookOrder_.back();
+    bookOrder_.pop_back();
+    WikiItem item;
+    item.id = static_cast<uint32_t>(book_);
+    bookSearch_->open(bookPath(item));
+  }
+  std::vector<BookSearch::Hit> hits;
+  if (!bookSearch_->step(stop, hits)) {
+    const int done = std::exchange(book_, -1);
+    addTexts(done, hits);
+  } else {
+    addTexts(book_, hits);
+  }
+  return textsFound_ < (source_ < 0 ? FOUND_EACH_MAX : FOUND_MAX);
+}
+
+void WikiSources::addTexts(const int book, std::vector<BookSearch::Hit>& hits) {
+  for (auto& hit : hits) {
+    WikiItem item = bookItem(static_cast<uint32_t>(book), source_ == ALL);
+    item.sub = std::move(hit.text);
+    item.within = std::move(hit.chapter);
+    item.position = hit.offset;
+    item.inText = true;
+    found_.push_back(std::move(item));
+    ++textsFound_;
+  }
+}
+
+bool WikiSources::searchOn(const std::function<bool()>& stop) {
+  if (later_.empty()) {
+    if (mapSearch_) {
+      if (!searchMap()) mapSearch_.reset();
+    } else if (bookSearch_ && !searchBooks(stop)) {
+      bookSearch_.reset();
+    }
+    return searching();
+  }
   Later& now = later_.front();
   std::vector<wiki::Hit> hits;
   const size_t limit = source_ < 0 ? FOUND_EACH_MAX : FOUND_MAX;
@@ -626,7 +773,7 @@ bool WikiSources::searchOn() {
     found_.push_back(std::move(item));
   }
   if (!more) later_.erase(later_.begin());
-  return !later_.empty();
+  return searching();
 }
 
 uint32_t WikiSources::size() {

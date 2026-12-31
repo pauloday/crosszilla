@@ -42,7 +42,7 @@ A crosshatched tile is missing from the card. Map data must include the OpenStre
 
 ## Local internet
 
-The cloud in the icon strip opens what the card has of the internet: mail, texts, saved websites, wikis and the dictionary, with one search over all of them and your books. Before you type, it lists new messages, and then what was read last. A search matches titles, including later words in a title, and the senders and subjects of mails. Done puts the keyboard away for a longer list, and a tap on the search line brings it back.
+The cloud in the icon strip opens what the card has of the internet: mail, texts, saved websites, wikis and the dictionary, with one search over all of them, your books and the map. Before you type, it lists new messages, and then what was read last. A search matches titles, including later words in a title, and the senders and subjects of mails. A sum such as `19.5*4` shows its result, and a tap on it goes on in the calculator. Done puts the keyboard away for a longer list, and a tap on the search line brings it back.
 
 The strip of buttons has five groups. The chosen one has a circle; tap it again for everything.
 
@@ -53,6 +53,12 @@ The strip of buttons has five groups. The chosen one has a circle; tap it again 
 - **Connections**, the three joined boxes: where mail and the rest come from.
 
 The cloud says how things are: a dot for unread messages, an arrow up while the reader is connected, and an arrow down while something comes in. The reader turns Wi-Fi off after each job, so most of the time it is the plain cloud.
+
+### Books and the map
+
+The search looks for the title and author of books first, and then in their text, starting with the books you read last. Books are read from start to end for this, so it takes a while with many of them; what it finds is added to the list. It needs at least three letters. The search over everything shows the first place in each book, up to 30. Books, under Sources, shows up to ten in each. A tap opens the book there, and Back returns to where you were in it. Books with copy protection are found by title and author only.
+
+Your markers and the named places of the map are found too, such as stations, pharmacies and peaks, those nearest to where the map was last first. Names of towns and streets are not. A tap opens the map there.
 
 ### Connections
 

@@ -72,6 +72,10 @@ class ReaderActivity : public Activity {
   static std::unique_ptr<ReaderActivity> create(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                                 std::string path, bool allowFastInitialRefresh);
 
+  // Before it is entered: opens at `offset` in the visible text of `chapter`, a path in the book or empty for a book of
+  // one text file.
+  virtual void startAt(std::string /*chapter*/, uint32_t /*offset*/) {}
+
   void onEnter() override;
   void onExit() override;
   void prepareForSleep() override;
