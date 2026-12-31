@@ -76,7 +76,6 @@ namespace {
 // The place in the queue, the chapter or the row of the podcast index; -1: none.
 int placeBeside(const int direction) {
   auto& player = audio::Player::get();
-  if (!player.active()) return -1;
   switch (player.source()) {
     case audio::Source::Music: {
       const int count = player.queueSize();
@@ -174,6 +173,7 @@ bool playBeside(const int direction) {
   const int place = placeBeside(direction);
   if (place < 0) return false;
   auto& player = audio::Player::get();
+  if (!player.active()) player.resume();  // stopped, for a recording: it needs its memory again
   switch (player.source()) {
     case audio::Source::Music:
       player.playInQueue(place);

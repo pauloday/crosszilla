@@ -62,6 +62,8 @@ was changed after a device test and has to be looked at again.
 - The vibration intensity is a slider in its row of the settings list, 20 to 70 ms (`SettingsActivity::handleSlider()`).
   That is how long the motor runs for a touch: it is only on or off, so length is all there is. The new value is played
   when the finger lifts. A finger that goes up or down on the slider turns the page instead.
+- What a settings row did ("Cache cleared") stands in that row as its value for three seconds (`SettingsActivity::noteInRow()`),
+  as a note over the icon strip would hide icons, and the title of the screen that opens next.
 - A list turns pages and does not scroll, as nothing can move on e-paper without losing the place (`ListPager`). A list that
   fits has one page and no page line. `pageRows()` divides the rows, which can differ in height, so that no row is cut off.
   The page line is a row of 47 design px under them: a part for each page, solid for the one on screen, with the letters

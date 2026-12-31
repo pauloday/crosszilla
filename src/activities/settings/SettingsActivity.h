@@ -217,6 +217,13 @@ class SettingsActivity : public UiListActivity {
   std::vector<std::string> rowTitles_;  // of the audio rows; the others have fixed ones
   std::vector<freeink::ui::ListItem> rowItems_;
 
+  // What an action came to, as the value of its row for a while; 0 ms: until the next one. Render lock.
+  const char* note_ = nullptr;
+  SettingAction noteAction_ = SettingAction::None;
+  uint32_t noteSince_ = 0;
+  uint32_t noteHoldMs_ = 0;
+  void noteInRow(SettingAction action, const char* text, uint32_t holdMs = 0);
+
   // Warmth in the Auto warmth header; the schedule can move it while the screen is open.
   std::atomic<uint8_t> shownWarmth_{0};
 

@@ -2,6 +2,7 @@
 
 #include "OpdsServerStore.h"
 #include "activities/UiListActivity.h"
+#include "components/OptionPopup.h"
 
 /**
  * Edit screen for a single OPDS server.
@@ -18,6 +19,7 @@ class OpdsSettingsActivity final : public UiListActivity {
   void onEnter() override;
   void saveState(JsonObject state) const override;
   bool restoreState(JsonObjectConst state) override;
+  void render(RenderLock&& lock) override;
 
  private:
   int serverIndex;
@@ -29,10 +31,14 @@ class OpdsSettingsActivity final : public UiListActivity {
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   const char* headerTitle() const override;
+  bool handleCustomInput() override;
 
   int getMenuItemCount() const;
   void handleSelection(int selected);
   bool saveServer();
+  void deleteServer();
+
+  OptionPopup optionPopup;  // asks before it deletes
 
   // Row storage: at most 7 rows (Name/URL/Username/Password/2 custom headers
   // + Delete, see BASE_ITEMS in the .cpp), so a fixed-capacity array avoids

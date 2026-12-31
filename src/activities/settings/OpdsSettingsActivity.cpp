@@ -8,7 +8,6 @@
 
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
-#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/ThemedRowList.h"
 #include "components/StatusLine.h"
@@ -192,23 +191,31 @@ void OpdsSettingsActivity::handleSelection(const int selected) {
         handler);
   } else if (selected == BASE_ITEMS && !isNewServer) {
     // Delete flow is only available for existing servers, and asks first, as other deletes do.
-    auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_SERVER),
-                                                                editServer.name, "", tr(STR_DELETE));
-    if (!confirmation) {
-      LOG_ERR("OPS", "OOM: delete server confirmation");
-      return;
-    }
-    startActivityForResult(std::move(confirmation), [this](const ActivityResult& result) {
-      if (result.isCancelled) return;
-      if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
-        LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
-        statusline::set(tr(STR_ERROR_GENERAL_FAILURE), statusline::Tone::Note, statusline::NOTE_MS);
-        requestUpdate();
-        return;
-      }
-      finish();
+    const char* const options[] = {tr(STR_CANCEL), tr(STR_DELETE)};
+    RenderLock lock(*this);
+    optionPopup.show(tr(STR_DELETE_SERVER), editServer.name.c_str(), options, 2, -1, [this](const int choice) {
+      if (choice == 1) deleteServer();
     });
+    requestUpdate();
   }
+}
+
+void OpdsSettingsActivity::deleteServer() {
+  if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
+    LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
+    statusline::set(tr(STR_ERROR_GENERAL_FAILURE), statusline::Tone::Note, statusline::NOTE_MS);
+    return;
+  }
+  finish();
+}
+
+bool OpdsSettingsActivity::handleCustomInput() {
+  return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+}
+
+void OpdsSettingsActivity::render(RenderLock&& lock) {
+  if (optionPopup.processRender(renderer, mappedInput)) return;
+  UiListActivity::render(std::move(lock));
 }
 
 void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
