@@ -14,7 +14,6 @@
 #include <algorithm>
 
 #include "CrossPointSettings.h"
-#include "activities/util/ConfirmationActivity.h"
 #include "components/StatusLine.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
@@ -442,21 +441,17 @@ void BmpViewerActivity::doSetSleepCover() {
 void BmpViewerActivity::askSleepCover() {
   if (!canSetSleepCover()) return;
 
-  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_SET_SLEEP_COVER_CONFIRM),
-                                                              filePath.substr(filePath.find_last_of('/') + 1));
-  if (!confirmation) {
-    LOG_ERR("BMP", "OOM: sleep cover confirmation (%zu bytes)", sizeof(ConfirmationActivity));
-    return;
-  }
   noteStep({screenstate::Step::Kind::Action, 0, {}});
-  startActivityForResult(std::move(confirmation), [this](const ActivityResult& result) {
-    if (result.isCancelled) {
-      onEnter();
-      return;
-    }
-    doSetSleepCover();
-  });
+  const std::string name = filePath.substr(filePath.find_last_of('/') + 1);
+  const char* const options[] = {tr(STR_CANCEL), tr(STR_CONFIRM)};
+  RenderLock lock(*this);
+  setCover_ = false;
+  popup_.show(tr(STR_SET_SLEEP_COVER_CONFIRM), name.c_str(), options, 2, -1,
+              [this](const int choice) { setCover_ = choice == 1; });
+  requestUpdate();
 }
+
+void BmpViewerActivity::render(RenderLock&&) { popup_.processRender(renderer, mappedInput); }
 
 bool BmpViewerActivity::repeat(const screenstate::Step& step, const std::string& child) {
   if (step.kind != screenstate::Step::Kind::Action) return Activity::repeat(step, child);
@@ -467,6 +462,20 @@ bool BmpViewerActivity::repeat(const screenstate::Step& step, const std::string&
 void BmpViewerActivity::loop() {
   // Keep CPU awake/polling so 1st click works
   Activity::loop();
+
+  const auto redrawPopup = [this] {
+    if (popup_.isActive()) requestUpdate();
+  };
+  if (popup_.handleInput(mappedInput, redrawPopup)) {
+    if (popup_.isActive()) return;
+    { RenderLock lock(*this); }  // a frame of the popup may still be on its way
+    if (setCover_) {
+      doSetSleepCover();
+    } else {
+      onEnter();
+    }
+    return;
+  }
 
   auto openSibling = [this](const int delta) {
     if (currentImageIndex < 0) {

@@ -9,6 +9,7 @@
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "util/LanguageNames.h"
 
 namespace fui = freeink::ui;
 
@@ -18,7 +19,7 @@ void KeyboardLayoutsActivity::onEnter() {
   edited = false;
 
   for (int i = 0; i < keyboard_layouts::COUNT; ++i) {
-    rowItems[i].label = I18N.getLanguageName(keyboard_layouts::ALL[i].language);
+    rowItems[i].label = languagenames::readable(keyboard_layouts::ALL[i].language);
     rowItems[i].actionValue = static_cast<int16_t>(i);
   }
 }

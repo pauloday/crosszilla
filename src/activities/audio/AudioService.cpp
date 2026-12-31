@@ -95,7 +95,9 @@ void screenOpen(const bool open) {
 
 void keep(const JsonObject out) {
   const audio::Player& player = audio::Player::get();
-  if (!player.active()) return;
+  // What a recording has stopped too: it is still what the audio screen shows.
+  if (player.source() == audio::Source::None) return;
+  if (!player.active() && player.book() && audio::isNote(player.book()->path())) return;
   audio::NowPlaying now;
   player.snapshot(now);
   out["volume"] = now.volume;

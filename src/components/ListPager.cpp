@@ -109,6 +109,11 @@ int ListPages::of(const int row) const {
 }
 
 void ListPager::addLetter(Letters& letters, const int row, const std::string_view name) {
+  // Books without an author are after the last letter.
+  if (name.empty()) {
+    if (!letters.empty() && std::string_view(letters.back().text) != "#") letters.push_back(Letter{row, "#"});
+    return;
+  }
   char first[5] = {};
   name.copy(first, sizeof(first) - 1);
   const auto* at = reinterpret_cast<const unsigned char*>(first);

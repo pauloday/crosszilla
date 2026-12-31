@@ -294,45 +294,14 @@ void themeAudioFoot(const GfxRenderer& r, const int footTop, const AudioFoot& fo
   progressTrack(r, span.left, barY, width, thickness, width * std::clamp(foot.percent, 0, 100) / 100);
 }
 
-// Folded page corner (Figma "Bookmark", 32 design px), flush with the top-right
-// viewable edge. Normal colours: a 2 px outline (left and bottom edges with a
-// rounded bottom-left corner, plus the fold line) and the folded-away triangle
-// filled with ink. Inverted colours (Figma 269:61712): only the lower-left
-// triangle under the diagonal, filled, with the rounded corner; the output is
-// inverted, so it shows light on the dark page.
+// The corner of a page with a bookmark: an ink triangle, flush with the top-right viewable edge. The text of the page
+// starts only 5 design px from the edges, so it is as large as fits beside the end of the first line.
 void bookmarkCorner(const GfxRenderer& renderer) {
   int insetTop, insetRight, insetBottom, insetLeft;
   renderer.getOrientedViewableTRBL(&insetTop, &insetRight, &insetBottom, &insetLeft);
-  const int s = designToLogical(renderer, 32);
-  const float u = 32.0f / static_cast<float>(s);  // design px per logical px
-  const int x0 = renderer.getScreenWidth() - insetRight - s;
-  const int y0 = insetTop;
-  const bool inverted = SETTINGS.screenInverted != 0;
-  for (int py = 0; py < s; ++py) {
-    for (int px = 0; px < s; ++px) {
-      const float x = (static_cast<float>(px) + 0.5f) * u;
-      const float y = (static_cast<float>(py) + 0.5f) * u;
-      // Outer bottom-left corner, radius 4.
-      if (x < 4.0f && y > 28.0f) {
-        const float dx = 4.0f - x, dy = y - 28.0f;
-        if (dx * dx + dy * dy > 16.0f) continue;
-      }
-      if (inverted) {
-        if (y >= x) renderer.drawPixel(x0 + px, y0 + py, true);  // the triangle under the diagonal
-        continue;
-      }
-      // Inside the lower-left triangle (x >= 2, y <= 30, below the fold y >= x - 2): paper,
-      // except its rounded inner corner (radius 2 at 4,28).
-      bool inside = x >= 2.0f && y <= 30.0f && y >= x - 2.0f;
-      if (inside && x < 4.0f && y > 28.0f) {
-        const float dx = 4.0f - x, dy = y - 28.0f;
-        inside = dx * dx + dy * dy <= 4.0f;
-      }
-      if (inside) continue;
-      // Above the fold: the ink triangle.
-      renderer.drawPixel(x0 + px, y0 + py, true);
-    }
-  }
+  const int size = designToLogical(renderer, 14);
+  const int right = renderer.getScreenWidth() - insetRight;
+  for (int y = 0; y < size; ++y) renderer.fillRect(right - size + y, insetTop + y, size - y, 1, true);
 }
 
 namespace {
