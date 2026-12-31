@@ -1,7 +1,6 @@
 #include "WikiActivity.h"
 
 #include <GfxRenderer.h>
-#include <HalGPIO.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -236,6 +235,7 @@ void WikiActivity::readRows() {
           return &icon_k_book_open;
         case WikiItem::Kind::Marker:
         case WikiItem::Kind::Place:
+        case WikiItem::Kind::Town:
           return &icon_k_map_pin;
         case WikiItem::Kind::Sum:
           return &icon_k_calculator;
@@ -501,9 +501,7 @@ void WikiActivity::searchOn() {
   RenderLock lock(RenderLock::Mode::Try);
   if (!lock.ownsLock()) return;
   const uint32_t start = millis();
-  while (searching_ && millis() - start < SEARCH_STEP_MS) {
-    searching_ = sources_.searchOn([] { return gpio.rawInputActive(); });
-  }
+  while (searching_ && millis() - start < SEARCH_STEP_MS) searching_ = sources_.searchOn();
   // More rows for the page on screen are shown as they come; the number of pages once it is known.
   const uint32_t size = sources_.size();
   const bool wanted = searching_ ? size != size_ && size_ < top_ + static_cast<uint32_t>(layout().rows)
@@ -588,7 +586,7 @@ void WikiActivity::openItem(WikiItem item) {
       select(item.source);
       return;
     case WikiItem::Kind::Sum:
-      openCalculator(item.within);
+      openCalculator(item.keys);
       return;
     case WikiItem::Kind::Marker:
       leaveKeys();
@@ -597,6 +595,10 @@ void WikiActivity::openItem(WikiItem item) {
     case WikiItem::Kind::Place:
       leaveKeys();
       activityManager.goToMapPlace(item.place.col, item.place.row, item.place.record);
+      return;
+    case WikiItem::Kind::Town:
+      leaveKeys();
+      activityManager.goToTown(item.town.mercX, item.town.mercY, item.town.rank);
       return;
     case WikiItem::Kind::Book:
       break;
@@ -609,11 +611,7 @@ void WikiActivity::openItem(WikiItem item) {
   }
   if (book.empty()) return;
   leaveKeys();
-  if (item.inText) {
-    activityManager.goToReader(std::move(book), std::move(item.within), item.position);
-  } else {
-    onSelectBook(book);
-  }
+  onSelectBook(book);
 }
 
 bool WikiActivity::openArticle(const int source, const uint32_t article, const uint32_t position) {
@@ -979,7 +977,6 @@ void WikiActivity::drawEmpty(const Rect& area) {
     } else if (searching_) {
       icon = Icon::None;
       title = tr(STR_WIKI_SEARCHING);
-      if (sources_.inBooks()) body = tr(STR_WIKI_SEARCHING_BODY);
     }
   } else if (source_ == WikiSources::MAP) {
     icon = Icon::List;

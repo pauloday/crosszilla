@@ -30,14 +30,20 @@
 // The drawing engine around this screen is ExplorInk's (licenses/borrowed-code.txt).
 class OfflineMapActivity final : public Activity {
  public:
-  // A marker or a place that a search found.
+  struct Town {
+    double mercX = 0.0;
+    double mercY = 0.0;
+    uint8_t rank = 0;  // 0 for a city, 1 for a town, 2 for a village
+  };
+  // A marker, a place or a town that a search found.
   struct Target {
     int marker = -1;   // its number
     std::string name;  // and name, so that another one is not shown for it
     MapPlaceSource::Id place;
+    std::optional<Town> town;
   };
 
-  // With a `target`, the map opens there, with all there is to know about it.
+  // With a `target`, the map opens there, with all there is to know about a marker or place.
   OfflineMapActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::optional<Target> target = {})
       : Activity("OfflineMap", renderer, mappedInput), target_(std::move(target)) {}
 

@@ -20,7 +20,7 @@ The firmware builds, but the press and map drag feedback still need a test on th
 - Music, audiobook, and podcast playback through the speaker, USB audio, or Bluetooth
 - Voice recordings and optional on-device dictation
 - Offline OpenStreetMap tiles, places, regions, and personal markers
-- A local internet: mail, text messages from the card, saved websites and offline PocketWiki archives, one search over all of them, the text of books, the map and the dictionary, and a calculator
+- A local internet: mail, text messages from the card, saved websites and offline PocketWiki archives, one search over all of them, books, the map and the dictionary, and a calculator
 - Wi-Fi book transfer, OPDS catalogs, Calibre and KOReader integration
 - USB mass storage, configurable controls, frontlight, sleep screens, and vibration
 

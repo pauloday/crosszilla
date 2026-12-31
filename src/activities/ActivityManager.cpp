@@ -406,12 +406,17 @@ void ActivityManager::goToMaps() { openMap(makeUniqueNoThrow<OfflineMapActivity>
 
 void ActivityManager::goToMarker(const int marker, std::string name) {
   openMap(makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput,
-                                                OfflineMapActivity::Target{marker, std::move(name), {}}));
+                                                OfflineMapActivity::Target{marker, std::move(name), {}, {}}));
 }
 
 void ActivityManager::goToMapPlace(const uint32_t col, const uint32_t row, const uint32_t record) {
   openMap(makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput,
-                                                OfflineMapActivity::Target{-1, {}, {col, row, record}}));
+                                                OfflineMapActivity::Target{-1, {}, {col, row, record}, {}}));
+}
+
+void ActivityManager::goToTown(const double mercX, const double mercY, const uint8_t rank) {
+  openMap(makeUniqueNoThrow<OfflineMapActivity>(
+      renderer, mappedInput, OfflineMapActivity::Target{-1, {}, {}, OfflineMapActivity::Town{mercX, mercY, rank}}));
 }
 
 void ActivityManager::openMap(std::unique_ptr<Activity> activity) {
@@ -474,13 +479,6 @@ void ActivityManager::goToReader(std::string path, const bool allowFastInitialRe
   if (activity) {
     replaceActivity(std::move(activity));
   }
-}
-
-void ActivityManager::goToReader(std::string path, std::string chapter, const uint32_t offset) {
-  auto activity = ReaderActivity::create(renderer, mappedInput, std::move(path), false);
-  if (!activity) return;
-  activity->startAt(std::move(chapter), offset);
-  replaceActivity(std::move(activity));
 }
 
 std::string ActivityManager::contentTitle() const {

@@ -106,6 +106,8 @@ class ActivityManager {
   // The map with a marker or a place open: its number and name, or where it is on the card (MapPlaceSource::Id).
   void goToMarker(int marker, std::string name);
   void goToMapPlace(uint32_t col, uint32_t row, uint32_t record);
+  // The map with a town in the middle; `rank` as in MapSearch::Town.
+  void goToTown(double mercX, double mercY, uint8_t rank);
   void goToClock();
   // With `resume`, the article last read over the list.
   void goToWiki(bool resume = false);
@@ -127,8 +129,6 @@ class ActivityManager {
   void goToAudio();
   void goToBrowser();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
-  // At a place that a search found; Back leads to where the book was.
-  void goToReader(std::string path, std::string chapter, uint32_t offset);
   // The name of the book, area or sound on screen; empty for the other screens.
   std::string contentTitle() const;
   // The part of the reader the current screen belongs to.

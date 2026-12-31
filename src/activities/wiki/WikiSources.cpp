@@ -12,7 +12,6 @@
 #include <utility>
 
 #include "CrossPointSettings.h"
-#include "RecentBooksStore.h"
 #include "WikiFold.h"
 #include "activities/map/MapPlaceText.h"
 #include "util/Calculator.h"
@@ -24,7 +23,6 @@ constexpr char STATE_FILE[] = "/.crosspoint/wiki-sources.txt";
 constexpr size_t STATE_MAX = 32 * 1024;
 constexpr size_t FOUND_MAX = 100;     // in one source that is searched alone, and for all later words
 constexpr size_t FOUND_EACH_MAX = 30;  // in each of several
-constexpr size_t TEXTS_EACH_MAX = 10;  // in the text of one book, when only books are searched
 constexpr size_t RECENT_MAX = 50;
 constexpr size_t NEWS_MAX = 3;  // unread mails and texts above the articles read last
 constexpr uint32_t LINE_BYTES = 600;  // of a definition, for its first line
@@ -528,6 +526,17 @@ std::vector<WikiItem> WikiSources::markersWith(const std::string& prefix) const 
   return out;
 }
 
+WikiItem WikiSources::townItem(MapSearch::Town town) const {
+  WikiItem item;
+  item.kind = WikiItem::Kind::Town;
+  item.source = MAP;
+  item.title = town.name;
+  item.sub = town.rank == 0 ? tr(STR_MAP_CITY) : town.rank == 1 ? tr(STR_MAP_TOWN) : tr(STR_MAP_VILLAGE);
+  if (source_ == ALL) item.right = tr(STR_WIKI_MAP);
+  item.town = std::move(town);
+  return item;
+}
+
 // "Pharmacy, Bahnhofstrasse 3".
 WikiItem WikiSources::placeItem(const MapPlaceSource::Place& place) const {
   WikiItem item;
@@ -581,9 +590,8 @@ void WikiSources::show(const int source, const std::string& query) {
   found_.clear();
   later_.clear();
   mapSearch_.reset();
+  townsFound_ = 0;
   placesFound_ = 0;
-  bookSearch_.reset();
-  textsFound_ = 0;
   whole_ = false;
   const std::string prefix = wiki::foldKey(query);
   if (source == SAVED || (source == ALL && prefix.empty())) {
@@ -649,11 +657,6 @@ void WikiSources::show(const int source, const std::string& query) {
     each.push_back(search(i, wanted, several ? FOUND_EACH_MAX : FOUND_MAX));
     if (isArchive(i)) later_.push_back(Later{i, wiki::PwaReader::laterWords(query), 0});
     if (i == MAP) mapSearch_ = MapSearch::begin(prefix);
-    if (i == BOOKS && prefix.size() >= TextFinder::SHORTEST && books_.isOpen()) {
-      bookSearch_ = std::make_unique<BookSearch>(query, several ? 1 : TEXTS_EACH_MAX);
-      book_ = -1;
-      listBookOrder();
-    }
   }
   if (source == ALL) {
     Calculator calculator;
@@ -663,7 +666,7 @@ void WikiSources::show(const int source, const std::string& query) {
       item.kind = WikiItem::Kind::Sum;
       item.title = calculator.sum() + " = " + calculator.result();
       item.sub = tr(STR_CALCULATOR);
-      item.within = calculator.typed();
+      item.keys = calculator.typed();
       found_.push_back(std::move(item));
     }
   }
@@ -685,33 +688,16 @@ void WikiSources::show(const int source, const std::string& query) {
   }
 }
 
-// The books read last, then the others as they are in the library.
-void WikiSources::listBookOrder() {
-  bookOrder_.clear();
-  std::vector<std::pair<size_t, uint16_t>> recent;
-  const auto& read = RECENT_BOOKS.getBooks();
-  std::vector<uint64_t> hashes;
-  for (const auto& book : read) hashes.push_back(library::clixPathHash(book.path.data(), book.path.size()));
-  library::ClixRecord record;
-  uint64_t hash = 0;
-  for (uint32_t i = books_.bookCount(); i-- > 0;) {
-    const auto ordinal = static_cast<uint16_t>(i);
-    if (!books_.readRecord(ordinal, record)) continue;
-    const auto found = books_.readPathHash(record, hash) ? std::find(hashes.begin(), hashes.end(), hash) : hashes.end();
-    if (found == hashes.end()) {
-      bookOrder_.push_back(ordinal);
-    } else {
-      recent.emplace_back(found - hashes.begin(), ordinal);
-    }
-  }
-  std::sort(recent.rbegin(), recent.rend());
-  for (const auto& [turn, ordinal] : recent) bookOrder_.push_back(ordinal);
-}
-
 bool WikiSources::searchMap() {
   const size_t limit = source_ < 0 ? FOUND_EACH_MAX : FOUND_MAX;
+  std::vector<MapSearch::Town> towns;
   std::vector<MapPlaceSource::Place> places;
-  const bool more = mapSearch_->step(places);
+  const bool more = mapSearch_->step(towns, places);
+  for (auto& town : towns) {
+    if (townsFound_ == limit) break;
+    found_.push_back(townItem(std::move(town)));
+    ++townsFound_;
+  }
   for (const auto& place : places) {
     if (placesFound_ == limit) return false;
     found_.push_back(placeItem(place));
@@ -720,44 +706,9 @@ bool WikiSources::searchMap() {
   return more;
 }
 
-bool WikiSources::searchBooks(const std::function<bool()>& stop) {
-  if (book_ < 0) {
-    if (bookOrder_.empty()) return false;
-    book_ = bookOrder_.back();
-    bookOrder_.pop_back();
-    WikiItem item;
-    item.id = static_cast<uint32_t>(book_);
-    bookSearch_->open(bookPath(item));
-  }
-  std::vector<BookSearch::Hit> hits;
-  if (!bookSearch_->step(stop, hits)) {
-    const int done = std::exchange(book_, -1);
-    addTexts(done, hits);
-  } else {
-    addTexts(book_, hits);
-  }
-  return textsFound_ < (source_ < 0 ? FOUND_EACH_MAX : FOUND_MAX);
-}
-
-void WikiSources::addTexts(const int book, std::vector<BookSearch::Hit>& hits) {
-  for (auto& hit : hits) {
-    WikiItem item = bookItem(static_cast<uint32_t>(book), source_ == ALL);
-    item.sub = std::move(hit.text);
-    item.within = std::move(hit.chapter);
-    item.position = hit.offset;
-    item.inText = true;
-    found_.push_back(std::move(item));
-    ++textsFound_;
-  }
-}
-
-bool WikiSources::searchOn(const std::function<bool()>& stop) {
+bool WikiSources::searchOn() {
   if (later_.empty()) {
-    if (mapSearch_) {
-      if (!searchMap()) mapSearch_.reset();
-    } else if (bookSearch_ && !searchBooks(stop)) {
-      bookSearch_.reset();
-    }
+    if (mapSearch_ && !searchMap()) mapSearch_.reset();
     return searching();
   }
   Later& now = later_.front();

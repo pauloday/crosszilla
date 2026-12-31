@@ -114,6 +114,11 @@ void OfflineMapActivity::onExit() {
 }
 
 void OfflineMapActivity::openTarget(const Target& target) {
+  if (target.town) {
+    // Wider for a city, so that more of it is on the map than its middle.
+    moveTo({target.town->mercX, target.town->mercY, MapZoom::START + std::max(0, 2 - target.town->rank)});
+    return;
+  }
   if (isMarker(target.marker, target.name)) {
     selectMarker(target.marker);
   } else if (!target.place.valid() || !selectPlace(target.place)) {

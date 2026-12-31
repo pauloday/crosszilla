@@ -56,9 +56,9 @@ The cloud says how things are: a dot for unread messages, an arrow up while the 
 
 ### Books and the map
 
-The search looks for the title and author of books first, and then in their text, starting with the books you read last. Books are read from start to end for this, so it takes a while with many of them; what it finds is added to the list. It needs at least three letters. The search over everything shows the first place in each book, up to 30. Books, under Sources, shows up to ten in each. A tap opens the book there, and Back returns to where you were in it. Books with copy protection are found by title and author only.
+Books are found by title and author.
 
-Your markers and the named places of the map are found too, such as stations, pharmacies and peaks, those nearest to where the map was last first. Names of towns and streets are not. A tap opens the map there.
+On the map, the search finds your markers, cities, towns and villages, and named places such as stations, pharmacies and peaks. Streets, hamlets and the parts of a town are not in it. Those nearest to where the map was last come first, and with a large map more are added while it goes on. A tap opens the map there.
 
 ### Connections
 
