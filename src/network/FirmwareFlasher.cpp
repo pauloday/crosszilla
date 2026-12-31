@@ -92,14 +92,11 @@ uint16_t runningPartitionChipId() {
   return cached;
 }
 
-bool isRunningImage(const char* sdPath) {
-  HalFile file;
-  if (!Storage.openFileForRead("FLASH", sdPath, file) || !file) return false;
+bool isRunningImage(const uint8_t (&start)[IMAGE_START_SIZE]) {
   esp_app_desc_t image;
+  static_assert(IMAGE_START_SIZE == HEADER_SIZE + SEG_HEADER_SIZE + sizeof(image));
   // The description is the first thing in the first segment.
-  if (!file.seek(HEADER_SIZE + SEG_HEADER_SIZE) || file.read(&image, sizeof(image)) != static_cast<int>(sizeof(image))) {
-    return false;
-  }
+  std::memcpy(&image, start + HEADER_SIZE + SEG_HEADER_SIZE, sizeof(image));
   const esp_app_desc_t* running = esp_app_get_description();
   return image.magic_word == ESP_APP_DESC_MAGIC_WORD &&
          std::memcmp(image.app_elf_sha256, running->app_elf_sha256, sizeof(image.app_elf_sha256)) == 0;

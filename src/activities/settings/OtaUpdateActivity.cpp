@@ -16,11 +16,9 @@
 #include "components/InputFeedback.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
-#include "network/FirmwareFlasher.h"
 #include "util/BackgroundService.h"
 
 namespace {
-constexpr const char* LIBRARY_FIRMWARE = "/firmware.bin";
 constexpr uint32_t POLL_EVERY_MS = 30;
 constexpr uint32_t REDRAW_EVERY_MS = 2000;  // the panel takes about a second
 
@@ -107,7 +105,7 @@ bool OtaUpdateActivity::pollCancel() {
   return cancelled;
 }
 
-CardSync::Result OtaUpdateActivity::syncLibrary(bool& firmwareChanged, size_t& changed) {
+CardSync::Result OtaUpdateActivity::syncLibrary(size_t& changed) {
   const auto sync = std::make_unique<CardSync>([this](const size_t done, const size_t total, const int newPercent) {
     if (total > 0) {
       char count[48];
@@ -120,31 +118,11 @@ CardSync::Result OtaUpdateActivity::syncLibrary(bool& firmwareChanged, size_t& c
   if (!sync->configured()) return CardSync::Result::Ok;
   show(State::Running, tr(STR_LIBRARY_UPDATING), "");
   const CardSync::Result result = sync->run();
-  firmwareChanged = sync->firmwareChanged();
   changed = sync->changedFiles();
   return result;
 }
 
-void OtaUpdateActivity::installFromCard(std::string& error) {
-  show(State::Installing, tr(STR_UPDATING), tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF), 0);
-  // Bluetooth audio cannot keep up while flash is written: stop it and the player first.
-  background::shutdown();
-  const auto result = firmware_flash::flashFromSdPath(
-      LIBRARY_FIRMWARE,
-      [](const size_t written, const size_t total, void* ctx) {
-        static_cast<OtaUpdateActivity*>(ctx)->showPercent(
-            total > 0 ? static_cast<int>(static_cast<uint64_t>(written) * 100 / total) : 0,
-            tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF));
-      },
-      this);
-  if (result == firmware_flash::Result::OK) restart();
-  LOG_ERR("OTA", "library firmware: %s", firmware_flash::resultName(result));
-  const bool wrongDevice =
-      result == firmware_flash::Result::BAD_CHIP || result == firmware_flash::Result::WRONG_BOARD;
-  error = wrongDevice ? tr(STR_FIRMWARE_WRONG_DEVICE) : tr(STR_FIRMWARE_WRITE_FAILED);
-}
-
-void OtaUpdateActivity::installRelease(std::string& error) {
+void OtaUpdateActivity::installFirmware(std::string& error) {
   if (!OtaUpdater::updatesConfigured()) return;
   show(State::Installing, tr(STR_CHECKING_UPDATE), "");
   const auto found = updater.checkForUpdate();
@@ -152,9 +130,10 @@ void OtaUpdateActivity::installRelease(std::string& error) {
     error = tr(STR_CONNECTION_FAILED);
     return;
   }
-  if (found == OtaUpdater::NO_UPDATE || !updater.isUpdateNewer()) return;
+  if (found == OtaUpdater::NO_UPDATE) return;
 
   show(State::Installing, tr(STR_UPDATING), tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF), 0);
+  // Bluetooth audio cannot keep up while flash is written: stop it and the player first.
   background::shutdown();
   const auto result = updater.installUpdate(
       [](void* ctx) {
@@ -175,9 +154,8 @@ void OtaUpdateActivity::restart() {
 }
 
 void OtaUpdateActivity::runUpdate() {
-  bool firmwareChanged = false;
   size_t changed = 0;
-  const CardSync::Result synced = syncLibrary(firmwareChanged, changed);
+  const CardSync::Result synced = syncLibrary(changed);
   if (synced == CardSync::Result::Cancelled) {
     finish();
     return;
@@ -187,11 +165,7 @@ void OtaUpdateActivity::runUpdate() {
 
   // A library that cannot be reached does not keep the reader from newer firmware.
   std::string firmwareError;
-  if (firmwareChanged && !firmware_flash::isRunningImage(LIBRARY_FIRMWARE)) {
-    installFromCard(firmwareError);
-  } else {
-    installRelease(firmwareError);
-  }
+  installFirmware(firmwareError);
   if (error.empty()) error = std::move(firmwareError);
 
   if (!error.empty()) {

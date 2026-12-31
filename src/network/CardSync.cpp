@@ -29,7 +29,6 @@ constexpr const char* KEY_PATH = "/.crosspoint/library_key.txt";
 constexpr const char* LIST_PATH = "/.crosspoint/library.txt";
 constexpr const char* NEW_LIST_PATH = "/.crosspoint/library-new.txt";
 constexpr const char* NEXT_LIST_PATH = "/.crosspoint/library-next.txt";
-constexpr const char* FIRMWARE_FILE = "firmware.bin";
 
 constexpr const char* ACCEPT_SHA = "application/vnd.github.sha";
 constexpr const char* ACCEPT_JSON = "application/vnd.github+json";
@@ -598,7 +597,6 @@ CardSync::Result CardSync::download(const Entry& entry) {
   }
   if (result != Result::Ok) return result;
   ++changed_;
-  if (entry.path == FIRMWARE_FILE) firmwareChanged_ = true;
   fileChanged(path, existed);
   return Result::Ok;
 }

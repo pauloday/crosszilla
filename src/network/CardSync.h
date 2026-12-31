@@ -41,8 +41,6 @@ class CardSync {
   Result run();
 
   size_t changedFiles() const { return changed_; }
-  // A new /firmware.bin came with this run.
-  bool firmwareChanged() const { return firmwareChanged_; }
 
  private:
   struct Entry {
@@ -73,6 +71,5 @@ class CardSync {
   size_t done_ = 0;
   size_t total_ = 0;
   size_t changed_ = 0;
-  bool firmwareChanged_ = false;
   bool cancelled_ = false;
 };
