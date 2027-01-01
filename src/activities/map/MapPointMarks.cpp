@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "../../components/icons/poi_icons.h"
+#include "util/Distance.h"
 
 namespace {
 
@@ -376,7 +377,7 @@ void offerName(MapLabelScratch* labels, const MapPointRef& point, const MapStyle
   char below[8] = "";
   if (point.name != nullptr && point.name[0] != '\0' && point.ele != kPointEleUnknown &&
       point.category < kLandmarkCategoryCount && kLandmarkShowEle[point.category]) {
-    std::snprintf(below, sizeof(below), "%d", static_cast<int>(point.ele));
+    std::snprintf(below, sizeof(below), "%d", distance::feet(point.ele));
   }
   MapLabels::offerLandmark(*labels, point, point.name, below, marksSide(point.kind, point.category, style) / 2, anchorX,
                            anchorY);

@@ -15,6 +15,7 @@ Paths below are absolute from the microSD root. Hidden files and folders are gen
 | `/maps/areas/` | Map region descriptions |
 | `/maps/base/` | Offline map tiles |
 | `/maps/points/` | Searchable places and place details |
+| `/directions/` | [Directions](directions.md), turn by turn |
 | `/pocketwiki/` | PocketWiki `.pwa` article archives |
 | `/sites/` | Saved websites, also `.pwa` archives |
 | `/connections/` | Text files with the [connections](#connections) of the local internet |

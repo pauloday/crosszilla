@@ -43,9 +43,10 @@
     "tap 257 81", "tap 171 249", "tap 28 81",
     "open files", "tap 143 81", "tap 171 390", "tap 171 249", "log Feed detected", "tap 171 191", "tap 28 81",
 
-    "reset", "open map", "tap 313 578", "tap 28 578", "swipe 185 588 230 588", "swipe 200 300 120 200 1000", "tap 60 420", "tap 285 540", "tap 60 417", "tap 313 581",
-    "tap 60 420", "tap 171 540", "tap 171 595", "tap 60 420", "tap 57 540", "tap 171 525",
+    "reset", "open map", "tap 313 578", "tap 28 578", "swipe 185 588 230 588", "swipe 200 300 120 200 1000", "tap 60 420", "tap 285 465", "tap 60 417", "tap 313 581",
+    "tap 60 420", "tap 171 465", "tap 171 595", "tap 60 420", "tap 57 465", "tap 171 525",
     "tap 171 200", "tap 28 81",
+    "reset", "open map", "tap 60 420", "tap 57 535", "hold 171 140", "tap 171 535", "tap 171 140", "tap 285 580", "tap 313 330", "tap 313 123", "tap 285 580", "tap 142 580", "tap 85 580", "tap 26 260", "tap 100 200", "key prev", "tap 85 580", "tap 28 81", "tap 28 81",
 
     "reset", "open wiki", "tap 60 417", "tap 28 526", "tap 60 417", "tap 28 581", "tap 100 417", "tap 28 581", "tap 313 471", "tap 285 526", "tap 171 581", "tap 257 581", "tap 420 270", "tap 454 315",
     "tap 313 526", "hold 313 471",

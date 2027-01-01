@@ -38,7 +38,19 @@ Tap the microphone to record a voice note and the square in its place to end it.
 
 Drag to pan: an arrow in the circle where the drag began points to the finger, and when it lifts, an arrow shows how far the map will move until the moved map is drawn. Letting go inside the circle cancels the drag. Zoom with the slider below the map, its + and −, the page keys, or a pinch (one level each). A second finger turns a drag into a pinch. The map opens at its last position; it does not provide GPS location. Add in the map menu puts a marker in the middle of the map. Tap places and markers for their details. The areas menu jumps between installed regions.
 
+Distances and heights are in miles and feet.
+
 A crosshatched tile is missing from the card. Map data must include the OpenStreetMap attribution shown in the areas menu.
+
+### Directions
+
+Directions in the map menu lists the ways saved on the card, as [.route files](directions.md). Hold one to delete it. Crossguide does not look for a way itself and does not know where it is: you check off each turn.
+
+A way opens at the next turn, on a map that is turned so that you go up. The check at the bottom right, or the right page key, crosses the turn off and shows the next one; the left page key goes back. The line at the right is the whole way, with a dot for each turn. Drag along it, or tap the arrows at its ends, to look at other turns without crossing them off. The check is then an arrow back to the next turn.
+
+The icons at the bottom left show the next turn, all turns as a list, or the whole way on the map. In the list, tap the icon of a turn to cross off all turns up to it, or a checked box to take it and those after it back. Tap its name to see it on the map. Home changes between the map and the list.
+
+For a bus or train the line has times in place of distances, and getting on and off are steps of their own.
 
 ## Local internet
 

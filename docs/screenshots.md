@@ -50,7 +50,7 @@ Positions are in design pixels: 342 × 608 upright, 608 × 342 when a book is tu
 
 ## State
 
-The reader starts with an empty flash memory and a sample card. It has a book (`/Alice.epub`) with an X-Ray, text files, a picture (`/Picture.bmp`), a dictionary, a song, an audiobook, a voice note, a map of an invented town and a wiki of three articles. `--set KEY=VALUE` changes any part of that, and can be given more than once:
+The reader starts with an empty flash memory and a sample card. It has a book (`/Alice.epub`) with an X-Ray, text files, a picture (`/Picture.bmp`), a dictionary, a song, an audiobook, a voice note, a map of an invented town, the directions for a way through it and a wiki of three articles. `--set KEY=VALUE` changes any part of that, and can be given more than once:
 
 ```bash
 python3 test/ui/screenshot.py --set settings.screenInverted=1 --set settings.fontSize=18 --set battery=5 "open /Alice.epub"
@@ -191,4 +191,4 @@ So it shows what a screen looks like and where input leads. How it feels still n
 
 When the firmware uses something new of the hardware or of ESP-IDF, this build fails until `test/ui/sim/hal/` has a stand-in for it.
 
-`test/ui/sample_card.py` makes the sample card. Its map and wiki are in `test/ui/sample/card/`. The map is made from `test/ui/sample/town.osm`, with `python3 setup/build_map_tiles.py test/ui/sample/town.osm OUT --name "Wonder town"`.
+`test/ui/sample_card.py` makes the sample card. Its map, directions and wiki are in `test/ui/sample/card/`. The map is made from `test/ui/sample/town.osm`, with `python3 setup/build_map_tiles.py test/ui/sample/town.osm OUT --name "Wonder town"`.

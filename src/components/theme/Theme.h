@@ -133,6 +133,10 @@ enum UIIcon {
   Download,
   Playing,  // trailing: this item is the one that plays
   Done,     // trailing: played to the end
+  Walk,     // directions
+  Bike,
+  Drive,
+  Ride,     // by bus or train
   Here      // the entry of a list that holds the page being read
 };
 
