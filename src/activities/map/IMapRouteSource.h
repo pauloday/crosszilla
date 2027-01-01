@@ -32,4 +32,8 @@ class IMapRouteSource {
   // of the route or on a read error -- which ends the polyline where it is, so
   // a truncated read draws a shorter route rather than a wrong one.
   virtual bool nextRoutePoint(int32_t& outX, int32_t& outY) = 0;
+
+  // The same for the part that lies behind, which is drawn as dots: rewinds
+  // to its first point, and nextRoutePoint() then walks it.
+  virtual bool beginPassed() { return false; }
 };

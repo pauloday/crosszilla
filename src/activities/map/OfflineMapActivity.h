@@ -8,16 +8,12 @@
 #include <string>
 #include <vector>
 
-#include "HalFileSource.h"
-#include "MapCanvas.h"
 #include "MapDragMark.h"
-#include "MapLabels.h"
 #include "MapMarkers.h"
+#include "MapPainter.h"
 #include "MapPlaceSource.h"
 #include "MapProjection.h"
 #include "MapRegions.h"
-#include "MapStyle.h"
-#include "MapTileSource.h"
 #include "MapViewport.h"
 #include "MapZoom.h"
 #include "activities/Activity.h"
@@ -71,16 +67,7 @@ class OfflineMapActivity final : public Activity {
   enum class MenuSheet { Main, Areas, Markers, Details };
 
   // Too big for a task stack, so allocated together while the screen is open.
-  struct Engine {
-    MapProjection projection;
-    HalFileSource file;
-    MapTileSource source{file, projection};
-    HalFileSource placeFile;  // open at the same time as a tile
-    MapPlaceSource places{placeFile, projection};
-    MapPlaceSource::Config shownPlaces;  // what the map on the screen was drawn with
-    MapLabelScratch labels;
-    MapCanvas::Scratch text;
-    MapStyle style;
+  struct Engine : MapPainter {
     MapDragMark drag;
   };
 
@@ -97,6 +84,7 @@ class OfflineMapActivity final : public Activity {
   void openDetails();
   void menuTile(int tile);
   void menuRow(int row);
+  void openDirections();
   bool handleMenu();
   void leave();
   // Asks for the name first.

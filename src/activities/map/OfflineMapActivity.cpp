@@ -10,15 +10,10 @@
 #include <cstdio>
 
 #include "CrossPointState.h"
+#include "DirectionsListActivity.h"
 #include "HapticFeedback.h"
-#include "MapHatch.h"
-#include "MapModeMask.h"
-#include "MapPlaceLevels.h"
 #include "MapPlaceText.h"
 #include "MapPointMarks.h"
-#include "MapRenderer.h"
-#include "MapStyleScale.h"
-#include "MapStyleTable.h"
 #include "MapView.h"
 #include "MapZoom.h"
 #include "UiFontIds.h"
@@ -32,13 +27,12 @@
 #include "components/icons/uiIcons.h"
 #include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
+#include "util/Distance.h"
 
 namespace {
 // OpenStreetMap's licence asks for it; it is under the list of areas. Not translated.
 constexpr char OSM_CREDIT[] = "© OpenStreetMap contributors";
 
-// ExplorInk's three looks differ in what they leave out; this one keeps street names.
-constexpr MapRideMode MAP_LOOK = MapRideMode::Tourist;
 constexpr double MERC_LIMIT = 20037508.0;
 
 // Design px (see designToLogical).
@@ -46,18 +40,16 @@ constexpr int ZOOM_BAR = 48;
 constexpr int ZOOM_ICON = 24;
 constexpr int EDGE = 16;
 constexpr int SCALE_MAX_WIDTH = 96;
-constexpr uint8_t MAX_STREET_NAMES = 10;
 constexpr int MARKER_SIZE = 24;
-constexpr int PIN_SIZE = 42;  // of the selected place
-// Of the pin in icon_k_map_pin, on its 24 px artboard: its point and the middle of its circle.
+constexpr int PIN_SIZE = 42;  // of the selected place (mapPinRect)
+// Of the pin in icon_k_map_pin, on its 24 px artboard: the middle of its circle.
 constexpr int PIN_ART = 24;
-constexpr int PIN_POINT = 22;
 constexpr int PIN_HOLE_Y = 10;
 constexpr int INFO_ICON = 24;
 constexpr int TOUCH = 40;
 constexpr int DRAG_MIN = 19;  // logical px, 28 on the panel: from here on it is a drag
 
-enum Tile { TILE_AREAS, TILE_MARKERS, TILE_ADD_MARKER, TILE_COUNT };
+enum Tile { TILE_AREAS, TILE_MARKERS, TILE_ADD_MARKER, TILE_DIRECTIONS, TILE_COUNT };
 enum DetailRow { ROW_TEXT, ROW_RENAME, ROW_DELETE };
 
 // Where the zoom slider has a level: the closest is at the right.
@@ -77,17 +69,7 @@ std::string detailLabel(std::string key) {
 
 // For repeat(): a marker being added. The others are the number of the one being renamed.
 constexpr int STEP_ADD = -1;
-
-// The largest 1, 2 or 5 x 10^n metres that is at most `limit`.
-int niceDistance(const double limit) {
-  int best = 1;
-  for (int decade = 1; decade <= 100000; decade *= 10) {
-    for (const int factor : {1, 2, 5}) {
-      if (decade * factor <= limit) best = decade * factor;
-    }
-  }
-  return best;
-}
+constexpr int STEP_DIRECTIONS = -2;
 }  // namespace
 
 void OfflineMapActivity::onEnter() {
@@ -211,6 +193,7 @@ void OfflineMapActivity::openMenu(const MenuSheet which) {
       sheet.tiles[TILE_AREAS] = {&icon_k_map, tr(STR_MAP_AREAS)};
       sheet.tiles[TILE_MARKERS] = {&icon_k_map_pin, tr(STR_MAP_MARKERS)};
       sheet.tiles[TILE_ADD_MARKER] = {&icon_k_circle_plus, tr(STR_MAP_ADD_MARKER)};
+      sheet.tiles[TILE_DIRECTIONS] = {&icon_k_signpost, tr(STR_DIRECTIONS)};
       if (const int region = nearestRegion(); region >= 0) sheet.foot = regions_[region].name;
       break;
     case MenuSheet::Areas:
@@ -255,7 +238,7 @@ std::vector<ContentMenu::Row> OfflineMapActivity::detailRows() const {
     }
     char text[24];
     if (place.ele != kPointEleUnknown) {
-      snprintf(text, sizeof(text), "%d m", place.ele);
+      distance::formatHeight(text, sizeof(text), place.ele);
       add(tr(STR_MAP_ELEVATION), text);
     }
   }
@@ -284,7 +267,26 @@ void OfflineMapActivity::menuTile(const int tile) {
     menu_.close();
     const View view = currentView();
     addMarker(view.mercX, view.mercY);
+  } else if (tile == TILE_DIRECTIONS) {
+    openDirections();
   }
+}
+
+void OfflineMapActivity::openDirections() {
+  auto list = makeUniqueNoThrow<DirectionsListActivity>(renderer, mappedInput);
+  if (!list) {
+    LOG_ERR("MAP", "OOM: directions");
+    return;
+  }
+  menu_.close();
+  noteStep({screenstate::Step::Kind::Action, STEP_DIRECTIONS, {}});
+  {
+    RenderLock lock(*this);
+    // The list paints the framebuffer.
+    if (engine_) engine_->drag.erase(renderer, /*restore=*/false);
+    menu_.release();
+  }
+  startActivityForResult(std::move(list), [this](const ActivityResult&) { requestUpdate(); });
 }
 
 void OfflineMapActivity::menuRow(const int row) {
@@ -393,6 +395,10 @@ bool OfflineMapActivity::repeat(const screenstate::Step& step, const std::string
     double mercY = 0.0;
     if (std::sscanf(step.what.c_str(), "%lf %lf", &mercX, &mercY) != 2) return false;
     addMarker(mercX, mercY);
+    return true;
+  }
+  if (step.index == STEP_DIRECTIONS) {
+    openDirections();
     return true;
   }
   if (!isMarker(step.index, step.what)) return false;
@@ -879,105 +885,29 @@ bool OfflineMapActivity::tapNameBar(const int x, const int y) {
   return true;
 }
 
-Rect OfflineMapActivity::toPanel(const Rect& rect) const {
-  const float scale = renderer.uiScale();
-  const auto px = [scale](const int v) { return static_cast<int>(std::lround(v * scale)); };
-  const int x = px(rect.x);
-  const int y = px(rect.y);
-  return Rect(x, y, px(rect.x + rect.width) - x, px(rect.y + rect.height) - y);
-}
+Rect OfflineMapActivity::toPanel(const Rect& rect) const { return mapPanelRect(renderer, rect); }
 
 MapViewport::TileRange OfflineMapActivity::project(const View& view, MapProjection& projection) const {
-  double lat = 0.0;
-  double lon = 0.0;
-  MapProjection::mercToLonLat(view.mercX, view.mercY, lat, lon);
   const Rect area = toPanel(mapArea());
-  projection.reset(lat, lon, static_cast<int16_t>(area.x + area.width / 2),
-                   static_cast<int16_t>(area.y + area.height / 2), 0,
-                   MapZoom::mercPerPx(view.step, lat) / renderer.uiScale());
-  return MapViewport::tileRangeFor(projection, MapViewport::zoomStepAt(MapZoom::at(view.step).rung).z,
-                                   area.x + area.width, area.y + area.height);
+  return MapPainter::project(renderer, area, area.x + area.width / 2, area.y + area.height / 2,
+                             {view.mercX, view.mercY, view.step}, projection);
 }
 
 void OfflineMapActivity::drawMap(const View& view) {
-  Engine& e = *engine_;
   const Rect area = toPanel(mapArea());
-  const MapViewport::TileRange range = project(view, e.projection);
-  const MapZoom::Level& zoom = MapZoom::at(view.step);
-  e.style = scaleMapStyle(mapStyleFor(MAP_LOOK, zoom.rung), renderer.uiScale());
-  widenMapRoads(e.style, zoom.lineScale);
-  // The style allows for a rider's glance at a small screen; this one is for reading.
-  if (e.style.roadLabelMax > 0) e.style.roadLabelMax = MAX_STREET_NAMES;
-
-  // What is drawn over the map, so that no name ends under it.
-  Rect kept[3];
-  int keptCount = 0;
-  if (detailsOpen()) {
-    kept[keptCount++] =
-        toPanel(Rect(0, menu_.top(), renderer.getScreenWidth(), renderer.getScreenHeight() - menu_.top()));
-  } else {
-    kept[keptCount++] = toPanel(scaleRect());
-  }
+  // What is drawn over the map.
+  const Rect foot =
+      detailsOpen()
+          ? toPanel(Rect(0, menu_.top(), renderer.getScreenWidth(), renderer.getScreenHeight() - menu_.top()))
+          : toPanel(scaleRect());
+  Rect bar;
+  Rect pin;
   if (selected()) {
-    kept[keptCount++] = toPanel(Rect(0, 0, renderer.getScreenWidth(), nameBar().y + nameBar().height));
-    kept[keptCount++] = toPanel(pinRect(view));
+    bar = toPanel(Rect(0, 0, renderer.getScreenWidth(), nameBar().y + nameBar().height));
+    pin = toPanel(pinRect(view));
   }
-
-  const GfxRenderer::PhysicalScope physical(renderer);
-  MapCanvas canvas(renderer, area, e.text);
-  for (int i = 0; i < keptCount; ++i) canvas.reserve(kept[i]);
-
-  MapViewState state;
-  state.markerX = static_cast<int16_t>(area.x + area.width / 2);
-  state.markerY = static_cast<int16_t>(area.y + area.height / 2);
-  state.zoomStep = zoom.rung;
-
-  MapTileSource::Config config;
-  config.rootDir = MapRegions::ROOT;
-  config.z = range.z;
-  config.col0 = range.col0;
-  config.row0 = range.row0;
-  config.col1 = range.col1;
-  config.row1 = range.row1;
-  config.classMask = MapModeMasks{}.forMode(MAP_LOOK, zoom.rung);
-  config.screenWidth = static_cast<int16_t>(area.x + area.width);
-  config.screenHeight = static_cast<int16_t>(area.y + area.height);
-  config.rejectMarginPx = mapStyleMaxStrokePx(e.style);
-
-  const MapPlaceLevels::Shown shown = MapPlaceLevels::at(view.step);
-  MapPlaceSource::Config places;
-  places.rootDir = MapRegions::ROOT;
-  places.screenWidth = config.screenWidth;
-  places.screenHeight = config.screenHeight;
-  places.marginPx = MapPointMarks::reachPx(e.style);
-  places.safetyCategories = shown.categories;
-  places.safetyRankMax = shown.rankMax;
-  if (e.style.pointsLandmarkEnabled) {
-    places.landmarkCategories = (1u << kLandmarkCategoryCount) - 2;  // all but Unknown
-    places.landmarkRankMax = e.style.pointLandmarkRankMax;
-    places.landmarkNames = e.style.pointLabelPx > 0;
-  }
-  if (place_) places.leaveOut = place_->id;
-  e.shownPlaces = places;
-  e.places.begin(places);
-
-  // A layer's checksum is only known to be wrong once its geometry has been drawn. Draw again without it.
-  for (int attempt = 0; attempt < 2; ++attempt) {
-    renderer.fillRect(area.x, area.y, area.width, area.height, false);
-    e.source.begin(config);
-    MapRenderer::render(canvas, e.source, state, e.style, nullptr, nullptr, nullptr, &e.labels, &e.places);
-    if (e.source.corruptLayers() == 0) break;
-    LOG_ERR("MAP", "%u damaged map layers", static_cast<unsigned>(e.source.corruptLayers()));
-    config.knownBadLayers = e.source.failedLayerMask();
-  }
-  if (e.places.damagedParts() > 0) {
-    LOG_ERR("MAP", "%u damaged parts of place files", static_cast<unsigned>(e.places.damagedParts()));
-  }
-  // Hatched: nothing on the card for this square.
-  const uint32_t missing = e.source.unavailableMask();
-  for (uint32_t i = 0; i < std::min(range.count(), MapViewport::kMaxTiles); ++i) {
-    if ((missing & (1u << i)) != 0) MapHatch::drawTile(canvas, e.projection, range.z, range.colAt(i), range.rowAt(i));
-  }
+  engine_->draw(renderer, area, area.x + area.width / 2, area.y + area.height / 2,
+                {view.mercX, view.mercY, view.step}, {foot, bar, pin}, place_ ? &place_->id : nullptr);
 }
 
 void OfflineMapActivity::drawMarkers(const View& view) const {
@@ -1009,9 +939,7 @@ Rect OfflineMapActivity::pinRect(const View& view) const {
   int y = 0;
   offsetOf(mercX, mercY, view, x, y);
   const Rect area = mapArea();
-  const int size = designToLogical(renderer, PIN_SIZE);
-  return Rect(area.x + area.width / 2 + x - size / 2, area.y + area.height / 2 + y - size * PIN_POINT / PIN_ART, size,
-              size);
+  return mapPinRect(renderer, area.x + area.width / 2 + x, area.y + area.height / 2 + y);
 }
 
 // The teardrop, with the place's sign in it.
@@ -1022,19 +950,10 @@ void OfflineMapActivity::drawPin(const View& view) const {
       pin.y > area.y + area.height) {
     return;
   }
-  const int border = designToLogical(renderer, 2);
-  const auto draw = [&](const MaskArt& art, const int dx, const int dy, const bool black) {
-    drawMaskIcon(renderer, art.ink, UI_ICON_SRC, UI_ICON_SRC, true, pin.x + dx, pin.y + dy, pin.width, pin.height,
-                 black);
-  };
-  // White inside and around its line sets the pin apart from the map.
-  for (int dx = -border; dx <= border; dx += border) {
-    for (int dy = -border; dy <= border; dy += border) draw(icon_k_map_pin_fill, dx, dy, false);
-  }
   const int holeY = pin.y + pin.height * PIN_HOLE_Y / PIN_ART;
   const freeink::Icon* symbol =
       place_ && place_->kind == MapPointKind::Safety ? MapPointMarks::symbolOf(place_->category) : nullptr;
-  draw(icon_k_map_pin, 0, 0, true);
+  drawMapPin(renderer, pin);
   if (!symbol) return;
   // The symbol is a black circle with a white sign: its circle covers the one in the pin.
   const Rect middle = toPanel(Rect(pin.x + pin.width / 2, holeY, 0, 0));
@@ -1085,14 +1004,10 @@ void OfflineMapActivity::drawScale(const View& view) const {
   const Rect scale = scaleRect();
   const int pad = designToLogical(renderer, 4);
   const double metresPerPx = MapZoom::at(view.step).mpp;  // per logical pixel
-  const int metres = niceDistance(designToLogical(renderer, SCALE_MAX_WIDTH) * metresPerPx);
+  const double metres = distance::round(designToLogical(renderer, SCALE_MAX_WIDTH) * metresPerPx);
   const int bar = static_cast<int>(std::lround(metres / metresPerPx));
   char text[16];
-  if (metres >= 1000) {
-    snprintf(text, sizeof(text), "%d km", metres / 1000);
-  } else {
-    snprintf(text, sizeof(text), "%d m", metres);
-  }
+  distance::formatExact(text, sizeof(text), metres);
   renderer.fillRect(scale.x, scale.y, std::max(bar, renderer.getTextWidth(UI_CAPTION_FONT_ID, text)) + 2 * pad,
                     scale.height, false);
   renderer.drawText(UI_CAPTION_FONT_ID, scale.x + pad, scale.y + pad / 2, text);

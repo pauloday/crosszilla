@@ -1,0 +1,37 @@
+# Crossguide directions
+[trip]
+name = Drink me to Wonder station
+from = 10.00680,10.00415 Drink me
+to = 10.01420,10.01220 Wonder station
+
+[leg]
+mode = bike
+
+[step]
+turn = start
+road = Rabbit street
+text = Bike north on Rabbit street
+distance = 380
+time = 90
+line = 10.00680,10.00413 10.01000,10.00430
+
+[step]
+turn = right
+road = Main road
+text = Turn right onto Main road
+distance = 890
+time = 210
+line = 10.01000,10.00430 10.01050,10.00600 10.01000,10.01200
+
+[step]
+turn = left
+road = Tea street
+text = Turn left onto Tea street
+distance = 470
+time = 110
+line = 10.01000,10.01200 10.01420,10.01220
+
+[step]
+turn = arrive
+text = Your destination is on the right
+line = 10.01420,10.01220

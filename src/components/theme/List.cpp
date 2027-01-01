@@ -130,6 +130,14 @@ const MaskArt* iconArt(const UIIcon icon) {
       return &icon_k_volume_2;
     case UIIcon::Done:
       return &icon_k_book_check;
+    case UIIcon::Walk:
+      return &icon_k_footprints;
+    case UIIcon::Bike:
+      return &icon_k_bike;
+    case UIIcon::Drive:
+      return &icon_k_car;
+    case UIIcon::Ride:
+      return &icon_k_bus;
     case UIIcon::Here:
       return &icon_k_chevron_right;
     default:  // files of any kind

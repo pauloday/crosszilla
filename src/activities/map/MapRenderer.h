@@ -156,4 +156,6 @@ class MapRenderer {
                      MapNearestPlaces* nearestOut = nullptr, MapLabelScratch* labels = nullptr,
                      IMapPointSource* points = nullptr);
 
+  // The route alone, for a caller that has drawn something over it.
+  static void renderRoute(IMapCanvas& canvas, IMapRouteSource& route, const MapStyle& style);
 };

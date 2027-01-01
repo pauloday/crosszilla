@@ -9,6 +9,7 @@
 #include "MapLabels.h"
 #include "MapPointMarks.h"
 #include "MapTextMask.h"
+#include "util/Distance.h"
 
 namespace {
 
@@ -616,7 +617,7 @@ void drawContourLabels(IMapCanvas& canvas, const MapStyle& style, MapLabelScratc
     // 7 is the worst case an int16 can need ("-32768" plus NUL); 8 leaves one
     // spare and the format now matches the type, so the compiler can see it fits.
     char text[8];
-    snprintf(text, sizeof(text), "%d", static_cast<int>(slots[i].elevation));
+    snprintf(text, sizeof(text), "%d", distance::feet(slots[i].elevation));
     int textW = 0, textH = 0;
     if (!canvas.measureText(text, sizePx, bold, textW, textH)) continue;
     // **The number sits along the contour, at the line's own bearing at that
@@ -732,32 +733,72 @@ void toneWayInterior(IMapCanvas& canvas, const MapWayRef& way, const int innerWi
   }
 }
 
+//
+// A white edge goes under it first, so that it stands out from the roads it
+// follows. The corners are round: two wide lines alone leave a notch there.
+void drawRoutePart(IMapCanvas& canvas, const int32_t x0, const int32_t y0, const int32_t x1, const int32_t y1,
+                   const int width, const MapInk ink) {
+  canvas.drawLine(static_cast<int>(x0), static_cast<int>(y0), static_cast<int>(x1), static_cast<int>(y1), width, ink);
+  canvas.fillRoundedRect(static_cast<int>(x1) - width / 2, static_cast<int>(y1) - width / 2, width, width, width / 2,
+                         ink);
+}
+
+// What lies behind, as dots, of which there can be many off the screen.
+void drawPassed(IMapCanvas& canvas, IMapRouteSource& route, const int width, MapOccupancyGrid* occupancy) {
+  const int dot = std::max(2, width * 2 / 3);
+  const double gap = dot * 2.0;
+  int left = 0, top = 0, wide = 0, high = 0;
+  canvas.drawableRect(left, top, wide, high);
+  for (const MapInk ink : {MapInk::White, MapInk::Black}) {
+    const int size = ink == MapInk::White ? dot + width / 2 : dot;
+    int32_t x0 = 0, y0 = 0, x = 0, y = 0;
+    if (!route.beginPassed() || !route.nextRoutePoint(x0, y0)) return;
+    double next = 0;  // from the last point to the next dot
+    while (route.nextRoutePoint(x, y)) {
+      const double dx = static_cast<double>(x) - x0;
+      const double dy = static_cast<double>(y) - y0;
+      const double length = std::hypot(dx, dy);
+      const bool seen = std::max(x, x0) + size >= left && std::min(x, x0) - size <= left + wide &&
+                        std::max(y, y0) + size >= top && std::min(y, y0) - size <= top + high;
+      if (seen && occupancy != nullptr) occupancy->markSegment(x0, y0, x, y, width / 2);
+      for (; seen && next < length; next += gap) {
+        canvas.fillRoundedRect(static_cast<int>(x0 + dx * next / length) - size / 2,
+                               static_cast<int>(y0 + dy * next / length) - size / 2, size, size, size / 2, ink);
+      }
+      next = next < length ? 0 : next - length;
+      x0 = x;
+      y0 = y;
+    }
+  }
+}
+
 void drawRoute(IMapCanvas& canvas, IMapRouteSource& route, const MapStyle& style, MapOccupancyGrid* occupancy) {
   if (style.routeWidthPx == 0) return;
-  if (!route.beginRoute()) return;
-
+  drawPassed(canvas, route, style.routeWidthPx, occupancy);
   int32_t x = 0;
   int32_t y = 0;
-  if (!route.nextRoutePoint(x, y)) return;
-
-  int32_t prevX = x;
-  int32_t prevY = y;
+  int32_t prevX = 0;
+  int32_t prevY = 0;
   // The segment before the last point, kept for the arrowhead's direction. A
   // route is at least two points (the format enforces it), so by the end of the
   // walk this is always a real segment.
-  int32_t tailX = x;
-  int32_t tailY = y;
+  int32_t tailX = 0;
+  int32_t tailY = 0;
   bool drewAny = false;
-
-  while (route.nextRoutePoint(x, y)) {
-    canvas.drawLine(static_cast<int>(prevX), static_cast<int>(prevY), static_cast<int>(x), static_cast<int>(y),
-                    style.routeWidthPx, MapInk::Black);
-    if (occupancy != nullptr) occupancy->markSegment(prevX, prevY, x, y, style.routeWidthPx / 2);
-    tailX = prevX;
-    tailY = prevY;
-    prevX = x;
-    prevY = y;
-    drewAny = true;
+  for (const MapInk ink : {MapInk::White, MapInk::Black}) {
+    if (!route.beginRoute() || !route.nextRoutePoint(x, y)) return;
+    tailX = prevX = x;
+    tailY = prevY = y;
+    const int width = style.routeWidthPx * (ink == MapInk::White ? 5 : 3) / 3;
+    while (route.nextRoutePoint(x, y)) {
+      drawRoutePart(canvas, prevX, prevY, x, y, width, ink);
+      if (occupancy != nullptr) occupancy->markSegment(prevX, prevY, x, y, style.routeWidthPx / 2);
+      tailX = prevX;
+      tailY = prevY;
+      prevX = x;
+      prevY = y;
+      drewAny = true;
+    }
   }
   if (!drewAny) return;
 
@@ -794,6 +835,10 @@ void drawRoute(IMapCanvas& canvas, IMapRouteSource& route, const MapStyle& style
 }
 
 }  // namespace
+
+void MapRenderer::renderRoute(IMapCanvas& canvas, IMapRouteSource& route, const MapStyle& style) {
+  drawRoute(canvas, route, style, nullptr);
+}
 
 void MapRenderer::render(IMapCanvas& canvas, IMapSource& source, const MapViewState& state, const MapStyle& style,
                          IMapRouteSource* route, MapRenderTiming* timing, MapNearestPlaces* nearestOut,
