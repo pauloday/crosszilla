@@ -41,7 +41,7 @@ Check for updates compares the repository's file list with the list of its last 
 
 - fetches new and changed files. No history and no git data are stored on the card.
 - deletes files that left the repository. Files that never came from it stay.
-- installs the library's `firmware.bin` if a new one came, or else the newest [release](https://github.com/pauloday/crossguide/releases) of Crossguide if its version is higher.
+- installs the [build of `main`](#firmware-builds) if the reader runs any other build. The library's `firmware.bin` is only copied to the card.
 
 A stopped update goes on where it was. A replaced book loses its reading position. A file you deleted on the reader comes back only when it changes in the library.
 
@@ -61,6 +61,6 @@ The key is stored as plain text, and the firmware does not check the certificate
 - Every version of a file stays in the repository's history on GitHub, so do not push a new version of a large map often.
 - Hidden files and names that FAT32 cannot hold (with `: * ? " < > |` or a backslash) are skipped.
 
-## Releases
+## Firmware builds
 
-A push to `main` with a new `version` in `platformio.ini` publishes a release with the firmware.
+Every commit to `main` is built on GitHub, which then replaces `firmware.bin` in the [Main build](https://github.com/pauloday/crosszilla/releases/tag/main-build) release. The reader compares that file with the build it runs and installs it if they differ, whatever the version. Firmware that you built yourself is therefore replaced by the next check for updates. If a build fails, the file of the last good one stays.

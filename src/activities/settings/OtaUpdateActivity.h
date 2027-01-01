@@ -8,8 +8,8 @@
 #include "network/OtaUpdater.h"
 
 // Check for updates, the round arrows on the files screen. One tap does all of it: the files of the library's git
-// repository that changed (CardSync), then the firmware, from the library's own firmware.bin if a new one came with it,
-// else from the project's newest release. New firmware restarts the reader.
+// repository that changed (CardSync), then the firmware, the build of the project's main branch on GitHub (OtaUpdater).
+// New firmware restarts the reader.
 class OtaUpdateActivity : public Activity {
   enum class State { WifiSelection, Running, Installing, Ended };
 
@@ -25,10 +25,9 @@ class OtaUpdateActivity : public Activity {
   int percent = -1;
 
   void runUpdate();
-  CardSync::Result syncLibrary(bool& firmwareChanged, size_t& changed);
-  // Both restart the reader when they succeed; otherwise the reason is in `error`.
-  void installFromCard(std::string& error);
-  void installRelease(std::string& error);
+  CardSync::Result syncLibrary(size_t& changed);
+  // Restarts the reader when it succeeds; otherwise the reason is in `error`.
+  void installFirmware(std::string& error);
   void show(State newState, std::string newTitle, std::string newBody, int newPercent = -1);
   void showPercent(int newPercent, std::string newBody);
   bool pollCancel();

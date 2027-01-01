@@ -77,10 +77,9 @@ The `[project]` section in `platformio.ini` is the local source of identity and 
 | `name` | Unspaced project identity used on the About screen and in USB descriptors |
 | `version` | Firmware version, defined locally without Git metadata |
 | `repository` | Optional project identifier shown on the About screen |
-| `release_url` | Latest-release JSON URL for the firmware part of Check for updates; empty turns that part off |
-| `asset_prefix` | Prefix for update images named `<prefix>-<version>-<board>.bin` |
+| `firmware_url` | Address of the image that the firmware part of Check for updates installs; empty turns that part off |
 
-A push to `main` with a new `version` publishes a release, which Check for updates on the reader installs.
+Every commit to `main` is [built on GitHub](.github/workflows/firmware.yml), and Check for updates on the reader installs that build. See [Firmware builds](docs/library.md#firmware-builds).
 
 ## Library and SD card
 

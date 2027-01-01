@@ -63,8 +63,11 @@ Result validateImageFile(const char* sdPath, size_t partitionSize);
 
 const char* resultName(Result r);
 
-// Whether the image at `sdPath` is the build that runs now (the same ELF hash in its app description).
-bool isRunningImage(const char* sdPath);
+// The start of an image, up to the end of its app description.
+constexpr size_t IMAGE_START_SIZE = 288;
+
+// Whether the image that starts like this is the build that runs now (the same ELF hash in its app description).
+bool isRunningImage(const uint8_t (&start)[IMAGE_START_SIZE]);
 
 // Returns the chip_id (esp_image_header_t offset 12) of the currently-running
 // image, or 0xFFFF if it cannot be read. Because the running slot booted

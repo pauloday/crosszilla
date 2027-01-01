@@ -169,10 +169,12 @@ bool HttpDownloader::lastAnswerRedirected() { return g_lastRedirected; }
 const std::string& HttpDownloader::lastContentDisposition() { return g_lastContentDisposition; }
 
 bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData, const std::string& username,
-                              const std::string& password, const std::vector<Header>& headers) {
+                              const std::string& password, const std::vector<Header>& headers,
+                              const ProgressCallback& progress) {
   LOG_DBG("HTTP", "Fetching: %s", forLog(url).c_str());
   freeink::FetchSink sink;
   sink.write = onData;
+  sink.progress = progress;
   return runGetSecure(url, username, password, headers, sink) == OK;
 }
 

@@ -8,10 +8,6 @@
 #define PROJECT_REPOSITORY ""
 #endif
 
-#ifndef OTA_RELEASE_URL
-#define OTA_RELEASE_URL ""
-#endif
-
-#ifndef OTA_ASSET_PREFIX
-#define OTA_ASSET_PREFIX "firmware"
+#ifndef OTA_FIRMWARE_URL
+#define OTA_FIRMWARE_URL ""
 #endif

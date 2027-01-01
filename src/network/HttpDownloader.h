@@ -74,9 +74,12 @@ class HttpDownloader {
 
   /**
    * Stream the response body to onData as it arrives, without buffering it.
+   * progress, when set, is called after each chunk; its total is 0 when the
+   * server did not send one.
    */
   static bool fetchUrl(const std::string& url, const DataCallback& onData, const std::string& username = "",
-                       const std::string& password = "", const std::vector<Header>& headers = {});
+                       const std::string& password = "", const std::vector<Header>& headers = {},
+                       const ProgressCallback& progress = nullptr);
 
   /**
    * Authentication and response inspection options for fetchUrl/postForm.
