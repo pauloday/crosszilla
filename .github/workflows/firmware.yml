@@ -3,7 +3,7 @@ name: Build firmware
 # Check for updates on the reader installs the file that this publishes (firmware_url in platformio.ini).
 on:
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-hm6tku]
 
 # One at a time, so that an older build never replaces a newer one.
 concurrency:
@@ -45,6 +45,7 @@ jobs:
           test "$size" -lt 6553600
 
       - name: Replace the published image
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
