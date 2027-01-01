@@ -9,7 +9,9 @@
 #include <cctype>
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 #include <string_view>
 
 namespace {
@@ -275,6 +277,18 @@ bool tryParseNumber(std::string_view s, T& out) {
   if (begin < end && *begin == '+') ++begin;
   const auto r = std::from_chars(begin, end, out);
   return r.ec == std::errc{} && r.ptr == end;
+}
+
+// The same for a decimal number. Not std::from_chars: its version for floats adds 21 KB to the firmware, and strtof is
+// already in it. strtof also reads spaces, "inf", "nan" and hexadecimal, which are not CSS numbers.
+bool tryParseNumber(const std::string_view s, float& out) {
+  if (s.empty() || s.find_first_not_of("+-.0123456789eE") != std::string_view::npos) return false;
+  const std::string text(s);
+  char* end = nullptr;
+  const float value = std::strtof(text.c_str(), &end);
+  if (end != text.c_str() + text.size() || !std::isfinite(value)) return false;
+  out = value;
+  return true;
 }
 
 // Collect up to 4 whitespace-separated tokens for a CSS edge-value shorthand
