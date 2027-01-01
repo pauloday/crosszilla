@@ -316,7 +316,8 @@ def title_mask(path):
 
 
 def array(name, data):
-    s = f"static const uint8_t {name}[] = {{\n"
+    # inline: one copy in the firmware, however many files include the header.
+    s = f"inline constexpr uint8_t {name}[] = {{\n"
     for i in range(0, len(data), 16):
         s += "    " + ", ".join(f"0x{b:02X}" for b in data[i : i + 16]) + ",\n"
     return s + "};\n\n"
