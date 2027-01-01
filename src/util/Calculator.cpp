@@ -237,3 +237,51 @@ void Calculator::restore(const std::string& typed, const bool finished) {
   typed_ = typed.find_first_not_of(KEYS) == std::string::npos ? typed.substr(0, TYPED_MAX) : std::string();
   finished_ = finished && !typed_.empty();
 }
+
+std::string Calculator::sumIn(const std::string& text) {
+  static constexpr struct {
+    const char* sign;
+    char key;
+  } SIGNS[] = {{"×", '*'}, {"·", '*'}, {"÷", '/'}, {"−", '-'}, {"–", '-'}};
+  std::string out;
+  bool space = false;
+  bool operators = false;
+  size_t end = text.find_last_not_of(" =");
+  end = end == std::string::npos ? 0 : end + 1;
+  for (size_t i = 0; i < end;) {
+    char c = text[i];
+    size_t length = 1;
+    for (const auto& one : SIGNS) {
+      if (text.compare(i, strlen(one.sign), one.sign) != 0) continue;
+      c = one.key;
+      length = strlen(one.sign);
+    }
+    if ((c == 'x' || c == 'X') && !out.empty() && endsValue(out.back())) c = '*';
+    if (c == ' ') {
+      space = true;
+      ++i;
+      continue;
+    }
+    if (c == ',') {
+      // 1,200 or 1,5.
+      const size_t after = std::min(text.find_first_not_of("0123456789", i + 1), end);
+      if (out.empty() || !isDigit(out.back()) || after == i + 1) return {};
+      ++i;
+      if (after - i == 3) continue;
+      c = '.';
+      length = 0;
+    } else if (c == '\0' || !strchr(KEYS, c)) {
+      return {};
+    }
+    const bool number = isDigit(c) || c == '.';
+    // "12 5" is no number, and "2(3)" is not for this calculator.
+    if (space && number && !out.empty() && (isDigit(out.back()) || out.back() == '.')) return {};
+    if (isOperator(c) && !out.empty() && endsValue(out.back())) operators = true;
+    space = false;
+    out += c;
+    i += length;
+    if (out.size() > TYPED_MAX) return {};
+  }
+  double value = 0;
+  return operators && Parser(out.c_str()).run(value) ? out : std::string();
+}

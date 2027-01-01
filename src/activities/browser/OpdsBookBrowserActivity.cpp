@@ -32,6 +32,7 @@
 #include "components/MaskIcon.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
+#include "components/icons/uiIcons.h"
 #include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
@@ -936,7 +937,7 @@ void OpdsBookBrowserActivity::openPublicationDetail(const OpdsEntry& entry) {
   spec.descriptionHeading = tr(STR_OPDS_ABOUT_BOOK);
   spec.description = std::move(publication.description);
   spec.descriptionHtml = true;  // publication documents may carry markup; plain text parses as-is
-  spec.actionLabel = acquireLabel(publication.availability);
+  spec.actionIcon = &acquireIcon(publication.availability);
 
   dropStatusLine();  // the book page has its own header
   auto details = makeUniqueNoThrow<DetailsActivity>(renderer, mappedInput, std::move(spec));
@@ -1029,12 +1030,12 @@ void OpdsBookBrowserActivity::fillDetailInfo(const OpdsPublication& publication,
   }
 }
 
-const char* OpdsBookBrowserActivity::acquireLabel(const OpdsAvailability& av) const {
-  if (detailBook.purchase) return tr(STR_OPDS_BUY);
-  if (!detailBook.indirect) return tr(STR_DOWNLOAD);
+const MaskArt& OpdsBookBrowserActivity::acquireIcon(const OpdsAvailability& av) const {
+  if (detailBook.purchase) return icon_k_shopping_bag;
+  if (!detailBook.indirect) return icon_k_download;
   // Borrowable (library loan): offer to place a hold when no copy is free.
   const bool noCopies = av.state == "unavailable" || (av.copiesAvailable == 0 && av.copiesTotal > 0);
-  return noCopies ? tr(STR_OPDS_PLACE_HOLD) : tr(STR_OPDS_BORROW);
+  return noCopies ? icon_k_clock : icon_k_download;
 }
 
 // Login can take several seconds (TLS handshakes across the catalog and its

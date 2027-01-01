@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -323,11 +324,10 @@ class Theme {
   int segmentedHeaderHeight(const GfxRenderer& renderer) const;
   void drawSegmentedHeader(const GfxRenderer& renderer, Rect rect, const SegmentedHeaderSpec& spec,
                            SegmentedHeaderLayout& layout) const;
-  // Header with an optional search box at the right of the title row
-  // (catalog screens). `searchHit` is the box to hit-test.
-  void drawSearchHeader(const GfxRenderer& renderer, Rect rect, const char* title, bool search, Rect& searchHit) const;
-  // Header with a "+" box at the right of the title row (OPDS servers). `addHit` is the box to hit-test.
-  void drawAddHeader(const GfxRenderer& renderer, Rect rect, const char* title, Rect& addHit) const;
+  // Header with what can be done on the screen as icons at the right of the title row; headerActionRect() takes the taps.
+  // A screen has no other buttons for that.
+  void drawActionHeader(const GfxRenderer& renderer, const char* title,
+                        std::initializer_list<const MaskArt*> actions) const;
   // The book list, the audio screen, the wiki and Tools: a top row with the icon strip, a
   // segmented control in a band at the bottom, and a Reading shelf above that band. The activity
   // hit-tests the rects these hooks fill in.
@@ -396,6 +396,9 @@ class Theme {
     Bluetooth,
     Music,
     Podcast,
+    Mail,
+    Texts,
+    Sites,
     None
   };
   // `lead` is an optional line between the title and the body (15 px, primary ink); `reserveBelow`
@@ -436,6 +439,10 @@ class Theme {
     bool child = false;                  // belongs to a row above: indented, in regular weight
     UIIcon mark = UIIcon::None;          // left of the title, in the icon's place
     bool markColumn = false;             // a row of this list can have a mark
+    // At the right end of the description's line: a dot, or a few words.
+    bool unread = false;
+    const char* note = nullptr;
+    bool noteBold = false;
     // Book cover in place of the icon (lists of books). Art draws the thumb at
     // coverPath; Pending (still being made) and Missing get placeholders.
     enum class Cover : uint8_t { None, Pending, Missing, Art };
@@ -460,10 +467,6 @@ class Theme {
   void drawRowPager(const GfxRenderer& renderer, const Rect& rect, const char* text, bool prevEnabled,
                     bool nextEnabled) const;
   void drawButtonDevice(const GfxRenderer& renderer, const Rect& area) const;
-  // A full-width action button under a list (e.g. Details of a book).
-  void drawWideButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool pressed) const;
-  // The solid (fill/strong) button of a message screen's bottom band; Base draws the wide button.
-  void drawStrongButton(const GfxRenderer& renderer, const Rect& rect, const char* label) const;
   static void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label);
   // Keyboard screen: the clear button's icon in `button`, and the hint in the band above the keys.
   void drawTextFieldClear(const GfxRenderer& renderer, Rect button) const;
@@ -482,6 +485,9 @@ void plateLevel(const GfxRenderer& r, const Rect& rc, int radius, bool left, boo
 // One cell of a grid that runs to the edges of the screen (ControlCenter.cpp): paper. There are no lines between the
 // cells.
 void themeCell(const GfxRenderer& r, const Rect& rc);
+// The box of an icon of Theme::drawActionHeader(): the last one, or that many before it.
+Rect headerActionRect(const GfxRenderer& r, int beforeLast = 0);
+bool headerActionTapped(const GfxRenderer& r, int x, int y, int beforeLast = 0);
 // Marks a selected button or a switch that is on: a black line at the bottom of `rc`, centred, a little wider than the
 // icon or text in it (`contentWidth`).
 void themeUnderline(const GfxRenderer& r, const Rect& rc, int contentWidth);

@@ -25,6 +25,13 @@ OVERRIDES = f"""
 #ifndef FREEINK_WOLFSSL_DEBUG
 #undef DEBUG_WOLFSSL
 #endif
+/* For the mail servers, whose certificates are checked: many are signed with
+   SHA-384 or by a P-384 key, and some send a cross-signed copy of a root that
+   is in the list. */
+#define WOLFSSL_SHA512
+#define WOLFSSL_SHA384
+#define HAVE_ECC384
+#define WOLFSSL_ALT_CERT_CHAINS
 """
 
 

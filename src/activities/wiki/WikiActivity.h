@@ -1,19 +1,24 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "LocalStrip.h"
 #include "WikiSources.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/ListPager.h"
+#include "components/MaskIcon.h"
 #include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
 
-// The wiki's home screen: a search over the PocketWiki archives on the card, the dictionary and the books. From top to
-// bottom it has the icon strip, the search line, a list, the strip of sources and the keyboard. The list shows the
-// articles read last, what a search finds, or all of the source that is chosen in the strip. The last button of the
-// strip lists the sources: a check mark says that the search goes through one, and a tap on its name chooses it.
+// The home screen of the local internet: a search over the mails, texts, saved sites, wikis, the dictionary and the
+// books and the map on the card. From top to bottom it has the icon strip, the search line, a list, the bar of its parts
+// (LocalStrip.h) and the keyboard. The list shows what is unread and the articles read last, what a search finds, or all
+// of a source: Communication and Reference are several together. Sources lists them: a check mark says that the search
+// goes through one, and a tap on its name chooses it. The keyboard is closed for what is read rather than searched, and
+// beside the line of the mails and texts are the ways to write one and to get new ones.
 class WikiActivity final : public KeyboardEntryActivity {
  public:
   // With `resume`, the article last read opens over this screen.
@@ -31,16 +36,17 @@ class WikiActivity final : public KeyboardEntryActivity {
   bool handleAround() override;
   void onBackButton() override;
   void onKeysMoved() override;
+  Entry entry() const override;
 
  private:
-  // The buttons of the strip, from left to right.
-  enum class Button : uint8_t { Wikipedia, Dictionary, Calculator, LastChosen, Sources };
-  static constexpr int BUTTONS = 5;
+  using Button = localstrip::Button;
   struct Row {
     std::string title;
     std::string sub;
     std::string right;
     int source = 0;  // in the list of sources
+    const MaskArt* icon = nullptr;
+    bool unread = false;
   };
   struct Layout {
     Rect list;
@@ -52,10 +58,14 @@ class WikiActivity final : public KeyboardEntryActivity {
 
   Layout layout() const;
   bool twoLines() const;
-  int buttonSource(Button button) const;
-  bool isOn(Button button) const;
-  // Those the strip has now, in `out`.
-  int buttons(Button (&out)[BUTTONS]) const;
+  // The two icons between the search line and the clock; empty where there is none.
+  Rect writeButton() const;
+  Rect refreshButton() const;
+  bool hasKeys() const;
+  // Lists the chosen source with the keys open or closed as it has them.
+  void showChosen();
+  // The part of the strip that the chosen source is in.
+  Button part() const;
 
   // The caller holds the render lock for these five.
   void fillPlaceholder();
@@ -76,13 +86,26 @@ class WikiActivity final : public KeyboardEntryActivity {
   void openItem(WikiItem item);
   bool openArticle(int source, uint32_t article, uint32_t position);
   bool openWord(const std::string& word, const DictLocation& location);
-  void openCalculator();
+  void openCalculator(const std::string& sum = {});
+  void openConnections();
+  bool openConversation(const std::string& name);
+  void getMail();
+  // Asks for something in steps, on a keyboard of its own.
+  void ask(int step, const std::string& before, const char* title, const std::string& text, InputType type,
+           std::function<void(const std::string&)> then);
+  void askWhom();
+  std::unique_ptr<Activity> chooseFrom();
+  void askSubject(const std::string& address);
+  bool writeMail(const std::string& address, const std::string& subject);
+  void note(const char* text);
   bool openLastRead();
-  void start(std::unique_ptr<Activity> screen);
+  // `keeps`: nothing in the list changes while the screen is open.
+  void start(std::unique_ptr<Activity> screen, bool keeps = false);
+  // The next part of the search.
+  void searchOn();
   bool handleTap(int x, int y);
   bool handlePager();
   void drawRows(const Layout& at);
-  void drawStrip(const Rect& strip);
   void drawEmpty(const Rect& area);
 
   const bool resume_;
@@ -91,10 +114,12 @@ class WikiActivity final : public KeyboardEntryActivity {
   bool inSources_ = false;
   std::string searchBefore_;  // the text before the list of sources was opened
   std::string listed_;        // the text the list is for
+  std::string from_;          // the address that new mails go from
   std::string seen_;          // the text on the last pass
   uint32_t typedAt_ = 0;
-  bool searching_ = false;    // later words are still looked for
-  uint32_t sizeBefore_ = 0;   // of the list, when that began
+  Button next_ = localstrip::NONE;  // tapped on the screen over this one
+  bool searching_ = false;    // the slow part of the search is still going on
+  uint32_t shownAt_ = 0;      // when the list was last drawn with what that found
 
   uint32_t top_ = 0;
   uint32_t size_ = 0;

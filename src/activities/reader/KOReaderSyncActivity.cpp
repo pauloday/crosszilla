@@ -25,6 +25,7 @@
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/uiIcons.h"
 #include "components/theme/Theme.h"
 #include "fontIds.h"
 #include "network/WifiPowerSaveGuard.h"
@@ -398,8 +399,8 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     return;
   }
   if (state == NO_REMOTE_PROGRESS) {
-    // render() draws the message and its button; the button takes the tap.
-    const Rect r = statusButtonRect(renderer);
+    // render() draws the message, and the button in the header; that takes the tap.
+    const Rect r = headerActionRect(renderer);
     screen.frame().hit(fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y), static_cast<int16_t>(r.width),
                                  static_cast<int16_t>(r.height)},
                        ACTION_ROW, 0, fui::InputTouch);
@@ -450,8 +451,12 @@ void KOReaderSyncActivity::render(RenderLock&&) {
 
   Rect screen = UITheme::getContentArea(renderer);
 
-  GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer),
-                 state == SHOWING_RESULT ? tr(STR_PROGRESS_FOUND) : tr(STR_KOREADER_SYNC));
+  if (state == NO_REMOTE_PROGRESS) {
+    GUI.drawActionHeader(renderer, tr(STR_KOREADER_SYNC), {&icon_k_upload});
+  } else {
+    GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer),
+                   state == SHOWING_RESULT ? tr(STR_PROGRESS_FOUND) : tr(STR_KOREADER_SYNC));
+  }
 
   int top = screen.y + screen.height / 2 - 40;
   if (state == NO_CREDENTIALS) {
@@ -473,10 +478,9 @@ void KOReaderSyncActivity::render(RenderLock&&) {
   }
 
   if (state == NO_REMOTE_PROGRESS) {
-    // Prompt text + upload button render through the FreeInkApp (the message screen, with the
-    // button's tap registered by buildResultScreen).
+    // The button's tap is registered by buildResultScreen.
     drawMessageScreen(renderer, MessageIcon::CrossPoint, tr(STR_NO_REMOTE_MSG), tr(STR_UPLOAD_PROMPT),
-                      tr(STR_UPLOAD_LOCAL), true);
+                      true);
     renderUi();
 
     renderer.displayBuffer();
@@ -484,7 +488,7 @@ void KOReaderSyncActivity::render(RenderLock&&) {
   }
 
   if (state == SYNC_FAILED) {
-    drawMessageScreen(renderer, MessageIcon::Sync, tr(STR_SYNC_FAILED_MSG), statusMessage.c_str(), nullptr, true);
+    drawMessageScreen(renderer, MessageIcon::Sync, tr(STR_SYNC_FAILED_MSG), statusMessage.c_str(), true);
     renderer.displayBuffer();
     return;
   }

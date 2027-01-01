@@ -16,16 +16,18 @@ fui::Insets catalogContentMargin() {
 }
 
 void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const char* title,
-                         const fui::ActionId searchAction) {
+                         const MaskArt* const icon, const fui::ActionId action) {
   const auto& metrics = UITheme::getMetrics();
-  const bool search = searchAction != fui::NO_ACTION;
-  Rect searchHit;
-  GUI.drawSearchHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title,
-                       search, searchHit);
-  if (search && searchHit.width > 0) {
-    screen.frame().hit(fui::Rect{fui::clampI16(searchHit.x), fui::clampI16(searchHit.y), fui::clampI16(searchHit.width),
-                                 fui::clampI16(searchHit.height)},
-                       searchAction, 0, fui::InputTouch);
+  if (icon) {
+    GUI.drawActionHeader(renderer, title, {icon});
+  } else {
+    GUI.drawActionHeader(renderer, title, {});
+  }
+  if (action != fui::NO_ACTION) {
+    const Rect hit = headerActionRect(renderer);
+    screen.frame().hit(
+        fui::Rect{fui::clampI16(hit.x), fui::clampI16(hit.y), fui::clampI16(hit.width), fui::clampI16(hit.height)},
+        action, 0, fui::InputTouch);
   }
   screen.setContentMarginFromScreen(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing), 0, 0, 0});

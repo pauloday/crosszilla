@@ -34,8 +34,8 @@ was changed after a device test and has to be looked at again.
   goes back to full speed before the panel's power comes up (`loop()`): a clock change in between can break the power-up.
   It stays at full speed while a finger is down, however long, because the panel cannot be fed at the low one.
 - FreeInkUI controls get this from `UiAppHost`. Everything else registers its rect with `inputfeedback::target()` while
-  it draws, after drawing the control: the icon strip, header buttons and segments, the library, wide list buttons, the keyboard's
-  header keys, quick settings, floating buttons, and the audio, note, tap target and screen offset screens. Letter keys
+  it draws, after drawing the control: the icon strip, header buttons and segments, the library, the keyboard's
+  header keys, quick settings, and the audio, note, tap target and screen offset screens. Letter keys
   keep their own faster path. Tracks that follow the finger (scrubbing, sliders, maps) are left out, and so
   is the page beside a menu, where a tap closes the menu (`UiAppHost::quietAction`).
 - A slider (light, font size, margins, volume, map zoom) is drawn once, when the finger lifts. Until then its dotted line
@@ -100,10 +100,20 @@ was changed after a device test and has to be looked at again.
   lands, and its lift does nothing, wherever it is. The key has right angles in its corners, without the dots, until the
   next one or until the typing pauses. Held, letters, signs, space, backspace and the cursor keys repeat
   (`KeyboardEntryActivity::holdLanded()`); a letter that no key types, such as the Ukrainian ґ, comes with a hold instead.
-- The wiki home screen is the keyboard with other things around it (the embedded mode of `KeyboardEntryActivity`): a search
-  line on top, a list, and above the keys a strip of sources,
-  which moves to the bottom of the screen with the keys away. The dot above a source marks the one that is listed. The
-  order of the strip is fixed: Wikipedia, if it is on the card, dictionary, calculator, the source chosen last, sources.
+- The home screen of the local internet is the keyboard with other things around it (the embedded mode of
+  `KeyboardEntryActivity`): a search line on top, a list, and above the keys a bar of five icons without labels, which
+  moves to the bottom of the screen with the keys away. The chosen icon has a circle, like the one in the icon strip
+  (`LocalStrip`). The order is fixed: communication, reference, calculator, sources, connections.
+- In a list of several sources the icon at the left says which one a row is from. A dot at the right end of a row's
+  second line marks an unread message (`ListRowSpec::unread`).
+- The icon of the local internet is the only one in the icon strip that changes: `navstrip::icon()` picks one of six
+  clouds, for connected, not connected and downloading, each with and without a dot for unread messages.
+- What a screen does as a whole is an icon at the right of its header (`Theme::drawActionHeader()` and
+  `headerActionTapped()`), not a button on the screen. A message screen says what the icon will do. Only a choice between
+  two things that each need their own text has buttons under the texts (`KOReaderSyncActivity`).
+- The page line in the local internet has no numbers and is lower (`ListPager::setNumbers()`, `localstrip::pagerHeight()`).
+- A text is a bubble: with a solid border at the right for your own, and with a dotted one at the left for the others'.
+  The bubbles turn in pages like a list.
 - What is typed, text or a number, stands on a dotted line without a box, whether the keys are open or not
   (`themeEntryLine()`).
 - The slider of the clock screen runs down: a track that is higher than wide is one for `DragLine` and
@@ -140,7 +150,7 @@ was changed after a device test and has to be looked at again.
 - Texts, switches, arrows and the minus and plus of a slider start 16 design px from the side of the screen,
   and so do the 24 px boxes of the other icons. An icon that is narrower than its box is moved to fit
   (`themeSliderCells()`, `readerBackRect()`). On a landscape screen two light sliders stand side by side.
-- The menu over a book, map or wiki article has from top to bottom: the icon strip, the quick settings, the
+- The menu over a book, map, article or mail has from top to bottom: the icon strip, the quick settings, the
   page, its tiles, and the title with the progress. A thin dotted line is above the title, as above what plays on the audio screens;
   a page that is read has none. A title that is too long for one line goes on below it. Under the
   title of a book is one row (`Theme::menuStatusBar()`): the percentage, a line of the chapters, and the chapter's number.

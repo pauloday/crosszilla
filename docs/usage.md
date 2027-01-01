@@ -2,7 +2,7 @@
 
 ## Moving around
 
-The firmware reopens the book, map, article, or audio screen that was last active. A tap opens the current screen's menu; the icon strip at its top leads to tools, files, maps, wiki, audio, and the library.
+The firmware reopens the book, map, article, or audio screen that was last active. A tap opens the current screen's menu; the icon strip at its top leads to tools, files, maps, the [local internet](#local-internet), audio, and the library.
 
 Touch input is acknowledged before slower e-ink refreshes finish. The control under the finger turns grey at once. A map drag draws a dotted circle where it started. Full refreshes still take longer than the initial feedback. [UI feedback](ui-feedback.md) has the details.
 
@@ -40,11 +40,49 @@ Drag to pan: an arrow in the circle where the drag began points to the finger, a
 
 A crosshatched tile is missing from the card. Map data must include the OpenStreetMap attribution shown in the areas menu.
 
-## Wiki
+## Local internet
 
-The wiki searches every archive on the card together with your books and the dictionary. Before you type, it lists the articles read last. A search matches titles, including later words in a title. Done puts the keyboard away for a longer list, and a tap on the search line brings it back.
+The cloud in the icon strip opens what the card has of the internet: mail, texts, saved websites, wikis and the dictionary, with one search over all of them, your books and the map. Before you type, it lists new messages, and then what was read last. A search matches titles, including later words in a title, and the senders and subjects of mails. A sum such as `19.5*4` shows its result, and a tap on it goes on in the calculator. Done puts the keyboard away for a longer list, and a tap on the search line brings it back.
 
-The strip above the keyboard has Wikipedia, the dictionary, the calculator, the source chosen last and Sources. Tap a source to see and search only that one, and tap it again for all of them. Sources lists everything there is: the box says if a source is part of the search over all, and its name chooses it. Saved has your bookmarked articles. The dictionary shows the start of each definition; tap a word to read all of it.
+The strip of buttons has five groups. The chosen one has a circle; tap it again for everything.
+
+- **Communication**, the paper plane: mails and texts in one list. The square with a pen writes a message: an address sends mail, a name writes a text. The round arrows connect everything that is on.
+- **Reference**, the books: the dictionary, the wikis and the saved websites. A search shows the start of each definition; tap a word to read all of it.
+- **Calculator**
+- **Sources**: everything there is. The box says if a source is part of the search over all, and its name chooses it. Saved has your bookmarked articles, pages and mails.
+- **Connections**, the three joined boxes: where mail and the rest come from.
+
+The cloud says how things are: a dot for unread messages, an arrow up while the reader is connected, and an arrow down while something comes in. The reader turns Wi-Fi off after each job, so most of the time it is the plain cloud.
+
+### Books and the map
+
+Books are found by title and author.
+
+On the map, the search finds your markers, cities, towns and villages, and named places such as stations, pharmacies and peaks. Streets, hamlets and the parts of a town are not in it. Those nearest to where the map was last come first, and with a large map more are added while it goes on. A tap opens the map there.
+
+### Connections
+
+The connections are in text files in the folder `/connections` on the card. All of them are read, and listed with their connections. The plus makes a new connection on the reader. It goes into `device.ini` unless you name another file. You can also [write a file on a computer](data.md#connections) and copy it to the folder.
+
+The box of a connection turns it on and off, and the box of a file all that is in it. The mails of an address that is off stay on the card, and are listed again once it is on. Tap a connection for its details: when it was last connected, what it got, and what went wrong. The round arrows connect everything that is on, and in the details only that one.
+
+A server can bring texts, websites, wikis and mails. It answers with [a zip file](data.md#what-a-server-answers), which the reader unpacks onto the card, over the files that are there. It downloads the whole zip each time. A reply to a mail from a server goes out from your first mail address that is on.
+
+### Mail
+
+Mail needs an address and an app password, which most services make in their security settings: [Gmail](https://myaccount.google.com/apppasswords), [Yahoo](https://login.yahoo.com/account/security), [Fastmail](https://app.fastmail.com/settings/security). Add both under [Connections](#connections). Several addresses can be on at once: their mails are in one list, a mail says which address it came to, and a reply goes out from that one. For a new message, the row From chooses the address. Other addresses work if their servers are called `imap.` and `smtp.` with the address's domain, on ports 993 and 465. Outlook.com and Hotmail do not allow app passwords and do not work. iCloud mail can be read, but not sent.
+
+The reader does not look for new mail by itself. It keeps the newest 100 mails of each inbox and those you bookmark, as text without pictures or attachments. A mail that was read here is marked as read on the server the next time. The menu of a mail has Reply. A mail that could not be sent goes out with the next one, or with the round arrows.
+
+### Texts
+
+Texts are the conversations on the card. The reader has no phone network: a [server](#connections) or something else has to put them there, in the [format of the files](data.md#texts). The reader can't hand the ones you write to a server. They are marked "Not sent yet" until something reads them from the card and sends them.
+
+### Sites
+
+A saved website is a list of pages without menus, pictures and advertising. [Make one](data.md#saved-websites) on a computer from addresses or from pages you have archived.
+
+### Calculator and articles
 
 The calculator keeps the last two sums. Swipe back from the left edge to leave it.
 

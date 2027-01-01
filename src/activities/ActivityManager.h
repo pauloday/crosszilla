@@ -50,6 +50,7 @@ class ActivityManager {
   void exitActivity(const RenderLock& lock);
   // False when it is not there any more.
   bool openContent(CrossPointState::Content content);
+  void openMap(std::unique_ptr<Activity> activity);
 
   bool openKeptRoot(const std::string& name, const std::string& path, bool allowFastInitialRefresh);
   // Takes the kept steps of the current screen. False when they no longer lead to where they did.
@@ -102,6 +103,11 @@ class ActivityManager {
   // openSection jumps straight into one group (End = the section list).
   void goToSettings(SettingsSection openSection = SettingsSection::End);
   void goToMaps();
+  // The map with a marker or a place open: its number and name, or where it is on the card (MapPlaceSource::Id).
+  void goToMarker(int marker, std::string name);
+  void goToMapPlace(uint32_t col, uint32_t row, uint32_t record);
+  // The map with a town in the middle; `rank` as in MapSearch::Town.
+  void goToTown(double mercX, double mercY, uint8_t rank);
   void goToClock();
   // With `resume`, the article last read over the list.
   void goToWiki(bool resume = false);

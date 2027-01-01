@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 
-#include "PwaReader.h"
+#include "Articles.h"
 #include "WikiHtml.h"
 
 class ChapterHtmlSlimParser;
@@ -21,7 +21,7 @@ class WikiPages {
   ~WikiPages();
 
   // Starts on an article, dropping the one before. False when it cannot be read.
-  bool begin(GfxRenderer& renderer, wiki::PwaReader& reader, uint32_t articleId, int width, int height);
+  bool begin(GfxRenderer& renderer, Articles& articles, uint32_t articleId, int width, int height);
   // Lays out more pages, for about `budgetMs`. False when it failed.
   bool work(uint32_t budgetMs);
   void clear();
@@ -42,7 +42,7 @@ class WikiPages {
     uint32_t position;
   };
 
-  bool writeArticle(wiki::PwaReader& reader, uint32_t articleId);
+  bool writeArticle(Articles& articles, uint32_t articleId);
 
   // The parser keeps a reference to its path.
   std::string source_;

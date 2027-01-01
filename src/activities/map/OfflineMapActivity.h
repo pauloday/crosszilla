@@ -30,8 +30,22 @@
 // The drawing engine around this screen is ExplorInk's (licenses/borrowed-code.txt).
 class OfflineMapActivity final : public Activity {
  public:
-  OfflineMapActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("OfflineMap", renderer, mappedInput) {}
+  struct Town {
+    double mercX = 0.0;
+    double mercY = 0.0;
+    uint8_t rank = 0;  // 0 for a city, 1 for a town, 2 for a village
+  };
+  // A marker, a place or a town that a search found.
+  struct Target {
+    int marker = -1;   // its number
+    std::string name;  // and name, so that another one is not shown for it
+    MapPlaceSource::Id place;
+    std::optional<Town> town;
+  };
+
+  // With a `target`, the map opens there, with all there is to know about a marker or place.
+  OfflineMapActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::optional<Target> target = {})
+      : Activity("OfflineMap", renderer, mappedInput), target_(std::move(target)) {}
 
   void onEnter() override;
   void onExit() override;
@@ -96,6 +110,7 @@ class OfflineMapActivity final : public Activity {
   Rect markerRect(const MapMarker& marker, const View& view) const;
   double mercPerPx(const View& view) const;  // per logical pixel
   bool loadView();
+  void openTarget(const Target& target);
   void saveView();
 
   // Points the projection at `view` and returns the tiles it needs.
@@ -131,6 +146,7 @@ class OfflineMapActivity final : public Activity {
   Rect areaOf(const View& other, const View& view) const;
   Rect scaleRect() const;
 
+  const std::optional<Target> target_;
   std::unique_ptr<Engine> engine_;
   std::vector<MapRegion> regions_;
   std::vector<MapMarker> markers_;  // changed with the render lock held

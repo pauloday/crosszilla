@@ -2,7 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
 
 #include "IFileSource.h"
 #include "IMapPointSource.h"
@@ -68,6 +70,11 @@ class MapPlaceSource : public IMapPointSource {
   // left empty.
   bool read(const char* rootDir, const Id& id, Place& out);
 
+  // The places of one file by their names, a cell at a time. Both end a walk that is going on. nextNames() is false
+  // after the last cell.
+  bool beginNames(const char* rootDir, uint32_t col, uint32_t row);
+  bool nextNames(const std::function<void(const Id& id, const char* name)>& use);
+
   // Since beginMapPoints().
   uint32_t placesEmitted() const { return emitted_; }
   uint32_t damagedParts() const { return damaged_; }  // files or cells that failed their checks
@@ -80,6 +87,7 @@ class MapPlaceSource : public IMapPointSource {
   static constexpr size_t RECORD_LEN = 16;
   static constexpr size_t DETAIL_LEN = 12;
   static constexpr uint32_t MAX_DETAILS = 4096;
+  static constexpr uint32_t MAX_NAMES = 1024 * 1024;  // of a cell; more is a damaged file
   static constexpr size_t BLOCK_LEN = 256 * RECORD_LEN;
 
   // As in the file.
@@ -136,6 +144,7 @@ class MapPlaceSource : public IMapPointSource {
   uint32_t blockFirst_ = 0;
   uint32_t blockCount_ = 0;
   Names names_ = Names::Unchecked;
+  std::vector<char> cellNames_;  // of nextNames()
 
   uint32_t emitted_ = 0;
   uint32_t damaged_ = 0;

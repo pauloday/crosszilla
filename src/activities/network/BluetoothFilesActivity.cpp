@@ -55,7 +55,7 @@ void BluetoothFilesActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
                  tr(STR_AUDIO_BLUETOOTH), nullptr, /*backButton=*/true, /*battery=*/true);
 
-  const Rect area = statusMessageArea(renderer, false);
+  const Rect area = statusMessageArea(renderer);
   switch (shown_.state) {
     case State::Off:
     case State::Starting:

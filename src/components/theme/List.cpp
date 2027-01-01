@@ -507,7 +507,20 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
     textRight = x - D(r, ICON_GAP);
   }
   // The description runs under the title and the value, up to any toggle or trailing icon.
-  const int descriptionRight = textRight;
+  int descriptionRight = textRight;
+  if (twoLine && spec.unread) {
+    const int dot = D(r, DOT_MEDIUM);
+    r.fillRoundedRect(descriptionRight - dot, row.y + padY + D(r, TITLE_BOX) + (D(r, DESC_LINE) - dot) / 2, dot, dot,
+                      dot / 2, Color::Black);
+    descriptionRight -= dot + D(r, ICON_GAP);
+  }
+  if (twoLine && spec.note && spec.note[0]) {
+    const auto style = spec.noteBold ? BOLD : EpdFontFamily::REGULAR;
+    const int w = r.getTextWidth(FONT, spec.note, style);
+    r.drawText(FONT, descriptionRight - w, row.y + padY + D(r, TITLE_BOX) + (D(r, DESC_LINE) - lineH) / 2, spec.note,
+               true, style);
+    descriptionRight -= w + D(r, ICON_GAP);
+  }
   if (spec.value && spec.value[0]) {
     // Regular by default; Medium (label/medium) where the design asks for it.
     const int font = spec.valueMedium ? UI_VALUE_FONT_ID : FONT;
@@ -546,21 +559,6 @@ void Theme::drawRowListRow(const GfxRenderer& r, const Rect& full, const ListRow
   }
 
   if (spec.divider) themeDottedHLine(r, row.x, row.y + body, row.width, divider);
-}
-
-// Figma wide button: the #d0cec9 plate, 8 px corners, label/status (14 px Medium) centred.
-void Theme::drawWideButton(const GfxRenderer& r, const Rect& rect, const char* label, const bool pressed) const {
-  themePlate(r, rect, D(r, 8), true, true, pressed);
-  const int w = r.getTextWidth(UI_SMALL_FONT_ID, label, BOLD);
-  const int h = r.getLineHeight(UI_SMALL_FONT_ID);
-  r.drawText(UI_SMALL_FONT_ID, rect.x + (rect.width - w) / 2, rect.y + (rect.height - h) / 2, label, !pressed, BOLD);
-  inputfeedback::target(r, rect);
-}
-
-// Figma message screen button (e.g. "Retry"): fill/strong plate (black), 8 px corners, label/status
-// (14 px Medium) in the inverted text colour.
-void Theme::drawStrongButton(const GfxRenderer& r, const Rect& rect, const char* label) const {
-  drawWideButton(r, rect, label, true);
 }
 
 namespace {

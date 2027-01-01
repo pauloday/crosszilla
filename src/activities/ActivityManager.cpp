@@ -402,8 +402,24 @@ void ActivityManager::goToSettings(const SettingsSection openSection) {
   replaceActivity(std::make_unique<SettingsListActivity>(renderer, mappedInput, openSection));
 }
 
-void ActivityManager::goToMaps() {
-  auto activity = makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput);
+void ActivityManager::goToMaps() { openMap(makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput)); }
+
+void ActivityManager::goToMarker(const int marker, std::string name) {
+  openMap(makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput,
+                                                OfflineMapActivity::Target{marker, std::move(name), {}, {}}));
+}
+
+void ActivityManager::goToMapPlace(const uint32_t col, const uint32_t row, const uint32_t record) {
+  openMap(makeUniqueNoThrow<OfflineMapActivity>(renderer, mappedInput,
+                                                OfflineMapActivity::Target{-1, {}, {col, row, record}, {}}));
+}
+
+void ActivityManager::goToTown(const double mercX, const double mercY, const uint8_t rank) {
+  openMap(makeUniqueNoThrow<OfflineMapActivity>(
+      renderer, mappedInput, OfflineMapActivity::Target{-1, {}, {}, OfflineMapActivity::Town{mercX, mercY, rank}}));
+}
+
+void ActivityManager::openMap(std::unique_ptr<Activity> activity) {
   if (!activity) {
     LOG_ERR("ACT", "OOM: map activity");
     return;

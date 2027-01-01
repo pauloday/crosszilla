@@ -47,6 +47,7 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["showBootScreen"] = showBootScreen;
   doc["lastContent"] = static_cast<uint8_t>(lastContent);
   doc["lastRead"] = static_cast<uint8_t>(lastRead);
+  doc["unreadNews"] = unreadNews;
   doc["libraryFilter"] = static_cast<uint8_t>(libraryFilter);
   doc["libraryOrder"] = static_cast<uint8_t>(libraryOrder);
 }
@@ -84,5 +85,6 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   };
   lastContent = content("lastContent", openEpubPath.empty() ? Content::None : Content::Book);
   lastRead = content("lastRead", lastContent);
+  unreadNews = doc["unreadNews"] | static_cast<uint8_t>(0);
   return true;
 }

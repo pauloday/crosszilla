@@ -13,6 +13,7 @@
 #include "components/InputFeedback.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
+#include "components/icons/uiIcons.h"
 
 namespace {
 constexpr uint32_t PUMP_EVERY_MS = 30;
@@ -81,7 +82,8 @@ void AudioTransferActivity::loop() {
     requestUpdate();
     return;
   }
-  if (state_ == State::Ended && statusConfirmInput(renderer, mappedInput) != StatusConfirm::None) giveUp();
+  using B = MappedInputManager::Button;
+  if (state_ == State::Ended && (mappedInput.wasPressed(B::Back) || mappedInput.wasPressed(B::Confirm))) giveUp();
 }
 
 // Stopped or failed: the screen before hears that nothing (or not all) came.
@@ -102,7 +104,7 @@ void AudioTransferActivity::pump() {
   if (mappedInput.wasHomeGesture()) cancel_ = goHome_ = true;
   int x = 0;
   int y = 0;
-  if (mappedInput.wasScreenTapped(x, y) && audioui::contains(statusButtonRect(renderer), x, y)) {
+  if (mappedInput.wasScreenTapped(x, y) && headerActionTapped(renderer, x, y)) {
     haptic_feedback::touchAction();
     cancel_ = true;
   }
@@ -142,28 +144,30 @@ bool AudioTransferActivity::Run::cancelled() {
 }
 
 HttpDownloader::DownloadError AudioTransferActivity::Run::save(const std::string& url, const std::string& path,
-                                                               const bool resume, const int from, const int to) {
+                                                               const bool resume, const int from, const int to,
+                                                               const std::vector<HttpDownloader::Header>& headers) {
   const auto onProgress = [this, from, to](const size_t done, const size_t total) {
     progress(total > 0 ? from + static_cast<int>(static_cast<uint64_t>(done) * (to - from) / total) : -1);
   };
   return resume ? HttpDownloader::downloadToFileResumable(url, path, onProgress, &host_.cancel_)
-                : HttpDownloader::downloadToFile(url, path, onProgress, &host_.cancel_);
+                : HttpDownloader::downloadToFile(url, path, onProgress, &host_.cancel_, {}, {}, headers);
 }
 
 void AudioTransferActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getMetrics();
   renderer.clearScreen();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 header_.c_str(), nullptr, true);
-  if (state_ == State::Ended) {
-    drawMessageScreen(renderer, MessageIcon::Podcast, title_.c_str(), item_.c_str(), tr(STR_DONE), true);
+  if (state_ == State::Running) {
+    GUI.drawActionHeader(renderer, header_.c_str(), {&icon_k_x});
   } else {
-    const Rect area = statusMessageArea(renderer, true);
+    GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer), header_.c_str());
+  }
+  if (state_ == State::Ended) {
+    drawMessageScreen(renderer, endIcon_, title_.c_str(), item_.c_str(), true);
+  } else {
+    const Rect area = statusMessageArea(renderer);
     const bool bar = percent_ >= 0;
     const int y = drawStatusMessage(renderer, area, title_.c_str(), item_.c_str(),
                                     bar ? statusProgressReserve(renderer) : 0, MessageIcon::Cloud);
     if (bar) drawStatusProgress(renderer, area, y, percent_);
-    if (state_ == State::Running) drawStatusButton(renderer, tr(STR_CANCEL));
   }
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }

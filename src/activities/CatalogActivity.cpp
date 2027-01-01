@@ -16,11 +16,11 @@
 #include "components/StatusLine.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
+#include "components/icons/uiIcons.h"
 
 void CatalogActivity::onEnter() {
   UiListActivity::onEnter();
   app.on(ACTION_SEARCH, &CatalogActivity::onSearchEvent, this);
-  app.on(ACTION_CANCEL, &CatalogActivity::onCancelEvent, this);
 }
 
 void CatalogActivity::onExit() {
@@ -118,19 +118,9 @@ void CatalogActivity::onSearchEvent(const freeink::ui::ActionEvent&, void* user)
   self->launchSearch();
 }
 
-void CatalogActivity::onCancelEvent(const freeink::ui::ActionEvent&, void* user) {
-  auto* self = static_cast<CatalogActivity*>(user);
-  if (self->state != State::DOWNLOADING) return;
-  self->app.clearTapFlash();
-  self->cancelDownload = true;
-}
-
 bool CatalogActivity::handleCustomInput() {
   if (state == State::WIFI_SELECTION || state == State::SEARCH_INPUT || state == State::DOWNLOADING) return true;
   if (state == State::ERROR) {
-    // Back first: a header back tap is also a screen tap, which means Retry here.
-    int x = 0, y = 0;
-    // The error screen shows a Retry button: only it (or Confirm) retries, a tap elsewhere does nothing.
     const StatusConfirm answer = statusConfirmInput(renderer, mappedInput);
     if (answer == StatusConfirm::Cancel) {
       onBackButton();
@@ -187,8 +177,7 @@ void CatalogActivity::onDownloadProgress(const size_t downloaded, const size_t t
   // The download screen's Cancel is drawn, not a ui-kit button.
   int tx = 0, ty = 0;
   if (mappedInput.wasScreenTapped(tx, ty)) {
-    const Rect b = statusButtonRect(renderer);
-    if (tx >= b.x && tx < b.x + b.width && ty >= b.y && ty < b.y + b.height) cancelDownload = true;
+    if (headerActionTapped(renderer, tx, ty)) cancelDownload = true;
   }
   routeTouch(mappedInput);
   const int percent = total > 0 ? static_cast<int>(static_cast<uint64_t>(downloaded) * 100 / total) : 0;
@@ -276,7 +265,6 @@ void CatalogActivity::render(RenderLock&& lock) {
     return;
   }
 
-  // The cancel button moves when a transfer switches from byte count to bar.
   const auto margin = catalogContentMargin();
   const int width = renderer.getScreenWidth();
   const int height = renderer.getScreenHeight() - margin.top - margin.bottom;
@@ -291,27 +279,30 @@ void CatalogActivity::screenHeader(UiScreen& screen, const char* title) {
     return;
   }
   syncStatusLine();
+  // Search takes its tap through the app; the other two are read by handleCustomInput() and onDownloadProgress().
   const bool search = state == State::BROWSING && hasSearch();
-  catalogScreenHeader(screen, renderer, title, search ? ACTION_SEARCH : freeink::ui::NO_ACTION);
+  const MaskArt* const action = search                        ? &icon_k_search
+                                : state == State::DOWNLOADING ? &icon_k_x
+                                : state == State::ERROR       ? &icon_k_refresh_cw
+                                                              : nullptr;
+  catalogScreenHeader(screen, renderer, title, action, search ? ACTION_SEARCH : freeink::ui::NO_ACTION);
 }
 
 bool CatalogActivity::buildStatusScreen(UiScreen& screen, const bool boldError, const bool showDownloadTotal) {
   switch (state) {
     case State::DOWNLOADING: {
-      // As the firmware update's "Updating" screen, under a cloud icon: title, item, bar, and Cancel in
-      // the bottom band.
-      const Rect area = statusMessageArea(renderer, true);
+      // As the firmware update's "Updating" screen, under a cloud icon: title, item and bar.
+      const Rect area = statusMessageArea(renderer);
       const int y = drawStatusMessage(renderer, area, tr(STR_DOWNLOADING), statusMessage.c_str(),
                                       downloadTotal > 0 ? statusProgressReserve(renderer) : 0, MessageIcon::Cloud);
       if (downloadTotal > 0) {
         drawStatusProgress(renderer, area, y,
                            static_cast<int>(static_cast<uint64_t>(downloadProgress) * 100 / downloadTotal));
       }
-      drawStatusButton(renderer, tr(STR_CANCEL));
       break;
     }
     case State::ERROR:
-      drawMessageScreen(renderer, errorIcon, tr(STR_ERROR_TITLE), errorMessage.c_str(), tr(STR_RETRY), true);
+      drawMessageScreen(renderer, errorIcon, tr(STR_ERROR_TITLE), errorMessage.c_str(), true);
       break;
     case State::CHECK_WIFI:
     case State::WIFI_SELECTION:

@@ -27,6 +27,8 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   Content lastContent = Content::None;  // the last one viewed
   Content lastRead = Content::None;     // the same without audio: where the audio screen goes back to
 
+  uint8_t unreadNews = 0;  // bits of navstrip::News: for the icon of the local internet
+
   // The library's list: the shelf it is limited to and its order. The numbers are kept on the card.
   enum class BookFilter : uint8_t { Reading = 0, Unread = 1, Finished = 2, All = 255 };
   enum class BookOrder : uint8_t { Title = 0, Author = 1, Date = 2 };

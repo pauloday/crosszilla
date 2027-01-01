@@ -37,7 +37,6 @@ constexpr int BODY_LINES = 2;
 constexpr int TEXT_GAP = 4;
 constexpr int READOUT_LINE = 17;
 constexpr int ICON = 24;
-constexpr int RADIUS = 8;
 constexpr auto BOLD = EpdFontFamily::BOLD;
 
 int D(const GfxRenderer& r, const int px) { return designToLogical(r, px); }
@@ -228,11 +227,8 @@ void ScreenOffsetActivity::render(RenderLock&&) {
   }
 
   inputfeedback::target(renderer, l.done);
-  renderer.fillRoundedRect(l.done.x, l.done.y, l.done.width, l.done.height, D(renderer, RADIUS), Color::Black);
-  const int doneW = renderer.getTextWidth(UI_SMALL_FONT_ID, tr(STR_DONE), BOLD);
-  renderer.drawText(UI_SMALL_FONT_ID, l.done.x + (l.done.width - doneW) / 2,
-                    l.done.y + (l.done.height - renderer.getLineHeight(UI_SMALL_FONT_ID)) / 2, tr(STR_DONE), false,
-                    BOLD);
+  drawMaskArt(renderer, icon_k_check, UI_ICON_SRC, l.done.x + (l.done.width - icon) / 2,
+              l.done.y + (l.done.height - icon) / 2, icon, true);
 
   const screeninsets::Insets now = screeninsets::current();
   char line[48];

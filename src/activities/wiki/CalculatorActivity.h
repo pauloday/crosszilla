@@ -10,8 +10,11 @@
 // keys, a grid from edge to edge.
 class CalculatorActivity final : public Activity {
  public:
-  CalculatorActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("Calculator", renderer, mappedInput) {}
+  // With a `sum`, as Calculator::sumIn() gives it, that one is on it with its result.
+  CalculatorActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& sum = {})
+      : Activity("Calculator", renderer, mappedInput) {
+    calculator_.restore(sum, true);
+  }
 
   void onEnter() override;
   void loop() override;

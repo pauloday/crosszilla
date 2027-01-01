@@ -15,6 +15,9 @@ class Calculator {
   // After '=': the next digit starts a new sum, and an operator goes on with the result.
   bool finished() const { return finished_; }
 
+  // The keys for a sum in a text, as "3x4", "1,200 * 1.5 =" or "(7 − 2) ÷ 3"; empty when it is something else.
+  static std::string sumIn(const std::string& text);
+
   const std::string& typed() const { return typed_; }
   void restore(const std::string& typed, bool finished);
 
