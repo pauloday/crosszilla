@@ -17,8 +17,8 @@
 #include "activities/reader/DictionaryDefinitionActivity.h"
 #include "components/CatalogScreens.h"
 #include "components/MaskIcon.h"
-#include "components/StatusMessage.h"
 #include "components/UITheme.h"
+#include "components/icons/uiIcons.h"
 #include "components/theme/Shade.h"
 #include "fontIds.h"
 #include "util/DictHtmlPages.h"
@@ -27,8 +27,6 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr fui::ActionId ACTION_PRIMARY = 1;
-constexpr fui::ActionId ACTION_MORE = 2;
 // htmlToPlainText marks a heading line with this byte. The plain-text target
 // used here has no bold style, so the marker is dropped again after conversion.
 constexpr char DETAILS_HEADING_MARKER = '\x01';
@@ -44,8 +42,6 @@ void DetailsActivity::onEnter() {
   setResult(std::move(cancelled));
   buildExcerpt();
   resetUi();
-  app.on(ACTION_PRIMARY, &DetailsActivity::onPrimaryEvent, this);
-  app.on(ACTION_MORE, &DetailsActivity::onMoreEvent, this);
   app.setScreen(&DetailsActivity::detailsScreen, this);
   requestUpdate();
 }
@@ -88,15 +84,12 @@ void DetailsActivity::loop() {
   int x = 0;
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
-    const auto inside = [x, y](const Rect& r) {
-      return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
-    };
-    if (inside(primaryRect)) {
+    if (headerActionTapped(renderer, x, y)) {
       haptic_feedback::touchAction();
       confirm();
       return;
     }
-    if (inside(moreRect)) {
+    if (!spec.description.empty() && headerActionTapped(renderer, x, y, 1)) {
       haptic_feedback::touchAction();
       openMore();
       return;
@@ -130,18 +123,6 @@ void DetailsActivity::openMore() {
     return;
   }
   startActivityForResult(std::move(viewer), nullptr);
-}
-
-void DetailsActivity::onPrimaryEvent(const fui::ActionEvent&, void* user) {
-  auto* self = static_cast<DetailsActivity*>(user);
-  self->app.clearTapFlash();
-  self->confirm();
-}
-
-void DetailsActivity::onMoreEvent(const fui::ActionEvent&, void* user) {
-  auto* self = static_cast<DetailsActivity*>(user);
-  self->app.clearTapFlash();
-  self->openMore();
 }
 
 // Records the cover rect only; render() decodes into it after the app paints,
@@ -202,27 +183,6 @@ void DetailsActivity::buildScreen(UiScreen& screen) {
   props.headingText = theme.bodyText;
   props.bodyText = theme.bodyText;
 
-  // Same outlined themed button as the OPDS publication page.
-  const auto styleButton = [&theme](fui::ButtonProps& button) {
-    button.styles = theme.button;
-    button.styles.normal.border = fui::Paint::solid(fui::Color::Black);
-    button.styles.normal.borderWidth = 1;
-    button.text = theme.bodyText;
-    button.radius = theme.controlRadius;
-    button.minTouchSize = theme.minTouchSize;
-  };
-  props.primary.label = asPtr(spec.actionLabel);
-  props.primary.action = ACTION_PRIMARY;
-  styleButton(props.primary);
-  if (!spec.description.empty()) {
-    props.more.label = tr(STR_DETAILS);
-    props.more.action = ACTION_MORE;
-    styleButton(props.more);
-  } else {
-    props.more.label = nullptr;  // the HTML fallback can leave the description empty
-  }
-  props.actionHeight = theme.rowHeight;
-
   fui::publicationPage(screen.frame(), screen.body(), props);
 }
 
@@ -247,12 +207,15 @@ void DetailsActivity::buildExcerpt() {
 
 // Figma "OPDS book" (342 x 608 design px): the cover 163 x 245, 32 below the header and centred; 16 below
 // it the title (18 SemiBold) and author (14, secondary), 4 further the excerpt (15, two lines, ellipsis),
-// all centred in a 278 wide column. Buttons: Details (gray plate) 10 above the primary (black plate).
+// all centred in a 278 wide column. In the header are the icons for the whole description and for the primary action.
 void DetailsActivity::renderDesigned() {
   const auto& metrics = UITheme::getMetrics();
-  const int pageWidth = renderer.getScreenWidth();
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, spec.header.c_str());
+  if (spec.description.empty()) {
+    GUI.drawActionHeader(renderer, spec.header.c_str(), {spec.actionIcon});
+  } else {
+    GUI.drawActionHeader(renderer, spec.header.c_str(), {&icon_k_info, spec.actionIcon});
+  }
 
   const Rect safe = UITheme::getContentArea(renderer);
   int y = metrics.topPadding + metrics.headerHeight + D(32);
@@ -306,22 +269,6 @@ void DetailsActivity::renderDesigned() {
     }
   }
 
-  drawButtons();
-}
-
-// Details (gray plate) 10 above the primary (black plate) in the bottom band, then the hints and the
-// display update.
-void DetailsActivity::drawButtons() {
-  primaryRect = statusButtonRect(renderer);
-  moreRect = Rect{};
-  if (!spec.description.empty()) {
-    moreRect = Rect{primaryRect.x, primaryRect.y - designToLogical(renderer, 10) - primaryRect.height,
-                    primaryRect.width, primaryRect.height};
-    GUI.drawWideButton(renderer, moreRect, tr(STR_DETAILS), false);
-  }
-  GUI.drawStrongButton(renderer, primaryRect, spec.actionLabel.c_str());
-
-  const char* moreLabel = spec.description.empty() ? "" : tr(STR_DETAILS);
   renderer.displayBuffer();
 }
 

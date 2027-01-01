@@ -186,7 +186,7 @@ void UsbDriveActivity::drawMessage() const {
         return;
     }
   }
-  GUI.drawEmptyState(renderer, statusMessageArea(renderer, false, true), icon, title, body, lead);
+  GUI.drawEmptyState(renderer, statusMessageArea(renderer), icon, title, body, lead);
 }
 
 void UsbDriveActivity::driveScreen(UiScreen& screen, void* user) {

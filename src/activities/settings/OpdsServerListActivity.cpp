@@ -15,8 +15,10 @@
 #include "activities/ActivityManager.h"
 #include "activities/browser/OpdsBookBrowserActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/CatalogScreens.h"
 #include "components/ThemedRowList.h"
 #include "components/UITheme.h"
+#include "components/icons/controlCenterIcons.h"
 #include "util/OpdsFilename.h"
 
 namespace fui = freeink::ui;
@@ -237,17 +239,9 @@ void OpdsServerListActivity::handleSelection(const int selected) {
 }
 
 void OpdsServerListActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getMetrics();
   fui::ListProps props;
   prepareThemedRows(props);
-  Rect addHit;
-  GUI.drawAddHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                    tr(STR_OPDS_SERVERS), addHit);
-  if (addHit.width > 0) {
-    screen.frame().hit(fui::Rect{fui::clampI16(addHit.x), fui::clampI16(addHit.y), fui::clampI16(addHit.width),
-                                 fui::clampI16(addHit.height)},
-                       ACTION_ADD, 0, fui::InputTouch);
-  }
+  catalogScreenHeader(screen, renderer, tr(STR_OPDS_SERVERS), &icon_cc_plus, ACTION_ADD);
   setThemedListMargins(renderer, screen);
 
   const int itemCount = getItemCount();

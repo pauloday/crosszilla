@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "WikiArchive.h"
+#include "Articles.h"
 #include "WikiPages.h"
 #include "activities/Activity.h"
 #include "activities/reader/MovedPages.h"
@@ -15,15 +15,16 @@
 #include "components/theme/Theme.h"
 #include "util/ButtonNavigator.h"
 
-// One wiki article, in pages like a book's. A tap on a link opens that article, and Back returns to the place it was
+// One article of a wiki or a saved site, or a mail, in pages like a book's. A tap on a link opens that article, and Back returns to the place it was
 // followed from. The title and the progress are at the foot. A tap in the middle opens the menu: the icon strip, the
-// list of articles, the index of this one (WikiIndexActivity), a bookmark that saves it, and the section being read.
+// list of articles, the index of this one (WikiIndexActivity), a bookmark that saves it, the section being read, and for a mail the
+// way to answer it.
 class WikiArticleActivity final : public Activity {
  public:
-  WikiArticleActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::shared_ptr<WikiArchive> archive,
+  WikiArticleActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::shared_ptr<Articles> articles,
                       uint32_t article, uint32_t position)
       : Activity("WikiArticle", renderer, mappedInput),
-        archive_(std::move(archive)),
+        articles_(std::move(articles)),
         here_{article, position},
         target_(position) {}
 
@@ -76,11 +77,14 @@ class WikiArticleActivity final : public Activity {
   int statusBarHeight() const;
   void openMenu();
   void openIndex();
+  bool openAnswer();
+  // A heading that is only the title over the text makes no index.
+  bool hasIndex() const;
   bool handleMenu();
   void goToHeading(int index);
   void drawPage();
 
-  std::shared_ptr<WikiArchive> archive_;
+  std::shared_ptr<Articles> articles_;
   Place here_;
   std::string title_;
   std::vector<Place> trail_;  // the articles whose links led here
@@ -98,7 +102,10 @@ class WikiArticleActivity final : public Activity {
   std::vector<PageLink> links_;
 
   OptionPopup popup_;
-  size_t bookmarkTile_ = 0;
+  // Where they are in the menu; -1 for one it does not have.
+  int indexTile_ = -1;
+  int answerTile_ = -1;
+  int bookmarkTile_ = -1;
   ContentMenu menu_{renderer, navstrip::Place::Wiki};
   ButtonNavigator buttonNavigator_;
 };

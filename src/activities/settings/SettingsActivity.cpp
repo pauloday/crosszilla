@@ -50,6 +50,7 @@
 #include "components/theme/ReaderMenu.h"
 #include "fontIds.h"
 #include "util/AutoWarmth.h"
+#include "util/LanguageNames.h"
 #include "util/BookCacheUtils.h"
 #include "util/ScreenInsets.h"
 
@@ -170,35 +171,6 @@ bool isToggle(const SettingInfo& setting) {
 // Display and its Sleep screen page, which are separate instances; set when Display opens.
 bool preserveQuickResumeTimeoutOn = false;
 bool quickResumeTimeoutAutoEnabled = false;
-
-// The Language list's second label: the English name, for finding a language whose own name you
-// cannot read. Also the row label of a language whose own name Allo cannot draw. Left in English
-// on purpose, so not in the translation files. Empty for English and Orangutan, whose own names
-// already say it.
-struct EnglishName {
-  Language language;
-  const char* name;
-};
-constexpr EnglishName ENGLISH_LANGUAGE_NAMES[] = {
-    {Language::AR, "Arabic"},     {Language::AZ, "Azerbaijani"}, {Language::BE, "Belarusian"},
-    {Language::BG, "Bulgarian"},  {Language::BS, "Bosnian"},     {Language::CA, "Catalan"},
-    {Language::CAV, "Valencian"}, {Language::CS, "Czech"},       {Language::DA, "Danish"},
-    {Language::DE, "German"},     {Language::ES, "Spanish"},     {Language::FA, "Persian"},
-    {Language::FI, "Finnish"},    {Language::FR, "French"},      {Language::HE, "Hebrew"},
-    {Language::HU, "Hungarian"},  {Language::ID, "Indonesian"},  {Language::IT, "Italian"},
-    {Language::KK, "Kazakh"},     {Language::LT, "Lithuanian"},  {Language::NB, "Norwegian"},
-    {Language::NL, "Dutch"},      {Language::P2, "Portuguese (Portugal)"},{Language::PL, "Polish"},
-    {Language::PT, "Portuguese (Brazil)"},{Language::RO, "Romanian"},    {Language::RU, "Russian"},
-    {Language::SI, "Slovenian"},  {Language::SK, "Slovak"},      {Language::SV, "Swedish"},
-    {Language::TR, "Turkish"},    {Language::UK, "Ukrainian"},   {Language::VI, "Vietnamese"},
-};
-
-const char* englishLanguageName(const Language language) {
-  for (const auto& entry : ENGLISH_LANGUAGE_NAMES) {
-    if (entry.language == language) return entry.name;
-  }
-  return "";
-}
 
 // The section that a page's rows come from.
 SettingsSection sectionOf(const SettingsGroup group) {
@@ -551,6 +523,13 @@ bool SettingsActivity::handleCustomInput() {
     const uint8_t warmth = Frontlight.tones().warmth();
     if (shownWarmth_.exchange(warmth) != warmth) requestUpdate();
   }
+  if (note_ && noteHoldMs_ != 0 && millis() - noteSince_ >= noteHoldMs_) {
+    {
+      RenderLock lock(*this);
+      note_ = nullptr;
+    }
+    requestUpdate();
+  }
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
   if (group == SettingsGroup::Root && audioRows_.poll()) rebuildAndDraw();
   if (handleSlider()) return true;
@@ -842,13 +821,14 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
       case SettingAction::RefreshLibrary: {
         // Blocking, like the Library screen's own rebuild: the walk needs the
         // card to itself, so the render task stays locked out.
+        noteInRow(setting.action, tr(STR_STATUS_FINDING_BOOKS));
+        requestUpdateAndWait();
         RenderLock lock;
-        statusline::show(renderer, tr(STR_STATUS_FINDING_BOOKS));
         library::BuildStats stats;
         const bool ok = library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0);
         if (!ok) LOG_ERR("SET", "library index build failed");
-        statusline::set(ok ? tr(STR_LIBRARY_REBUILD_DONE) : tr(STR_LIBRARY_REBUILD_FAILED), statusline::Tone::Note,
-                        statusline::NOTE_MS);
+        noteInRow(setting.action, ok ? tr(STR_LIBRARY_REBUILD_DONE) : tr(STR_LIBRARY_REBUILD_FAILED),
+                  statusline::NOTE_MS);
         requestUpdate();
         break;
       }
@@ -879,14 +859,13 @@ void SettingsActivity::activateSetting(const int selectedSetting) {
           if (index == active) current = static_cast<int>(names.size());
           order.push_back(index);
           names.emplace_back(I18N.getLanguageName(static_cast<Language>(index)));
-          englishNames.emplace_back(englishLanguageName(static_cast<Language>(index)));
+          englishNames.emplace_back(languagenames::english(static_cast<Language>(index)));
         }
         const int supportedCount = static_cast<int>(names.size());
         for (const uint8_t index : SORTED_LANGUAGE_INDICES) {
           if (supported(index)) continue;
-          const char* english = englishLanguageName(static_cast<Language>(index));
           order.push_back(index);
-          names.emplace_back(english[0] ? english : I18N.getLanguageName(static_cast<Language>(index)));
+          names.emplace_back(languagenames::readable(static_cast<Language>(index)));
           englishNames.emplace_back();
         }
         const bool anyUnsupported = static_cast<int>(names.size()) > supportedCount;
@@ -1042,13 +1021,20 @@ void SettingsActivity::clearReadingCache() {
   // One frame closes the sheet and shows the status, before the card work blocks.
   {
     RenderLock lock(*this);
-    statusline::set(tr(STR_CLEARING_CACHE));
+    noteInRow(SettingAction::ClearCache, tr(STR_CLEARING_CACHE));
   }
   requestUpdateAndWait();
   RenderLock lock(*this);
   const bool ok = clearAllBookCaches();
-  statusline::set(ok ? tr(STR_CACHE_CLEARED) : tr(STR_CLEAR_CACHE_FAILED), statusline::Tone::Note, statusline::NOTE_MS);
+  noteInRow(SettingAction::ClearCache, ok ? tr(STR_CACHE_CLEARED) : tr(STR_CLEAR_CACHE_FAILED), statusline::NOTE_MS);
   requestUpdate();
+}
+
+void SettingsActivity::noteInRow(const SettingAction action, const char* text, const uint32_t holdMs) {
+  noteAction_ = action;
+  note_ = text;
+  noteSince_ = millis();
+  noteHoldMs_ = holdMs;
 }
 
 void SettingsActivity::applyUiFont(const int choice) {
@@ -1159,6 +1145,7 @@ void SettingsActivity::openSleepTimeoutPicker() {
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) const {
   char buf[48];
+  if (note_ && setting.action == noteAction_) return note_;
   switch (setting.action) {
     case SettingAction::UiFont:
     case SettingAction::OpenUiFont: {
@@ -1197,7 +1184,7 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) const
       for (uint8_t i = 0; i < keyboard_layouts::COUNT; ++i) {
         if (!(mask & keyboard_layouts::bitAt(i))) continue;
         if (!list.empty()) list += ", ";
-        list += I18N.getLanguageName(keyboard_layouts::ALL[i].language);
+        list += languagenames::readable(keyboard_layouts::ALL[i].language);
       }
       return list;
     }

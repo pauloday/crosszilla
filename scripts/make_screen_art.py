@@ -14,7 +14,8 @@ with the drawing: the firmware build does not run it.
 
   assets/ui/icons/*.svg    24x24 icons: Lucide's outline icons, under Lucide's names. A number at the
                            end of a name is how many degrees it is turned. Not from Lucide:
-                           button-device, empty-crosspoint and map-pin-fill (the filled map-pin). An icon
+                           button-device, empty-crosspoint, cloud-dot, cloud-upload-dot, cloud-download-dot (a
+                           ring at the corner of the cloud) and map-pin-fill (the filled map-pin). An icon
                            that looks off the middle of the ring around it when selected is moved with
                            a translate
   assets/ui/titles/*.png   title blocks at 2x (556 px wide); only the title rows
@@ -118,17 +119,28 @@ UI_ICONS = [
     ("icon_k_map_pin_fill", "map-pin-fill"),
     ("icon_k_earth", "earth"),
     ("icon_k_volume_1", "volume-1"),
-    ("icon_k_binoculars", "binoculars"),
+    ("icon_k_monitor", "monitor"),
+    ("icon_k_cloud_dot", "cloud-dot"),
+    ("icon_k_cloud_upload", "cloud-upload"),
+    ("icon_k_cloud_upload_dot", "cloud-upload-dot"),
+    ("icon_k_cloud_download", "cloud-download"),
+    ("icon_k_cloud_download_dot", "cloud-download-dot"),
+    ("icon_k_mail", "mail"),
+    ("icon_k_message_square", "message-square"),
+    ("icon_k_send", "send"),
+    ("icon_k_app_window", "app-window"),
+    ("icon_k_square_pen", "square-pen"),
+    ("icon_k_reply", "reply"),
     ("icon_k_square_check", "square-check"),
     ("icon_k_calculator", "calculator"),
     ("icon_k_book_a", "book-a"),
     ("icon_k_file_text", "file-text"),
-    ("icon_k_list_checks", "list-checks"),
+    ("icon_k_layers", "layers"),
     ("icon_k_cpu", "cpu"),
     ("icon_k_map", "map"),
-    ("icon_k_monitor", "monitor"),
     ("icon_k_pointer", "pointer"),
     ("icon_k_plug", "plug"),
+    ("icon_k_network", "network"),
     ("icon_k_file", "file"),
     ("icon_k_headphones", "headphones"),
     ("icon_k_pause", "pause"),
@@ -146,6 +158,9 @@ UI_ICONS = [
     ("icon_k_voicemail", "voicemail"),
     ("icon_k_user", "user"),
     ("icon_k_download", "download"),
+    ("icon_k_upload", "upload"),
+    ("icon_k_check", "check"),
+    ("icon_k_shopping_bag", "shopping-bag"),
     ("icon_k_disc", "disc"),
     ("icon_k_moon_star", "moon-star"),
     ("icon_k_vibrate", "vibrate"),
@@ -182,6 +197,9 @@ EMPTY_ICONS = [
     ("icon_empty_bluetooth", "bluetooth"),
     ("icon_empty_music", "music"),
     ("icon_empty_mic", "mic"),
+    ("icon_empty_mail", "mail"),
+    ("icon_empty_messages_square", "messages-square"),
+    ("icon_empty_app_window", "app-window"),
 ]
 EMPTY_ICON = 192  # px; 96 design px at 2x
 # Button mapping device drawing (123.387 x 205.645 design px), at 2 panel px per design px:

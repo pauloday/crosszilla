@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <utility>
 
 #include "CalculatorActivity.h"
 #include "CrossPointState.h"
@@ -20,10 +21,14 @@
 #include "components/InputFeedback.h"
 #include "components/MaskIcon.h"
 #include "components/StatusLine.h"
-#include "components/ThemedRowList.h"
 #include "components/UITheme.h"
 #include "components/icons/uiIcons.h"
+#include "connections/ConnectScreen.h"
+#include "connections/ConnectionsActivity.h"
 #include "fontIds.h"
+#include "mail/MailFromActivity.h"
+#include "mail/MailWriteActivity.h"
+#include "texts/ConversationActivity.h"
 
 namespace {
 constexpr size_t TYPED_MAX = 80;
@@ -31,6 +36,8 @@ constexpr size_t TYPED_MAX = 80;
 constexpr uint32_t PAUSE_MS = 700;
 // Going on with a search runs between looks at the input, this long at a time.
 constexpr uint32_t SEARCH_STEP_MS = 40;
+// Between two frames while a search goes on.
+constexpr uint32_t SHOW_EACH_MS = 1500;
 
 // Design px.
 constexpr int LIST_TOP = 113;  // under the search line, with a dotted line on top
@@ -38,13 +45,12 @@ constexpr int LIST_TOP_LANDSCAPE = 56;
 constexpr int TWO_LINES = 55;
 constexpr int ONE_LINE = 44;
 constexpr int ROW_SQUEEZE = 6;  // that the rows of a list may lose together so that one more fits
-constexpr int STRIP = 57;
-constexpr int STRIP_DOT = 5;
-constexpr int STRIP_ICON = 17;
-constexpr int STRIP_ICON_SIZE = 20;
-constexpr int STRIP_LABEL = 38;
+constexpr int LINE_BUTTON = 48;        // an icon beside the search line
+constexpr int LINE_BUTTONS_RIGHT = 57;  // from the right side: the clock
+constexpr int LINE_BUTTONS_TOP = 57;
+constexpr int LINE_BUTTON_ICON = 24;
+constexpr int LINE_BUTTONS_GAP = 6;
 constexpr int SIDE = 16;
-constexpr int CHECK_COLUMN = 24;   // as the icons of other lists
 constexpr int CHECK_TAP = 46;      // from the side of the screen
 constexpr int EMPTY_ICON_MIN = 200;  // the least height of a list for a message with an icon
 
@@ -52,24 +58,20 @@ constexpr int EMPTY_ICON_MIN = 200;  // the least height of a list for a message
 constexpr int STEP_ARTICLE = 1;
 constexpr int STEP_WORD = 2;
 constexpr int STEP_CALCULATOR = 3;
+constexpr int STEP_LETTER = 4;
+constexpr int STEP_CONVERSATION = 5;
+constexpr int STEP_WRITE = 6;
+constexpr int STEP_WHOM = 7;
+constexpr int STEP_SUBJECT = 8;
+constexpr int STEP_CONNECTIONS = 9;
+
+constexpr size_t ADDRESS_MAX = 120;
+constexpr size_t SUBJECT_MAX = 150;
 
 bool contains(const Rect& r, const int x, const int y) {
   return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 }
 
-// In the box of an icon.
-void drawCheck(const GfxRenderer& r, const int x, const int y, const bool on) {
-  const auto D = [&r](const int px) { return designToLogical(r, px); };
-  if (on) {
-    drawMaskArt(r, icon_k_square_check, UI_ICON_SRC, x, y, D(CHECK_COLUMN), true);
-    return;
-  }
-  const int inset = D(2);
-  const int size = D(CHECK_COLUMN) - 2 * inset;
-  const int line = D(2);
-  r.fillRoundedRect(x + inset, y + inset, size, size, D(5), Color::Black);
-  r.fillRoundedRect(x + inset + line, y + inset + line, size - 2 * line, size - 2 * line, D(3), Color::White);
-}
 }  // namespace
 
 WikiActivity::WikiActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const bool resume)
@@ -95,7 +97,37 @@ void WikiActivity::onEnter() {
 
 // --- what is listed ---
 
-bool WikiActivity::twoLines() const { return !inSources_ && !WikiSources::isWiki(source_); }
+bool WikiActivity::twoLines() const { return !inSources_ && !WikiSources::isArchive(source_); }
+
+// These are looked through, the others searched.
+bool WikiActivity::hasKeys() const {
+  if (inSources_) return false;
+  return source_ == WikiSources::ALL || source_ == WikiSources::DICTIONARY || source_ == WikiSources::BOOKS ||
+         source_ == WikiSources::MAP || (WikiSources::isArchive(source_) && !sources_.isSite(source_));
+}
+
+Rect WikiActivity::refreshButton() const {
+  if (inLandscape() || inSources_ || part() != Button::Communication || source_ == WikiSources::TEXTS) {
+    return Rect();
+  }
+  const auto D = [this](const int px) { return designToLogical(renderer, px); };
+  return Rect(renderer.getScreenWidth() - D(LINE_BUTTONS_RIGHT + LINE_BUTTON), D(LINE_BUTTONS_TOP), D(LINE_BUTTON),
+              D(LINE_BUTTON));
+}
+
+Rect WikiActivity::writeButton() const {
+  if (inLandscape() || part() != Button::Communication) return Rect();
+  const auto D = [this](const int px) { return designToLogical(renderer, px); };
+  const int right = LINE_BUTTONS_RIGHT + (source_ == WikiSources::TEXTS ? 1 : 2) * LINE_BUTTON;
+  return Rect(renderer.getScreenWidth() - D(right), D(LINE_BUTTONS_TOP), D(LINE_BUTTON), D(LINE_BUTTON));
+}
+
+KeyboardEntryActivity::Entry WikiActivity::entry() const {
+  Entry line = KeyboardEntryActivity::entry();
+  const Rect button = writeButton();
+  if (button.width > 0) line.area.width = button.x - designToLogical(renderer, LINE_BUTTONS_GAP) - line.area.x;
+  return line;
+}
 
 WikiActivity::Layout WikiActivity::layout() const {
   const auto D = [this](const int px) { return designToLogical(renderer, px); };
@@ -104,7 +136,8 @@ WikiActivity::Layout WikiActivity::layout() const {
   const Rect content = UITheme::getContentArea(renderer);
   int bottom = keysOpen() ? keyboardRect().y : renderer.getScreenHeight();
   if (!wide) {
-    at.strip = Rect(0, bottom - D(STRIP), renderer.getScreenWidth(), D(STRIP));
+    const int height = localstrip::height(renderer);
+    at.strip = Rect(0, bottom - height, renderer.getScreenWidth(), height);
     bottom = at.strip.y;
   }
   const int top = wide ? content.y + D(LIST_TOP_LANDSCAPE) : D(LIST_TOP);
@@ -113,7 +146,7 @@ WikiActivity::Layout WikiActivity::layout() const {
   const int row = D(at.twoLines ? TWO_LINES : ONE_LINE);
   const auto fit = [&] { return std::max(1, (at.list.height + D(ROW_SQUEEZE)) / row); };
   at.rows = fit();
-  const int line = ListPager::height(renderer);
+  const int line = localstrip::pagerHeight(renderer);
   if (size_ > static_cast<uint32_t>(at.rows) && at.list.height - line >= row - D(ROW_SQUEEZE)) {
     at.paged = true;
     at.list.height -= line;
@@ -129,13 +162,29 @@ void WikiActivity::fillPlaceholder() {
   }
   switch (source_) {
     case WikiSources::ALL:
+    case WikiSources::COMMUNICATION:  // there is no room for more beside its two icons
       setPlaceholder(tr(STR_SEARCH));
+      break;
+    case WikiSources::REFERENCE:
+      setPlaceholder(tr(STR_WIKI_SEARCH_REFERENCE));
       break;
     case WikiSources::SAVED:
       setPlaceholder(tr(STR_WIKI_SEARCH_SAVED));
       break;
+    case WikiSources::MAIL:
+      setPlaceholder(tr(STR_WIKI_SEARCH_MAIL));
+      break;
+    case WikiSources::TEXTS:
+      setPlaceholder(tr(STR_WIKI_SEARCH_TEXTS));
+      break;
+    case WikiSources::SITES:
+      setPlaceholder(tr(STR_WIKI_SEARCH_SITES));
+      break;
     case WikiSources::BOOKS:
       setPlaceholder(tr(STR_WIKI_SEARCH_BOOKS));
+      break;
+    case WikiSources::MAP:
+      setPlaceholder(tr(STR_WIKI_SEARCH_MAP));
       break;
     case WikiSources::DICTIONARY:
       setPlaceholder(tr(STR_WIKI_SEARCH_DICTIONARY));
@@ -170,7 +219,37 @@ void WikiActivity::readRows() {
     if (source_ == WikiSources::DICTIONARY && listed_.empty()) {
       while (items_.size() > 1 && items_.back().id >= top_ + fit) items_.pop_back();
     }
-    for (const WikiItem& item : items_) rows_.push_back(Row{item.title, item.sub, item.right});
+    // Where the list has more than one kind of thing, an icon tells them apart. A dot marks what is new, but not where
+    // only that is listed.
+    const bool mixed = source_ <= WikiSources::SAVED;
+    const bool dots = part() == Button::Communication;
+    const auto icon = [this](const WikiItem& item) {
+      switch (item.kind) {
+        case WikiItem::Kind::Mail:
+          return &icon_k_mail;
+        case WikiItem::Kind::Text:
+          return &icon_k_message_square;
+        case WikiItem::Kind::Word:
+          return &icon_k_book_a;
+        case WikiItem::Kind::Book:
+          return &icon_k_book_open;
+        case WikiItem::Kind::Marker:
+        case WikiItem::Kind::Place:
+        case WikiItem::Kind::Town:
+          return &icon_k_map_pin;
+        case WikiItem::Kind::Sum:
+          return &icon_k_calculator;
+        case WikiItem::Kind::Source:
+          if (item.source == WikiSources::DICTIONARY) return &icon_k_book_a;
+          break;
+        case WikiItem::Kind::Article:
+          break;
+      }
+      return sources_.isSite(item.source) ? &icon_k_app_window : &icon_k_file_text;
+    };
+    for (const WikiItem& item : items_) {
+      rows_.push_back(Row{item.title, item.sub, item.right, 0, mixed ? icon(item) : nullptr, dots && item.unread});
+    }
   }
   cursor_ = std::clamp(cursor_, 0, std::max(0, static_cast<int>(rows_.size()) - 1));
 }
@@ -185,15 +264,15 @@ void WikiActivity::list() {
   if (inSources_) {
     const std::string wanted = wiki::foldKey(listed_);
     listedSources_.clear();
-    for (int i = 0; i < sources_.count(); ++i) {
+    for (const int i : sources_.listed()) {
       if (wanted.empty() || wiki::startsWord(wiki::foldKey(sources_.name(i)), wanted)) listedSources_.push_back(i);
     }
   } else {
     const uint32_t start = millis();
     sources_.show(source_, listed_);
-    searching_ = !wiki::foldKey(listed_).empty();
-    sizeBefore_ = sources_.size();
-    LOG_DBG("WIKI", "%u rows in %lu ms", static_cast<unsigned>(sizeBefore_), millis() - start);
+    searching_ = sources_.searching();
+    shownAt_ = millis();
+    LOG_DBG("WIKI", "%u rows in %lu ms", static_cast<unsigned>(sources_.size()), millis() - start);
   }
   readRows();
 }
@@ -246,52 +325,66 @@ void WikiActivity::moveCursor(const int delta) {
 
 // --- the strip ---
 
-int WikiActivity::buttonSource(const Button button) const {
-  switch (button) {
-    case Button::Wikipedia:
-      return sources_.wikipedia();
-    case Button::Dictionary:
-      return WikiSources::DICTIONARY;
-    case Button::LastChosen:
-      return sources_.lastChosen();
+WikiActivity::Button WikiActivity::part() const {
+  if (inSources_) return Button::Sources;
+  switch (source_) {
+    case WikiSources::COMMUNICATION:
+    case WikiSources::MAIL:
+    case WikiSources::TEXTS:
+      return Button::Communication;
+    case WikiSources::ALL:
+    case WikiSources::SAVED:
+    case WikiSources::BOOKS:
+    case WikiSources::MAP:
+      return localstrip::NONE;
     default:
-      return WikiSources::ALL;
+      return Button::Reference;
   }
-}
-
-int WikiActivity::buttons(Button (&out)[BUTTONS]) const {
-  int count = 0;
-  if (sources_.wikipedia() != WikiSources::ALL) out[count++] = Button::Wikipedia;
-  for (const Button button : {Button::Dictionary, Button::Calculator, Button::LastChosen, Button::Sources}) {
-    out[count++] = button;
-  }
-  return count;
-}
-
-bool WikiActivity::isOn(const Button button) const {
-  if (inSources_) return button == Button::Sources;
-  return source_ != WikiSources::ALL && buttonSource(button) == source_;
 }
 
 void WikiActivity::press(const Button button) {
-  if (button == Button::Calculator) {
-    openCalculator();
-  } else if (button == Button::Sources) {
-    showSources(!inSources_);
-  } else {
-    select(isOn(button) ? WikiSources::ALL : buttonSource(button));
+  switch (button) {
+    case Button::Calculator:
+      openCalculator();
+      break;
+    case Button::Connections:
+      openConnections();
+      break;
+    case Button::Sources:
+      showSources(!inSources_);
+      break;
+    case Button::Communication:
+    case Button::Reference: {
+      // A second tap goes back to everything.
+      const int group = button == Button::Reference ? WikiSources::REFERENCE : WikiSources::COMMUNICATION;
+      select(source_ == group && !inSources_ ? WikiSources::ALL : group);
+      break;
+    }
   }
 }
 
+void WikiActivity::showChosen() {
+  {
+    RenderLock lock(*this);
+    list();
+  }
+  openKeys(hasKeys());
+  requestWholeFrame();
+}
+
 void WikiActivity::select(const int source) {
-  if (inSources_) setTyped(searchBefore_);
+  // What was typed to find a site is not looked for in it.
+  if (inSources_) {
+    setTyped(searchBefore_);
+  } else if (source >= 0) {
+    setTyped({});
+  }
   {
     RenderLock lock(*this);
     inSources_ = false;
     source_ = source;
-    sources_.choose(source);
   }
-  refresh();
+  showChosen();
 }
 
 void WikiActivity::showSources(const bool shown) {
@@ -307,7 +400,7 @@ void WikiActivity::showSources(const bool shown) {
     // Out of the list, the search goes through all sources that are checked.
     source_ = WikiSources::ALL;
   }
-  refresh();
+  showChosen();
 }
 
 // --- input ---
@@ -328,12 +421,20 @@ bool WikiActivity::handleTap(const int x, const int y) {
     }
     return true;
   }
+  if (contains(writeButton(), x, y)) {
+    haptic_feedback::touchAction();
+    askWhom();
+    return true;
+  }
+  if (contains(refreshButton(), x, y)) {
+    haptic_feedback::touchAction();
+    getMail();
+    return true;
+  }
   const Layout at = layout();
   if (contains(at.strip, x, y)) {
-    Button all[BUTTONS];
-    const int count = buttons(all);
     haptic_feedback::touchAction();
-    press(all[std::clamp((x - at.strip.x) * count / at.strip.width, 0, count - 1)]);
+    press(localstrip::at(at.strip, x));
     return true;
   }
   if (contains(at.list, x, y)) {
@@ -391,17 +492,25 @@ bool WikiActivity::handleAround() {
   } else if (seen_ != listed_) {
     if (millis() - typedAt_ >= PAUSE_MS && !mappedInput.isScreenTouchHeld(x, y)) refresh();
   } else if (searching_ && !mappedInput.isScreenTouchHeld(x, y)) {
-    RenderLock lock(RenderLock::Mode::Try);
-    if (!lock.ownsLock()) return false;
-    const uint32_t start = millis();
-    while (searching_ && millis() - start < SEARCH_STEP_MS) searching_ = sources_.searchOn();
-    if (!searching_ && sources_.size() != sizeBefore_) {
-      readRows();
-      lock.unlock();
-      requestWholeFrame();
-    }
+    searchOn();
   }
   return false;
+}
+
+void WikiActivity::searchOn() {
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  const uint32_t start = millis();
+  while (searching_ && millis() - start < SEARCH_STEP_MS) searching_ = sources_.searchOn();
+  // More rows for the page on screen are shown as they come; the number of pages once it is known.
+  const uint32_t size = sources_.size();
+  const bool wanted = searching_ ? size != size_ && size_ < top_ + static_cast<uint32_t>(layout().rows)
+                                 : size != size_ || size == 0;
+  if (!wanted || (searching_ && millis() - shownAt_ < SHOW_EACH_MS)) return;
+  shownAt_ = millis();
+  readRows();
+  lock.unlock();
+  requestWholeFrame();
 }
 
 void WikiActivity::onBackButton() {
@@ -414,7 +523,10 @@ void WikiActivity::onBackButton() {
   } else if (inSources_) {
     showSources(false);
   } else if (source_ != WikiSources::ALL) {
-    select(WikiSources::ALL);
+    const int group = part() == Button::Communication ? WikiSources::COMMUNICATION
+                      : part() == Button::Reference   ? WikiSources::REFERENCE
+                                                      : WikiSources::ALL;
+    select(source_ == group ? WikiSources::ALL : group);
   } else if (APP_STATE.lastContent != CrossPointState::Content::Wiki) {
     onGoHome();
   } else if (!openLastRead()) {
@@ -441,9 +553,12 @@ void WikiActivity::activate(const int row, const bool onCheck) {
 
 // --- what a row opens ---
 
-void WikiActivity::start(std::unique_ptr<Activity> screen) {
+void WikiActivity::start(std::unique_ptr<Activity> screen, const bool keeps) {
   leaveKeys();
-  startActivityForResult(std::move(screen), [this](const ActivityResult&) {
+  // A search can take long, so it is not done again for nothing.
+  const bool kept = keeps && !listed_.empty() && source_ != WikiSources::SAVED;
+  startActivityForResult(std::move(screen), [this, kept](const ActivityResult&) {
+    if (kept) return;
     // The article just read is now the first of the recent ones, and it may have been saved.
     const uint32_t top = source_ == WikiSources::ALL && listed_.empty() ? 0 : top_;
     const std::string typedNow = typed();
@@ -456,36 +571,62 @@ void WikiActivity::start(std::unique_ptr<Activity> screen) {
 }
 
 void WikiActivity::openItem(WikiItem item) {
-  if (item.kind == WikiItem::Kind::Word) {
-    openWord(item.title, item.location);
-    return;
+  switch (item.kind) {
+    case WikiItem::Kind::Word:
+      openWord(item.title, item.location);
+      return;
+    case WikiItem::Kind::Article:
+    case WikiItem::Kind::Mail:
+      openArticle(item.source, item.id, item.position);
+      return;
+    case WikiItem::Kind::Text:
+      openConversation(item.title);
+      return;
+    case WikiItem::Kind::Source:
+      select(item.source);
+      return;
+    case WikiItem::Kind::Sum:
+      openCalculator(item.keys);
+      return;
+    case WikiItem::Kind::Marker:
+      leaveKeys();
+      activityManager.goToMarker(static_cast<int>(item.id), std::move(item.title));
+      return;
+    case WikiItem::Kind::Place:
+      leaveKeys();
+      activityManager.goToMapPlace(item.place.col, item.place.row, item.place.record);
+      return;
+    case WikiItem::Kind::Town:
+      leaveKeys();
+      activityManager.goToTown(item.town.mercX, item.town.mercY, item.town.rank);
+      return;
+    case WikiItem::Kind::Book:
+      break;
   }
   std::string book;
   {
     RenderLock lock(*this);
-    sources_.choose(item.source);
-    if (item.kind == WikiItem::Kind::Book) {
-      book = sources_.bookPath(item);
-      sources_.closeBooks();
-    }
+    book = sources_.bookPath(item);
+    sources_.closeBooks();
   }
-  if (item.kind == WikiItem::Kind::Article) {
-    openArticle(item.source, item.id, item.position);
-  } else if (!book.empty()) {
-    leaveKeys();
-    onSelectBook(book);
-  }
+  if (book.empty()) return;
+  leaveKeys();
+  onSelectBook(book);
 }
 
 bool WikiActivity::openArticle(const int source, const uint32_t article, const uint32_t position) {
+  const bool letter = source == WikiSources::MAIL;
+  std::shared_ptr<Articles> articles = sources_.mailbox();
+  if (!letter) articles = sources_.archive(source);
   auto screen =
-      makeUniqueNoThrow<WikiArticleActivity>(renderer, mappedInput, sources_.archive(source), article, position);
+      makeUniqueNoThrow<WikiArticleActivity>(renderer, mappedInput, std::move(articles), article, position);
   if (!screen) {
     LOG_ERR("WIKI", "OOM: article screen");
     return false;
   }
-  noteStep({screenstate::Step::Kind::Action, STEP_ARTICLE, std::to_string(article) + " " + sources_.key(source)});
-  start(std::move(screen));
+  noteStep({screenstate::Step::Kind::Action, letter ? STEP_LETTER : STEP_ARTICLE,
+            std::to_string(article) + " " + sources_.key(source)});
+  start(std::move(screen), !letter);
   return true;
 }
 
@@ -517,18 +658,147 @@ bool WikiActivity::openWord(const std::string& word, const DictLocation& locatio
     return false;
   }
   noteStep({screenstate::Step::Kind::Action, STEP_WORD, word});
-  start(std::move(screen));
+  start(std::move(screen), true);
   return true;
 }
 
-void WikiActivity::openCalculator() {
-  auto screen = makeUniqueNoThrow<CalculatorActivity>(renderer, mappedInput);
+void WikiActivity::openCalculator(const std::string& sum) {
+  auto screen = makeUniqueNoThrow<CalculatorActivity>(renderer, mappedInput, sum);
   if (!screen) {
     LOG_ERR("WIKI", "OOM: calculator");
     return;
   }
-  noteStep({screenstate::Step::Kind::Action, STEP_CALCULATOR, {}});
+  noteStep({screenstate::Step::Kind::Action, STEP_CALCULATOR, sum});
+  start(std::move(screen), true);
+}
+
+void WikiActivity::note(const char* text) {
+  statusline::set(text, statusline::Tone::Note, statusline::NOTE_MS);
+  requestWholeFrame();
+}
+
+bool WikiActivity::openConversation(const std::string& name) {
+  if (name.empty()) return false;
+  auto screen = makeUniqueNoThrow<ConversationActivity>(renderer, mappedInput, sources_.texts(), name);
+  if (!screen) {
+    LOG_ERR("WIKI", "OOM: conversation");
+    return false;
+  }
+  noteStep({screenstate::Step::Kind::Action, STEP_CONVERSATION, name});
   start(std::move(screen));
+  return true;
+}
+
+void WikiActivity::openConnections() {
+  auto screen = makeUniqueNoThrow<ConnectionsActivity>(
+      renderer, mappedInput, sources_, [this](const Button button) { next_ = button; });
+  if (!screen) {
+    LOG_ERR("WIKI", "OOM: connections");
+    return;
+  }
+  noteStep({screenstate::Step::Kind::Action, STEP_CONNECTIONS, {}});
+  leaveKeys();
+  startActivityForResult(std::move(screen), [this, source = sources_.key(source_)](const ActivityResult&) {
+    // Mails, texts, sites and wikis may have come, or a button of the bar was tapped there.
+    {
+      RenderLock lock(*this);
+      source_ = sources_.find(source);
+    }
+    const Button button = std::exchange(next_, localstrip::NONE);
+    refresh();
+    if (button == Button::Sources ? !inSources_ : button != localstrip::NONE && button != part()) press(button);
+  });
+}
+
+void WikiActivity::getMail() {
+  if (!sources_.canConnect()) {
+    openConnections();
+    return;
+  }
+  auto screen = connections::connectScreen(renderer, mappedInput, sources_);
+  if (!screen) {
+    LOG_ERR("WIKI", "OOM: connect");
+    return;
+  }
+  start(std::move(screen));
+}
+
+void WikiActivity::ask(const int step, const std::string& before, const char* title, const std::string& text,
+                       const InputType type, std::function<void(const std::string&)> then) {
+  const size_t limit = step == STEP_SUBJECT ? SUBJECT_MAX : ADDRESS_MAX;
+  auto screen = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, title, text, limit, type);
+  if (!screen) {
+    LOG_ERR("WIKI", "OOM: keyboard");
+    return;
+  }
+  if (step == STEP_WHOM) {
+    screen->setPrompt(tr(STR_MESSAGE_WHOM), tr(STR_MESSAGE_WHOM_BODY));
+    // With one address there is nothing to choose.
+    const auto senders = sources_.mailbox()->senders();
+    if (std::find(senders.begin(), senders.end(), from_) == senders.end()) from_ = senders.empty() ? "" : senders[0];
+    if (senders.size() > 1) {
+      screen->setRow(tr(STR_MAIL_FROM), [this] { return from_; }, [this] { return chooseFrom(); });
+    }
+  }
+  noteStep({screenstate::Step::Kind::Action, step, before});
+  leaveKeys();
+  startActivityForResult(std::move(screen), [then = std::move(then)](const ActivityResult& result) {
+    const auto* entered = std::get_if<KeyboardResult>(&result.data);
+    if (result.isCancelled || !entered || entered->text.empty()) return;
+    then(entered->text);
+  });
+}
+
+std::unique_ptr<Activity> WikiActivity::chooseFrom() {
+  std::vector<MailFromActivity::Address> all;
+  const auto& connections = sources_.connections();
+  for (const std::string& address : sources_.mailbox()->senders()) {
+    for (int i = 0; i < connections.count(); ++i) {
+      if (connections.at(i).address != address || !connections.active(i)) continue;
+      all.push_back({connections.at(i).name, address});
+      break;
+    }
+  }
+  return makeUniqueNoThrow<MailFromActivity>(renderer, mappedInput, std::move(all), from_);
+}
+
+// An address gets a mail, a name a text.
+void WikiActivity::askWhom() {
+  ask(STEP_WHOM, {}, tr(STR_MESSAGE_NEW), {}, InputType::Text, [this](const std::string& whom) {
+    if (whom.find('@') == std::string::npos) {
+      openConversation(TextStore::asName(whom));
+      return;
+    }
+    std::string address = whom;
+    std::erase(address, ' ');
+    if (!mail::isAddress(address)) {
+      note(tr(STR_MAIL_NOT_ADDRESS));
+    } else if (!sources_.mailbox()->canAnswer()) {
+      note(tr(STR_MAIL_NO_CONNECTION));
+    } else {
+      askSubject(address);
+    }
+  });
+}
+
+void WikiActivity::askSubject(const std::string& address) {
+  ask(STEP_SUBJECT, address, tr(STR_MAIL_SUBJECT), {}, InputType::Text,
+      [this, address](const std::string& subject) { writeMail(address, subject); });
+}
+
+bool WikiActivity::writeMail(const std::string& address, const std::string& subject) {
+  MailWriteActivity::Draft draft;
+  draft.from = from_;
+  draft.to = address;
+  draft.subject = subject;
+  auto screen = makeUniqueNoThrow<MailWriteActivity>(renderer, mappedInput, *sources_.mailbox(), std::move(draft));
+  if (!screen) {
+    LOG_ERR("WIKI", "OOM: mail");
+    return false;
+  }
+  noteStep({screenstate::Step::Kind::Action, STEP_WRITE, address + " " + subject});
+  start(std::move(screen));
+  return true;
 }
 
 bool WikiActivity::openLastRead() {
@@ -549,6 +819,7 @@ void WikiActivity::saveState(const JsonObject state) const {
   state["sources"] = inSources_;
   state["before"] = searchBefore_;
   state["top"] = top_;
+  state["from"] = from_;
 }
 
 bool WikiActivity::restoreState(const JsonObjectConst state) {
@@ -558,6 +829,7 @@ bool WikiActivity::restoreState(const JsonObjectConst state) {
   source_ = sources_.find(state["source"] | "");
   inSources_ = state["sources"] | false;
   searchBefore_ = state["before"] | "";
+  from_ = state["from"] | "";
   list();
   top_ = state["top"] | 0u;
   readRows();
@@ -567,15 +839,37 @@ bool WikiActivity::restoreState(const JsonObjectConst state) {
 bool WikiActivity::repeat(const screenstate::Step& step, const std::string&) {
   if (step.kind != screenstate::Step::Kind::Action) return false;
   if (step.index == STEP_CALCULATOR) {
-    openCalculator();
+    openCalculator(step.what);
     return true;
   }
   if (step.index == STEP_WORD) return openWord(step.what, {});
-  if (step.index != STEP_ARTICLE) return false;
   const size_t space = step.what.find(' ');
+  switch (step.index) {
+    case STEP_LETTER: {
+      const uint32_t id = strtoul(step.what.c_str(), nullptr, 10);
+      return sources_.mailbox()->find(id) && openArticle(WikiSources::MAIL, id, 0);
+    }
+    case STEP_CONVERSATION:
+      return openConversation(step.what);
+    case STEP_WRITE:
+      return space != std::string::npos && writeMail(step.what.substr(0, space), step.what.substr(space + 1));
+    case STEP_CONNECTIONS:
+      openConnections();
+      return true;
+    case STEP_WHOM:
+      askWhom();
+      return true;
+    case STEP_SUBJECT:
+      askSubject(step.what);
+      return true;
+    case STEP_ARTICLE:
+      break;
+    default:
+      return false;
+  }
   const int source = space == std::string::npos ? WikiSources::ALL : sources_.find(step.what.substr(space + 1));
   // The article finds its own place in it.
-  return WikiSources::isWiki(source) && openArticle(source, strtoul(step.what.c_str(), nullptr, 10), 0);
+  return WikiSources::isArchive(source) && openArticle(source, strtoul(step.what.c_str(), nullptr, 10), 0);
 }
 
 // --- drawing ---
@@ -591,13 +885,22 @@ void WikiActivity::drawAround() {
         renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), GUI.libraryHeaderHeight(renderer)},
         /*divider=*/false, navstrip::Place::Wiki, header_, /*battery=*/true);
   }
+  const auto button = [this](const Rect& box, const MaskArt& icon) {
+    if (box.width == 0) return;
+    const int size = designToLogical(renderer, LINE_BUTTON_ICON);
+    drawMaskArt(renderer, icon, UI_ICON_SRC, box.x + (box.width - size) / 2, box.y + (box.height - size) / 2, size,
+                true);
+    inputfeedback::target(renderer, box);
+  };
+  button(writeButton(), icon_k_square_pen);
+  button(refreshButton(), icon_k_refresh_cw);
   themeDottedHLine(renderer, at.list.x, at.list.y, at.list.width, line);
   if (rows_.empty()) {
     drawEmpty(at.list);
   } else {
     drawRows(at);
   }
-  if (at.strip.width > 0) drawStrip(at.strip);
+  if (at.strip.width > 0) localstrip::draw(renderer, at.strip, part());
 }
 
 void WikiActivity::drawRows(const Layout& at) {
@@ -616,18 +919,22 @@ void WikiActivity::drawRows(const Layout& at) {
     spec.value = row.right.c_str();
     spec.compact = at.twoLines;
     spec.inkValue = true;
-    spec.markColumn = inSources_;
+    spec.markColumn = inSources_ || row.icon;
+    spec.unread = row.unread;
     spec.divider = i + 1 < at.rows;
     // The row's line is at its bottom; the one on top of the list is above the first row.
     GUI.drawRowListRow(renderer, Rect(cell.x, cell.y + D(1), cell.width, cell.height), spec,
                        i == cursor_ && !focusvis::hidden());
-    if (!inSources_) continue;
     const int middle = cell.y + D(1) + (cell.height - D(1)) / 2;
     const int column = cell.x + D(SIDE);
+    if (row.icon) {
+      drawMaskArt(renderer, *row.icon, UI_ICON_SRC, column, middle - D(CHECK_BOX) / 2, D(CHECK_BOX), true);
+    }
+    if (!inSources_) continue;
     if (row.source == WikiSources::SAVED) {
-      drawMaskArt(renderer, icon_k_bookmark, UI_ICON_SRC, column, middle - D(CHECK_COLUMN) / 2, D(CHECK_COLUMN), true);
+      drawMaskArt(renderer, icon_k_bookmark, UI_ICON_SRC, column, middle - D(CHECK_BOX) / 2, D(CHECK_BOX), true);
     } else {
-      drawCheck(renderer, column, middle - D(CHECK_COLUMN) / 2, sources_.isChecked(row.source));
+      drawCheckBox(renderer, column, middle - D(CHECK_BOX) / 2, sources_.isChecked(row.source));
     }
   }
   for (int i = 0; i < std::min<int>(count, std::size(cells)); ++i) {
@@ -643,54 +950,14 @@ void WikiActivity::drawRows(const Layout& at) {
   if (!at.paged) return;
   std::vector<int> tops;
   for (int i = 0; i < at.rows; ++i) tops.push_back(at.list.y + at.list.height * i / at.rows + D(1));
+  const int line = localstrip::pagerHeight(renderer);
+  pager_.setLineHeight(line);
+  pager_.setNumbers(false);
   pager_.setRowTops(std::move(tops));
   pager_.setPages(ListPages::even(static_cast<int>(std::min<uint32_t>(size_, INT32_MAX)), at.rows));
   pager_.draw(renderer,
-              Rect(at.list.x, at.list.y, at.list.width, at.list.height + ListPager::height(renderer)),
+              Rect(at.list.x, at.list.y, at.list.width, at.list.height + line),
               static_cast<int>(top_ / at.rows));
-}
-
-void WikiActivity::drawStrip(const Rect& strip) {
-  const auto D = [this](const int px) { return designToLogical(renderer, px); };
-  renderer.fillRect(strip.x, strip.y, strip.width, strip.height, false);
-  themeDottedHLine(renderer, strip.x, strip.y, strip.width, D(1));
-  Button all[BUTTONS];
-  const int count = buttons(all);
-  for (int i = 0; i < count; ++i) {
-    const int x = strip.x + strip.width * i / count;
-    const Rect cell(x, strip.y, strip.x + strip.width * (i + 1) / count - x, strip.height);
-    const int middle = cell.x + cell.width / 2;
-    const int source = buttonSource(all[i]);
-    const MaskArt* icon = &icon_k_file_text;
-    std::string label;
-    switch (all[i]) {
-      case Button::Calculator:
-        icon = &icon_k_calculator;
-        label = tr(STR_CALCULATOR);
-        break;
-      case Button::Sources:
-        icon = &icon_k_list_checks;
-        label = tr(STR_WIKI_SOURCES);
-        break;
-      default:
-        if (source == WikiSources::DICTIONARY) icon = &icon_k_book_a;
-        if (source == WikiSources::BOOKS) icon = &icon_k_book_open;
-        if (source == WikiSources::SAVED) icon = &icon_k_bookmark;
-        label = sources_.name(source);
-        break;
-    }
-    if (isOn(all[i])) {
-      const int dot = D(DOT_MEDIUM);
-      renderer.fillRoundedRect(middle - dot / 2, cell.y + D(STRIP_DOT), dot, dot, dot / 2, Color::Black);
-    }
-    const int size = D(STRIP_ICON_SIZE);
-    drawMaskArt(renderer, *icon, UI_ICON_SRC, middle - size / 2, cell.y + D(STRIP_ICON), size, true);
-    constexpr auto BOLD = EpdFontFamily::BOLD;
-    label = renderer.truncatedText(SMALL_FONT_ID, label.c_str(), cell.width - D(2), BOLD);
-    renderer.drawText(SMALL_FONT_ID, middle - renderer.getTextWidth(SMALL_FONT_ID, label.c_str(), BOLD) / 2,
-                      cell.y + D(STRIP_LABEL), label.c_str(), true, BOLD);
-    inputfeedback::target(renderer, cell);
-  }
 }
 
 void WikiActivity::drawEmpty(const Rect& area) {
@@ -707,7 +974,14 @@ void WikiActivity::drawEmpty(const Rect& area) {
       icon = Icon::SdCard;
       title = tr(STR_STATUS_NO_DICTIONARY);
       body = tr(STR_WIKI_NO_DICTIONARY_BODY);
+    } else if (searching_) {
+      icon = Icon::None;
+      title = tr(STR_WIKI_SEARCHING);
     }
+  } else if (source_ == WikiSources::MAP) {
+    icon = Icon::List;
+    title = tr(STR_MAP_NO_MARKERS);
+    body = tr(STR_WIKI_NO_MARKERS_BODY);
   } else if (source_ == WikiSources::DICTIONARY) {
     icon = Icon::SdCard;
     title = tr(STR_STATUS_NO_DICTIONARY);
@@ -716,10 +990,26 @@ void WikiActivity::drawEmpty(const Rect& area) {
     icon = Icon::List;
     title = tr(STR_WIKI_NO_SAVED);
     body = tr(STR_WIKI_NO_SAVED_BODY);
+  } else if (source_ == WikiSources::REFERENCE) {
+    icon = Icon::SdCard;
+    title = tr(STR_WIKI_EMPTY);
+    body = tr(STR_WIKI_EMPTY_BODY);
+  } else if (source_ == WikiSources::MAIL || source_ == WikiSources::COMMUNICATION) {
+    icon = Icon::Mail;
+    title = source_ == WikiSources::MAIL ? tr(STR_MAIL_NONE) : tr(STR_MESSAGES_NONE);
+    body = tr(STR_MAIL_NONE_BODY);
+  } else if (source_ == WikiSources::TEXTS) {
+    icon = Icon::Texts;
+    title = tr(STR_TEXTS_NONE);
+    body = tr(STR_TEXTS_NONE_BODY);
+  } else if (source_ == WikiSources::SITES) {
+    icon = Icon::Sites;
+    title = tr(STR_SITES_NONE);
+    body = tr(STR_SITES_NONE_BODY);
   } else if (source_ == WikiSources::ALL) {
-    icon = sources_.hasWikis() ? Icon::Unread : Icon::SdCard;
-    title = sources_.hasWikis() ? tr(STR_WIKI_NO_RECENT) : tr(STR_WIKI_EMPTY);
-    body = sources_.hasWikis() ? tr(STR_WIKI_NO_RECENT_BODY) : tr(STR_WIKI_EMPTY_BODY);
+    icon = sources_.hasArchives() ? Icon::Unread : Icon::SdCard;
+    title = sources_.hasArchives() ? tr(STR_WIKI_NO_RECENT) : tr(STR_WIKI_EMPTY);
+    body = sources_.hasArchives() ? tr(STR_WIKI_NO_RECENT_BODY) : tr(STR_WIKI_EMPTY_BODY);
   }
   if (area.height < designToLogical(renderer, EMPTY_ICON_MIN)) {
     icon = Icon::None;

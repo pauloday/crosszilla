@@ -28,7 +28,6 @@ class CatalogActivity : public UiListActivity {
  protected:
   using UiListActivity::UiListActivity;
   static constexpr freeink::ui::ActionId ACTION_SEARCH = ACTION_USER;
-  static constexpr freeink::ui::ActionId ACTION_CANCEL = ACTION_USER + 1;
 
   State state = State::LOADING;
   std::string errorMessage, statusMessage;
@@ -88,7 +87,6 @@ class CatalogActivity : public UiListActivity {
   void syncStatusLine();
   bool ownsStatusLine = false;
   static void onSearchEvent(const freeink::ui::ActionEvent&, void* user);
-  static void onCancelEvent(const freeink::ui::ActionEvent&, void* user);
   void onDownloadProgress(size_t downloaded, size_t total);
   // Download input consumes home gestures before ActivityManager sees them.
   bool goHomeAfterCancel = false;

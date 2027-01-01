@@ -28,7 +28,7 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   void onExit() override;
 
  private:
-  // Subclass actions after the base's ACTION_SEARCH/ACTION_CANCEL.
+  // Subclass actions after the base's ACTION_SEARCH.
   static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER + 2;
 
   std::vector<OpdsEntry> entries;
@@ -150,7 +150,7 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   // Label for the details-page acquire button: Buy for a purchase, Place Hold
   // for a borrowable title with no copies available, otherwise Borrow (library
   // loan) or Download (direct file).
-  const char* acquireLabel(const OpdsAvailability& av) const;
+  const MaskArt& acquireIcon(const OpdsAvailability& av) const;
   const char* browserTitle() const;
   bool ensureSearchTemplate();
   // Client status hook: reflect the login phase in the status line.

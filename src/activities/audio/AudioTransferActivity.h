@@ -3,13 +3,15 @@
 #include <I18n.h>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "AudioNet.h"
 #include "activities/Activity.h"
+#include "components/StatusMessage.h"
 #include "network/HttpDownloader.h"
 
 // A transfer over Wi-Fi with its own screen: connects, runs the job (updating podcasts, downloading an episode or a
-// book) with what it is doing, a bar and Cancel, and closes when all went well. Otherwise it says what did not.
+// book, fetching mails) with what it is doing, a bar and Cancel, and closes when all went well. Otherwise it says what did not.
 class AudioTransferActivity final : public Activity {
  public:
   // What a job works with. It runs on the main task: progress() and cancelled() read the keys and the touch meanwhile.
@@ -22,7 +24,7 @@ class AudioTransferActivity final : public Activity {
     bool cancelled();
     // `resume`: a part from an earlier try is gone on from. The bar goes from `from` to `to` percent.
     HttpDownloader::DownloadError save(const std::string& url, const std::string& path, bool resume, int from = 0,
-                                       int to = 100);
+                                       int to = 100, const std::vector<HttpDownloader::Header>& headers = {});
     // The words of the end screen; none: the screen closes.
     void end(std::string title, std::string text) {
       endTitle = std::move(title);
@@ -38,8 +40,12 @@ class AudioTransferActivity final : public Activity {
   };
   using Job = std::function<void(Run&)>;
 
-  AudioTransferActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string header, Job job)
-      : Activity("AudioTransfer", renderer, mappedInput), header_(std::move(header)), job_(std::move(job)) {}
+  AudioTransferActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string header, Job job,
+                        const MessageIcon endIcon = MessageIcon::Podcast)
+      : Activity("AudioTransfer", renderer, mappedInput),
+        header_(std::move(header)),
+        job_(std::move(job)),
+        endIcon_(endIcon) {}
 
   void onEnter() override;
   void loop() override;
@@ -57,6 +63,7 @@ class AudioTransferActivity final : public Activity {
   audionet::Session session_;
   std::string header_;
   Job job_;
+  const MessageIcon endIcon_;  // over the words of the end screen
   State state_ = State::Connecting;
   std::string title_;
   std::string item_;

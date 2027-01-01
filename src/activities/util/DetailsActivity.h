@@ -26,7 +26,8 @@ struct DetailsSpec {
   std::string descriptionHeading;  // optional heading above the description
   std::string description;         // plain text, or HTML when descriptionHtml
   bool descriptionHtml = false;
-  std::string actionLabel;  // primary button; confirming finishes with a non-cancelled result
+  // Of the primary action, in the header; confirming finishes with a non-cancelled result.
+  const MaskArt* actionIcon = nullptr;
 };
 
 // Title, metadata and the start of the description, with the primary action
@@ -42,8 +43,6 @@ class DetailsActivity final : public Activity, private UiAppHost {
 
  private:
   static void detailsScreen(UiScreen& screen, void* user);
-  static void onPrimaryEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onMoreEvent(const freeink::ui::ActionEvent& event, void* user);
   static bool paintCover(freeink::ui::DrawTarget& target, freeink::ui::Rect rect,
                          const freeink::ui::PublicationHeaderProps& props, void* user);
   static bool paintDescription(freeink::ui::DrawTarget& target, freeink::ui::Rect rect,
@@ -56,11 +55,8 @@ class DetailsActivity final : public Activity, private UiAppHost {
   void openMore();
 
   void renderDesigned();
-  void drawButtons();
   void buildExcerpt();
   std::string excerpt;
-  Rect primaryRect{};
-  Rect moreRect{};
 
   DetailsSpec spec;
   // Kept off the render task stack: a CJK title's SD-font glyph load runs on

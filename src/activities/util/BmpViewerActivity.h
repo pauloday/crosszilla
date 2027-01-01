@@ -5,6 +5,7 @@
 
 #include "MappedInputManager.h"
 #include "activities/Activity.h"
+#include "components/OptionPopup.h"
 
 class BmpViewerActivity final : public Activity {
  public:
@@ -17,6 +18,7 @@ class BmpViewerActivity final : public Activity {
   bool repeat(const screenstate::Step& step, const std::string& child) override;
   void onExit() override;
   void loop() override;
+  void render(RenderLock&& lock) override;
 
  private:
   void askSleepCover();
@@ -29,4 +31,6 @@ class BmpViewerActivity final : public Activity {
   std::string filePath;
   std::vector<std::string> siblingImages;
   int currentImageIndex = -1;
+  OptionPopup popup_;      // asks before the image becomes the sleep cover
+  bool setCover_ = false;  // its answer
 };

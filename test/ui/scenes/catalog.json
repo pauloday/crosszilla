@@ -1,0 +1,17 @@
+{
+  "files": {
+    "/.crosspoint/opds.json": {"servers": [{"name": "Town library", "url": "http://library.example/opds"}]}
+  },
+  "web": {
+    "http://library.example/opds": "<feed xmlns='http://www.w3.org/2005/Atom'><title>Town library</title><entry><title>New books</title><link type='application/atom+xml;profile=opds-catalog' href='/opds/new'/></entry><entry><title>Middlemarch</title><author><name>George Eliot</name></author><link rel='http://opds-spec.org/acquisition' type='application/epub+zip' href='/books/1.epub'/></entry></feed>"
+  },
+  "steps": [
+    "open files",
+    "tap 143 100",
+    "tap 171 382",
+    "shot catalog networks",
+    "tap 171 250",
+    "log Feed detected",
+    "shot catalog"
+  ]
+}

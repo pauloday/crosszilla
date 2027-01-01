@@ -8,7 +8,7 @@ Firmware for the Metalio E-Ink 4 Plus. It combines an EPUB and text reader, audi
 - 1216 × 684 e-ink panel with touch and frontlight
 - microSD card required for books, media, maps, and persistent state
 
-This project configures only this device. It has no desktop, simulator, Android, or other board target.
+This project configures only this device. It has no desktop, Android, or other board target. For development, [`test/ui/screenshot.py`](docs/screenshots.md) runs its screens on a computer and saves pictures of them.
 
 ## Current development status
 
@@ -20,7 +20,7 @@ The firmware builds, but the press and map drag feedback still need a test on th
 - Music, audiobook, and podcast playback through the speaker, USB audio, or Bluetooth
 - Voice recordings and optional on-device dictation
 - Offline OpenStreetMap tiles, places, regions, and personal markers
-- Offline PocketWiki archives with links and saved articles, one search over wikis, books and the dictionary, and a calculator
+- A local internet: mail, text messages from the card, saved websites and offline PocketWiki archives, one search over all of them, books, the map and the dictionary, and a calculator
 - Wi-Fi book transfer, OPDS catalogs, Calibre and KOReader integration
 - USB mass storage, configurable controls, frontlight, sleep screens, and vibration
 
@@ -58,6 +58,16 @@ To open the serial monitor:
 pio device monitor -b 115200
 ```
 
+## Screenshots
+
+To see a screen without the device, in a state and after input that you choose:
+
+```bash
+python3 test/ui/screenshot.py "open settings" "tap 232 588" "shot network"
+```
+
+`python3 test/ui/test_screens.py` opens every screen and checks that each still looks as in the last snapshot. See [Screenshots](docs/screenshots.md).
+
 ## Project settings
 
 The `[project]` section in `platformio.ini` is the local source of identity and update settings:
@@ -83,6 +93,7 @@ Every commit to `main` is [built on GitHub](.github/workflows/firmware.yml), and
 - `assets/`, `data/`: icons, screen art, and map style inputs
 - `scripts/`: generators and reproducible dependency patches
 - `setup/`: scripts that make files for the card, run on a computer
+- `test/ui/`: the screenshot script, the test of all screens and the stand-in hardware it uses
 - `patches/`: SDK source patches applied during the build
 - `docs/`: usage, data formats, hardware, and submodules
 

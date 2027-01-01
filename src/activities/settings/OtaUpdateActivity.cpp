@@ -16,6 +16,7 @@
 #include "components/InputFeedback.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
+#include "components/icons/uiIcons.h"
 #include "util/BackgroundService.h"
 
 namespace {
@@ -96,9 +97,7 @@ bool OtaUpdateActivity::pollCancel() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) cancelled = true;
   int x = 0;
   int y = 0;
-  const Rect button = statusButtonRect(renderer);
-  if (mappedInput.wasScreenTapped(x, y) && x >= button.x && x < button.x + button.width && y >= button.y &&
-      y < button.y + button.height) {
+  if (mappedInput.wasScreenTapped(x, y) && headerActionTapped(renderer, x, y)) {
     haptic_feedback::touchAction();
     cancelled = true;
   }
@@ -192,12 +191,13 @@ void OtaUpdateActivity::loop() {
 }
 
 void OtaUpdateActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getMetrics();
   renderer.clearScreen();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 tr(STR_UPDATE));
-  const bool cancellable = state == State::Running;
-  const Rect area = statusMessageArea(renderer, cancellable);
+  if (state == State::Running) {
+    GUI.drawActionHeader(renderer, tr(STR_UPDATE), {&icon_k_x});
+  } else {
+    GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer), tr(STR_UPDATE));
+  }
+  const Rect area = statusMessageArea(renderer);
   const char* line = body.empty() ? nullptr : body.c_str();
   if (percent >= 0) {
     const int y = drawStatusMessage(renderer, area, title.c_str(), line, statusProgressReserve(renderer));
@@ -206,6 +206,5 @@ void OtaUpdateActivity::render(RenderLock&&) {
     drawStatusMessage(renderer, area, title.c_str(), line, 0,
                       state == State::Ended ? MessageIcon::Settings : MessageIcon::None);
   }
-  if (cancellable) drawStatusButton(renderer, tr(STR_CANCEL));
   renderer.displayBuffer();
 }

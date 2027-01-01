@@ -36,12 +36,12 @@ void WikiPages::clear() {
   failed_ = false;
 }
 
-bool WikiPages::writeArticle(wiki::PwaReader& reader, const uint32_t articleId) {
+bool WikiPages::writeArticle(Articles& articles, const uint32_t articleId) {
   HalFile out;
   if (!Storage.openFileForWrite("WIKI", SOURCE_FILE, out)) return false;
   wiki::HtmlWriter html([&out](const char* data, const size_t length) { return out.write(data, length) == length; });
   html.begin();
-  if (!reader.readArticle(articleId, html)) {
+  if (!articles.readArticle(articleId, html)) {
     LOG_ERR("WIKI", "Article %u is damaged", static_cast<unsigned>(articleId));
     return false;
   }
@@ -50,10 +50,10 @@ bool WikiPages::writeArticle(wiki::PwaReader& reader, const uint32_t articleId) 
   return true;
 }
 
-bool WikiPages::begin(GfxRenderer& renderer, wiki::PwaReader& reader, const uint32_t articleId, const int width,
+bool WikiPages::begin(GfxRenderer& renderer, Articles& articles, const uint32_t articleId, const int width,
                       const int height) {
   clear();
-  if (!writeArticle(reader, articleId)) return false;
+  if (!writeArticle(articles, articleId)) return false;
   file_ = Storage.open(PAGES_FILE, O_RDWR | O_CREAT | O_TRUNC);
   if (!file_.isOpen()) return false;
 

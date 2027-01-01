@@ -12,6 +12,7 @@
 #include "activities/home/FileBrowserActivity.h"
 #include "components/StatusMessage.h"
 #include "components/UITheme.h"
+#include "components/icons/uiIcons.h"
 #include "fontIds.h"
 #include "network/FirmwareFlasher.h"
 #include "util/BackgroundService.h"
@@ -220,15 +221,16 @@ void SdFirmwareUpdateActivity::loop() {
 }
 
 void SdFirmwareUpdateActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-
   renderer.clearScreen();
 
   const char* headerText = recoveryMode ? tr(STR_RECOVERY_MODE) : tr(STR_SD_FIRMWARE_UPDATE);
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, headerText);
+  if (state == State::CONFIRMING) {
+    GUI.drawActionHeader(renderer, headerText, {&icon_k_check});
+  } else {
+    GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer), headerText);
+  }
 
-  const Rect area = statusMessageArea(renderer, state == State::CONFIRMING);
+  const Rect area = statusMessageArea(renderer);
 
   if (state == State::VALIDATING) {
     drawStatusMessage(renderer, area, tr(STR_VALIDATING_FIRMWARE), nullptr);
@@ -238,7 +240,6 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
     const auto pos = name.find_last_of('/');
     if (pos != std::string::npos) name = name.substr(pos + 1);
     drawStatusMessage(renderer, area, tr(STR_FIRMWARE_UPDATE_PROMPT), name.c_str());
-    drawStatusButton(renderer, tr(STR_UPDATE));
   } else if (state == State::UPDATING) {
     // Throttle redraws to once per percent.
     const unsigned int pct = firmwareSize > 0 ? static_cast<unsigned int>((writtenBytes * 100) / firmwareSize) : 0;
